@@ -8,6 +8,8 @@ import { act, createElement as h } from "react";
 
 import { type Root, createRoot } from "react-dom/client";
 
+import { BUDGET_ORIGIN, BUDGET_READY_SEEN_KEY } from "@/lib/needt3/budget";
+
 import { BudgetFrame } from "../BudgetScreen";
 
 jest.mock("react-icons/fi", () => ({
@@ -38,6 +40,7 @@ beforeEach(() => {
     globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
   ).IS_REACT_ACT_ENVIRONMENT = true;
   jest.useFakeTimers();
+  window.localStorage.clear();
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -49,6 +52,20 @@ afterEach(() => {
 });
 
 const word = () => host.querySelector("[data-needt-loading]");
+const cover = () => host.querySelector("[data-bd-cover]");
+const load = () =>
+  act(() => {
+    host.querySelector("iframe")!.dispatchEvent(new Event("load"));
+  });
+const ready = () =>
+  act(() => {
+    window.dispatchEvent(
+      new MessageEvent("message", {
+        origin: BUDGET_ORIGIN,
+        data: { type: "needt:budget-ready" },
+      })
+    );
+  });
 
 describe("Budget frame overlay", () => {
   it("is up while the frame loads and removed on its load event", () => {
@@ -71,5 +88,32 @@ describe("Budget frame overlay", () => {
       jest.advanceTimersByTime(1_500);
     });
     expect(word()).toBeNull();
+  });
+
+  it("paints the ground and the loader in the first commit, with the frame", () => {
+    act(() => root.render(h(BudgetFrame)));
+    expect(cover()).not.toBeNull();
+    expect(cover()!.querySelector("[data-needt-loading]")).not.toBeNull();
+    expect(host.querySelector("iframe")).not.toBeNull();
+  });
+
+  it("holds past load until Budget says ready, once this device has heard it", () => {
+    window.localStorage.setItem(BUDGET_READY_SEEN_KEY, "1");
+    act(() => root.render(h(BudgetFrame)));
+    load();
+    expect(cover()).not.toBeNull();
+    ready();
+    expect(cover()).toBeNull();
+  });
+
+  it("lets go at 8 s when a known-ready Budget stays silent, so the way out shows", () => {
+    window.localStorage.setItem(BUDGET_READY_SEEN_KEY, "1");
+    act(() => root.render(h(BudgetFrame)));
+    load();
+    act(() => {
+      jest.advanceTimersByTime(8_500);
+    });
+    expect(cover()).toBeNull();
+    expect(host.querySelector("[data-bd-fallback]")).not.toBeNull();
   });
 });
