@@ -10,12 +10,13 @@ import { ensureImapIdleWatcher } from "@/lib/mail/imap-idle";
 import { syncMailAccount } from "@/lib/mail/sync";
 import {
   MAIL_SYNC_ERROR_AUTH,
+  MAIL_SYNC_ERROR_REJECTED,
   MAIL_SYNC_ERROR_TOKEN,
   classifyMailSyncError,
   summarizeError,
 } from "@/lib/mail/sync-failure";
 import { removeMailSyncSchedule } from "@/lib/queue/enqueue";
-import type { MailSyncJobData } from "@/lib/queue/types";
+import { type MailSyncJobData, QUEUE_NAMES } from "@/lib/queue/types";
 
 const LOG_SOURCE = "MailSyncWorker";
 
@@ -32,8 +33,9 @@ async function pauseAccount(accountId: string, code: string) {
 /**
  * Sync one mail account. A sign-in that is gone is permanent: the account is
  * flagged (it shows "reconnect"), its repeat job is removed and BullMQ is told
- * not to retry. A missing token is only probably permanent, so it needs two
- * failed runs in a row. Anything else is thrown as before and retried.
+ * not to retry. A missing token or a refused request is only probably
+ * permanent, so it needs two failed runs in a row. Anything else is thrown as
+ * before and retried.
  */
 export async function processMailSyncJob(job: Job<MailSyncJobData>) {
   const { accountId } = job.data;
@@ -47,17 +49,31 @@ export async function processMailSyncJob(job: Job<MailSyncJobData>) {
       await pauseAccount(accountId, MAIL_SYNC_ERROR_AUTH);
       throw new UnrecoverableError(summarizeError(error).reason);
     }
-    if (kind === "token-unavailable" && lastAttempt) {
-      if (
-        (await getMailAccountSyncError(accountId)) === MAIL_SYNC_ERROR_TOKEN
-      ) {
-        await pauseAccount(accountId, MAIL_SYNC_ERROR_TOKEN);
+    if (kind !== "transient" && lastAttempt) {
+      const code =
+        kind === "rejected" ? MAIL_SYNC_ERROR_REJECTED : MAIL_SYNC_ERROR_TOKEN;
+      if ((await getMailAccountSyncError(accountId)) === code) {
+        await pauseAccount(accountId, code);
         throw new UnrecoverableError(summarizeError(error).reason);
       }
-      await recordMailSyncError(accountId, MAIL_SYNC_ERROR_TOKEN);
+      await recordMailSyncError(accountId, code);
     }
     throw error;
   }
+}
+
+/**
+ * One Sentry event per failed mail sync run, not one per attempt. Other queues
+ * report every failure as before.
+ */
+export function shouldReportFailure(
+  queue: string,
+  job: Job | undefined,
+  error: Error
+): boolean {
+  if (queue !== QUEUE_NAMES.mailSync || !job) return true;
+  if (error.name === "UnrecoverableError") return true;
+  return job.attemptsMade >= (job.opts.attempts ?? 1);
 }
 
 /**

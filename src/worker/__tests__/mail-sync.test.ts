@@ -1,5 +1,9 @@
 /** @jest-environment node */
-import { describeFailedJob, processMailSyncJob } from "@/worker/mail-sync";
+import {
+  describeFailedJob,
+  processMailSyncJob,
+  shouldReportFailure,
+} from "@/worker/mail-sync";
 import { type Job, UnrecoverableError } from "bullmq";
 
 import { sanitizeLogMetadata } from "@/lib/logger/sanitize";
@@ -109,6 +113,58 @@ describe("processMailSyncJob", () => {
       "token_unavailable"
     );
     expect(removeMailSyncSchedule).toHaveBeenCalledWith("acc1");
+  });
+});
+
+describe("a request the provider refuses", () => {
+  const refused = (status: number, reason?: string) =>
+    Object.assign(new Error(`Mail provider request failed (${status}).`), {
+      name: "MailProviderError",
+      status,
+      reason,
+    });
+
+  it("403 is noted on the first run and paused on the second", async () => {
+    jest
+      .mocked(syncMailAccount)
+      .mockRejectedValue(refused(403, "insufficientPermissions"));
+    jest.mocked(getMailAccountSyncError).mockResolvedValue(null);
+    await expect(processMailSyncJob(job(3))).rejects.not.toBeInstanceOf(
+      UnrecoverableError
+    );
+    expect(recordMailSyncError).toHaveBeenCalledWith("acc1", "rejected");
+
+    jest.mocked(getMailAccountSyncError).mockResolvedValue("rejected");
+    await expect(processMailSyncJob(job(3))).rejects.toBeInstanceOf(
+      UnrecoverableError
+    );
+    expect(pauseMailAccountSync).toHaveBeenCalledWith("acc1", "rejected");
+    expect(removeMailSyncSchedule).toHaveBeenCalledWith("acc1");
+  });
+
+  it.each([
+    [429, undefined],
+    [403, "userRateLimitExceeded"],
+    [500, undefined],
+  ])("%s %s stays retryable", async (status, reason) => {
+    jest.mocked(syncMailAccount).mockRejectedValue(refused(status, reason));
+    await expect(processMailSyncJob(job(3))).rejects.not.toBeInstanceOf(
+      UnrecoverableError
+    );
+    expect(recordMailSyncError).not.toHaveBeenCalled();
+    expect(pauseMailAccountSync).not.toHaveBeenCalled();
+  });
+});
+
+describe("shouldReportFailure", () => {
+  const error = new Error("x");
+  it("reports a mail sync run once, other queues every time", () => {
+    expect(shouldReportFailure("mail-sync", job(1), error)).toBe(false);
+    expect(shouldReportFailure("mail-sync", job(4), error)).toBe(true);
+    expect(
+      shouldReportFailure("mail-sync", job(1), new UnrecoverableError("x"))
+    ).toBe(true);
+    expect(shouldReportFailure("reminders", job(1), error)).toBe(true);
   });
 });
 

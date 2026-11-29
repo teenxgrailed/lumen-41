@@ -3,6 +3,7 @@ import { sanitizeLogText } from "@/lib/logger/sanitize";
 /** Short fixed codes stored in MailAccount.syncError. Never provider text. */
 export const MAIL_SYNC_ERROR_AUTH = "auth";
 export const MAIL_SYNC_ERROR_TOKEN = "token_unavailable";
+export const MAIL_SYNC_ERROR_REJECTED = "rejected";
 
 /** The sign-in is gone: revoked grant, missing connection, IMAP login refused. */
 export class MailAuthError extends Error {
@@ -23,7 +24,29 @@ export class MailTokenUnavailableError extends Error {
   }
 }
 
-export type MailSyncFailureKind = "auth" | "token-unavailable" | "transient";
+export type MailSyncFailureKind =
+  | "auth"
+  | "token-unavailable"
+  | "rejected"
+  | "transient";
+
+/** 4xx answers that do go away by waiting. */
+const RETRYABLE_STATUS = new Set([408, 425, 429]);
+/** Gmail reports some quota limits as 403. */
+const QUOTA_REASON = /ratelimit|limitexceeded|quota|resource_exhausted/i;
+
+function isRejected(error: object): boolean {
+  if (field(error, "name") !== "MailProviderError") return false;
+  const status = field(error, "status");
+  if (typeof status !== "number" || status < 400 || status >= 500) {
+    return false;
+  }
+  const reason = field(error, "reason");
+  return (
+    !RETRYABLE_STATUS.has(status) &&
+    !(typeof reason === "string" && QUOTA_REASON.test(reason))
+  );
+}
 
 function field(error: object, key: string): unknown {
   return (error as Record<string, unknown>)[key];
@@ -32,7 +55,9 @@ function field(error: object, key: string): unknown {
 /**
  * auth: retrying cannot help (invalid_grant, HTTP 401, IMAP login refused).
  * token-unavailable: probably auth, but could be transient; the caller waits
- * for a second failed run. Everything else keeps the normal retry/backoff.
+ * for a second failed run. rejected: the provider refuses the request (a 4xx
+ * such as 403 for a missing scope), also paused after a second failed run.
+ * Everything else keeps the normal retry/backoff.
  */
 export function classifyMailSyncError(error: unknown): MailSyncFailureKind {
   if (error instanceof MailAuthError) return "auth";
@@ -44,6 +69,7 @@ export function classifyMailSyncError(error: unknown): MailSyncFailureKind {
   ) {
     return "auth";
   }
+  if (isRejected(error)) return "rejected";
   // imapflow marks a refused login on the error itself.
   if (
     field(error, "authenticationFailed") === true ||

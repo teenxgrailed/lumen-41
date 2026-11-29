@@ -98,4 +98,29 @@ describe("Outlook mail sync", () => {
     const result = await syncOutlookMail(account("OUTLOOK", null));
     expect(result.cursor).toMatch(/^https:\/\/graph\.test\/next\?p=\d+$/);
   });
+
+  it("starts over when the stored delta link has expired (410)", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url === "https://graph.test/delta?old"
+        ? fail(410)
+        : ok({ value: [], "@odata.deltaLink": "https://graph.test/delta?new" })
+    );
+    const result = await syncOutlookMail(
+      account("OUTLOOK", "https://graph.test/delta?old")
+    );
+    expect(result.cursor).toBe("https://graph.test/delta?new");
+  });
+
+  it("carries the provider's short reason code on the error", async () => {
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({
+        error: { errors: [{ reason: "insufficientPermissions" }] },
+      }),
+    });
+    await expect(syncOutlookMail(account("OUTLOOK", null))).rejects.toThrow(
+      "Mail provider request failed (403 insufficientPermissions)."
+    );
+  });
 });

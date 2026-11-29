@@ -27,8 +27,13 @@ const GRAPH_API = "https://graph.microsoft.com/v1.0/me";
 const MAX_MESSAGES_PER_SYNC = 2_000;
 
 export class MailProviderError extends Error {
-  constructor(readonly status: number) {
-    super(`Mail provider request failed (${status}).`);
+  constructor(
+    readonly status: number,
+    readonly reason?: string
+  ) {
+    super(
+      `Mail provider request failed (${reason ? `${status} ${reason}` : status}).`
+    );
     this.name = "MailProviderError";
   }
 }
@@ -79,6 +84,25 @@ async function providerToken(
   return token;
 }
 
+/** The provider's short machine code (never its free text), if it sent one. */
+async function providerReason(response: Response): Promise<string | undefined> {
+  try {
+    const { error } = (await response.json()) as {
+      error?: {
+        errors?: Array<{ reason?: unknown }>;
+        status?: unknown;
+        code?: unknown;
+      };
+    };
+    return [error?.errors?.[0]?.reason, error?.status, error?.code].find(
+      (v): v is string =>
+        typeof v === "string" && /^[A-Za-z0-9_.]{1,60}$/.test(v)
+    );
+  } catch {
+    return undefined;
+  }
+}
+
 async function jsonRequest<T>(
   url: string,
   token: string,
@@ -93,7 +117,10 @@ async function jsonRequest<T>(
     },
   });
   if (!response.ok) {
-    throw new MailProviderError(response.status);
+    throw new MailProviderError(
+      response.status,
+      await providerReason(response)
+    );
   }
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
@@ -263,17 +290,29 @@ export async function syncOutlookMail(
   const token = await providerToken(account);
   const cutoff = newDate();
   cutoff.setDate(cutoff.getDate() - 90);
-  let url =
-    account.syncCursor ||
-    `${GRAPH_API}/mailFolders/inbox/messages/delta?$select=${GRAPH_MESSAGE_SELECT}&$filter=receivedDateTime ge ${cutoff.toISOString()}&$top=100`;
+  const initialUrl = `${GRAPH_API}/mailFolders/inbox/messages/delta?$select=${GRAPH_MESSAGE_SELECT}&$filter=receivedDateTime ge ${cutoff.toISOString()}&$top=100`;
+  let url = account.syncCursor || initialUrl;
   const resources: GraphMailMessage[] = [];
   let cursor = account.syncCursor;
   while (url && resources.length < MAX_MESSAGES_PER_SYNC) {
-    const page = await jsonRequest<{
+    let page: {
       value?: GraphMailMessage[];
       "@odata.nextLink"?: string;
       "@odata.deltaLink"?: string;
-    }>(url, token, { headers: { Prefer: 'odata.maxpagesize="100"' } });
+    };
+    try {
+      page = await jsonRequest(url, token, {
+        headers: { Prefer: 'odata.maxpagesize="100"' },
+      });
+    } catch (error) {
+      const expired =
+        error instanceof MailProviderError && error.status === 410;
+      if (!expired || url === initialUrl) throw error;
+      resources.length = 0;
+      cursor = null;
+      url = initialUrl;
+      continue;
+    }
     resources.push(...(page.value ?? []));
     cursor = page["@odata.deltaLink"] ?? cursor;
     url = page["@odata.nextLink"] ?? "";
