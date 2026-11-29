@@ -1,5 +1,6 @@
 import { syncGmail, syncOutlookMail } from "@/lib/mail/providers";
 import { MailAccountWithConnection } from "@/lib/mail/types";
+import { safeErrorCode } from "@/lib/sentry/privacy";
 
 jest.mock("imapflow", () => ({ ImapFlow: jest.fn() }));
 jest.mock("@/services/ai/encryption", () => ({ decryptSecret: jest.fn() }));
@@ -119,8 +120,12 @@ describe("Outlook mail sync", () => {
         error: { errors: [{ reason: "insufficientPermissions" }] },
       }),
     });
-    await expect(syncOutlookMail(account("OUTLOOK", null))).rejects.toThrow(
+    const error = await syncOutlookMail(account("OUTLOOK", null)).catch(
+      (e: unknown) => e
+    );
+    expect((error as Error).message).toBe(
       "Mail provider request failed (403 insufficientPermissions)."
     );
+    expect(safeErrorCode(error)).toBe("http_403_insufficientPermissions");
   });
 });

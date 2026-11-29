@@ -53,10 +53,11 @@ function field(error: object, key: string): unknown {
 }
 
 /**
- * auth: retrying cannot help (invalid_grant, HTTP 401, IMAP login refused).
+ * auth: retrying cannot help (invalid_grant, HTTP 401 or a non-quota 403, IMAP
+ * login refused).
  * token-unavailable: probably auth, but could be transient; the caller waits
- * for a second failed run. rejected: the provider refuses the request (a 4xx
- * such as 403 for a missing scope), also paused after a second failed run.
+ * for a second failed run. rejected: any other 4xx the provider answers, also
+ * paused after a second failed run.
  * Everything else keeps the normal retry/backoff.
  */
 export function classifyMailSyncError(error: unknown): MailSyncFailureKind {
@@ -69,7 +70,10 @@ export function classifyMailSyncError(error: unknown): MailSyncFailureKind {
   ) {
     return "auth";
   }
-  if (isRejected(error)) return "rejected";
+  if (isRejected(error)) {
+    // 403: access is refused (a missing scope), reconnect is the way back.
+    return field(error, "status") === 403 ? "auth" : "rejected";
+  }
   // imapflow marks a refused login on the error itself.
   if (
     field(error, "authenticationFailed") === true ||

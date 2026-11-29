@@ -27,6 +27,9 @@ const GRAPH_API = "https://graph.microsoft.com/v1.0/me";
 const MAX_MESSAGES_PER_SYNC = 2_000;
 
 export class MailProviderError extends Error {
+  /** The shape the Sentry scrubber reads: tag `http_<status>_<reason>`. */
+  readonly errors?: Array<{ reason: string }>;
+
   constructor(
     readonly status: number,
     readonly reason?: string
@@ -35,6 +38,7 @@ export class MailProviderError extends Error {
       `Mail provider request failed (${reason ? `${status} ${reason}` : status}).`
     );
     this.name = "MailProviderError";
+    if (reason) this.errors = [{ reason }];
   }
 }
 

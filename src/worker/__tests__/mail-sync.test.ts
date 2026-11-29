@@ -124,10 +124,19 @@ describe("a request the provider refuses", () => {
       reason,
     });
 
-  it("403 is noted on the first run and paused on the second", async () => {
+  it("403 asks for a reconnect at once, with no retry", async () => {
     jest
       .mocked(syncMailAccount)
       .mockRejectedValue(refused(403, "insufficientPermissions"));
+    await expect(processMailSyncJob(job(0))).rejects.toBeInstanceOf(
+      UnrecoverableError
+    );
+    expect(pauseMailAccountSync).toHaveBeenCalledWith("acc1", "auth");
+    expect(removeMailSyncSchedule).toHaveBeenCalledWith("acc1");
+  });
+
+  it("another 4xx is noted on the first run and paused on the second", async () => {
+    jest.mocked(syncMailAccount).mockRejectedValue(refused(400));
     jest.mocked(getMailAccountSyncError).mockResolvedValue(null);
     await expect(processMailSyncJob(job(3))).rejects.not.toBeInstanceOf(
       UnrecoverableError
@@ -139,7 +148,6 @@ describe("a request the provider refuses", () => {
       UnrecoverableError
     );
     expect(pauseMailAccountSync).toHaveBeenCalledWith("acc1", "rejected");
-    expect(removeMailSyncSchedule).toHaveBeenCalledWith("acc1");
   });
 
   it.each([
@@ -158,12 +166,18 @@ describe("a request the provider refuses", () => {
 
 describe("shouldReportFailure", () => {
   const error = new Error("x");
-  it("reports a mail sync run once, other queues every time", () => {
-    expect(shouldReportFailure("mail-sync", job(1), error)).toBe(false);
-    expect(shouldReportFailure("mail-sync", job(4), error)).toBe(true);
-    expect(
-      shouldReportFailure("mail-sync", job(1), new UnrecoverableError("x"))
-    ).toBe(true);
+  const day = 24 * 60 * 60 * 1_000;
+
+  it("reports a mail account once a day, after the last attempt", () => {
+    expect(shouldReportFailure("mail-sync", job(1), error, 0)).toBe(false);
+    expect(shouldReportFailure("mail-sync", job(4), error, 0)).toBe(true);
+    expect(shouldReportFailure("mail-sync", job(4), error, 300_000)).toBe(
+      false
+    );
+    expect(shouldReportFailure("mail-sync", job(4), error, day)).toBe(true);
+  });
+
+  it("leaves other queues as they were", () => {
     expect(shouldReportFailure("reminders", job(1), error)).toBe(true);
   });
 });

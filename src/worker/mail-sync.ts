@@ -17,8 +17,16 @@ import {
 } from "@/lib/mail/sync-failure";
 import { removeMailSyncSchedule } from "@/lib/queue/enqueue";
 import { type MailSyncJobData, QUEUE_NAMES } from "@/lib/queue/types";
+import { safeErrorCode } from "@/lib/sentry/privacy";
 
 const LOG_SOURCE = "MailSyncWorker";
+
+/** No retry. Keeps the cause's code, which Sentry shows as `error_code`. */
+function giveUp(cause: unknown) {
+  return Object.assign(new UnrecoverableError(summarizeError(cause).reason), {
+    code: safeErrorCode(cause),
+  });
+}
 
 async function pauseAccount(accountId: string, code: string) {
   await pauseMailAccountSync(accountId, code);
@@ -47,14 +55,14 @@ export async function processMailSyncJob(job: Job<MailSyncJobData>) {
     const lastAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
     if (kind === "auth") {
       await pauseAccount(accountId, MAIL_SYNC_ERROR_AUTH);
-      throw new UnrecoverableError(summarizeError(error).reason);
+      throw giveUp(error);
     }
     if (kind !== "transient" && lastAttempt) {
       const code =
         kind === "rejected" ? MAIL_SYNC_ERROR_REJECTED : MAIL_SYNC_ERROR_TOKEN;
       if ((await getMailAccountSyncError(accountId)) === code) {
         await pauseAccount(accountId, code);
-        throw new UnrecoverableError(summarizeError(error).reason);
+        throw giveUp(error);
       }
       await recordMailSyncError(accountId, code);
     }
@@ -62,18 +70,30 @@ export async function processMailSyncJob(job: Job<MailSyncJobData>) {
   }
 }
 
+const REPORT_EVERY_MS = 24 * 60 * 60 * 1_000;
+const reportedAt = new Map<string, number>();
+
 /**
- * One Sentry event per failed mail sync run, not one per attempt. Other queues
- * report every failure as before.
+ * One Sentry event per mail account per day, only once a run has given up, not
+ * one per attempt or per five-minute run. Kept in memory, so a worker restart
+ * may report once more. Other queues report every failure as before.
  */
 export function shouldReportFailure(
   queue: string,
   job: Job | undefined,
-  error: Error
+  error: Error,
+  now = Date.now()
 ): boolean {
   if (queue !== QUEUE_NAMES.mailSync || !job) return true;
-  if (error.name === "UnrecoverableError") return true;
-  return job.attemptsMade >= (job.opts.attempts ?? 1);
+  const gaveUp =
+    error.name === "UnrecoverableError" ||
+    job.attemptsMade >= (job.opts.attempts ?? 1);
+  if (!gaveUp) return false;
+  const { accountId } = job.data as MailSyncJobData;
+  const last = reportedAt.get(accountId);
+  if (last !== undefined && now - last < REPORT_EVERY_MS) return false;
+  reportedAt.set(accountId, now);
+  return true;
 }
 
 /**
