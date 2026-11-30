@@ -81,7 +81,11 @@ export function getWebhookRenewQueue(): Queue<WebhookRenewJobData> {
 export function getMailSyncQueue(): Queue<MailSyncJobData> {
   mailSyncQueue ??= new Queue(QUEUE_NAMES.mailSync, {
     connection: getBullConnection(),
-    defaultJobOptions,
+    // A provider's 429 or 5xx needs longer than seconds: 30 s, 1 min, 2 min.
+    defaultJobOptions: {
+      ...defaultJobOptions,
+      backoff: { type: "exponential" as const, delay: 30_000 },
+    },
   });
   return mailSyncQueue;
 }

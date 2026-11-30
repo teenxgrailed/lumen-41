@@ -782,6 +782,9 @@ describe("Pro gate on create", () => {
   });
 
   it("creates the recurrence and links the first item on Pro", async () => {
+    // The lease is capped by the next run: pin the clock, or this fails in the
+    // day before a Monday 09:00 (Kyiv).
+    jest.useFakeTimers({ now: NOW });
     db.hubRecurrence.count.mockResolvedValue(0);
     db.hubAgent.findMany.mockResolvedValue([]);
     (prisma.hubItemEvent.findMany as jest.Mock).mockResolvedValue([]);
@@ -841,6 +844,7 @@ describe("Pro gate on create", () => {
       link.occurrenceExpiresAt.getTime() - link.occurrenceAt.getTime()
     ).toBe(DAY);
     expect(result).toMatchObject({ created: true });
+    jest.useRealTimers();
   });
 });
 

@@ -1,5 +1,6 @@
 import { syncGmail, syncOutlookMail } from "@/lib/mail/providers";
 import { MailAccountWithConnection } from "@/lib/mail/types";
+import { safeErrorCode } from "@/lib/sentry/privacy";
 
 jest.mock("imapflow", () => ({ ImapFlow: jest.fn() }));
 jest.mock("@/services/ai/encryption", () => ({ decryptSecret: jest.fn() }));
@@ -97,5 +98,34 @@ describe("Outlook mail sync", () => {
     fetchMock.mockImplementation(async () => ok(page(n++)));
     const result = await syncOutlookMail(account("OUTLOOK", null));
     expect(result.cursor).toMatch(/^https:\/\/graph\.test\/next\?p=\d+$/);
+  });
+
+  it("starts over when the stored delta link has expired (410)", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url === "https://graph.test/delta?old"
+        ? fail(410)
+        : ok({ value: [], "@odata.deltaLink": "https://graph.test/delta?new" })
+    );
+    const result = await syncOutlookMail(
+      account("OUTLOOK", "https://graph.test/delta?old")
+    );
+    expect(result.cursor).toBe("https://graph.test/delta?new");
+  });
+
+  it("carries the provider's short reason code on the error", async () => {
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 403,
+      json: async () => ({
+        error: { errors: [{ reason: "insufficientPermissions" }] },
+      }),
+    });
+    const error = await syncOutlookMail(account("OUTLOOK", null)).catch(
+      (e: unknown) => e
+    );
+    expect((error as Error).message).toBe(
+      "Mail provider request failed (403 insufficientPermissions)."
+    );
+    expect(safeErrorCode(error)).toBe("http_403_insufficientPermissions");
   });
 });

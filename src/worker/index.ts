@@ -74,7 +74,11 @@ import {
   stopWorkerHealthServer,
 } from "@/worker/health-server";
 import { startWorkerTick } from "@/worker/liveness";
-import { describeFailedJob, processMailSyncJob } from "@/worker/mail-sync";
+import {
+  describeFailedJob,
+  processMailSyncJob,
+  shouldReportFailure,
+} from "@/worker/mail-sync";
 import { runWorkerStartupChecks } from "@/worker/startup";
 import {
   STALE_TASK_MAPPING_SWEEP_INTERVAL_MS,
@@ -543,6 +547,7 @@ const workers = [
 
 for (const worker of workers) {
   worker.on("failed", (job, error) => {
+    if (!shouldReportFailure(worker.name, job, error)) return;
     Sentry.withScope((scope) => {
       scope.setTag("queue", worker.name);
       if (job?.id) scope.setTag("jobId", job.id);
