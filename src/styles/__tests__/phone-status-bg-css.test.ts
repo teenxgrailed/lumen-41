@@ -45,9 +45,9 @@ describe("status bar ground", () => {
     expect(host).not.toMatch(/backdrop-filter/);
   });
 
-  it("no colour reaches the display edge on iOS, and the blur may", () => {
+  it("in the installed app the wash runs to the display edge, like the blur", () => {
     const wash = rule(`${STANDALONE}::after`);
-    expect(wash).toContain("top: calc(var(--v3-gap-top) - var(--v3-sat))");
+    expect(wash).not.toContain("--v3-gap-top");
     expect(wash).toContain("background: linear-gradient");
     const blur = rule(`${STANDALONE}::before`);
     expect(blur).toContain("backdrop-filter: blur(14px)");

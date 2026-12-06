@@ -27,6 +27,10 @@
  *   which does, stops `--v3-gap-top` (6 px on iOS) short of the display edge,
  *   where the static body ground (the same colour) shows. Nothing opaque
  *   touches an edge, and nothing is a fixed or sticky header at `top: 0`.
+ *   (Superseded for the installed app, 07.12.26: the 6 px gap let scrolled
+ *   content show through the top of the bar, so the wash runs to the edge
+ *   there. Safari tabs never see this file. Real-iPhone check for bands
+ *   pending.)
  *
  * - The colour is the ground at 97% (`--ps-fog`, the bottom fog's own token, so
  *   light and dark mirror it): nearly solid under the clock, so it stays
@@ -140,18 +144,18 @@ html[data-display-mode="standalone"]
     transparent 100%
   );
 }
-/* Wash: the ground. It paints a colour, so it stops `--v3-gap-top` short of
- * the display edge (0 off iOS); its stops are measured from its own top. */
+/* Wash: the ground. In the installed app it runs to the display edge: with
+ * the 6 px gap that Safari tabs need (phone-ground.css), scrolled content
+ * showed, blurred, in the top 6 px of the bar (owner, 07.12.26). There is no
+ * Safari chrome to tint here, so the wash is the one layer that closes the
+ * gap. Its stops are measured from its own top, the display edge. */
 html[data-display-mode="standalone"]
   .needt-v3[data-ui="phone"]
   .pk-statusbg::after {
-  top: calc(var(--v3-gap-top) - var(--v3-sat));
-  height: calc(var(--v3-sat) - var(--v3-gap-top) + var(--sb-out));
   background: linear-gradient(
     to bottom,
-    var(--sb-fog) calc(var(--sb-solid) - var(--v3-gap-top)),
-    color-mix(in srgb, var(--sb-fog) 55%, transparent)
-      calc(var(--sb-half) - var(--v3-gap-top)),
+    var(--sb-fog) var(--sb-solid),
+    color-mix(in srgb, var(--sb-fog) 55%, transparent) var(--sb-half),
     var(--sb-fog-0) 100%
   );
 }
