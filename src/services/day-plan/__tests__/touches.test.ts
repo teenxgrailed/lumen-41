@@ -209,7 +209,7 @@ test("test_touches_default_to_8_and_21_local", async () => {
   await runDayPlanTouchSweep(MORNING);
   expect(deliver).toHaveBeenCalledTimes(1);
   expect(deliver.mock.calls[0][1]).toMatchObject({
-    title: "Today",
+    title: "Today: 5 tasks",
     body: "Invoice, Call Anna, Gym +2",
     url: "/today",
   });
@@ -219,7 +219,7 @@ test("test_touches_default_to_8_and_21_local", async () => {
   expect(deliver).toHaveBeenCalledTimes(2);
   expect(deliver.mock.calls[1][1]).toMatchObject({
     title: "Close the day",
-    body: "5 planned tasks left. Close the day.",
+    body: "5 planned tasks still open",
     url: "/today",
   });
   expect(planMock.buildDraft).toHaveBeenCalledWith(
@@ -334,7 +334,7 @@ test("test_plan_system_sends_only_two_touches", async () => {
   const titles = deliver.mock.calls.map((call) => call[1].title);
   // One Zurich day (19 Nov) holds one of each; the sweep's 24h span starts at
   // 00:00 local, so exactly one morning and one evening.
-  expect(titles.sort()).toEqual(["Close the day", "Today"]);
+  expect(titles.sort()).toEqual(["Close the day", "Today: 5 tasks"]);
 });
 
 test("sendDayPlanTouch is the single fan-out and reports delivery", async () => {

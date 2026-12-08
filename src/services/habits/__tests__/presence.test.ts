@@ -172,6 +172,7 @@ describe("texts", () => {
       presenceText.milestone("No sugar", 1),
       presenceText.milestone("No sugar", 30),
       presenceText.reengage(),
+      presenceText.reengage(4),
     ];
     for (const text of all) {
       expect(text.title.length).toBeLessThan(40);
@@ -180,8 +181,18 @@ describe("texts", () => {
         /don.?t|fail|lazy|streak|lost|miss|should|must|only/i
       );
     }
-    expect(presenceText.checkin(1).body).toBe("1 habit is still open today.");
-    expect(presenceText.milestone("x", 7).title).toBe("7 days in");
+    expect(presenceText.checkin(1).title).toBe("1 habit still open");
+    expect(presenceText.checkin(3).title).toBe("3 habits still open");
+    expect(presenceText.checkin(3).body).toBe("Evening check-in");
+    expect(presenceText.reminder("Read")).toEqual({
+      title: "Read",
+      body: "Not done yet today",
+    });
+    expect(presenceText.reengage(4).body).toBe("No check-in for 4 days");
+    expect(presenceText.milestone("x", 7)).toEqual({
+      title: "x",
+      body: "7 days in",
+    });
   });
 });
 

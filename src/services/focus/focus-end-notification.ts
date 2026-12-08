@@ -1,3 +1,4 @@
+import { pushTitle } from "@/services/push/copy";
 import { PUSH_TARGET_SELECT, pushTargetsOf } from "@/services/push/targets";
 import { deliverPush } from "@/services/reminders/reminder-delivery";
 
@@ -51,7 +52,13 @@ export async function deliverFocusEnded(
 
   const enabled = session.user.notificationSettings?.focusEnded ?? true;
   const label = session.task?.title ?? session.intention?.trim() ?? "Focus";
+  const hasLabel = Boolean(session.task?.title ?? session.intention?.trim());
+  const title = hasLabel ? pushTitle(label) : "Focus done";
   const message = `${label} · ${session.plannedMinutes} min`;
+  const pushText = hasLabel
+    ? `Focus done · ${session.plannedMinutes} min`
+    : `${session.plannedMinutes} min session`;
+  const tag = `focus-end:${session.id}`;
 
   let pushes = 0;
   if (enabled) {
@@ -63,12 +70,13 @@ export async function deliverFocusEnded(
         : null;
     const payload = openTask
       ? {
-          title: "Focus done",
-          body: message,
+          title,
+          body: pushText,
           url: focusDoneUrl(openTask),
           taskId: openTask,
+          tag,
         }
-      : { title: "Focus done", body: message, url: "/today" };
+      : { title, body: pushText, url: "/today", tag };
     const results = await Promise.allSettled(
       pushTargetsOf(session.user).map((subscription) =>
         deliverPush(subscription, payload)

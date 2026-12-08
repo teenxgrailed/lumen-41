@@ -15,6 +15,7 @@
  * added.
  */
 import { configuredAdapters } from "@/services/channels/registry";
+import { pushBody } from "@/services/push/copy";
 import {
   PUSH_TARGET_SELECT,
   loadPushTargets,
@@ -99,8 +100,8 @@ export function morningText(titles: string[], total: number): TouchPayload {
   const more = Math.max(0, total - shown.length);
   const names = shown.join(", ");
   return {
-    title: "Today",
-    body: more > 0 ? `${names} +${more}` : names,
+    title: total === 1 ? "Today: 1 task" : `Today: ${total} tasks`,
+    body: pushBody(more > 0 ? `${names} +${more}` : names),
     url: TODAY_URL,
   };
 }
@@ -110,8 +111,8 @@ export function eveningText(unfinished: number): TouchPayload {
     title: "Close the day",
     body:
       unfinished === 0
-        ? "Everything planned is done. Close the day."
-        : `${unfinished} planned ${unfinished === 1 ? "task" : "tasks"} left. Close the day.`,
+        ? "Everything planned is done"
+        : `${unfinished} planned ${unfinished === 1 ? "task" : "tasks"} still open`,
     url: TODAY_URL,
   };
 }

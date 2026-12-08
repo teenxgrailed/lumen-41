@@ -79,9 +79,10 @@ export async function raiseNoCapableAgent(key: WorkspaceKey) {
     if (made) {
       raised += 1;
       await pushOwnerAlert(key.userId, {
-        title: "No agent for a task",
-        body: item.title,
+        title: item.title,
+        body: "No agent has the skills for this task",
         itemId: item.id,
+        tag: `hub-no-agent:${item.id}`,
       });
     }
   }

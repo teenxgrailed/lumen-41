@@ -323,8 +323,8 @@ describe("runHabitPresenceSweep", () => {
       await runHabitPresenceSweep(new Date("2026-11-04T20:05:00Z"));
       expect(deliverPush).toHaveBeenCalledTimes(1);
       expect(jest.mocked(deliverPush).mock.calls[0][1]).toMatchObject({
-        title: "Evening check-in",
-        body: "2 habits are still open today.",
+        title: "2 habits still open",
+        body: "Evening check-in",
       });
       expect(db.habitPush.createMany.mock.calls[0][0].data[0]).toMatchObject({
         scope: "user",
@@ -362,8 +362,8 @@ describe("runHabitPresenceSweep", () => {
       const result = await runHabitPresenceSweep(AT_0910);
       expect(result.pushed).toBe(1);
       expect(jest.mocked(deliverPush).mock.calls[0][1]).toMatchObject({
-        title: "7 days in",
-        body: "No sugar",
+        title: "No sugar",
+        body: "7 days in",
       });
       expect(db.habitPush.createMany.mock.calls[0][0].data[0]).toMatchObject({
         scope: "q1:7",
@@ -419,7 +419,7 @@ describe("runHabitPresenceSweep", () => {
       await runHabitPresenceSweep(NOON);
       expect(deliverPush).toHaveBeenCalledTimes(1);
       expect(jest.mocked(deliverPush).mock.calls[0][1]).toMatchObject({
-        title: "Your habits are here",
+        title: "Habits are waiting",
       });
     });
 
@@ -589,7 +589,7 @@ describe("runHabitPresenceSweep", () => {
       await runHabitPresenceSweep(new Date("2026-11-04T20:05:00Z"));
       expect(canUseQuitHabits).toHaveBeenCalledTimes(1);
       expect(jest.mocked(deliverPush).mock.calls[0][1]).toMatchObject({
-        body: "2 habits are still open today.",
+        title: "2 habits still open",
       });
     });
 
@@ -603,7 +603,7 @@ describe("runHabitPresenceSweep", () => {
       } as never);
       await runHabitPresenceSweep(new Date("2026-11-04T20:05:00Z"));
       expect(jest.mocked(deliverPush).mock.calls[0][1]).toMatchObject({
-        body: "1 habit is still open today.",
+        title: "1 habit still open",
       });
     });
   });

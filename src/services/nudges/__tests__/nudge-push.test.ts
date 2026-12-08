@@ -109,6 +109,7 @@ describe("deliverNudgePushes", () => {
       title: "Title a",
       body: "Body a",
       url: "/today?task=a",
+      tag: "nudge:a",
     });
     expect(nudges.updateMany).toHaveBeenCalledWith({
       where: { id: { in: ["a", "b", "c", "d"] }, deliveredAt: null },

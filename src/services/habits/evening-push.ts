@@ -109,8 +109,8 @@ export function openHabitCount(
 
 export function eveningText(open: number) {
   return {
-    title: "Habits",
-    body: open === 1 ? "1 habit left today" : `${open} habits left today`,
+    title: open === 1 ? "1 habit left today" : `${open} habits left today`,
+    body: "Evening habit check",
   };
 }
 

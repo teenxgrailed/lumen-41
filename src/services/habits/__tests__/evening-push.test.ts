@@ -115,7 +115,7 @@ describe("the push", () => {
     expect(out.pushed).toBe(1);
     expect(deliver).toHaveBeenCalledTimes(1);
     expect(deliver.mock.calls[0][1]).toMatchObject({
-      body: "3 habits left today",
+      title: "3 habits left today",
       url: "/habits",
       tag: `evening:${DAY}`,
     });
@@ -136,7 +136,7 @@ describe("the push", () => {
       ],
     });
     await runHabitEveningPush(AT_2005_ZURICH);
-    expect(deliver.mock.calls[0][1].body).toBe("2 habits left today");
+    expect(deliver.mock.calls[0][1].title).toBe("2 habits left today");
   });
 
   it("is sent only when habits are left", async () => {
@@ -366,7 +366,8 @@ describe("the rules", () => {
   });
 
   it("words one and many", () => {
-    expect(eveningText(1).body).toBe("1 habit left today");
-    expect(eveningText(3).body).toBe("3 habits left today");
+    expect(eveningText(1).title).toBe("1 habit left today");
+    expect(eveningText(3).title).toBe("3 habits left today");
+    expect(eveningText(3).body).toBe("Evening habit check");
   });
 });

@@ -159,21 +159,20 @@ export interface PresenceText {
 export const presenceText = {
   reminder: (title: string): PresenceText => ({
     title,
-    body: "Whenever you are ready.",
+    body: "Not done yet today",
   }),
   checkin: (open: number): PresenceText => ({
-    title: "Evening check-in",
-    body:
-      open === 1
-        ? "1 habit is still open today."
-        : `${open} habits are still open today.`,
+    title: open === 1 ? "1 habit still open" : `${open} habits still open`,
+    body: "Evening check-in",
   }),
   milestone: (title: string, days: number): PresenceText => ({
-    title: days === 1 ? "1 day in" : `${days} days in`,
-    body: title,
+    title,
+    body: days === 1 ? "1 day in" : `${days} days in`,
   }),
-  reengage: (): PresenceText => ({
-    title: "Your habits are here",
-    body: "Pick up whenever it suits you.",
+  reengage: (daysQuiet?: number): PresenceText => ({
+    title: "Habits are waiting",
+    body: daysQuiet
+      ? `No check-in for ${daysQuiet} days`
+      : "No check-in for a few days",
   }),
 };

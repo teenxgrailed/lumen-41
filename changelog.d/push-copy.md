@@ -1,0 +1,1 @@
+- Push notifications now read like what they are: the title is the task, habit or event and the body is the one useful fact (when it starts, what is next, how long). The settings test notification shows a real-looking example, and repeats of the same moment replace instead of stacking.
