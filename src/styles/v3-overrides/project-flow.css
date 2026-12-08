@@ -67,6 +67,9 @@
 .needt-v3 .wk-step.is-entry .wk-step-text {
   color: var(--text-tertiary);
 }
+.needt-v3 .wk-step.is-entry.is-done .wk-step-text {
+  color: var(--text-muted);
+}
 .needt-v3 .wk-step-tag {
   flex: none;
   font: var(--type-meta);

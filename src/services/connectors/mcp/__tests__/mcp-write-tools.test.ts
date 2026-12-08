@@ -240,6 +240,23 @@ describe("MCP write tools", () => {
       });
     });
 
+    it("entryDone ticks and unticks the first step through entryDoneAt", async () => {
+      jest.mocked(prisma.task.findFirst).mockResolvedValue(openTask as never);
+      const ticked = await call("needt_update_task", {
+        id: "task-1",
+        entryDone: true,
+      });
+      expect(ticked.isError).toBe(false);
+      const on = jest.mocked(prisma.task.update).mock.calls.at(-1)![0].data as {
+        entryDoneAt: Date | null;
+      };
+      expect(on.entryDoneAt).toBeInstanceOf(Date);
+      await call("needt_update_task", { id: "task-1", entryDone: false });
+      const off = jest.mocked(prisma.task.update).mock.calls.at(-1)![0]
+        .data as { entryDoneAt: Date | null };
+      expect(off.entryDoneAt).toBeNull();
+    });
+
     it("refuses fields outside the whitelist", async () => {
       const result = await call("needt_update_task", {
         id: "task-1",
@@ -612,13 +629,11 @@ describe("MCP write tools", () => {
 
     it("tells a Free account to upgrade", async () => {
       flagOn();
-      jest
-        .mocked(quitGate)
-        .mockResolvedValue({
-          status: 403,
-          error: "UPGRADE_REQUIRED",
-          plan: "FREE",
-        });
+      jest.mocked(quitGate).mockResolvedValue({
+        status: 403,
+        error: "UPGRADE_REQUIRED",
+        plan: "FREE",
+      });
       const result = await call("needt_habit_event", {
         id: "habit-1",
         type: "RELAPSE",

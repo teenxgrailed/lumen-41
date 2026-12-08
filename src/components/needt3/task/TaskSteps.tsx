@@ -2,11 +2,15 @@
 
 import { useCallback, useMemo } from "react";
 
-import { FiCheck, FiChevronDown } from "react-icons/fi";
+import { FiChevronDown } from "react-icons/fi";
 
 import { useStepsOpen } from "@/lib/needt3/hooks/steps-open";
 import { useTaskView } from "@/lib/needt3/hooks/task-view";
-import { useTaskParts, useToggleTask } from "@/lib/needt3/hooks/tasks";
+import {
+  useTaskParts,
+  useToggleTask,
+  useUpdateTask,
+} from "@/lib/needt3/hooks/tasks";
 import type { V3Task } from "@/lib/needt3/map";
 import {
   type StepItem,
@@ -64,11 +68,21 @@ export function useTaskSteps(
   const [open, setOpen] = useStepsOpen(task?.id ?? "");
   const partsApi = useTaskParts();
   const toggleTask = useToggleTask();
+  const updateTask = useUpdateTask();
   const items = useMemo(() => (task ? stepList(task) : []), [task]);
   const parts = task?.parts;
   const tick = useCallback(
     (item: StepItem) => {
-      if (!task || !item.part) return;
+      if (!task) return;
+      if (!item.part) {
+        // Step 1 is the task's own tick (`entryDone`): same write, same Undo.
+        // A closed task already counts it as done. It never closes the task.
+        if (task.done) return;
+        void updateTask
+          .mutateAsync({ id: task.id, patch: { entryDone: !item.done } })
+          .catch(() => undefined);
+        return;
+      }
       const part = item.part;
       const closes = tickClosesTask(
         { done: task.done, parts: parts ?? [] },
@@ -93,10 +107,9 @@ export function useTaskSteps(
         })
         .catch(() => undefined);
     },
-    [task, parts, partsApi, toggleTask, close]
+    [task, parts, partsApi, toggleTask, updateTask, close]
   );
   if (!task || !items.length) return null;
-  const real = items.filter((s) => s.part);
   return {
     mode,
     task: {
@@ -107,7 +120,7 @@ export function useTaskSteps(
     },
     items,
     next: nextStep(items, task.done),
-    count: { done: real.filter((s) => s.done).length, total: real.length },
+    count: { done: items.filter((s) => s.done).length, total: items.length },
     expanded: mode === "all" || (mode === "next" && open),
     canFold: mode === "next",
     toggle: () => setOpen(!open),
@@ -207,21 +220,12 @@ export function StepsBlock({
                 data-step={s.n}
               >
                 <span className="tk-step-mark">
-                  {s.part ? (
-                    <TaskCheck
-                      on={s.done}
-                      touch={touch}
-                      size={touch ? 18 : undefined}
-                      onClick={() => steps.tick(s)}
-                    />
-                  ) : (
-                    <span
-                      className={`tk-step-fixed${s.done ? " is-on" : ""}`}
-                      aria-hidden="true"
-                    >
-                      {s.done ? <FiCheck size={10} /> : null}
-                    </span>
-                  )}
+                  <TaskCheck
+                    on={s.done}
+                    touch={touch}
+                    size={touch ? 18 : undefined}
+                    onClick={() => steps.tick(s)}
+                  />
                 </span>
                 <span className="tk-step-text" title={s.title}>
                   {stepLabel(s)}

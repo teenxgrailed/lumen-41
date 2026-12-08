@@ -83,6 +83,12 @@ export const taskUpdateFields = {
     .nullable()
     .optional()
     .describe("The very first small step; null clears it."),
+  entryDone: z
+    .boolean()
+    .optional()
+    .describe(
+      "Tick (true) or untick (false) the entry, the task's first step. Ticking the last subtask closes the task; the entry does not."
+    ),
   fullTime: z
     .boolean()
     .nullable()
@@ -149,6 +155,7 @@ export function taskFieldPatchFrom(
       status: args.status,
       projectId: args.projectId,
       entry: args.entry,
+      entryDone: args.entryDone,
       fullTime: args.fullTime,
       dependsOnId: args.dependsOnId,
       originPageId: args.originPageId,

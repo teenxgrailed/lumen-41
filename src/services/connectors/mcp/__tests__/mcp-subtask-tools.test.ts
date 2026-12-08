@@ -45,6 +45,16 @@ describe("MCP subtask tools", () => {
     ).toBe(false);
   });
 
+  it("needt_update_task takes entryDone as a boolean", () => {
+    const tool = findMcpTool("needt_update_task")!;
+    expect(tool.input.safeParse({ id: "t1", entryDone: true }).success).toBe(
+      true
+    );
+    expect(tool.input.safeParse({ id: "t1", entryDone: "yes" }).success).toBe(
+      false
+    );
+  });
+
   it("tells the model to split work: entry first, steps in order, task last", () => {
     for (const name of ["needt_create_task", "needt_add_subtasks"]) {
       const { description } = schemaOf(name);

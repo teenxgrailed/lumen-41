@@ -99,6 +99,7 @@ const baseRow: NeedtTaskRow = {
   properties: null,
 
   entry: null,
+  entryDoneAt: null,
   noSlot: false,
   lastTouchedAt: null,
   somedayAt: null,
