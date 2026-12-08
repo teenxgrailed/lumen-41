@@ -2,6 +2,7 @@ import {
   getNotificationPrefs,
   shouldAlert,
 } from "@/services/notifications/preferences";
+import { pushBody, pushTitle } from "@/services/push/copy";
 import {
   PUSH_TARGET_SELECT,
   pushConfigured,
@@ -76,9 +77,10 @@ export async function deliverNudgePushes(now = new Date()) {
       const results = await Promise.allSettled(
         pushTargetsOf(nudge.user).map((subscription) =>
           deliverPush(subscription, {
-            title: nudge.title,
-            body: nudge.body,
+            title: pushTitle(nudge.title),
+            body: pushBody(nudge.body),
             url: nudge.deepLink,
+            tag: `nudge:${nudge.id}`,
           })
         )
       );

@@ -289,7 +289,7 @@ export function presenceCandidates(input: {
           habitId: null,
           dayKey: clock.dayKey,
         }),
-        text: presenceText.reengage(),
+        text: presenceText.reengage(daysQuiet),
       });
     }
   }

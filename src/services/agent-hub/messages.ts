@@ -318,10 +318,11 @@ export async function sendMessage(scope: HubScope, input: MessageSendInput) {
     await pushOwnerAlert(scope.userId, {
       title:
         message.importance === "high"
-          ? `Urgent from ${sender.name}`
-          : `${sender.name} wrote to you`,
-      body: `${thread.subject}: ${body}`,
+          ? `Urgent: ${thread.subject}`
+          : thread.subject,
+      body: `${sender.name}: ${body}`,
       url: hubThreadUrl(thread.id),
+      tag: `hub-thread:${thread.id}`,
     });
   }
 

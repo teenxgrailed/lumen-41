@@ -129,3 +129,24 @@ export function reminderLabel(
       : `${amount(r.offsetMinutes)} before${deadline ? " the deadline" : ""}`;
   return r.atTime ? `${base}, ${r.atTime}` : base;
 }
+
+/**
+ * The lock-screen words of a fired reminder: the one fact is when the thing
+ * happens ("Starts in 10 min", "Due in 1 hour", "Starting now").
+ */
+export function reminderPushBody(r: {
+  kind: TaskReminderKind;
+  offsetMinutes: number;
+  atTime: string | null;
+  onEvent: boolean;
+  snoozed: boolean;
+}): string {
+  if (r.snoozed) return "Snoozed reminder";
+  if (r.kind === TaskReminderKind.AT_TIME) return "Reminder";
+  const due = r.kind === TaskReminderKind.BEFORE_DEADLINE && !r.onEvent;
+  if (r.offsetMinutes === 0) {
+    if (r.atTime) return due ? "Due today" : "Starts today";
+    return due ? "Due now" : "Starting now";
+  }
+  return `${due ? "Due" : "Starts"} in ${amount(r.offsetMinutes)}`;
+}

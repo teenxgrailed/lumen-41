@@ -109,6 +109,15 @@ describe("push", () => {
     await p.done();
     expect(sw.shown[0].options.actions).toBeUndefined();
   });
+
+  it("uses the server's tag, and only points at the app when a body is missing", async () => {
+    const sw = boot(jest.fn());
+    const p = pushEvent({ title: "Read", url: "/habits", tag: "rem:h1:d" });
+    sw.handlers.push(p.event);
+    await p.done();
+    expect(sw.shown[0].options.tag).toBe("rem:h1:d");
+    expect(sw.shown[0].options.body).toBe("Open Needt to see what changed.");
+  });
 });
 
 describe("notificationclick", () => {
