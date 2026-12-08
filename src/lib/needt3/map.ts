@@ -140,6 +140,8 @@ export interface ApiTask {
   scheduleAtRisk?: boolean;
   noSlot?: boolean;
   entry?: string | null;
+  /** When Step 1 (the entry) was ticked. */
+  entryDoneAt?: string | null;
   minChunkMinutes?: number | null;
   splitAllowed?: boolean;
   fullTime?: boolean | null;
@@ -304,6 +306,8 @@ export interface V3Task {
   /** Placed after its due date because nothing fit before it. */
   atRisk?: boolean;
   entry: string | null;
+  /** Step 1 ticked on its own; a closed task counts as ticked too (see stepList). */
+  entryDone?: boolean;
   chunk: number | null;
   splitAllowed: boolean;
   /** "Do for the full time" as the person set it; null = auto. */
@@ -373,6 +377,7 @@ export function taskFromApi(row: ApiTask, tz: string): V3Task {
     noSlot: row.noSlot ?? false,
     atRisk: row.scheduleAtRisk ?? false,
     entry: row.entry ?? null,
+    entryDone: !!row.entryDoneAt,
     chunk: row.minChunkMinutes ?? null,
     splitAllowed: row.splitAllowed ?? true,
     fullTime: row.fullTime ?? null,
@@ -462,6 +467,7 @@ export function taskPatchToApi(
   if (has("auto")) out.isAutoScheduled = patch.auto;
   if (has("noSlot")) out.noSlot = patch.noSlot;
   if (has("entry")) out.entry = patch.entry;
+  if (has("entryDone")) out.entryDone = patch.entryDone;
   if (has("chunk")) out.minChunkMinutes = patch.chunk;
   if (has("splitAllowed")) out.splitAllowed = patch.splitAllowed;
   if (has("fullTime")) out.fullTime = patch.fullTime;

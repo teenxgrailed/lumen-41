@@ -162,7 +162,7 @@ Every tool carries `readOnlyHint` and `destructiveHint` annotations.
 | `needt_reschedule`           | `needt.write`                                  | `POST /api/connect/reschedule`; with `taskIds` or `scope` (today, overdue) and optional `days` it runs `task.spread` instead                                                                                                                                                                                  |
 | `needt_reschedule_preview`   | `needt.write`                                  | `POST /api/connect/reschedule-preview`: `action` preview (with `taskIds`, up to 100: re-plan only those), apply or undo (with `token`). See Reschedule                                                                                                                                                        |
 | `needt_control`              | `needt.write` (`needt.read` for `overview`)    | `POST /api/connect/control`; every action the route accepts, deletes need `confirm: true`                                                                                                                                                                                                                     |
-| `needt_update_task`          | `needt.write`                                  | Change title, description, dueDate, estimatedMinutes, priority, energy, status, projectId, goalId, entry, fullTime, dependsOnId, originPageId, and placement (`start`, `pinned`, `autoSchedule`); other fields are refused. Same body as `PATCH /api/connect/tasks/:id`                                       |
+| `needt_update_task`          | `needt.write`                                  | Change title, description, dueDate, estimatedMinutes, priority, energy, status, projectId, goalId, entry, entryDone, fullTime, dependsOnId, originPageId, and placement (`start`, `pinned`, `autoSchedule`); other fields are refused. Same body as `PATCH /api/connect/tasks/:id`                            |
 | `needt_add_subtasks`         | `needt.write`                                  | Append ordered subtasks (up to 30 per task) to an existing task                                                                                                                                                                                                                                               |
 | `needt_complete_subtask`     | `needt.write`                                  | Tick a subtask, or untick with `done: false`; the answer says `allDone` when the task itself is the only step left                                                                                                                                                                                            |
 | `needt_complete_task`        | `needt.write`                                  | Mark a task done, or not done with `done: false`; repeating is a no-op                                                                                                                                                                                                                                        |
@@ -618,6 +618,12 @@ finished last, once every subtask is done. In the app a project page draws them
 in that order with the task last. `dependsOnId` names the one existing open task
 this one cannot start before (it is refused when it would make a loop). There is
 no `parentId`: a subtask is a part of its task, not a task of its own.
+
+The `entry` has a tick of its own: `PUT /api/tasks/:id` and `PATCH /api/connect/tasks/:id`
+(`needt_update_task`) take `entryDone: true | false`, and reads (`GET /api/tasks`,
+`needt_get`) return `entryDoneAt` (when it was ticked, `null` when not). A closed task
+counts its entry as done. Ticking the entry never closes the task and ticking a subtask
+never ticks it; only the last subtask still closes the task, as before.
 
 Agents (MCP tools, Ask Needt) are told to break any non-trivial work this way;
 `needt_get` with `type: task` returns the subtasks with their ids, and
@@ -2189,7 +2195,8 @@ width. Missing keys take their default; an unknown key or value is a `400`.
 
 Steps are numbered by position: the task's `entry` (its first two-minute step),
 when it has subtasks, is Step 1, and its subtasks follow in order. Ticking a
-step in a list is the same write as `needt_complete_subtask`.
+subtask in a list is the same write as `needt_complete_subtask`; ticking Step 1
+writes `entryDone` (`needt_update_task`). The count (`2/4`) includes Step 1.
 
 ## Time zone, week start and clock
 

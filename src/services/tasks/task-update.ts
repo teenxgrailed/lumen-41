@@ -79,6 +79,8 @@ export interface TaskFieldPatch extends PlacementInput {
   projectId?: string | null;
   /** The two-minute first step; null clears it. */
   entry?: string | null;
+  /** Step 1 ticked (true) or not (false); stored as `entryDoneAt`. */
+  entryDone?: boolean;
   /** The one open task this waits on; null clears it. */
   dependsOnId?: string | null;
   /** The page the task came from (originKind "doc" + originId); null detaches. */
@@ -220,6 +222,8 @@ export async function updateTaskFields(input: {
   if (patch.energyRequired) updates.energyRequired = patch.energyRequired;
   if (projectId !== undefined) updates.projectId = projectId;
   if (patch.entry !== undefined) updates.entry = patch.entry?.trim() || null;
+  if (patch.entryDone !== undefined)
+    updates.entryDoneAt = patch.entryDone ? newDate() : null;
   if (patch.fullTime !== undefined) updates.fullTime = patch.fullTime;
   if (patch.dependsOnId !== undefined) {
     if (patch.dependsOnId) {

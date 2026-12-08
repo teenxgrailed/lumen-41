@@ -1056,6 +1056,8 @@ model Task {
   // `null`, per the contract's three-state convention, when it still can't
   // be).
   entry                  String? // The task's two-minute first step.
+  /// When the entry (Step 1) was ticked; null = not ticked. Read with the task: done also counts as ticked.
+  entryDoneAt            DateTime?
   noSlot                 Boolean                @default(false) // Belongs to no day/rail.
   lastTouchedAt          DateTime? // Backs `age` without updatedAt's reschedule noise.
   /// Someday (openspec finish-today-daily-planner): set while an open task sits
