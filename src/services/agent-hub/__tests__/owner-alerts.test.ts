@@ -337,13 +337,26 @@ describe("pushOwnerAlert", () => {
 
   it("flattens and caps text an agent wrote before it reaches a lock screen", async () => {
     await pushOwnerAlert(USER, {
-      title: "An agent needs you",
+      title: "Grok Bot needs you",
       body: `line one\n\nline two ${"y".repeat(400)}`,
       itemId: "item-1",
     });
     const payload = deliverPush.mock.calls[0][1];
     expect(payload.body).not.toContain("\n");
-    expect(payload.body.length).toBeLessThanOrEqual(140);
+    expect(payload.body.length).toBeLessThanOrEqual(90);
+  });
+
+  it("keeps the title short and passes the moment's tag so a repeat replaces", async () => {
+    await pushOwnerAlert(USER, {
+      title: "t".repeat(200),
+      body: "b",
+      itemId: "item-1",
+      tag: "hub-escalated:item-1",
+    });
+    const payload = deliverPush.mock.calls[0][1];
+    expect(payload.title.length).toBeLessThanOrEqual(40);
+    expect(payload.tag).toBe("hub-escalated:item-1");
+    expect(payload.url).toBe("/agents?item=item-1");
   });
 
   it("never throws", async () => {

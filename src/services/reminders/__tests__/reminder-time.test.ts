@@ -5,6 +5,7 @@ import {
   plannedFireTime,
   reminderFireTime,
   reminderLabel,
+  reminderPushBody,
 } from "../reminder-time";
 
 const start = new Date("2026-10-28T13:00:00.000Z");
@@ -131,6 +132,64 @@ describe("atTimeKey", () => {
     expect(atTimeKey(start)).toBeLessThan(0);
     expect(atTimeKey(new Date(start.getTime() + 30_000))).toBe(
       atTimeKey(start)
+    );
+  });
+});
+
+describe("reminderPushBody", () => {
+  const base = {
+    kind: TaskReminderKind.BEFORE_START,
+    offsetMinutes: 10,
+    atTime: null,
+    onEvent: false,
+    snoozed: false,
+  };
+  it("says when the thing happens", () => {
+    expect(reminderPushBody(base)).toBe("Starts in 10 min");
+    expect(reminderPushBody({ ...base, offsetMinutes: 60 })).toBe(
+      "Starts in 1 hour"
+    );
+    expect(reminderPushBody({ ...base, offsetMinutes: 0 })).toBe(
+      "Starting now"
+    );
+    expect(
+      reminderPushBody({
+        ...base,
+        kind: TaskReminderKind.BEFORE_DEADLINE,
+        offsetMinutes: 1440,
+      })
+    ).toBe("Due in 1 day");
+    expect(
+      reminderPushBody({
+        ...base,
+        kind: TaskReminderKind.BEFORE_DEADLINE,
+        offsetMinutes: 0,
+      })
+    ).toBe("Due now");
+    expect(
+      reminderPushBody({
+        ...base,
+        kind: TaskReminderKind.BEFORE_DEADLINE,
+        offsetMinutes: 0,
+        atTime: "09:00",
+      })
+    ).toBe("Due today");
+  });
+  it("a deadline reminder on an event is about the start", () => {
+    expect(
+      reminderPushBody({
+        ...base,
+        kind: TaskReminderKind.BEFORE_DEADLINE,
+        onEvent: true,
+      })
+    ).toBe("Starts in 10 min");
+  });
+  it("absolute and snoozed reminders have no lead time to state", () => {
+    expect(reminderPushBody({ ...base, kind: TaskReminderKind.AT_TIME })).toBe(
+      "Reminder"
+    );
+    expect(reminderPushBody({ ...base, snoozed: true })).toBe(
+      "Snoozed reminder"
     );
   });
 });

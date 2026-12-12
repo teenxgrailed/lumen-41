@@ -1,4 +1,5 @@
 import {
+  eveningText,
   morningTouchReplacesDigestPush,
   resetTouchZoneCache,
   runDayPlanTouchSweep,
@@ -20,6 +21,10 @@ const state = {
   wheres: [] as Row[],
   overrides: [] as Row[],
   devices: [{ id: "device-1", endpoint: "e" }] as Row[],
+  /** Open BUILD habits the evening touch may name (none by default). */
+  habits: [] as Row[],
+  /** A habit evening push or check-in already went out today. */
+  habitPushToday: false,
 };
 
 const same = (a: unknown, b: unknown) =>
@@ -74,6 +79,10 @@ jest.mock("@/lib/prisma", () => ({
         ),
     },
     notificationSettings: { findMany: async () => state.notificationSettings },
+    habit: { findMany: async () => state.habits },
+    habitPush: {
+      findFirst: async () => (state.habitPushToday ? { id: "hp1" } : null),
+    },
     planSettings: {
       findMany: async () => state.planSettings,
       findUnique: async ({ where }: { where: Row }) =>
@@ -186,6 +195,8 @@ beforeEach(() => {
   state.writes = 0;
   state.wheres = [];
   state.overrides = [];
+  state.habits = [];
+  state.habitPushToday = false;
   resetTouchZoneCache();
   deliver.mockResolvedValue(true);
   planMock.getDayPlan.mockResolvedValue(
@@ -209,7 +220,7 @@ test("test_touches_default_to_8_and_21_local", async () => {
   await runDayPlanTouchSweep(MORNING);
   expect(deliver).toHaveBeenCalledTimes(1);
   expect(deliver.mock.calls[0][1]).toMatchObject({
-    title: "Today",
+    title: "Today: 5 tasks",
     body: "Invoice, Call Anna, Gym +2",
     url: "/today",
   });
@@ -219,7 +230,7 @@ test("test_touches_default_to_8_and_21_local", async () => {
   expect(deliver).toHaveBeenCalledTimes(2);
   expect(deliver.mock.calls[1][1]).toMatchObject({
     title: "Close the day",
-    body: "5 planned tasks left. Close the day.",
+    body: "5 planned tasks still open",
     url: "/today",
   });
   expect(planMock.buildDraft).toHaveBeenCalledWith(
@@ -334,7 +345,7 @@ test("test_plan_system_sends_only_two_touches", async () => {
   const titles = deliver.mock.calls.map((call) => call[1].title);
   // One Zurich day (19 Nov) holds one of each; the sweep's 24h span starts at
   // 00:00 local, so exactly one morning and one evening.
-  expect(titles.sort()).toEqual(["Close the day", "Today"]);
+  expect(titles.sort()).toEqual(["Close the day", "Today: 5 tasks"]);
 });
 
 test("sendDayPlanTouch is the single fan-out and reports delivery", async () => {
@@ -632,4 +643,79 @@ test("Asia/Kathmandu (+5:45): the claim's local midnight is 18:15Z", async () =>
   state.planSettings[0].lastMorningAt = new Date("2026-11-18T18:10:00Z");
   await runDayPlanTouchSweep(new Date("2026-11-19T02:20:00Z"));
   expect(deliver).toHaveBeenCalledTimes(1);
+});
+
+describe("the evening touch owns the habits too", () => {
+  const habit = (over: Row = {}) => ({
+    daysOfWeek: [],
+    quota: null,
+    completions: [],
+    ...over,
+  });
+
+  test("eveningText names tasks and habits in one line", () => {
+    expect(eveningText(1, 2).body).toBe("1 task and 2 habits left");
+    expect(eveningText(5, 1).body).toBe("5 tasks and 1 habit left");
+    expect(eveningText(0, 2).body).toBe("Tasks are done, 2 habits left");
+    expect(eveningText(3).body).toBe("3 planned tasks still open");
+    expect(eveningText(0).body).toBe("Everything planned is done");
+    expect(eveningText(1, 1).title).toBe("Close the day");
+  });
+
+  test("one push says what is left: tasks and open habits", async () => {
+    planMock.getDayPlan.mockResolvedValue(
+      activePlan([item("Invoice", true), item("Gym", false)])
+    );
+    state.habits = [habit(), habit()];
+    await runDayPlanTouchSweep(EVENING);
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(deliver.mock.calls[0][1]).toMatchObject({
+      title: "Close the day",
+      body: "2 tasks and 2 habits left",
+      url: "/today",
+    });
+  });
+
+  test("habits done today are not named", async () => {
+    state.habits = [
+      habit({ completions: [{ date: new Date("2026-11-19T00:00:00Z") }] }),
+    ];
+    await runDayPlanTouchSweep(EVENING);
+    expect(deliver.mock.calls[0][1].body).toBe("5 planned tasks still open");
+  });
+
+  test("a habit push that already went out is not repeated", async () => {
+    state.habits = [habit(), habit()];
+    state.habitPushToday = true;
+    await runDayPlanTouchSweep(EVENING);
+    expect(deliver.mock.calls[0][1].body).toBe("5 planned tasks still open");
+  });
+
+  test("a day with no plan still gets the habit line, once", async () => {
+    planMock.getDayPlan.mockResolvedValue({ plan: null });
+    state.habits = [habit(), habit()];
+    await runDayPlanTouchSweep(EVENING);
+    await runDayPlanTouchSweep(new Date(EVENING.getTime() + 60_000));
+    expect(deliver).toHaveBeenCalledTimes(1);
+    expect(deliver.mock.calls[0][1]).toMatchObject({
+      title: "2 habits left today",
+      body: "Evening habit check",
+      url: "/habits",
+    });
+  });
+
+  test("a closed day with habits left still gets them named", async () => {
+    planMock.getDayPlan.mockResolvedValue(
+      activePlan([item("Invoice", true)], "closed")
+    );
+    state.habits = [habit()];
+    await runDayPlanTouchSweep(EVENING);
+    expect(deliver.mock.calls[0][1].title).toBe("1 habit left today");
+  });
+
+  test("no plan and no habits sends nothing", async () => {
+    planMock.getDayPlan.mockResolvedValue({ plan: null });
+    await runDayPlanTouchSweep(EVENING);
+    expect(deliver).not.toHaveBeenCalled();
+  });
 });

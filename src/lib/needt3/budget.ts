@@ -137,3 +137,22 @@ export function budgetFallbackVisible(args: {
   if (args.ready || !args.waited) return false;
   return args.phone || args.readySeenBefore;
 }
+
+/**
+ * Whether the loading cover is still over the frame. It lifts at `load`, but
+ * when this device has heard Budget's ready message before it holds until that
+ * message (Safari shows a white page between `load` and Budget's first draw),
+ * and lets go at the fallback wait so the way out is not hidden under it. A
+ * frame that never loads is uncovered by `capped`.
+ */
+export function budgetCoverVisible(args: {
+  loaded: boolean;
+  capped: boolean;
+  ready: boolean;
+  waited: boolean;
+  readySeenBefore: boolean;
+}): boolean {
+  if (args.capped || args.ready) return false;
+  if (!args.loaded) return true;
+  return args.readySeenBefore && !args.waited;
+}

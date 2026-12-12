@@ -15,6 +15,7 @@ import {
   BUDGET_PROMO_MS,
   BUDGET_PROMO_PREF,
   BUDGET_READY_SEEN_KEY,
+  budgetCoverVisible,
   budgetFallbackVisible,
   budgetFrameSrc,
   budgetOpenHref,
@@ -234,12 +235,14 @@ export function BudgetFrame() {
   // The first theme goes in the address; later changes go by message, so the
   // frame is not reloaded and keeps its place.
   const [src] = useState(() => budgetFrameSrc(readTheme()));
-  // The word covers the frame from mount (load start) to its load event, so
-  // the white page of a cold Budget is never seen. A frame that never reports
-  // loading is uncovered after `FRAME_COVER_MAX_MS` rather than hidden forever.
+  // The loading cover (ground + logo) is up from the first paint of the frame
+  // to its load event, so the white page of a cold Budget is never seen. A
+  // frame that never reports loading is uncovered after `FRAME_COVER_MAX_MS`
+  // rather than hidden forever.
   const [loaded, setLoaded] = useState(false);
+  const [capped, setCapped] = useState(false);
   useEffect(() => {
-    const t = window.setTimeout(() => setLoaded(true), FRAME_COVER_MAX_MS);
+    const t = window.setTimeout(() => setCapped(true), FRAME_COVER_MAX_MS);
     return () => window.clearTimeout(t);
   }, []);
 
@@ -268,6 +271,17 @@ export function BudgetFrame() {
       window.removeEventListener("message", onMessage);
     };
   }, []);
+  // `load` fires when Budget's document arrives, not when it has drawn: on
+  // Safari the frame is white between the two. Where this device has heard
+  // Budget's ready message before, the cover waits for it (or for the way out
+  // at `BUDGET_FALLBACK_MS`, which it must not hide); elsewhere `load` ends it.
+  const covered = budgetCoverVisible({
+    loaded,
+    capped,
+    ready,
+    waited,
+    readySeenBefore: seenBefore,
+  });
   const openBudget = useCallback(() => {
     const href = budgetOpenHref();
     // Safari: a new tab keeps Needt where it was. Installed: same window.
@@ -308,7 +322,13 @@ export function BudgetFrame() {
         // Budget's own pages: forms, its sign-in through Needt, file pickers.
         allow="clipboard-write"
       />
-      {loaded ? null : <NeedtLoading cover />}
+      {covered ? (
+        // The ground is painted at once; the logo inside fades in after its
+        // own short wait, so a quick load never flashes it.
+        <div className="bd-cover" data-bd-cover="">
+          <NeedtLoading />
+        </div>
+      ) : null}
       {budgetFallbackVisible({
         ready,
         waited,

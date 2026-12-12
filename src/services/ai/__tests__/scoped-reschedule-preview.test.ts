@@ -362,6 +362,21 @@ describe("scoped reschedule preview", () => {
     expect(untouched.map(snapshotOf)).toEqual(beforeUntouched);
   });
 
+  it("leaves a listed task that is not missed where it is", async () => {
+    const before = snapshotOf("later");
+    const preview = await createReschedulePreview("u1", workspace, {
+      taskIds: ["later", "missed-a"],
+    });
+    expect(preview.changes.map((c) => c.taskId)).toEqual(["missed-a"]);
+    expect(
+      "skipped" in preview
+        ? preview.skipped.find((s) => s.taskId === "later")?.reason
+        : undefined
+    ).toBe("not_missed");
+    await applyReschedulePreview("u1", workspace, preview.previewToken);
+    expect(snapshotOf("later")).toEqual(before);
+  });
+
   it("is not blocked by a change to an unrelated task", async () => {
     const preview = await createReschedulePreview("u1", workspace, {
       taskIds: ["missed-a"],
