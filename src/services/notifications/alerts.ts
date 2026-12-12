@@ -67,7 +67,7 @@ export function digestSummary(items: Pick<FeedItem, "kind" | "unread">[]): {
       const n = counts.get(type) ?? 0;
       return `${n} ${n === 1 ? one : many}`;
     });
-  return { title: "Your morning in Needt", body: parts.join(" · ") };
+  return { title: "Morning summary", body: parts.join(" · ") };
 }
 
 /** The rows of `items` that may interrupt on `channel` at `now`. */

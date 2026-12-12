@@ -11,6 +11,7 @@
  * Both read Settings → Notifications through preferences.ts first.
  */
 import { morningTouchReplacesDigestPush } from "@/services/day-plan/touches";
+import { pushBody, pushTitle } from "@/services/push/copy";
 import {
   PUSH_TARGET_SELECT,
   PushTarget,
@@ -36,7 +37,7 @@ const PUSHES_PER_PERSON = 3;
 
 async function pushAll(
   subscriptions: PushTarget[],
-  payload: { title: string; body: string; url: string }
+  payload: { title: string; body: string; url: string; tag?: string }
 ) {
   const results = await Promise.allSettled(
     subscriptions.map((s) => deliverPush(s, payload))
@@ -91,6 +92,7 @@ export async function deliverDailyDigests(now = newDate()) {
         await pushAll(pushTargetsOf(row.user), {
           ...summary,
           url: "/today",
+          tag: `digest:${now.toISOString().slice(0, 10)}`,
         });
       }
       if (
@@ -186,9 +188,10 @@ export async function deliverActivityPushes(now = newDate()) {
     for (const item of items) {
       if (
         await pushAll(pushTargetsOf(row.user), {
-          title: item.title,
-          body: item.body ?? "",
+          title: pushTitle(item.title),
+          body: pushBody(item.body ?? ""),
           url: item.link,
+          tag: `feed:${item.key}`,
         })
       ) {
         pushed += 1;

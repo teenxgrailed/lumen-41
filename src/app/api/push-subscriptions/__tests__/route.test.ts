@@ -243,10 +243,12 @@ describe("POST /api/push-subscriptions/test", () => {
         where: { userId: "user-1", endpoint: valid.endpoint },
       })
     );
-    expect(mockDeliver).toHaveBeenCalledWith(
-      stored,
-      expect.objectContaining({ title: "Needt", url: "/today" })
-    );
+    expect(mockDeliver).toHaveBeenCalledWith(stored, {
+      title: "Test notification",
+      body: "This is how reminders will look on this device.",
+      url: "/today",
+      tag: "test-push",
+    });
   });
 
   it("answers 404 when the device is not subscribed", async () => {

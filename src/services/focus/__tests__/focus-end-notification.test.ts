@@ -70,9 +70,10 @@ describe("deliverFocusEnded", () => {
     expect(result).toEqual({ sent: true, pushes: 2, enabled: true });
     expect(push).toHaveBeenCalledTimes(2);
     expect(push).toHaveBeenCalledWith(subs[0], {
-      title: "Focus done",
-      body: "Write regression test · 25 min",
+      title: "Write regression test",
+      body: "Focus done · 25 min",
       url: "/today",
+      tag: "focus-end:s1",
     });
     expect(publishRealtimeEvent).toHaveBeenCalledWith("u1", "focus-ended", {
       sessionId: "s1",
@@ -85,10 +86,11 @@ describe("deliverFocusEnded", () => {
     row({ taskId: "t1", task: { title: "Write the spec", status: "todo" } });
     await deliverFocusEnded("s1");
     expect(push).toHaveBeenCalledWith(subs[0], {
-      title: "Focus done",
-      body: "Write the spec · 25 min",
+      title: "Write the spec",
+      body: "Focus done · 25 min",
       url: "/today?focusDone=t1",
       taskId: "t1",
+      tag: "focus-end:s1",
     });
   });
 
@@ -99,19 +101,26 @@ describe("deliverFocusEnded", () => {
     });
     await deliverFocusEnded("s1");
     expect(push.mock.calls[0][1]).toEqual({
-      title: "Focus done",
-      body: "Write the spec · 25 min",
+      title: "Write the spec",
+      body: "Focus done · 25 min",
       url: "/today",
+      tag: "focus-end:s1",
     });
   });
 
   it("falls back to the intention, then 'Focus', for a task-less session", async () => {
     row({ task: null });
     await deliverFocusEnded("s1");
-    expect(push.mock.calls[0][1].body).toBe("Write the spec · 25 min");
+    expect(push.mock.calls[0][1]).toMatchObject({
+      title: "Write the spec",
+      body: "Focus done · 25 min",
+    });
     row({ task: null, intention: null });
     await deliverFocusEnded("s1");
-    expect(push.mock.calls[2][1].body).toBe("Focus · 25 min");
+    expect(push.mock.calls[2][1]).toMatchObject({
+      title: "Focus done",
+      body: "25 min session",
+    });
   });
 
   it("sends no push when the Focus ended setting is off, and refreshes open apps silently", async () => {

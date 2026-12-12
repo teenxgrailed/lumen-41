@@ -1,3 +1,4 @@
+import { dayPlanEveningCovers } from "@/services/day-plan/evening-owner";
 import { deliverPush } from "@/services/reminders/reminder-delivery";
 
 import { prisma } from "@/lib/prisma";
@@ -22,8 +23,15 @@ jest.mock("@/lib/prisma", () => ({
     notificationSettings: { findMany: jest.fn() },
     userSettings: { findMany: jest.fn(), groupBy: jest.fn() },
     habit: { findMany: jest.fn() },
-    habitPush: { createMany: jest.fn(), delete: jest.fn() },
+    habitPush: {
+      createMany: jest.fn(),
+      delete: jest.fn(),
+      findFirst: jest.fn(),
+    },
   },
+}));
+jest.mock("@/services/day-plan/evening-owner", () => ({
+  dayPlanEveningCovers: jest.fn(),
 }));
 jest.mock("@/lib/feature-flags", () => ({ rolloutBucket: () => 0 }));
 jest.mock("@/lib/logger", () => ({
@@ -46,9 +54,10 @@ const db = prisma as unknown as {
   notificationSettings: { findMany: jest.Mock };
   userSettings: { findMany: jest.Mock; groupBy: jest.Mock };
   habit: { findMany: jest.Mock };
-  habitPush: { createMany: jest.Mock; delete: jest.Mock };
+  habitPush: { createMany: jest.Mock; delete: jest.Mock; findFirst: jest.Mock };
 };
 const deliver = deliverPush as jest.Mock;
+const covers = dayPlanEveningCovers as jest.Mock;
 
 /** 20:05 in Zurich (CET, UTC+1) on Monday 16 Nov 2026; 14:05 in New York. */
 const AT_2005_ZURICH = new Date("2026-11-16T19:05:00Z");
@@ -100,6 +109,8 @@ function setup({
   db.habit.findMany.mockResolvedValue(habits);
   db.habitPush.createMany.mockResolvedValue({ count: 1 });
   db.habitPush.delete.mockResolvedValue({});
+  db.habitPush.findFirst.mockResolvedValue(null);
+  covers.mockResolvedValue(false);
   deliver.mockResolvedValue(true);
 }
 
@@ -115,7 +126,7 @@ describe("the push", () => {
     expect(out.pushed).toBe(1);
     expect(deliver).toHaveBeenCalledTimes(1);
     expect(deliver.mock.calls[0][1]).toMatchObject({
-      body: "3 habits left today",
+      title: "3 habits left today",
       url: "/habits",
       tag: `evening:${DAY}`,
     });
@@ -127,6 +138,36 @@ describe("the push", () => {
     });
   });
 
+  it("stays quiet while the day plan's evening touch covers the evening", async () => {
+    setup();
+    covers.mockResolvedValue(true);
+    const out = await runHabitEveningPush(AT_2005_ZURICH);
+    expect(out.pushed).toBe(0);
+    expect(deliver).not.toHaveBeenCalled();
+    // No claim was taken, so the touch still names the habits itself.
+    expect(db.habitPush.createMany).not.toHaveBeenCalled();
+    expect(covers).toHaveBeenCalledWith("u1", "Europe/Zurich", AT_2005_ZURICH);
+  });
+
+  it("stays quiet when the evening check-in already went out", async () => {
+    setup();
+    db.habitPush.findFirst.mockResolvedValue({ id: "hp1" });
+    await runHabitEveningPush(AT_2005_ZURICH);
+    expect(db.habitPush.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "u1", kind: "checkin", dayKey: DAY },
+      })
+    );
+    expect(deliver).not.toHaveBeenCalled();
+  });
+
+  it("still sends when it cannot tell whether the touch covers the evening", async () => {
+    setup();
+    covers.mockRejectedValue(new Error("db down"));
+    const out = await runHabitEveningPush(AT_2005_ZURICH);
+    expect(out.pushed).toBe(1);
+  });
+
   it("counts only the habits still open", async () => {
     setup({
       habits: [
@@ -136,7 +177,7 @@ describe("the push", () => {
       ],
     });
     await runHabitEveningPush(AT_2005_ZURICH);
-    expect(deliver.mock.calls[0][1].body).toBe("2 habits left today");
+    expect(deliver.mock.calls[0][1].title).toBe("2 habits left today");
   });
 
   it("is sent only when habits are left", async () => {
@@ -366,7 +407,8 @@ describe("the rules", () => {
   });
 
   it("words one and many", () => {
-    expect(eveningText(1).body).toBe("1 habit left today");
-    expect(eveningText(3).body).toBe("3 habits left today");
+    expect(eveningText(1).title).toBe("1 habit left today");
+    expect(eveningText(3).title).toBe("3 habits left today");
+    expect(eveningText(3).body).toBe("Evening habit check");
   });
 });
