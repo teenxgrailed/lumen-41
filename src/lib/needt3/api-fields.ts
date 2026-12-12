@@ -48,7 +48,21 @@ export const taskV3FieldsSchema = z.object({
   splitAllowed: z.boolean().optional(),
   /** "Do for the full time": true/false is a choice, null = auto. */
   fullTime: z.boolean().nullable().optional(),
+  /** Step 1 (the entry) ticked or not: stored as `entryDoneAt`. */
+  entryDone: z.boolean().optional(),
 });
+
+/**
+ * A body's `entryDone` as the `entryDoneAt` column Prisma stores, removing the
+ * key (it is not a column): true stamps now, false clears it.
+ */
+export function expandEntryDone<T extends Record<string, unknown>>(
+  data: T
+): Omit<T, "entryDone"> & { entryDoneAt?: Date | null } {
+  const { entryDone, ...rest } = data as T & { entryDone?: boolean };
+  if (entryDone === undefined) return rest;
+  return { ...rest, entryDoneAt: entryDone ? newDate() : null };
+}
 
 export const projectV3FieldsSchema = z.object({
   ground: nullableShort(64).optional(),
