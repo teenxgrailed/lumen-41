@@ -32,7 +32,11 @@ import { newDate } from "@/lib/date-utils";
 import { isTaskPlacementBlocked } from "@/lib/flexible-hours-guard-server";
 import { normalizeUserTimeZone } from "@/lib/habit-completion-date";
 import { logger } from "@/lib/logger";
-import { parseV3Fields, taskV3FieldsSchema } from "@/lib/needt3/api-fields";
+import {
+  expandEntryDone,
+  parseV3Fields,
+  taskV3FieldsSchema,
+} from "@/lib/needt3/api-fields";
 import { expandOriginPage, withOriginPageId } from "@/lib/needt3/origin-page";
 import { originPageRefusal } from "@/lib/needt3/origin-page-access";
 import { prisma } from "@/lib/prisma";
@@ -201,7 +205,10 @@ export async function PUT(
     if (task.kind === "IDEA" && ideaPatchRefused(columns)) {
       return NextResponse.json({ error: IDEA_NO_DATES }, { status: 400 });
     }
-    const fields = { ...columns, ...expandOriginPage(v3.data) };
+    const fields = {
+      ...columns,
+      ...expandOriginPage(expandEntryDone(v3.data)),
+    };
     // The archive time is the server's: set below when `isArchived` changes.
     const updates: typeof fields & { archivedAt?: Date | null } = fields;
     if (v3.data.originPageId) {

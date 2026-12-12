@@ -41,6 +41,7 @@ const task = (over: Partial<V3Task> = {}) =>
     scheduledEnd: null,
     priority: "medium",
     entry: "Open last month's numbers",
+    entryDone: true,
     parts: [
       { id: "s1", title: "Pull the numbers", done: true },
       { id: "s2", title: "Draft the page", done: false },
@@ -164,6 +165,7 @@ describe("next step", () => {
   it("counts the entry as Step 1 and as the next step before anything is ticked", () => {
     mount(
       task({
+        entryDone: false,
         parts: [
           { id: "s1", title: "Pull the numbers", done: false },
           { id: "s2", title: "Draft the page", done: false },
@@ -213,7 +215,7 @@ describe("expand", () => {
 
   it("strikes done steps and shows the count", () => {
     mount(task());
-    expect(host.querySelector(".tk-count")?.textContent).toBe("1/3");
+    expect(host.querySelector(".tk-count")?.textContent).toBe("2/4");
     act(() => toggle()!.click());
     const done = rows().filter((r) => r.classList.contains("is-done"));
     expect(done.map((r) => r.textContent)).toEqual([
@@ -260,10 +262,36 @@ describe("tick a step", () => {
     });
   });
 
-  it("the entry has no tick of its own", () => {
-    mount(task());
+  it("Step 1 ticks like any other step: its own write, not a subtask's", async () => {
+    mount(task({ entryDone: false }));
     act(() => toggle()!.click());
-    expect(rows()[0].querySelector("button")).toBeNull();
+    expect(host.querySelector(".tk-count")?.textContent).toBe("1/4");
+    const first = rows()[0].querySelector("button") as HTMLButtonElement;
+    expect(first).not.toBeNull();
+    act(() => first.click());
+    await settle();
+    expect(sent[0]).toMatchObject({
+      method: "PUT",
+      url: "/api/tasks/a",
+      body: { entryDone: true },
+    });
+    expect(sent.some((s) => s.url.includes("/parts/"))).toBe(false);
+  });
+
+  it("Step 1 unticks, and ticking it never closes the task", async () => {
+    mount(
+      task({
+        entryDone: true,
+        parts: [{ id: "s1", title: "Pull the numbers", done: true }],
+      })
+    );
+    act(() => toggle()!.click());
+    const first = rows()[0].querySelector("button") as HTMLButtonElement;
+    act(() => first.click());
+    await settle();
+    expect(sent).toHaveLength(1);
+    expect(sent[0].body).toMatchObject({ entryDone: false });
+    expect(sent[0].body).not.toHaveProperty("status");
   });
 });
 
@@ -274,13 +302,13 @@ describe("the task view's subtasks option", () => {
     expect(fold()?.classList.contains("is-open")).toBe(true);
     expect(rows()).toHaveLength(4);
     expect(toggle()).toBeNull();
-    expect(host.querySelector(".tk-count")?.textContent).toBe("1/3");
+    expect(host.querySelector(".tk-count")?.textContent).toBe("2/4");
   });
 
-  it("count only: just 0/3, no line, no list, no fold control", () => {
+  it("count only: just 2/4, no line, no list, no fold control", () => {
     view({ subtasks: "count" });
     mount(task());
-    expect(host.querySelector(".tk-count")?.textContent).toBe("1/3");
+    expect(host.querySelector(".tk-count")?.textContent).toBe("2/4");
     expect(next()).toBeNull();
     expect(host.querySelector("[data-steps-list]")).toBeNull();
     expect(toggle()).toBeNull();
@@ -296,7 +324,7 @@ describe("the task view's subtasks option", () => {
 
   it("a project page that draws the steps itself keeps only the count", () => {
     mount(task(), "desk", { hideSteps: true });
-    expect(host.querySelector(".tk-count")?.textContent).toBe("1/3");
+    expect(host.querySelector(".tk-count")?.textContent).toBe("2/4");
     expect(next()).toBeNull();
     expect(toggle()).toBeNull();
   });

@@ -1,5 +1,6 @@
 /* Round trips for every prototype ↔ column mapping (T03 accept criterion). */
 import {
+  expandEntryDone,
   parseV3Fields,
   taskV3FieldsSchema,
   trashedAtFrom,
@@ -202,9 +203,9 @@ describe("project, habit, event, mail and board mapping", () => {
     });
     expect(gone.trashedAt).toBe("2026-11-03T08:00:00.000Z");
     expect(projectFromApi({ id: "x", name: "X" }).trashedAt).toBeNull();
-    expect(projectPatchToApi({ trashedAt: "2026-11-03T08:00:00.000Z" })).toEqual(
-      { trashed: true }
-    );
+    expect(
+      projectPatchToApi({ trashedAt: "2026-11-03T08:00:00.000Z" })
+    ).toEqual({ trashed: true });
     expect(projectPatchToApi({ trashedAt: null })).toEqual({ trashed: false });
   });
 
@@ -397,5 +398,31 @@ describe("docFromApi: database pages", () => {
     );
     expect(docFromApi({ ...base, database: null }).isDatabase).toBeUndefined();
     expect(docFromApi(base).isDatabase).toBeUndefined();
+  });
+});
+
+describe("entryDone (Step 1 tick)", () => {
+  it("reads entryDoneAt as entryDone and writes entryDone back", () => {
+    expect(taskFromApi(ROW, TZ).entryDone).toBe(false);
+    expect(
+      taskFromApi({ ...ROW, entryDoneAt: "2026-09-04T07:00:00.000Z" }, TZ)
+        .entryDone
+    ).toBe(true);
+    expect(taskPatchToApi({ entryDone: true }, TZ)).toEqual({
+      entryDone: true,
+    });
+  });
+
+  it("the API takes entryDone as a boolean and stores entryDoneAt", () => {
+    const parsed = parseV3Fields(taskV3FieldsSchema, { entryDone: true });
+    expect(parsed).toEqual({ ok: true, data: { entryDone: true } });
+    expect(parseV3Fields(taskV3FieldsSchema, { entryDone: "yes" }).ok).toBe(
+      false
+    );
+    const on = expandEntryDone({ entryDone: true, title: "x" });
+    expect(on.entryDoneAt).toBeInstanceOf(Date);
+    expect(on).not.toHaveProperty("entryDone");
+    expect(expandEntryDone({ entryDone: false }).entryDoneAt).toBeNull();
+    expect(expandEntryDone({ title: "x" })).toEqual({ title: "x" });
   });
 });

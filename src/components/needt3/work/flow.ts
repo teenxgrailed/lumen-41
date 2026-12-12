@@ -20,6 +20,8 @@ export { tickClosesTask };
 export interface FlowSteps {
   /** The very first small step, when the task has one. */
   entry: string | null;
+  /** The entry is ticked on its own, or the task is closed. */
+  entryDone: boolean;
   /** Subtasks in the order they are done. */
   parts: readonly V3TaskPart[];
   total: number;
@@ -32,13 +34,15 @@ export interface FlowSteps {
  * drawn alone, with its first step under it, as everywhere else).
  */
 export function flowSteps(
-  t: Pick<V3Task, "entry" | "parts" | "done"> & Partial<Pick<V3Task, "title">>
+  t: Pick<V3Task, "entry" | "entryDone" | "parts" | "done"> &
+    Partial<Pick<V3Task, "title">>
 ): FlowSteps | null {
   const parts = t.parts ?? [];
   if (!parts.length) return null;
   const done = parts.filter((p) => p.done).length;
   return {
     entry: displayEntry(t.entry, t.title),
+    entryDone: t.done || !!t.entryDone,
     parts,
     total: parts.length,
     done,
