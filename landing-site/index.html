@@ -20,7 +20,8 @@
 <link rel="stylesheet" href="vendor/sky-tokens.css?v=27">
 <link rel="stylesheet" href="map-sec.css?v=3">
 <link rel="stylesheet" href="styles.css?v=69">
-<link rel="stylesheet" href="hero-b.css?v=6">
+<link rel="stylesheet" href="hero-b.css?v=7">
+<link rel="stylesheet" href="hero-fan.css?v=1">
 <link rel="canonical" href="https://needt.app/">
 <link rel="alternate" hreflang="en" href="https://needt.app/">
 <link rel="alternate" hreflang="x-default" href="https://needt.app/">
@@ -91,52 +92,146 @@
 
 <main id="main">
 
-<!-- ── 1 · Hero (the app's own sky) ───────────────────── -->
-<section class="hero" aria-labelledby="hero-h" data-px-scope>
-    <div class="hb-bg" aria-hidden="true"><video muted loop playsinline autoplay preload="auto" poster="assets/hero/garden.jpg?v=2" width="1664" height="1244"><source src="assets/hero/garden-sm.mp4?v=2" type="video/mp4" media="(max-width: 760px)"><source src="assets/hero/garden.mp4?v=2" type="video/mp4"></video><img src="assets/hero/garden.jpg?v=2" alt="" hidden></div>
-  <div class="hb-float hb-f1" aria-hidden="true"><h4>Today</h4>
-    <div class="row"><i class="done"></i><span>Answer the client email<small>Done 08:12</small></span></div>
-    <div class="row"><i></i><span>Pack the orders<small>10:00 · 25 min</small></span></div>
-    <div class="row"><i></i><span>Call the accountant<small>12:00 · 20 min</small></span></div>
-  </div>
-  <div class="hb-float hb-f2" aria-hidden="true"><h4>Agents</h4>
-    <div class="row"><span>Grok Bot claimed it<small>Sort the new orders</small></span></div>
-    <div class="row"><span>Send 3 invoices?<small>Codex asks first</small></span><span class="tag">Needs you</span></div>
-  </div>
-  <div class="wrap hero-in">
-    <h1 id="hero-h" class="hb-h1"><span id="hb-greet">Good day.</span>
-      <span class="hb-say"><span class="hb-d">It’s</span> <span class="hb-w clock" style="--d:.5s;--r:-6deg" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#fff" stroke="rgba(12,14,20,.12)"/><line id="hb-hh" x1="20" y1="20" x2="20" y2="11" stroke="#0b0c10" stroke-width="2.6" stroke-linecap="round"/><line id="hb-mh" x1="20" y1="20" x2="20" y2="7" stroke="#0b0c10" stroke-width="1.8" stroke-linecap="round"/><circle cx="20" cy="20" r="1.8" fill="#e4572e"/></svg></span> <b id="hb-time">09:41</b>
-      <span class="hb-d">in</span> <span class="hb-w place" style="--d:.7s;--r:3deg" aria-hidden="true"><i></i></span> <b id="hb-city">your city</b>.
-      <br><span class="hb-d">You have</span> <span class="hb-w card" style="--d:.9s;--r:-2deg" aria-hidden="true"><span class="chk"></span><span>Pack the orders<small>10:00 · 25 min</small></span></span> <b>3 tasks</b> <span class="hb-d">and</span>
-      <span class="hb-w card" style="--d:1.05s;--r:2deg" aria-hidden="true"><span class="bar"></span><span>Client call<small>Wed 10:00</small></span></span> <b class="hb-nw">2&nbsp;meetings</b><span class="hb-d">.</span>
-      <br><span class="hb-w card" style="--d:1.2s;--r:-3deg" aria-hidden="true"><span class="av">G</span><span>Grok Bot</span><span class="ok">Done ✓</span></span> <span class="hb-d hb-fin">finished one.</span> <em>Needt planned <span class="hb-nw">the rest.</span></em></span></h1>
-    <p class="lead rv" style="--d:.35s" data-px-calm>Needt is an AI day planner that keeps your tasks, calendar, docs and habits in one place. <b>Free to start.</b></p>
-    <div class="cta-row rv" style="--d:.5s" data-px-calm>
-      <a data-cta="signup" class="btn btn-primary btn-lg js-signup" href="https://use.needt.app/auth/signin">Log in <span class="arr">→</span></a>
-      <a class="btn btn-raised btn-lg" href="#tour">See how it works</a>
-    </div>
-    <p class="cta-note rv" style="--d:.6s">Free plan + 14 days of Pro. Add a card only if you keep Pro.</p>
+<!-- ── 1 · Hero: a hand of five cards ─────────────────── -->
+<section class="hf" id="top" aria-labelledby="hero-h">
+  <svg class="hf-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+    <g id="sil-cal"><rect x="30" y="44" width="140" height="128" rx="30"/></g>
+    <g id="sil-bot"><rect x="34" y="58" width="132" height="106" rx="38"/><rect x="20" y="92" width="24" height="40" rx="11"/><rect x="156" y="92" width="24" height="40" rx="11"/></g>
+    <g id="sil-brain"><circle cx="70" cy="86" r="42"/><circle cx="130" cy="86" r="42"/><circle cx="56" cy="118" r="34"/><circle cx="144" cy="118" r="34"/><circle cx="80" cy="132" r="32"/><circle cx="120" cy="132" r="32"/><rect x="70" y="80" width="60" height="70"/><rect x="86" y="150" width="28" height="28" rx="12"/></g>
+    <g id="sil-coin"><circle cx="100" cy="100" r="72"/></g>
+    <g id="sil-timer"><circle cx="100" cy="114" r="68"/><rect x="86" y="22" width="28" height="30" rx="8"/><rect x="150" y="40" width="18" height="26" rx="6" transform="rotate(40 159 53)"/></g>
+    <clipPath id="c-cal"><rect x="30" y="44" width="140" height="128" rx="30"/></clipPath>
+    <clipPath id="c-bot"><rect x="34" y="58" width="132" height="106" rx="38"/></clipPath>
+    <radialGradient id="g-cal" cx=".28" cy=".25" r=".95"><stop offset="0" stop-color="#FFFEF6"/><stop offset="1" stop-color="#EEDAB6"/></radialGradient>
+    <linearGradient id="g-calh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F0503A"/><stop offset="1" stop-color="#D32F22"/></linearGradient>
+    <radialGradient id="g-bot" cx=".3" cy=".22" r=".95"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C9D3E2"/></radialGradient>
+    <radialGradient id="g-brain" cx=".32" cy=".24" r=".9"><stop offset="0" stop-color="#FFC0D8"/><stop offset=".55" stop-color="#FF86B2"/><stop offset="1" stop-color="#EE5E92"/></radialGradient>
+    <radialGradient id="g-coinr" cx=".3" cy=".25" r=".95"><stop offset="0" stop-color="#FFD84A"/><stop offset="1" stop-color="#D8940A"/></radialGradient>
+    <radialGradient id="g-coin" cx=".32" cy=".26" r=".9"><stop offset="0" stop-color="#FFF0A6"/><stop offset=".6" stop-color="#FFD43B"/><stop offset="1" stop-color="#F2B00F"/></radialGradient>
+    <radialGradient id="g-timer" cx=".3" cy=".25" r=".95"><stop offset="0" stop-color="#4FD8C7"/><stop offset="1" stop-color="#0E9686"/></radialGradient>
+    <radialGradient id="g-timerf" cx=".35" cy=".3" r=".9"><stop offset="0" stop-color="#FFFDF4"/><stop offset="1" stop-color="#F1E3C6"/></radialGradient>
+  </defs></svg>
 
-    <!-- Phones get the phone: the real mobile Home in a device frame. -->
-    <!-- The real app, with live layers: tick a task; the agent places an overdue one. -->
-    <div class="stage rv" style="--d:.7s">
-      <div class="hero-phone" data-px-calm><video class="hero-vid" muted loop playsinline preload="none" data-poster="assets/phone-tour-poster.webp?v=3" width="600" height="1304" aria-label="Needt on iPhone: Today, then the Every place menu, Calendar, Tasks, Habits and Mailbox, and a task typed in plain words" data-mp4="assets/phone-tour.mp4?v=3" data-webm="assets/phone-tour.webm?v=3"></video><img class="hp-bezel" src="assets/devices/iphone-bezel.webp" alt="" width="675" height="1380"></div>
-      <div class="window" id="window" data-px-calm>
-        <div class="win-scale" id="win-scale">
-          <img class="win-shot" src="assets/cal-before.webp" alt="Needt Calendar, week view: a client call on Wednesday at 16:00" width="1440" height="900">
-          <img class="win-shot win-after" id="win-after" src="assets/cal-after.webp" alt="" width="1440" height="900" loading="lazy">
-          <!-- Live layers, in the screenshot's 1440×900 coordinates: the call moves to 10:00, two tasks shift, Keep -->
-          <div class="patch" id="patch-call" style="left:680px;top:584px;width:139px;height:27px;background:#fff"></div>
-          <div class="hero-toast" id="hero-toast" aria-hidden="true"><span class="ht-dot"></span><span class="ht-txt"><b>Wed call → 10:00.</b> Products → 16:00, courier → 17:00</span><button type="button" class="ht-undo" tabindex="-1">Undo</button><button type="button" class="ht-keep" id="ht-keep" tabindex="-1">Keep</button></div>
-          <div class="agent" id="agent" aria-hidden="true">
-            <svg width="22" height="26" viewBox="0 0 20 24"><path d="M2 1.5 L2 19 L6.6 14.8 L9.6 21.6 L12.6 20.3 L9.7 13.6 L16 13.4 Z" fill="#fff" stroke="#141312" stroke-width="1.3" stroke-linejoin="round"/></svg>
-            <span class="say"></span><span class="load"></span>
-          </div>
-        </div>
+  <div class="hf-in">
+    <h1 id="hero-h" class="hf-h1">One place for you <span class="hf-br">and your AI.</span></h1>
+    <p class="hf-sub">Planner, agents, memory, budget and focus live in one account, and your own AI (Claude, Codex, Grok) works inside it.</p>
+    <div class="hf-cta"><a data-cta="signup" class="btn btn-primary btn-lg js-signup" href="https://use.needt.app/auth/signin">Start free <span class="arr">→</span></a></div>
+  </div>
+
+  <div class="hf-stage" id="hf-stage">
+    <div class="hf-fan" id="hf-fan" role="list">
+
+      <div class="slot" role="listitem" style="--i:0;--r:-20deg;--z:1;--tx:-9%">
+        <a class="card c-planner" href="#one-place" data-toy="cal" aria-label="Planner: your day plans itself. Jump to the planner section.">
+          <span class="cface"><b class="cn">Planner</b><span class="cp">Your day plans itself.</span></span>
+          <span class="ui"><img src="assets/op/cal.webp" alt="" width="720" height="547" decoding="async"></span>
+          <span class="toy" aria-hidden="true"><i class="sh"></i><span class="bob"><span class="sq">
+            <span class="ly body"><svg viewBox="0 0 200 200"><use href="#sil-cal"/></svg></span>
+            <span class="ly face"><svg viewBox="0 0 200 200">
+              <use href="#sil-cal" fill="url(#g-cal)"/>
+              <g clip-path="url(#c-cal)"><rect x="30" y="44" width="140" height="42" fill="url(#g-calh)"/><rect x="30" y="84" width="140" height="4" fill="#9E2217" opacity=".3"/><rect x="30" y="152" width="140" height="22" fill="#B8975F" opacity=".22"/></g>
+              <circle cx="64" cy="159" r="3.4" fill="#E0452F"/><circle cx="84" cy="159" r="3.4" fill="#E0452F" opacity=".55"/><circle cx="104" cy="159" r="3.4" fill="#E0452F" opacity=".55"/><circle cx="124" cy="159" r="3.4" fill="#E0452F" opacity=".55"/><circle cx="144" cy="159" r="3.4" fill="#E0452F" opacity=".55"/>
+              <ellipse cx="57" cy="134" rx="9" ry="5.5" fill="#FF8F6E" opacity=".6"/><ellipse cx="143" cy="134" rx="9" ry="5.5" fill="#FF8F6E" opacity=".6"/>
+              <path d="M88 136q12 14 24 0" stroke="#3A2418" stroke-width="5" fill="none" stroke-linecap="round"/>
+            </svg></span>
+            <span class="ly eyes" style="--ex1:39%;--ey1:59%;--ex2:61%;--ey2:59%"><i class="eye"><b></b></i><i class="eye"><b></b></i></span>
+            <span class="ly gloss"><svg viewBox="0 0 200 200"><path d="M46 66q0-10 12-10h36" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" opacity=".6"/><path d="M41 98v44" stroke="#fff" stroke-width="5" stroke-linecap="round" fill="none" opacity=".55"/><circle cx="41" cy="154" r="2.6" fill="#fff" opacity=".55"/></svg></span>
+            <span class="ly acc"><svg viewBox="0 0 200 200"><rect x="60" y="24" width="18" height="38" rx="9" fill="#2B1B14"/><rect x="122" y="24" width="18" height="38" rx="9" fill="#2B1B14"/><rect x="64.5" y="29" width="4.5" height="15" rx="2.2" fill="#fff" opacity=".38"/><rect x="126.5" y="29" width="4.5" height="15" rx="2.2" fill="#fff" opacity=".38"/></svg></span>
+          </span></span></span>
+        </a>
       </div>
+
+      <div class="slot" role="listitem" style="--i:1;--r:-10deg;--z:3;--tx:-5%">
+        <a class="card c-agents" href="#agents-flow" data-toy="bot" aria-label="Agents: hand a task over, approve with a tap. Jump to the agents section.">
+          <span class="cface"><b class="cn">Agents</b><span class="cp">Hand it over. Approve with a tap.</span></span>
+          <span class="ui ui-dark"><img src="assets/agents-map/map-poster.webp" alt="" width="1920" height="1080" decoding="async"></span>
+          <span class="toy" aria-hidden="true"><i class="sh"></i><span class="bob"><span class="sq">
+            <span class="ly body"><svg viewBox="0 0 200 200"><use href="#sil-bot"/></svg></span>
+            <span class="ly face"><svg viewBox="0 0 200 200">
+              <use href="#sil-bot" fill="url(#g-bot)"/>
+              <g clip-path="url(#c-bot)"><rect x="34" y="148" width="132" height="18" fill="#8D9BB4" opacity=".28"/></g>
+              <rect x="20" y="92" width="24" height="40" rx="11" fill="#5C9BF2"/><rect x="156" y="92" width="24" height="40" rx="11" fill="#4A88E0"/>
+              <rect x="50" y="80" width="100" height="62" rx="27" fill="#18202E"/>
+              <path d="M64 94q0-8 9-8h24" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".2"/>
+              <path d="M88 129q12 9 24 0" stroke="#fff" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+              <circle cx="62" cy="131" r="5" fill="#FF7A5A"/><circle cx="138" cy="131" r="5" fill="#FF7A5A"/>
+              <circle cx="50" cy="146" r="2.6" fill="#8D9BB4"/><circle cx="150" cy="146" r="2.6" fill="#8D9BB4"/>
+            </svg></span>
+            <span class="ly eyes" style="--ex1:38%;--ey1:55%;--ex2:62%;--ey2:55%"><i class="eye"><b></b></i><i class="eye"><b></b></i></span>
+            <span class="ly gloss"><svg viewBox="0 0 200 200"><path d="M48 76q0-10 12-12h26" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" opacity=".75"/><path d="M42 100q-2 14 0 24" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".5"/></svg></span>
+            <span class="ly acc"><svg viewBox="0 0 200 200"><rect x="97" y="34" width="6" height="28" rx="3" fill="#27303F"/><circle cx="100" cy="27" r="12" fill="#FF6A3D"/><circle cx="95.5" cy="22.5" r="4" fill="#fff" opacity=".75"/></svg></span>
+          </span></span></span>
+        </a>
+      </div>
+
+      <div class="slot" role="listitem" style="--i:2;--r:0deg;--z:5;--tx:0%">
+        <a class="card c-memory" href="#integrations" data-toy="brain" aria-label="Memory: it remembers what you told it. Jump to the integrations section.">
+          <span class="cface"><b class="cn">Memory</b><span class="cp">It remembers what you told it.</span></span>
+          <span class="ui"><img src="assets/feat/f-ask.webp" alt="" width="720" height="1075" decoding="async"></span>
+          <span class="toy toy-big" aria-hidden="true"><i class="sh"></i><span class="bob"><span class="sq">
+            <span class="ly body"><svg viewBox="0 0 200 200"><use href="#sil-brain"/></svg></span>
+            <span class="ly face"><svg viewBox="0 0 200 200">
+              <use href="#sil-brain" fill="url(#g-brain)"/>
+              <rect x="86" y="150" width="28" height="28" rx="12" fill="#E8618F"/>
+              <g stroke="#E2517F" stroke-width="5" fill="none" stroke-linecap="round" opacity=".85"><path d="M100 50c-6 12 6 22 0 36"/><path d="M52 78c10-10 22-4 24 8"/><path d="M38 102c8-8 20-6 22 4"/><path d="M62 56c8-6 20-2 22 6"/><path d="M148 78c-10-10-22-4-24 8"/><path d="M162 102c-8-8-20-6-22 4"/><path d="M138 56c-8-6-20-2-22 6"/></g>
+              <ellipse cx="60" cy="132" rx="9" ry="5.5" fill="#FF5F8E" opacity=".6"/><ellipse cx="140" cy="132" rx="9" ry="5.5" fill="#FF5F8E" opacity=".6"/>
+              <path d="M89 133q11 13 22 0" stroke="#7A1F40" stroke-width="5" fill="none" stroke-linecap="round"/>
+            </svg></span>
+            <span class="ly eyes" style="--ex1:40%;--ey1:55%;--ex2:60%;--ey2:55%"><i class="eye"><b></b></i><i class="eye"><b></b></i></span>
+            <span class="ly gloss"><svg viewBox="0 0 200 200"><ellipse cx="62" cy="62" rx="17" ry="8" transform="rotate(-32 62 62)" fill="#fff" opacity=".65"/><circle cx="86" cy="50" r="3.4" fill="#fff" opacity=".6"/><path d="M26 112q-2 12 4 22" stroke="#fff" stroke-width="4" stroke-linecap="round" fill="none" opacity=".45"/></svg></span>
+          </span></span></span>
+        </a>
+      </div>
+
+      <div class="slot" role="listitem" style="--i:3;--r:10deg;--z:3;--tx:5%">
+        <a class="card c-budget" href="#more-needt" data-toy="coin" aria-label="Budget: every wallet, one number. Jump to the budget section.">
+          <span class="cface"><b class="cn">Budget</b><span class="cp">Every wallet, one number.</span></span>
+          <span class="ui ui-dark"><img src="assets/budget/b-home.webp" alt="" width="804" height="1748" decoding="async"></span>
+          <span class="toy" aria-hidden="true"><i class="sh"></i><span class="bob"><span class="sq">
+            <span class="ly body"><svg viewBox="0 0 200 200"><use href="#sil-coin"/></svg></span>
+            <span class="ly face"><svg viewBox="0 0 200 200">
+              <use href="#sil-coin" fill="url(#g-coinr)"/>
+              <circle cx="100" cy="100" r="64" fill="none" stroke="#B87A00" stroke-width="3" stroke-dasharray="2 5.6" opacity=".6"/>
+              <circle cx="100" cy="100" r="57" fill="url(#g-coin)"/>
+              <circle cx="100" cy="100" r="49" fill="none" stroke="#E3A100" stroke-width="3"/>
+              <ellipse cx="63" cy="116" rx="9" ry="5.5" fill="#FF9A5C" opacity=".55"/><ellipse cx="137" cy="116" rx="9" ry="5.5" fill="#FF9A5C" opacity=".55"/>
+              <path d="M88 118q12 13 24 0" stroke="#4A3000" stroke-width="5" fill="none" stroke-linecap="round"/>
+            </svg></span>
+            <span class="ly eyes" style="--ex1:38%;--ey1:47%;--ex2:62%;--ey2:47%"><i class="eye"><b></b></i><i class="eye"><b></b></i></span>
+            <span class="ly gloss"><svg viewBox="0 0 200 200"><path d="M47 76A58 58 0 0 1 76 47" stroke="#fff" stroke-width="7" stroke-linecap="round" fill="none" opacity=".7"/><circle cx="92" cy="42" r="3.2" fill="#fff" opacity=".7"/><path d="M158 140l3-8 3 8 8 3-8 3-3 8-3-8-8-3z" fill="#fff" opacity=".8"/></svg></span>
+          </span></span></span>
+        </a>
+      </div>
+
+      <div class="slot" role="listitem" style="--i:4;--r:20deg;--z:1;--tx:9%">
+        <a class="card c-focus" href="#features" data-toy="timer" aria-label="Focus: protected hours for deep work. Jump to the features section.">
+          <span class="cface"><b class="cn">Focus</b><span class="cp">Protected hours for deep work.</span></span>
+          <span class="ui"><img src="assets/feat/f-focus.webp" alt="" width="720" height="587" decoding="async"></span>
+          <span class="toy" aria-hidden="true"><i class="sh"></i><span class="bob"><span class="sq">
+            <span class="ly body"><svg viewBox="0 0 200 200"><use href="#sil-timer"/></svg></span>
+            <span class="ly face"><svg viewBox="0 0 200 200">
+              <use href="#sil-timer" fill="url(#g-timer)"/>
+              <rect x="150" y="40" width="18" height="26" rx="6" transform="rotate(40 159 53)" fill="#FF6A3D"/>
+              <circle cx="100" cy="114" r="54" fill="url(#g-timerf)"/>
+              <circle cx="100" cy="114" r="47" fill="none" stroke="#2A2118" stroke-width="5" stroke-dasharray="2 22.1" opacity=".4"/>
+              <circle cx="100" cy="114" r="40" fill="none" stroke="#FF6A3D" stroke-width="6" stroke-linecap="round" stroke-dasharray="104 252" transform="rotate(-90 100 114)"/>
+              <ellipse cx="68" cy="128" rx="7" ry="4.5" fill="#FF8F6E" opacity=".5"/><ellipse cx="132" cy="128" rx="7" ry="4.5" fill="#FF8F6E" opacity=".5"/>
+              <path d="M90 128q10 11 20 0" stroke="#3A2418" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+            </svg></span>
+            <span class="ly eyes" style="--ex1:41%;--ey1:53%;--ex2:59%;--ey2:53%"><i class="eye"><b></b></i><i class="eye"><b></b></i></span>
+            <span class="ly gloss"><svg viewBox="0 0 200 200"><path d="M44.7 86.2A61 61 0 0 1 74.2 56.7" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".65"/><circle cx="87" cy="52" r="3" fill="#fff" opacity=".6"/></svg></span>
+            <span class="ly acc"><svg viewBox="0 0 200 200"><rect x="78" y="12" width="44" height="14" rx="7" fill="#FF6A3D"/><rect x="84" y="15" width="16" height="3.4" rx="1.7" fill="#fff" opacity=".55"/></svg></span>
+          </span></span></span>
+        </a>
+      </div>
+
+    </div>
+    <div class="hf-cursors" id="hf-cursors" aria-hidden="true">
+      <span class="cur" data-name="Claude" style="--cc:#C4491F"><svg width="20" height="24" viewBox="0 0 20 24"><path d="M2 1.5 2 19l4.6-4.2 3 6.8 3-1.3-2.9-6.7 6.3-.2Z" fill="currentColor" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg><em>Claude</em></span>
+      <span class="cur" data-name="Codex" style="--cc:#0B6A8A"><svg width="20" height="24" viewBox="0 0 20 24"><path d="M2 1.5 2 19l4.6-4.2 3 6.8 3-1.3-2.9-6.7 6.3-.2Z" fill="currentColor" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg><em>Codex</em></span>
+      <span class="cur" data-name="Grok" style="--cc:#17140F"><svg width="20" height="24" viewBox="0 0 20 24"><path d="M2 1.5 2 19l4.6-4.2 3 6.8 3-1.3-2.9-6.7 6.3-.2Z" fill="currentColor" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg><em>Grok</em></span>
     </div>
   </div>
-  <div class="hero-clouds" aria-hidden="true"></div>
 </section>
 
 <!-- ── 2 · One place: five tabs fold into one ──────────── -->
@@ -267,7 +362,7 @@
 
 
 <!-- ── 5 · Details (bento) ─────────────────────────────── -->
-<section class="fx-host sec" aria-labelledby="det-h">
+<section class="fx-host sec" id="details" aria-labelledby="det-h">
   <div class="fx-field" aria-hidden="true"><i class="fx-spot"></i></div>
   <div class="wrap">
     <div class="sec-head center">
@@ -461,7 +556,7 @@
 <div class="night-zone" data-px-scope>
   <div class="sky-wrap hb-scene-wrap"><div class="hb-scene is-night"><img src="assets/hero/garden.jpg?v=2" alt="" loading="lazy" decoding="async"></div></div>
 
-<section class="final" aria-labelledby="final-h">
+<section class="final" id="start" aria-labelledby="final-h">
   <div class="hb-final-bg" aria-hidden="true"><video muted loop playsinline preload="none" data-hb-lazy poster="assets/hero/garden.jpg?v=2" width="1664" height="1244"><source src="assets/hero/garden-sm.mp4?v=2" type="video/mp4" media="(max-width: 760px)"><source src="assets/hero/garden.mp4?v=2" type="video/mp4"></video></div>
   <div class="wrap final-in">
     <img class="icon3d rv" src="assets/icon-dark.svg" alt="" loading="lazy" decoding="async">
@@ -508,13 +603,10 @@
 <a data-cta="signup" class="m-cta js-signup" href="https://use.needt.app/auth/signin">Log in</a>
 <script src="vendor/sky.js?v=29" defer></script>
 <script src="map-sec.js?v=2" defer></script>
-<script src="app.js?v=57" defer></script>
+<script src="app.js?v=58" defer></script>
+<script src="hero-fan.js?v=1" defer></script>
 <script src="session.js?v=1" defer></script>
-<script>/* variant B: the sentence is about the visitor's own moment (weekday, clock, city from the time zone) */
-(function(){var n=new Date(),h=n.getHours(),p=h<5?"Late night":h<12?"Good morning":h<18?"Good afternoon":"Good evening";
-document.getElementById("hb-greet").innerHTML=p+'<span class="hb-d">, happy '+n.toLocaleDateString("en-US",{weekday:"long"})+".</span>";
-function t(){var d=new Date(),m=d.getMinutes();document.getElementById("hb-time").textContent=d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
-document.getElementById("hb-mh").setAttribute("transform","rotate("+m*6+" 20 20)");document.getElementById("hb-hh").setAttribute("transform","rotate("+(d.getHours()%12+m/60)*30+" 20 20)");}
-t();setInterval(t,15000);var lv=document.querySelector('[data-hb-lazy]');if(lv&&'IntersectionObserver' in window&&!matchMedia('(prefers-reduced-motion: reduce)').matches)new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){lv.preload='auto';lv.play().catch(function(){});}else lv.pause();});},{rootMargin:'200px'}).observe(lv);var fl=document.querySelectorAll('.hb-float');if(matchMedia('(hover: hover)').matches&&!matchMedia('(prefers-reduced-motion: reduce)').matches)addEventListener('pointermove',function(e){var x=e.clientX/innerWidth-.5,y=e.clientY/innerHeight-.5;fl.forEach(function(f,i){var k=i?-18:24;f.style.setProperty('--x',x*k+'px');f.style.setProperty('--y',y*k+'px');});});try{var c=(Intl.DateTimeFormat().resolvedOptions().timeZone||"").split("/").pop().replace(/_/g," ");if(c&&!/UTC|GMT/.test(c))document.getElementById("hb-city").textContent=c;}catch(e){}})();</script>
+<script>/* the closing screen plays its film only while on screen */
+(function(){var lv=document.querySelector('[data-hb-lazy]');if(lv&&'IntersectionObserver' in window&&!matchMedia('(prefers-reduced-motion: reduce)').matches)new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){lv.preload='auto';lv.play().catch(function(){});}else lv.pause();});},{rootMargin:'200px'}).observe(lv);})();</script>
 </body>
 </html>

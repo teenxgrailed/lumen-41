@@ -1,0 +1,138 @@
+/* hero-fan.css — the home hero: a hand of five cards (Planner, Agents, Memory, Budget, Focus), each with a
+   toy built from layered HTML/CSS/SVG that reads as 3D (CSS 3D transforms, no WebGL), plus the section rail.
+   Light page: one warm off-white, one ink. Colour lives on the cards. Motion is transform and opacity only;
+   hero-fan.js writes the pointer variables (--rx --ry --lift --ex --ey ...) from one rAF loop. */
+.hf { --bg: #f4eee3; --ink: #17140f; --W: clamp(170px, min(21vw, 33.5vh), 360px); --W: clamp(170px, min(21vw, 33.5svh), 360px); --H: calc(var(--W) * 1.72); --R: calc(var(--W) * 3);
+  position: relative; overflow: clip; background: var(--bg); color: var(--ink); isolation: isolate;
+  min-height: max(100vh, 780px); min-height: max(100svh, 780px); display: flex; flex-direction: column; }
+.hf-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+.hf-in { position: relative; z-index: 40; flex: none; text-align: center; padding: clamp(88px, 11svh, 116px) var(--gutter, 24px) 0; pointer-events: none; }
+.hf-in .btn { pointer-events: auto; }
+.hf-h1 { font-family: var(--display); font-weight: 500; font-variation-settings: "EXPO" -5; letter-spacing: -.045em; line-height: 1;
+  font-size: clamp(42px, min(5.4vw, 9.4svh), 86px); margin: 0 auto; color: var(--ink); text-wrap: balance; animation: hfRise .9s cubic-bezier(.2,.8,.2,1) .05s backwards; }
+.hf-br { display: block; font-style: italic; letter-spacing: -.04em; }
+.hf-sub { margin: clamp(16px, 2.2vw, 26px) auto 0; max-width: 34em; font-size: clamp(17px, 1.45vw, 21px); line-height: 1.42; font-weight: 450; color: var(--ink); text-wrap: balance;
+  animation: hfRise .9s cubic-bezier(.2,.8,.2,1) .18s backwards; }
+.hf-cta { margin-top: clamp(20px, 2.6vw, 30px); animation: hfRise .9s cubic-bezier(.2,.8,.2,1) .3s backwards; }
+.hf .hf-cta .btn { height: 56px; padding: 0 30px; border-radius: 999px; font-size: 17px; background: var(--ink); color: var(--bg); box-shadow: none; }
+.hf .hf-cta .btn:hover { background: #2b261f; box-shadow: none; }
+@keyframes hfRise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+/* ── The hand ────────────────────────────────────────── */
+.hf-stage { position: relative; flex: 1 1 auto; min-height: calc(var(--W) * 1.5); margin-top: 8px; }
+.hf-fan { position: absolute; inset: 0; }
+.slot { position: absolute; left: 50%; bottom: calc(var(--W) * -.26); width: var(--W); height: var(--H); margin-left: calc(var(--W) / -2);
+  z-index: var(--z); transform-origin: 50% calc(100% + var(--R)); transform: rotate(var(--r)) translateY(0) scale(1);
+  animation: hfDeal 1.05s cubic-bezier(.22,.9,.28,1.04) calc(.2s + var(--d, 0) * .11s) backwards; }
+.slot:nth-child(2), .slot:nth-child(4) { --d: 1; }
+.slot:nth-child(1), .slot:nth-child(5) { --d: 2; }
+.slot.is-up { z-index: 12; }
+/* the cards to the right of the middle are covered on their left edge: their words start a little further in */
+.slot:nth-child(4) .cface { padding-left: calc(var(--W) * .29); }
+.slot:nth-child(5) .cface { padding-left: calc(var(--W) * .3); }
+@keyframes hfDeal { from { opacity: 0; transform: rotate(0deg) translateY(44%) scale(.84); } 22% { opacity: 1; } to { opacity: 1; transform: rotate(var(--r)) translateY(0) scale(1); } }
+
+.card { --c: #ff6a3d; position: absolute; inset: 0; display: block; color: var(--ink); text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transform-style: preserve-3d; transform-origin: 50% 60%; will-change: transform;
+  transform: perspective(1100px) translateY(calc(var(--lift, 0) * -16px)) rotate(var(--rz, 0deg)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(calc(1 + var(--lift, 0) * .028)); }
+.card:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; border-radius: calc(var(--W) * .1); }
+.c-planner { --c: #ff6a3d; } .c-agents { --c: #62a8ff; } .c-memory { --c: #ffc72c; } .c-budget { --c: #3cc48a; } .c-focus { --c: #ff9cc0; }
+.cface { position: absolute; inset: 0; display: block; border-radius: calc(var(--W) * .1); background: var(--c); padding: calc(var(--W) * .075) calc(var(--W) * .08);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.42), inset 0 -2px 0 rgba(23,20,15,.07), 0 26px 44px -26px rgba(52,30,10,.55), 0 3px 6px rgba(52,30,10,.12); }
+.cn { display: block; font-family: var(--display); font-weight: 500; font-variation-settings: "EXPO" -5; font-size: max(21px, calc(var(--W) * .108)); letter-spacing: -.03em; line-height: 1; }
+.cp { display: block; margin-top: 7px; max-width: 11.5em; font-size: max(13px, calc(var(--W) * .05)); line-height: 1.28; font-weight: 500; }
+
+/* the slice of real product UI, one step above the card */
+.ui { position: absolute; left: 7%; right: 7%; top: calc(var(--W) * .93); height: calc(var(--W) * .82); display: block; overflow: hidden; border-radius: 14px 14px 0 0; background: #fff;
+  box-shadow: 0 0 0 1px rgba(23,20,15,.1), 0 14px 26px -12px rgba(52,30,10,.5); transform: translateZ(30px) translate(calc(var(--px, 0) * -6px), calc(var(--py, 0) * -4px)); }
+.ui img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 0 0; }
+.ui-dark { background: #14110f; }
+
+/* ── The toys ────────────────────────────────────────── */
+.toy { --es: 16%; --side: #c9a877; position: absolute; left: 50%; top: calc(var(--W) * .31); width: calc(var(--W) * .56); aspect-ratio: 1; margin-left: calc(var(--W) * -.28);
+  transform-style: preserve-3d; transform: translateZ(70px) translate(calc(var(--tx, 0%) * 1.8 + var(--px, 0) * 7px), calc(var(--py, 0) * 5px)) rotateX(calc(var(--rx, 0deg) * .9)) rotateY(calc(var(--ry, 0deg) * .9)); }
+.toy-big { top: calc(var(--W) * .27); width: calc(var(--W) * .66); margin-left: calc(var(--W) * -.33); }
+.c-agents .toy { --side: #7e93b6; } .c-memory .toy { --side: #d9507f; } .c-budget .toy { --side: #b77700; } .c-focus .toy { --side: #0b7a6d; }
+.toy, .bob, .sq, .ly { transform-style: preserve-3d; }
+.bob { position: absolute; inset: 0; display: block; animation: hfBob 5.2s ease-in-out calc(var(--i, 0) * -1.15s) infinite; }
+.sq { position: absolute; inset: 0; display: block; transform-origin: 50% 88%; }
+.ly { position: absolute; inset: 0; display: block; pointer-events: none; }
+.ly svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.body svg, .ex svg { fill: var(--side); }
+.body { transform: translateZ(-2px); }
+.ex { transform: translateZ(calc(var(--k) * -3.4px)); }
+.ex svg { fill: color-mix(in srgb, var(--side), #000 calc(var(--k) * 3.4%)); }
+.face { transform: translateZ(0); } .eyes { transform: translateZ(9px); } .gloss { transform: translateZ(13px); } .acc { transform: translateZ(15px); }
+/* contact shadow: a flat soft ellipse that stays on the card while the toy hovers above it */
+.sh { position: absolute; left: 4%; right: 4%; bottom: -9%; height: 17%; border-radius: 50%; background: radial-gradient(closest-side, rgba(40,18,4,.36), rgba(40,18,4,.14) 55%, rgba(40,18,4,0));
+  transform: translateZ(-37px) translate(calc(var(--px, 0) * -9px), calc(var(--py, 0) * -4px)); }
+/* eyes: a white ball, a pupil that follows the pointer, a catch-light that rides on the pupil */
+.eye { position: absolute; left: var(--ex1); top: var(--ey1); width: var(--es); aspect-ratio: 1; margin: calc(var(--es) / -2) 0 0 calc(var(--es) / -2); border-radius: 50%;
+  background: #fff; box-shadow: inset 0 -2px 0 rgba(23,20,15,.1), 0 1px 0 rgba(23,20,15,.14); animation: hfBlink 5.6s ease-in-out calc(var(--i, 0) * -.9s) infinite; }
+.eye:nth-child(2) { left: var(--ex2); top: var(--ey2); animation-delay: calc(var(--i, 0) * -.9s); }
+.eye b { position: absolute; left: 50%; top: 50%; width: 54%; height: 54%; margin: -27% 0 0 -27%; border-radius: 50%; background: #17140f;
+  transform: translate(calc(var(--gx, 0) * 1px), calc(var(--gy, 0) * 1px)); }
+.eye b::after { content: ""; position: absolute; left: 20%; top: 16%; width: 30%; height: 30%; border-radius: 50%; background: #fff; }
+@keyframes hfBob { 0%, 100% { transform: translateY(0) rotateY(-8deg) rotateX(2deg); } 50% { transform: translateY(-8px) rotateY(8deg) rotateX(-2deg); } }
+@keyframes hfBlink { 0%, 92%, 100% { transform: scaleY(1); } 95.5% { transform: scaleY(.08); } }
+.toy.squish .sq { animation: hfSquish .75s cubic-bezier(.3,.7,.3,1); }
+.toy.squish .eye { animation: hfSqEye .75s ease-out; }
+@keyframes hfSquish { 0% { transform: scale(1, 1); } 16% { transform: scale(1.22, .76); } 40% { transform: scale(.88, 1.16); } 62% { transform: scale(1.06, .95); } 82% { transform: scale(.98, 1.02); } 100% { transform: scale(1, 1); } }
+@keyframes hfSqEye { 0%, 100% { transform: scaleY(1); } 14%, 44% { transform: scaleY(.1); } 70% { transform: scaleY(1.15); } }
+
+/* ── Multiplayer cursors ─────────────────────────────── */
+.hf-cursors { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
+.cur { position: absolute; left: 0; top: 0; display: flex; align-items: flex-start; color: var(--cc); opacity: 0; transition: opacity .5s; will-change: transform; filter: drop-shadow(0 3px 4px rgba(40,20,5,.3)); }
+.cur.on { opacity: 1; }
+.cur svg { flex: none; transition: transform .16s; transform-origin: 3px 2px; }
+.cur.press svg { transform: scale(.82); }
+.cur em { margin: 17px 0 0 -3px; padding: 5px 10px 6px; border-radius: 999px; background: var(--cc); color: #fff; font: 600 13px/1 var(--sans); font-style: normal; letter-spacing: 0; }
+
+/* ── Section rail (desktop) ──────────────────────────── */
+.hf-rail { display: none; }
+@media (min-width: 1100px) {
+  .hf-rail { position: fixed; right: 16px; top: 50%; z-index: 45; display: flex; flex-direction: column; align-items: flex-end; padding: 9px 7px; border-radius: 999px;
+    background: #f4eee3; box-shadow: 0 0 0 1px rgba(23,20,15,.14), 0 10px 24px -12px rgba(23,20,15,.4); opacity: 0; pointer-events: none; transform: translate(12px, -50%); transition: opacity .35s, transform .35s cubic-bezier(.2,.8,.2,1); }
+  .hf-rail.on { opacity: 1; pointer-events: auto; transform: translate(0, -50%); }
+  .hf-rail a { position: relative; display: flex; align-items: center; justify-content: flex-end; width: 30px; height: 21px; padding-right: 3px; color: var(--ink, #17140f); text-decoration: none; }
+  .hf-rail a::after { content: ""; display: block; width: 9px; height: 3px; border-radius: 2px; background: #17140f; opacity: .34; transition: width .25s cubic-bezier(.2,.8,.2,1), opacity .25s; }
+  .hf-rail a.on::after, .hf-rail a:hover::after { width: 20px; opacity: 1; }
+  .hf-rail a span { position: absolute; right: calc(100% + 8px); top: 50%; padding: 7px 12px 8px; border-radius: 999px; background: #17140f; color: #f4eee3; font: 600 13px/1 var(--sans); letter-spacing: 0; white-space: nowrap;
+    opacity: 0; transform: translate(8px, -50%); pointer-events: none; transition: opacity .25s, transform .25s cubic-bezier(.2,.8,.2,1); }
+  .hf-rail a.on span, .hf-rail a:hover span, .hf-rail a:focus-visible span { opacity: 1; transform: translate(0, -50%); }
+  .hf-rail a:focus-visible { outline: 2px solid #17140f; outline-offset: 1px; border-radius: 6px; }
+}
+
+/* ── Tablet: a smaller hand ──────────────────────────── */
+@media (max-width: 1099px) and (min-width: 701px) { .hf { --W: clamp(150px, 22vw, 230px); } }
+
+/* ── Phone: a swipe deck ─────────────────────────────── */
+@media (max-width: 700px) {
+  .hf { --W: min(72vw, 300px); --H: calc(var(--W) * 1.56); min-height: 0; padding-bottom: 28px; }
+  .hf-in { padding-top: 104px; }
+  .hf-h1 { font-size: clamp(36px, 10.6vw, 48px); }
+  .hf-sub { font-size: 17px; }
+  .hf-stage { min-height: 0; margin-top: 30px; }
+  .hf-fan { position: relative; inset: auto; display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 8px calc((100vw - var(--W)) / 2) 22px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .hf-fan::-webkit-scrollbar { display: none; }
+  .slot { position: relative; left: auto; bottom: auto; margin: 0; flex: none; transform: none; scroll-snap-align: center; scroll-snap-stop: always;
+    animation: hfDealM .8s cubic-bezier(.2,.8,.2,1) calc(.15s + var(--i, 0) * .08s) backwards; }
+  .slot:nth-child(3) { order: 0; }
+  .ui { top: calc(var(--W) * .93); bottom: calc(var(--W) * .06); height: auto; border-radius: 14px; }
+  .card { transform: none; }
+  .toy { transform: translateZ(70px) translate(0, 0); }
+  .hf-cursors { display: none; }
+}
+@keyframes hfDealM { from { opacity: 0; transform: translateX(40px) scale(.94); } to { opacity: 1; transform: none; } }
+
+/* ── Reduced motion: the static fan ──────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .hf *, .hf *::before, .hf *::after { animation: none !important; transition: none !important; }
+  .card { transform: none; will-change: auto; }
+  .toy { transform: translate(calc(var(--tx, 0%) * 1.8), 0); transform-style: flat; }
+  .ly { transform: none !important; }
+  .sh { transform: none; }
+  .ui { transform: none; }
+  .hf-cursors { display: none; }
+  .hf-rail { transition: none; }
+}

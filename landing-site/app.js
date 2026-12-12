@@ -137,57 +137,6 @@ if (/[?&]edgedebug\b/.test(location.search)) { const s = document.createElement(
     c.addEventListener("pointerleave", () => { c.style.transform = ""; });
   });
 
-  /* ── Hero window: real screenshot, scaled; live layers on top ─ */
-  const win = $("#window"), scaleEl = $("#win-scale");
-  let K = 1;
-  const fit = () => { K = win.clientWidth / 1440; scaleEl.style.transform = `scale(${K})`; };
-  fit(); addEventListener("resize", fit);
-
-  // Floating cards drift with the pointer
-  if (fine && !calm) {
-    const hero = $(".hero"), cards = $$(".depth");
-    hero.addEventListener("pointermove", (e) => { const x = e.clientX / innerWidth - .5, y = e.clientY / innerHeight - .5;
-      cards.forEach((c) => { const d = +c.dataset.depth; c.style.transform = `translate(${-x * d}px, ${-y * d}px)`; }); });
-  }
-
-  // The agent: the client call moves 16:00 → 10:00, two tasks shift, toast → Keep
-  const agentEl = $("#agent"), say = $(".say", agentEl), load = $(".load", agentEl);
-  let ax = 1300, ay = 860;
-  const place = () => { agentEl.style.transform = `translate(${ax}px, ${ay}px) scale(${1 / Math.max(K, .55)})`; };
-  async function go(bx, by, ms) {
-    if (calm) { ax = bx; ay = by; place(); return; }
-    const sx = ax, sy = ay, len = Math.hypot(bx - sx, by - sy) || 1, bow = Math.min(len * .15, 60);
-    const cx = sx + (bx - sx) / 2 - (by - sy) / len * bow, cy = sy + (by - sy) / 2 + (bx - sx) / len * bow;
-    const dur = ms || 420 + Math.min(600, len * .5), t0 = performance.now();
-    await new Promise((res) => { const f = (now) => { const q = clamp((now - t0) / dur, 0, 1), e = 10 * q ** 3 - 15 * q ** 4 + 6 * q ** 5, u = 1 - e;
-      ax = u * u * sx + 2 * u * e * cx + e * e * bx; ay = u * u * sy + 2 * u * e * cy + e * e * by; place(); q < 1 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
-  }
-  let heroVis = true; new IntersectionObserver((es) => (heroVis = es[0].isIntersecting)).observe(win);
-  const after = $("#win-after"), patch = $("#patch-call"), toast = $("#hero-toast"), keep = $("#ht-keep");
-  if (calm) { after.classList.add("on"); }
-  else (async function heroLoop() {
-    for (;;) {
-      await wait(1800);
-      if (!heroVis) { await wait(1200); continue; }
-      ax = 1240; ay = 860; place(); say.textContent = ""; agentEl.classList.add("on");
-      say.textContent = "The client asked for the morning"; await go(760, 598);
-      await wait(500);
-      load.textContent = "16:00  Client call"; agentEl.classList.add("holding"); patch.classList.add("on"); say.textContent = "";
-      await go(760, 262, 1200);
-      load.textContent = "10:00  Client call"; await wait(350);
-      agentEl.classList.remove("holding"); patch.classList.remove("on"); after.classList.add("on");
-      say.textContent = "Products to 16:00, courier to 17:00";
-      await wait(700); toast.classList.add("on"); await wait(1100);
-      say.textContent = "";
-      const kr = keep.getBoundingClientRect(), wr = win.getBoundingClientRect();
-      await go((kr.left + kr.width / 2 - wr.left) / K - 6, (kr.top + kr.height / 2 - wr.top) / K - 4, 900);
-      await wait(350); keep.classList.add("press"); await wait(260); keep.classList.remove("press");
-      toast.classList.remove("on"); await wait(400); agentEl.classList.remove("on");
-      await wait(5200);
-      after.classList.remove("on"); await wait(900);
-    }
-  })();
-
   /* Screens: a gentle parallax while a phone is on screen (transform only, skipped for reduced motion and phones). */
   (() => {
     const figs = $$(".scr"); if (!figs.length || calm || matchMedia("(max-width: 860px)").matches) return;
@@ -413,7 +362,7 @@ if (/[?&]edgedebug\b/.test(location.search)) { const s = document.createElement(
     send("home_view", { variant });
     document.addEventListener("click", (e) => {
       const a = e.target.closest && e.target.closest(".js-signup, [data-cta=signup]"); if (!a) return;
-      send("signup_click", { variant, where: a.closest(".hero") ? "hero" : a.closest("header") ? "nav" : "page" });
+      send("signup_click", { variant, where: a.closest(".hf, .hero") ? "hero" : a.closest("header") ? "nav" : "page" });
     }, true);
   }
   document.addEventListener("submit", (e) => {
