@@ -45,31 +45,6 @@ if (/[?&]edgedebug\b/.test(location.search)) { const s = document.createElement(
     glide(t.getBoundingClientRect().top + scrollY + (id === "#tour" ? 0 : -90));
   }));
 
-  /* ── Sky: the app's PxSky engine ───────────────────── */
-  /* The sky boots after first paint so it never delays the page; the host shows a CSS gradient meanwhile. */
-  /* Skies are still (they move only under the pointer and behind scrolling
-     text), so they cost nothing at rest. The ones on screen paint their first
-     frame immediately, with the page; the rest boot in idle time. */
-  const mountSkies = () => { if (window.NeedtSky) $$("[data-sky]").forEach((h) => {
-    const night = h.dataset.sky === "night", r = h.getBoundingClientRect();
-    const onScreen = r.bottom > 0 && r.top < innerHeight;
-    try { h.__sky = window.NeedtSky.mount(h, { variant: h.dataset.variant || "a", horizon: "cloudsea", interactive: true, still: true, sync: onScreen, fps: innerWidth < 760 ? 24 : 0, mood: night ? "night" : "lavender", dark: night }); }
-    catch (e) { h.style.background = night ? "linear-gradient(#121126,#2f2c47)" : "linear-gradient(#a7b0d8,#ebe4ea)"; }
-  }); };
-  mountSkies();
-
-
-  /* Phones: the hero phone is a short real recording of the app (Today →
-     Every place → Calendar, Tasks, Docs). Loaded only on phones, played only
-     while on screen, and left as its poster under reduced motion. */
-  const hv = document.querySelector(".hero-vid");
-  if (hv) {
-    if (calm) { hv.poster = hv.dataset.poster; } else {
-    hv.poster = hv.dataset.poster;
-    for (const [k, t] of [["mp4", "video/mp4"], ["webm", "video/webm"]]) { const so = document.createElement("source"); so.src = hv.dataset[k]; so.type = t; hv.appendChild(so); }
-    hv.preload = "auto"; hv.load();
-    new IntersectionObserver((es) => es.forEach((e) => (e.isIntersecting ? hv.play().catch(() => {}) : hv.pause()))).observe(hv);
-  } }
   /* Phones: a sticky "Try it free" once the hero is gone, hidden again at the final call. */
   const mc = document.querySelector(".m-cta");
   if (mc) {
