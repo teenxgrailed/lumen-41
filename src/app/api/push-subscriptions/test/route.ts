@@ -61,9 +61,10 @@ export async function POST(request: NextRequest) {
   const results = await Promise.allSettled(
     subscriptions.map((subscription) =>
       deliverPush(subscription, {
-        title: "Needt",
-        body: "Notifications work on this device.",
+        title: "Test notification",
+        body: "This is how reminders will look on this device.",
         url: "/today",
+        tag: "test-push",
       })
     )
   );

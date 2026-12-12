@@ -1368,9 +1368,10 @@ export async function escalateItem(scope: AgentScope, input: EscalateInput) {
     }
   );
   const notified = await pushOwnerAlert(scope.userId, {
-    title: "An agent needs you",
-    body: `${agent.name}: ${updated.title}`,
+    title: `${agent.name} needs you`,
+    body: updated.title,
     itemId: updated.id,
+    tag: `hub-escalated:${updated.id}`,
   });
   emitHubEvent(scope, "item.escalated", {
     item: itemPayload(updated),
