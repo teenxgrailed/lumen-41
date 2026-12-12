@@ -124,6 +124,50 @@ export function reengageDue(input: {
   return input.now.getTime() - input.lastReengageAt.getTime() >= cooldownMs;
 }
 
+/** The days a streak is looked for in; a longer one is shown as "N+". */
+export const FACT_LOOKBACK_DAYS = 14;
+const WEEK_DAYS = 7;
+
+/**
+ * The one fact a habit reminder carries instead of a nudge: where the habit
+ * stands. A per-week quota says "1 of 3 this week"; a habit that runs every
+ * day says which day today would be ("Day 12"). Null when there is nothing
+ * true and useful to say, and the reminder falls back to its plain line.
+ * `completionKeys` are yyyy-MM-dd days.
+ */
+export function habitFact(
+  habit: { quota: number | null; daysOfWeek: readonly number[] },
+  completionKeys: readonly string[],
+  clock: LocalClock
+): string | null {
+  const done = new Set(completionKeys);
+  if (habit.quota && habit.quota > 0) {
+    const week = [...done].filter((key) => {
+      const back = calendarDaysBetweenKeys(key, clock.dayKey);
+      return key <= clock.dayKey && back < WEEK_DAYS;
+    }).length;
+    return `${week} of ${habit.quota} this week`;
+  }
+  if (habit.daysOfWeek.length > 0) return null;
+  let streak = 0;
+  let key = shiftDayKey(clock.dayKey, -1);
+  while (streak < FACT_LOOKBACK_DAYS && done.has(key)) {
+    streak += 1;
+    key = shiftDayKey(key, -1);
+  }
+  if (streak === 0) return null;
+  return streak >= FACT_LOOKBACK_DAYS
+    ? `Day ${FACT_LOOKBACK_DAYS + 1}+`
+    : `Day ${streak + 1}`;
+}
+
+/** yyyy-MM-dd moved by whole calendar days (UTC arithmetic: no DST drift). */
+function shiftDayKey(dayKey: string, days: number): string {
+  const date = new Date(`${dayKey}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 export type PresenceKind = "reminder" | "checkin" | "milestone" | "reengage";
 
 /**
@@ -157,23 +201,22 @@ export interface PresenceText {
 
 /** Short, plain, never shaming. English only until the app has copy files. */
 export const presenceText = {
-  reminder: (title: string): PresenceText => ({
+  reminder: (title: string, fact?: string | null): PresenceText => ({
     title,
-    body: "Whenever you are ready.",
+    body: fact || "Not done yet today",
   }),
   checkin: (open: number): PresenceText => ({
-    title: "Evening check-in",
-    body:
-      open === 1
-        ? "1 habit is still open today."
-        : `${open} habits are still open today.`,
+    title: open === 1 ? "1 habit still open" : `${open} habits still open`,
+    body: "Evening check-in",
   }),
   milestone: (title: string, days: number): PresenceText => ({
-    title: days === 1 ? "1 day in" : `${days} days in`,
-    body: title,
+    title,
+    body: days === 1 ? "1 day in" : `${days} days in`,
   }),
-  reengage: (): PresenceText => ({
-    title: "Your habits are here",
-    body: "Pick up whenever it suits you.",
+  reengage: (daysQuiet?: number): PresenceText => ({
+    title: "Habits are waiting",
+    body: daysQuiet
+      ? `No check-in for ${daysQuiet} days`
+      : "No check-in for a few days",
   }),
 };

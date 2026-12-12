@@ -136,7 +136,7 @@ self.addEventListener("push", (event) => {
   try {
     data = event.data?.json() ?? {};
   } catch {
-    data = { title: "Needt", body: event.data?.text() ?? "Planner reminder" };
+    data = { title: "Needt", body: event.data?.text() || "" };
   }
   const url = typeof data.url === "string" ? data.url : "/today";
   // A Focus-ended push for a task carries its id: "Mark done" completes it
@@ -145,7 +145,9 @@ self.addEventListener("push", (event) => {
   const taskId =
     typeof data.taskId === "string" && data.taskId ? data.taskId : null;
   const options = {
-    body: data.body || "Your planner has an update.",
+    // A push must show something; a payload with no body is a bug on the
+    // sending side, so the fallback only points at the app.
+    body: data.body || "Open Needt to see what changed.",
     icon: "/icons/icon-192.png",
     badge: "/icons/favicon-32.png",
     // One notification per moment (the server's tag) or per URL: a repeat

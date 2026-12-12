@@ -7,6 +7,7 @@ import {
 } from "@/lib/date-utils";
 import { canUseAdvancedNudges } from "@/lib/entitlements";
 import { prisma } from "@/lib/prisma";
+import { isAgentTitle } from "@/lib/tasks/agent-owned";
 import { openTaskWhere } from "@/lib/tasks/open-task";
 import { type WeekHours } from "@/lib/work-week";
 import { loadWeekHours } from "@/lib/work-week-server";
@@ -153,8 +154,8 @@ async function freeTimeDraft(
   return {
     type: ProactiveNudgeType.FREE_TIME,
     timeWindow: dayWindow,
-    title: `${hours} hours opened up`,
-    body: `${range} today is free, and ${unplaced} ${unplaced === 1 ? "task has" : "tasks have"} no time yet.`,
+    title: `${hours} hours free today`,
+    body: `${range} is open, ${unplaced} ${unplaced === 1 ? "task has" : "tasks have"} no time yet`,
     deepLink: "/today",
   };
 }
@@ -170,6 +171,33 @@ export function isDeadlineOverdue(
   timeZone: string
 ) {
   return Boolean(deadline && deadline < startOfDayInTimeZone(now, timeZone));
+}
+
+/**
+ * Tasks the agent hub created for an escalation or a "no capable agent" alert
+ * (legacy rows: nothing writes them any more). They are the hub's, not the
+ * person's, so they get no overdue, deadline or focus nudge.
+ */
+async function hubOwnedTaskIds(userId: string, taskIds: string[]) {
+  if (taskIds.length === 0) return new Set<string>();
+  const items = await prisma.hubItem.findMany({
+    where: {
+      userId,
+      OR: [
+        { escalationTaskId: { in: taskIds } },
+        { noAgentTaskId: { in: taskIds } },
+      ],
+    },
+    select: { escalationTaskId: true, noAgentTaskId: true },
+    take: 250,
+  });
+  return new Set(
+    items.flatMap((item) =>
+      [item.escalationTaskId, item.noAgentTaskId].filter((id): id is string =>
+        Boolean(id)
+      )
+    )
+  );
 }
 
 export async function generateProactiveNudges(now = new Date()) {
@@ -214,8 +242,8 @@ export async function generateProactiveNudges(now = new Date()) {
       drafts.push({
         type: ProactiveNudgeType.OVERBOOKED_DAY,
         timeWindow: dayWindow,
-        title: "Your plan is over capacity",
-        body: `${latestOverflowRun.unscheduled.length} task${latestOverflowRun.unscheduled.length === 1 ? "" : "s"} could not fit.`,
+        title: `${latestOverflowRun.unscheduled.length} task${latestOverflowRun.unscheduled.length === 1 ? "" : "s"} did not fit`,
+        body: "Today's plan is over capacity",
         deepLink: `/today?run=${latestOverflowRun.id}`,
       });
     }
@@ -255,15 +283,22 @@ export async function generateProactiveNudges(now = new Date()) {
         },
         take: 250,
       });
+      const hubTaskIds = await hubOwnedTaskIds(
+        user.id,
+        tasks.map((task) => task.id)
+      );
       for (const task of tasks) {
+        // Work an agent made for itself or another agent is not the person's
+        // to be nudged about; hub alerts have their own path.
+        if (isAgentTitle(task.title) || hubTaskIds.has(task.id)) continue;
         const deadline = task.deadline ?? task.dueDate;
         if (isDeadlineOverdue(deadline, now, timeZone)) {
           drafts.push({
             taskId: task.id,
             type: ProactiveNudgeType.OVERDUE_TASK,
             timeWindow: dayWindow,
-            title: "Task overdue",
-            body: task.title,
+            title: task.title,
+            body: "Overdue",
             deepLink: `/today?task=${task.id}`,
           });
         } else if (
@@ -275,8 +310,8 @@ export async function generateProactiveNudges(now = new Date()) {
             taskId: task.id,
             type: ProactiveNudgeType.DEADLINE_UNREACHABLE,
             timeWindow: dayWindow,
-            title: "Deadline at risk",
-            body: `“${task.title}” needs more time than remains.`,
+            title: task.title,
+            body: "Deadline at risk: not enough time left",
             deepLink: `/today?task=${task.id}`,
           });
         }
@@ -291,8 +326,8 @@ export async function generateProactiveNudges(now = new Date()) {
             taskId: task.id,
             type: ProactiveNudgeType.MISSED_FOCUS,
             timeWindow: `${dayWindow}:${formatInTimeZone(task.scheduledStart, timeZone, "HH")}`,
-            title: "Start the focus block?",
-            body: task.title,
+            title: task.title,
+            body: "Its focus block has not started",
             deepLink: `/focus?task=${task.id}`,
           });
         }

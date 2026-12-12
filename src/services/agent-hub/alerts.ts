@@ -2,6 +2,7 @@ import {
   getNotificationPrefs,
   shouldAlert,
 } from "@/services/notifications/preferences";
+import { PUSH_BODY_MAX, PUSH_TITLE_MAX } from "@/services/push/copy";
 import { loadPushTargets } from "@/services/push/targets";
 import { deliverPush } from "@/services/reminders/reminder-delivery";
 
@@ -35,7 +36,13 @@ function oneLine(text: string, max: number) {
  */
 export async function pushOwnerAlert(
   userId: string,
-  alert: { title: string; body: string; itemId?: string; url?: string }
+  alert: {
+    title: string;
+    body: string;
+    itemId?: string;
+    url?: string;
+    tag?: string;
+  }
 ): Promise<{ sent: number; skipped: boolean }> {
   try {
     const now = newDate();
@@ -46,9 +53,10 @@ export async function pushOwnerAlert(
     const subscriptions = await loadPushTargets(userId);
     if (!subscriptions.length) return { sent: 0, skipped: false };
     const payload = {
-      title: oneLine(alert.title, 60),
-      body: oneLine(alert.body, 140),
+      title: oneLine(alert.title, PUSH_TITLE_MAX),
+      body: oneLine(alert.body, PUSH_BODY_MAX),
       url: alert.url ?? hubItemUrl(alert.itemId ?? ""),
+      ...(alert.tag ? { tag: alert.tag } : {}),
     };
     const results = await Promise.allSettled(
       subscriptions.map((subscription) => deliverPush(subscription, payload))

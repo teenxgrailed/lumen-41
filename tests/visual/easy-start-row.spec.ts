@@ -1,6 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
 
-import { formatInTimeZone, newDate } from "@/lib/date-utils";
 import { prisma } from "@/lib/prisma";
 
 import { VISUAL_TEST_EMAIL } from "./fixtures";
@@ -11,13 +10,19 @@ import { signInVisualUser } from "./helpers";
  * an easy first step says the step and "for: <title>" under it; in Suggest mode
  * the row of a task with a pending proposal keeps its title and offers
  * Упростить?; applying it gives the same row with an Undo. Phone (390 px, dark)
- * and desktop (1440 px, dark). Only the rows are shot, so no date reaches a
- * baseline.
+ * and desktop (1440 px, dark). The clock and the due date are pinned to 23 Nov 2026,
+ * the day the baselines were taken.
  */
 test.use({ serviceWorkers: "block" });
 test.beforeEach(({}, info) => {
   test.skip(info.project.name === "tablet", "phone and desktop only");
 });
+
+// The baselines were taken on 23 Nov 2026 ("Due 23 Nov"): the clock and the
+// seeded due date are pinned to that day so the row text never depends on the
+// day CI runs. 10:30 Zurich time (CET, UTC+1).
+const SHOT_NOW = "2026-11-23T10:30:00+01:00";
+const SHOT_DAY = "2026-11-23";
 
 const IDS = ["visual-esr-normal", "visual-esr-suggest"] as const;
 
@@ -49,10 +54,8 @@ async function seed() {
     isAutoScheduled: false,
     estimatedMinutes: 45,
     duration: 45,
-    // due today, as the other task shots: an undated task is not on every list
-    dueDate: new Date(
-      `${formatInTimeZone(newDate(), "Europe/Zurich", "yyyy-MM-dd")}T00:00:00.000Z`
-    ),
+    // due on the pinned day: an undated task is not on every list
+    dueDate: new Date(`${SHOT_DAY}T00:00:00.000Z`),
   };
   await prisma.task.create({
     data: {
@@ -112,6 +115,7 @@ test("Easy start row, normal and suggest, then simplified", async ({
     localStorage.setItem("needt:quick-tip:last-shown-at", "9999999999999");
     localStorage.setItem("needt-visit-count", "0");
   });
+  await page.clock.setFixedTime(new Date(SHOT_NOW));
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await signInVisualUser(page);
   await seed();

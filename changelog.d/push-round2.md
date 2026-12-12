@@ -1,0 +1,3 @@
+- Notifications no longer stack for one moment: several overdue tasks arrive as one push ("2 tasks overdue"), and the evening gets one push, not three. "Close the day" now names the open habits next to the tasks ("1 task and 2 habits left"), and the habit evening push and check-in stay quiet while it covers the evening.
+- Tasks that agents create for themselves no longer produce overdue, deadline or focus nudges, and an agent's internal tag such as "[grok:Needt Social]" never shows on a lock screen.
+- A habit reminder now says where the habit stands ("Day 12", "2 of 3 this week") instead of a generic line.

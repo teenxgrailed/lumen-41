@@ -1,5 +1,5 @@
 import { UnsafeFetchError, safeFetch } from "@/services/oauth/safe-fetch";
-import { ReminderDeliveryStatus, TaskReminderKind } from "@prisma/client";
+import { ReminderDeliveryStatus } from "@prisma/client";
 
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
@@ -11,8 +11,9 @@ import {
   shouldAlert,
 } from "../notifications/preferences";
 import { deliverNativePush } from "../push/apns";
+import { pushTitle } from "../push/copy";
 import { PUSH_TARGET_SELECT, PushTarget, pushTargetsOf } from "../push/targets";
-import { reminderFireTime } from "./reminder-time";
+import { reminderFireTime, reminderPushBody } from "./reminder-time";
 import { reminderLink, reminderTitle } from "./reminders";
 
 const LOG_SOURCE = "ReminderDelivery";
@@ -297,16 +298,16 @@ export async function deliverTaskReminder(
   const prefs = await getNotificationPrefs(reminder.userId);
   const title = reminderTitle(reminder);
   const payload = {
-    title:
-      reminder.kind === TaskReminderKind.AT_TIME || reminder.snoozedUntil
-        ? "Reminder"
-        : reminder.eventId
-          ? "Event starts soon"
-          : reminder.kind === TaskReminderKind.BEFORE_START
-            ? "Task starts soon"
-            : "Deadline approaching",
-    body: title,
+    title: pushTitle(title),
+    body: reminderPushBody({
+      kind: reminder.kind,
+      offsetMinutes: reminder.offsetMinutes,
+      atTime: reminder.atTime,
+      onEvent: Boolean(reminder.eventId),
+      snoozed: Boolean(reminder.snoozedUntil),
+    }),
     url: reminderLink(reminder),
+    tag: `reminder:${reminder.id}`,
     ...(reminder.taskId ? { taskId: reminder.taskId } : {}),
   };
 
