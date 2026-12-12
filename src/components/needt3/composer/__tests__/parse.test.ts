@@ -50,6 +50,15 @@ describe("composerParse — the card's sentence", () => {
     expect(p.priority).toMatchObject({ level: "high", label: "High" });
   });
 
+  it('takes the "on" with the day, so the title keeps no stray word', () => {
+    const p = composerParse("Write Galaxus on monday", NOW);
+    expect(p.title).toBe("Write Galaxus");
+    expect(p.date?.label).toBe("Monday");
+    expect(composerParse("Write Galaxus monday", NOW).title).toBe(
+      "Write Galaxus"
+    );
+  });
+
   it("names the thing with the words nothing claimed", () => {
     expect(p.title).toBe("call Anna");
     expect(p.sentence).toBe("call Anna tomorrow 3pm 30m #ops !high");

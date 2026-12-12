@@ -363,8 +363,9 @@ const RE_DEADLINE = new RegExp(`\\b(?:by|due) (${RE_DAY_WORDS})\\b`);
 const RE_DURATION = new RegExp(
   "\\bfor (\\d+)\\s?(m|min|mins|minute|minutes|h|hr|hrs|hour|hours)\\b"
 );
+// "on monday" is claimed whole, as "at 3pm" is, so no stray "on" stays in the title.
 // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
-const RE_DATE = new RegExp(`\\b(${RE_DAY_WORDS})\\b`);
+const RE_DATE = new RegExp(`\\b(?:on )?(${RE_DAY_WORDS})\\b`);
 const RE_TIME = new RegExp(
   "\\b(?:at )?(\\d{1,2}(?::\\d{2})?\\s?(?:am|pm)|\\d{1,2}:\\d{2}|noon|midnight)\\b"
 );
