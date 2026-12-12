@@ -1,3 +1,4 @@
+import { dayPlanEveningCovers } from "@/services/day-plan/evening-owner";
 import {
   type NotificationPrefs,
   prefsFrom,
@@ -28,6 +29,7 @@ import {
   type PresenceText,
   REENGAGE_TIME,
   daysSinceCheckIn,
+  habitFact,
   habitReminderDue,
   habitRunsToday,
   inPresenceWindow,
@@ -135,6 +137,8 @@ interface PresenceHabit {
   kind: HabitKind;
   at: string | null;
   daysOfWeek: number[];
+  /** A per-week quota; null = none. */
+  quota: number | null;
   remindersEnabled: boolean;
   quitStartedAt: Date | null;
   createdAt: Date;
@@ -196,7 +200,16 @@ export function presenceCandidates(input: {
             habitId: habit.id,
             dayKey: clock.dayKey,
           }),
-          text: presenceText.reminder(habit.title),
+          text: presenceText.reminder(
+            habit.title,
+            habitFact(
+              habit,
+              habit.completions.map((completion) =>
+                completion.date.toISOString().slice(0, 10)
+              ),
+              clock
+            )
+          ),
         });
       }
     }
@@ -432,6 +445,7 @@ export async function runHabitPresenceSweep(now = newDate()) {
             kind: true,
             at: true,
             daysOfWeek: true,
+            quota: true,
             remindersEnabled: true,
             quitStartedAt: true,
             createdAt: true,
@@ -627,6 +641,30 @@ async function sweepPage(
   return pushed;
 }
 
+/**
+ * True when this evening already has its push: the habit evening push went out
+ * today, or the day plan's evening touch has gone out or is due right now (it
+ * names the open habits next to the day's tasks).
+ */
+async function eveningIsSpokenFor(
+  userId: string,
+  prefs: NotificationPrefs,
+  now: Date
+) {
+  try {
+    const dayKey = localClock(now, prefs.timeZone).dayKey;
+    const earlier = await prisma.habitPush.findFirst({
+      where: { userId, kind: "evening", dayKey },
+      select: { id: true },
+    });
+    if (earlier) return true;
+    return await dayPlanEveningCovers(userId, prefs.timeZone, now);
+  } catch {
+    // Not knowing is no reason to hold a push back.
+    return false;
+  }
+}
+
 async function sweepUser(
   user: UserRow,
   prefs: NotificationPrefs,
@@ -649,8 +687,14 @@ async function sweepUser(
       }),
   });
   const targets = pushTargetsOf(user);
+  const evening = candidates.some((candidate) => candidate.kind === "checkin")
+    ? await eveningIsSpokenFor(user.id, prefs, now)
+    : false;
   let pushed = 0;
   for (const candidate of candidates) {
+    // The evening check-in repeats what the day plan's evening touch or the
+    // habit evening push already said; one push per evening, not three.
+    if (candidate.kind === "checkin" && evening) continue;
     if (await send(user.id, targets, candidate)) pushed += 1;
   }
   return pushed;

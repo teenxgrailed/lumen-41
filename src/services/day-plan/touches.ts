@@ -15,6 +15,10 @@
  * added.
  */
 import { configuredAdapters } from "@/services/channels/registry";
+import {
+  countOpenHabitsToday,
+  eveningText as habitEveningText,
+} from "@/services/habits/evening-push";
 import { pushBody } from "@/services/push/copy";
 import {
   PUSH_TARGET_SELECT,
@@ -24,11 +28,7 @@ import {
 } from "@/services/push/targets";
 import { deliverPush } from "@/services/reminders/reminder-delivery";
 
-import {
-  formatInTimeZone,
-  newDate,
-  startOfDayInTimeZone,
-} from "@/lib/date-utils";
+import { newDate, startOfDayInTimeZone } from "@/lib/date-utils";
 import { dayPlanTouchesEnabled } from "@/lib/feature-flags";
 import { DAY_PLAN, DAY_PLAN_TOUCHES } from "@/lib/feature-flags-keys";
 import { logger } from "@/lib/logger";
@@ -39,13 +39,29 @@ import { sendChannelTouch } from "../channels/touch";
 import { inQuietHours, prefsFrom } from "../notifications/preferences";
 import { activateDayPlan, buildDraft, getDayPlan } from "./plan";
 import { addDaysToKey } from "./rules";
+import {
+  DEFAULT_TIMES,
+  TIME_OF_DAY,
+  TOUCH_WINDOW_MIN,
+  inTouchWindow,
+  isValidZone,
+  localMoment,
+  minutesOf,
+} from "./touch-clock";
+
+export {
+  DEFAULT_TIMES,
+  TOUCH_WINDOW_MIN,
+  inTouchWindow,
+  isValidZone,
+  localMoment,
+};
 
 const LOG_SOURCE = "DayPlanTouches";
 const USERS_PER_PAGE = 200;
 const MAX_PAGES = 500;
-/** Same catch-up window as the habit evening push. */
-export const TOUCH_WINDOW_MIN = 30;
 export const TODAY_URL = "/today";
+const HABITS_URL = "/habits";
 export const MAIN_NAMES = 3;
 const ZONES_TTL_MS = 20 * 60_000;
 
@@ -56,41 +72,6 @@ export interface TouchPayload {
   body: string;
   url: string;
   tag?: string;
-}
-
-export const DEFAULT_TIMES = { morning: "08:00", evening: "21:00" } as const;
-const TIME_OF_DAY = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-const minutesOf = (hhmm: string) =>
-  Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
-
-/** True for a zone Intl knows; a stored bad zone is skipped, never guessed. */
-export function isValidZone(zone: string | null | undefined): zone is string {
-  if (!zone) return false;
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: zone }).format(newDate());
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Minutes since local midnight and the local day key, in the given zone. */
-export function localMoment(now: Date, timeZone: string) {
-  const [hour, minute] = formatInTimeZone(now, timeZone, "HH:mm")
-    .split(":")
-    .map(Number);
-  return {
-    dayKey: formatInTimeZone(now, timeZone, "yyyy-MM-dd"),
-    minutes: hour * 60 + minute,
-  };
-}
-
-/** `time` up to (not including) `time` + 30 minutes on the local clock. */
-export function inTouchWindow(minutes: number, time: string): boolean {
-  if (!TIME_OF_DAY.test(time)) return false;
-  const start = minutesOf(time);
-  return minutes >= start && minutes < start + TOUCH_WINDOW_MIN;
 }
 
 /* ---------- content ---------- */
@@ -106,15 +87,52 @@ export function morningText(titles: string[], total: number): TouchPayload {
   };
 }
 
-export function eveningText(unfinished: number): TouchPayload {
-  return {
-    title: "Close the day",
-    body:
+const plural = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`;
+
+/**
+ * The evening touch owns the whole evening, so it names the habits still open
+ * next to the tasks: "1 task and 2 habits left". With no habits it is the
+ * plain task count.
+ */
+export function eveningText(unfinished: number, habits = 0): TouchPayload {
+  let body: string;
+  if (habits > 0) {
+    const left = plural(habits, "habit", "habits");
+    body =
+      unfinished > 0
+        ? `${plural(unfinished, "task", "tasks")} and ${left} left`
+        : `Tasks are done, ${left} left`;
+  } else {
+    body =
       unfinished === 0
         ? "Everything planned is done"
-        : `${unfinished} planned ${unfinished === 1 ? "task" : "tasks"} still open`,
-    url: TODAY_URL,
-  };
+        : `${plural(unfinished, "planned task", "planned tasks")} still open`;
+  }
+  return { title: "Close the day", body, url: TODAY_URL };
+}
+
+/**
+ * How many habits to name in the evening touch: the open ones, unless a habit
+ * push already said so this evening (or the read fails; the touch then speaks
+ * of tasks only).
+ */
+async function openHabitsToName(
+  userId: string,
+  dayKey: string,
+  zone: string,
+  now: Date
+): Promise<number> {
+  try {
+    const said = await prisma.habitPush.findFirst({
+      where: { userId, kind: { in: ["evening", "checkin"] }, dayKey },
+      select: { id: true },
+    });
+    if (said) return 0;
+    return await countOpenHabitsToday(userId, zone, now);
+  } catch {
+    return 0;
+  }
 }
 
 /* ---------- the one fan-out ---------- */
@@ -288,7 +306,8 @@ async function composeMorning(
 async function composeEvening(
   userId: string,
   dayKey: string,
-  now: Date
+  now: Date,
+  zone: string
 ): Promise<TouchPayload | null> {
   // Tomorrow's draft is built on every evening send, so it is waiting.
   try {
@@ -301,11 +320,15 @@ async function composeEvening(
     );
   }
   const { plan } = await getDayPlan(userId, dayKey, now);
-  if (!plan || plan.status === "closed" || plan.items.length === 0) return null;
+  const habits = await openHabitsToName(userId, dayKey, zone, now);
+  if (!plan || plan.status === "closed" || plan.items.length === 0) {
+    // No day to close, but the habit evening push is this touch's job now.
+    return habits > 0 ? { ...habitEveningText(habits), url: HABITS_URL } : null;
+  }
   const unfinished = plan.items.filter(
     (item) => item.status !== "completed" && !item.resolution
   ).length;
-  return eveningText(unfinished);
+  return eveningText(unfinished, habits);
 }
 
 /* ---------- the sweep ---------- */
@@ -339,7 +362,7 @@ async function touchPerson(
     const payload =
       kind === "morning"
         ? await composeMorning(person.id, clock.dayKey, now)
-        : await composeEvening(person.id, clock.dayKey, now);
+        : await composeEvening(person.id, clock.dayKey, now, zone);
     // Nothing to say: the claim stays, so it is decided once for the day.
     if (!payload) return false;
     const delivered = await sendDayPlanTouch(

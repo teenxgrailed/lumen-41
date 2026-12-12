@@ -1,3 +1,4 @@
+import { dayPlanEveningCovers } from "@/services/day-plan/evening-owner";
 import {
   type NotificationPrefs,
   prefsFrom,
@@ -107,6 +108,46 @@ export function openHabitCount(
   }).length;
 }
 
+type HabitRow = {
+  daysOfWeek: number[];
+  quota: number | null;
+  completions: { date: Date }[];
+};
+
+const toEveningHabit = (row: HabitRow): EveningHabit => ({
+  daysOfWeek: row.daysOfWeek,
+  quota: row.quota,
+  completionKeys: row.completions.map((c) => c.date.toISOString().slice(0, 10)),
+});
+
+/**
+ * How many habits are left today for one person, by the same rule as the
+ * evening push. The day plan's evening touch names the number next to its
+ * tasks, so the two never disagree.
+ */
+export async function countOpenHabitsToday(
+  userId: string,
+  timeZone: string,
+  now: Date
+): Promise<number> {
+  const since = newDate(now.getTime() - (WEEK_DAYS + 1) * 86_400_000);
+  const rows = await prisma.habit.findMany({
+    where: {
+      userId,
+      archivedAt: null,
+      isActive: true,
+      isSample: false,
+      kind: HabitKind.BUILD,
+    },
+    select: {
+      daysOfWeek: true,
+      quota: true,
+      completions: { where: { date: { gte: since } }, select: { date: true } },
+    },
+  });
+  return openHabitCount(rows.map(toEveningHabit), localClock(now, timeZone));
+}
+
 export function eveningText(open: number) {
   return {
     title: open === 1 ? "1 habit left today" : `${open} habits left today`,
@@ -168,6 +209,29 @@ async function claim(userId: string, dayKey: string) {
 }
 
 type Person = Parameters<typeof pushTargetsOf>[0] & { id: string };
+
+/**
+ * True when this evening already has its push: the day plan's evening touch
+ * went out or is due now (it names the open habits next to the day's tasks),
+ * or the habit check-in said so today. Not knowing holds nothing back.
+ */
+async function eveningIsSpokenFor(
+  userId: string,
+  timeZone: string,
+  dayKey: string,
+  now: Date
+) {
+  try {
+    const checkedIn = await prisma.habitPush.findFirst({
+      where: { userId, kind: "checkin", dayKey },
+      select: { id: true },
+    });
+    if (checkedIn) return true;
+    return await dayPlanEveningCovers(userId, timeZone, now);
+  } catch {
+    return false;
+  }
+}
 
 async function sendTo(person: Person, dayKey: string, open: number) {
   const claimId = await claim(person.id, dayKey);
@@ -249,13 +313,7 @@ async function sweepPage(people: Person[], flag: FlagState, now: Date) {
   const byUser = new Map<string, EveningHabit[]>();
   for (const row of habitRows) {
     const list = byUser.get(row.userId) ?? [];
-    list.push({
-      daysOfWeek: row.daysOfWeek,
-      quota: row.quota,
-      completionKeys: row.completions.map((c) =>
-        c.date.toISOString().slice(0, 10)
-      ),
-    });
+    list.push(toEveningHabit(row));
     byUser.set(row.userId, list);
   }
 
@@ -266,6 +324,14 @@ async function sweepPage(people: Person[], flag: FlagState, now: Date) {
     const open = openHabitCount(byUser.get(person.id) ?? [], entry.clock);
     if (open === 0) continue;
     try {
+      // The day plan's evening touch carries the habits; one push, one owner.
+      const covered = await eveningIsSpokenFor(
+        person.id,
+        entry.prefs.timeZone,
+        entry.clock.dayKey,
+        now
+      );
+      if (covered) continue;
       if (await sendTo(person, entry.clock.dayKey, open)) pushed += 1;
     } catch (error) {
       await logger.error(

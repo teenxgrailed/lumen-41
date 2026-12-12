@@ -7,6 +7,7 @@ import {
 } from "@/lib/date-utils";
 import { canUseAdvancedNudges } from "@/lib/entitlements";
 import { prisma } from "@/lib/prisma";
+import { isAgentTitle } from "@/lib/tasks/agent-owned";
 import { openTaskWhere } from "@/lib/tasks/open-task";
 import { type WeekHours } from "@/lib/work-week";
 import { loadWeekHours } from "@/lib/work-week-server";
@@ -172,6 +173,33 @@ export function isDeadlineOverdue(
   return Boolean(deadline && deadline < startOfDayInTimeZone(now, timeZone));
 }
 
+/**
+ * Tasks the agent hub created for an escalation or a "no capable agent" alert
+ * (legacy rows: nothing writes them any more). They are the hub's, not the
+ * person's, so they get no overdue, deadline or focus nudge.
+ */
+async function hubOwnedTaskIds(userId: string, taskIds: string[]) {
+  if (taskIds.length === 0) return new Set<string>();
+  const items = await prisma.hubItem.findMany({
+    where: {
+      userId,
+      OR: [
+        { escalationTaskId: { in: taskIds } },
+        { noAgentTaskId: { in: taskIds } },
+      ],
+    },
+    select: { escalationTaskId: true, noAgentTaskId: true },
+    take: 250,
+  });
+  return new Set(
+    items.flatMap((item) =>
+      [item.escalationTaskId, item.noAgentTaskId].filter((id): id is string =>
+        Boolean(id)
+      )
+    )
+  );
+}
+
 export async function generateProactiveNudges(now = new Date()) {
   const users = await prisma.user.findMany({
     select: {
@@ -255,7 +283,14 @@ export async function generateProactiveNudges(now = new Date()) {
         },
         take: 250,
       });
+      const hubTaskIds = await hubOwnedTaskIds(
+        user.id,
+        tasks.map((task) => task.id)
+      );
       for (const task of tasks) {
+        // Work an agent made for itself or another agent is not the person's
+        // to be nudged about; hub alerts have their own path.
+        if (isAgentTitle(task.title) || hubTaskIds.has(task.id)) continue;
         const deadline = task.deadline ?? task.dueDate;
         if (isDeadlineOverdue(deadline, now, timeZone)) {
           drafts.push({

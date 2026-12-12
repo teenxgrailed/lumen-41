@@ -1,5 +1,6 @@
 import {
   daysSinceCheckIn,
+  habitFact,
   habitReminderDue,
   inPresenceWindow,
   localClock,
@@ -212,5 +213,60 @@ describe("presenceTag", () => {
         days: 14,
       })
     ).toBe("ms:q:14");
+  });
+});
+
+describe("habitFact", () => {
+  const clock = localClock(d("2026-11-04T17:10:00Z"), "Europe/Zurich");
+  const days = (...keys: string[]) => keys;
+  const every = { quota: null, daysOfWeek: [] as number[] };
+
+  it("names the day today would be in a running daily habit", () => {
+    expect(
+      habitFact(every, days("2026-11-03", "2026-11-02", "2026-11-01"), clock)
+    ).toBe("Day 4");
+    expect(habitFact(every, days("2026-11-03"), clock)).toBe("Day 2");
+  });
+
+  it("has nothing to say when yesterday was missed", () => {
+    expect(
+      habitFact(every, days("2026-11-02", "2026-11-01"), clock)
+    ).toBeNull();
+    expect(habitFact(every, [], clock)).toBeNull();
+  });
+
+  it("stops counting at the lookback and says so", () => {
+    const keys = Array.from({ length: 20 }, (_, i) => {
+      const day = new Date(Date.UTC(2026, 10, 3 - i));
+      return day.toISOString().slice(0, 10);
+    });
+    expect(habitFact(every, keys, clock)).toBe("Day 15+");
+  });
+
+  it("counts the week for a quota habit, today and the last six days only", () => {
+    expect(
+      habitFact(
+        { quota: 3, daysOfWeek: [] },
+        days("2026-11-03", "2026-11-01", "2026-10-20"),
+        clock
+      )
+    ).toBe("2 of 3 this week");
+    expect(habitFact({ quota: 2, daysOfWeek: [] }, [], clock)).toBe(
+      "0 of 2 this week"
+    );
+  });
+
+  it("is silent for a habit on chosen weekdays: a streak there means little", () => {
+    expect(
+      habitFact({ quota: null, daysOfWeek: [1, 3] }, days("2026-11-03"), clock)
+    ).toBeNull();
+  });
+
+  it("feeds the reminder body, with the plain line as the fallback", () => {
+    expect(presenceText.reminder("Read", "Day 12")).toEqual({
+      title: "Read",
+      body: "Day 12",
+    });
+    expect(presenceText.reminder("Read", null).body).toBe("Not done yet today");
   });
 });

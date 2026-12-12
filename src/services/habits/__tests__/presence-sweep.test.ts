@@ -1,3 +1,4 @@
+import { dayPlanEveningCovers } from "@/services/day-plan/evening-owner";
 import { deliverPush } from "@/services/reminders/reminder-delivery";
 
 import { canUseQuitHabits } from "@/lib/entitlements";
@@ -18,9 +19,13 @@ jest.mock("@/lib/prisma", () => ({
       delete: jest.fn(),
       deleteMany: jest.fn(),
       groupBy: jest.fn(),
+      findFirst: jest.fn(),
     },
     habitEvent: { create: jest.fn(), findMany: jest.fn() },
   },
+}));
+jest.mock("@/services/day-plan/evening-owner", () => ({
+  dayPlanEveningCovers: jest.fn(),
 }));
 jest.mock("@/lib/feature-flags", () => ({ rolloutBucket: () => 0 }));
 jest.mock("@/lib/entitlements", () => ({ canUseQuitHabits: jest.fn() }));
@@ -49,6 +54,7 @@ const db = prisma as unknown as {
     delete: jest.Mock;
     deleteMany: jest.Mock;
     groupBy: jest.Mock;
+    findFirst: jest.Mock;
   };
   habitEvent: { create: jest.Mock; findMany: jest.Mock };
 };
@@ -97,6 +103,7 @@ const habit = (over: object = {}) => ({
   kind: "BUILD",
   at: "18:00",
   daysOfWeek: [],
+  quota: null,
   remindersEnabled: true,
   quitStartedAt: null,
   createdAt: new Date("2026-09-01T00:00:00Z"),
@@ -164,6 +171,8 @@ beforeEach(() => {
   db.habitPush.groupBy.mockResolvedValue([]);
   db.habitPush.delete.mockResolvedValue({});
   db.habitPush.deleteMany.mockResolvedValue({ count: 0 });
+  db.habitPush.findFirst.mockResolvedValue(null);
+  jest.mocked(dayPlanEveningCovers).mockResolvedValue(false);
   jest.mocked(deliverPush).mockResolvedValue(true);
 });
 
@@ -207,6 +216,48 @@ describe("runHabitPresenceSweep", () => {
       scope: "h1",
       kind: "reminder",
       dayKey: "2026-11-04",
+    });
+  });
+
+  describe("the reminder carries the habit's own fact", () => {
+    const day = (key: string) => ({ date: new Date(`${key}T00:00:00Z`) });
+    const body = () => jest.mocked(deliverPush).mock.calls[0][1].body;
+
+    it("names the day of a running daily habit", async () => {
+      person([
+        habit({
+          completions: [
+            day("2026-11-03"),
+            day("2026-11-02"),
+            day("2026-11-01"),
+          ],
+        }),
+      ]);
+      await runHabitPresenceSweep(AT_1810);
+      expect(body()).toBe("Day 4");
+    });
+
+    it("counts a streak only up to yesterday, so a gap resets it", async () => {
+      person([habit({ completions: [day("2026-11-02"), day("2026-11-01")] })]);
+      await runHabitPresenceSweep(AT_1810);
+      expect(body()).toBe("Not done yet today");
+    });
+
+    it("says how far a weekly quota is", async () => {
+      person([
+        habit({
+          quota: 3,
+          completions: [day("2026-11-03"), day("2026-11-01")],
+        }),
+      ]);
+      await runHabitPresenceSweep(AT_1810);
+      expect(body()).toBe("2 of 3 this week");
+    });
+
+    it("falls back to the plain line with nothing to say", async () => {
+      person([habit()]);
+      await runHabitPresenceSweep(AT_1810);
+      expect(body()).toBe("Not done yet today");
     });
   });
 
@@ -330,6 +381,46 @@ describe("runHabitPresenceSweep", () => {
         scope: "user",
         kind: "checkin",
       });
+    });
+
+    it("stays quiet when the day plan's evening touch covers the evening", async () => {
+      person([habit({ at: null }), habit({ id: "h2", at: null })]);
+      setSettings({ habitCheckin: true, habitCheckinTime: "21:00" });
+      jest.mocked(dayPlanEveningCovers).mockResolvedValue(true);
+      await runHabitPresenceSweep(new Date("2026-11-04T20:05:00Z"));
+      expect(deliverPush).not.toHaveBeenCalled();
+      expect(db.habitPush.createMany).not.toHaveBeenCalled();
+    });
+
+    it("stays quiet when the habit evening push already went out today", async () => {
+      person([habit({ at: null })]);
+      setSettings({ habitCheckin: true, habitCheckinTime: "21:00" });
+      db.habitPush.findFirst.mockResolvedValue({ id: "hp1" });
+      await runHabitPresenceSweep(new Date("2026-11-04T20:05:00Z"));
+      expect(db.habitPush.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { userId: "u1", kind: "evening", dayKey: "2026-11-04" },
+        })
+      );
+      expect(deliverPush).not.toHaveBeenCalled();
+    });
+
+    it("keeps the per-habit reminders when the touch covers the evening", async () => {
+      // A reminder at 21:00 is the person's own time for that one habit.
+      person([habit({ at: "21:00" })]);
+      setSettings({ habitCheckin: true, habitCheckinTime: "21:00" });
+      jest.mocked(dayPlanEveningCovers).mockResolvedValue(true);
+      await runHabitPresenceSweep(new Date("2026-11-04T20:05:00Z"));
+      expect(deliverPush).toHaveBeenCalledTimes(1);
+      expect(jest.mocked(deliverPush).mock.calls[0][1].title).toBe("Read");
+    });
+
+    it("still checks in when it cannot tell whether the evening is covered", async () => {
+      person([habit({ at: null })]);
+      setSettings({ habitCheckin: true, habitCheckinTime: "21:00" });
+      db.habitPush.findFirst.mockRejectedValue(new Error("db down"));
+      await runHabitPresenceSweep(new Date("2026-11-04T20:05:00Z"));
+      expect(deliverPush).toHaveBeenCalledTimes(1);
     });
 
     it("stays quiet when everything is done", async () => {
