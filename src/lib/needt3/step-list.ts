@@ -6,6 +6,8 @@
  * `entry` is one line of text, not a row, so it has no tick of its own: it
  * counts as done once the task is closed or any subtask is ticked.
  */
+import { displayEntry } from "@/lib/easy-start-entry";
+
 import type { V3Task, V3TaskPart } from "./map";
 
 export interface StepItem {
@@ -19,12 +21,13 @@ export interface StepItem {
   part: V3TaskPart | null;
 }
 
-type Stepped = Pick<V3Task, "done"> & Partial<Pick<V3Task, "entry" | "parts">>;
+type Stepped = Pick<V3Task, "done"> &
+  Partial<Pick<V3Task, "entry" | "parts" | "title">>;
 
 export function stepList(t: Stepped): StepItem[] {
   const parts = t.parts ?? [];
   if (!parts.length) return [];
-  const entry = t.entry?.trim();
+  const entry = displayEntry(t.entry, t.title);
   const items: Omit<StepItem, "n">[] = [];
   if (entry)
     items.push({

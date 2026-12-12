@@ -1,0 +1,1 @@
+- When no AI first step is available, a task now gets a short step made from its title ("Find the number and dial", "List what is broken") instead of the same generic "Open it and do the first 10 minutes" everywhere; tasks that already had the generic step are rewritten.

@@ -30,6 +30,7 @@ import {
   isPersonalOpenTask,
   needsBackfill,
   needsEntryOnCreate,
+  needsRepair,
   overflowIds,
   proposalLine,
   simplifiedLine,
@@ -41,7 +42,7 @@ const LOG_SOURCE = "easy-start";
 /** A person's row says no (the sweep never reads their tasks). */
 export const settingsOff = { userSettings: { is: { easyStartMode: "off" } } };
 
-export type SimplifyReason = "create" | "backfill" | StuckReason;
+export type SimplifyReason = "create" | "backfill" | "repair" | StuckReason;
 
 export type SimplifyOutcome =
   | { status: "simplified"; actionId: string | null; source: "ai" | "fallback" }
@@ -182,7 +183,9 @@ export async function simplifyTask(input: {
       ? needsEntryOnCreate(task, excluded)
       : input.reason === "backfill"
         ? needsBackfill(task, excluded)
-        : stuckReason(facts, now, excluded) === input.reason;
+        : input.reason === "repair"
+          ? needsRepair(task, excluded)
+          : stuckReason(facts, now, excluded) === input.reason;
   if (!eligible) {
     if (input.reason !== "create") await stampLookedAt(task, now);
     return { status: "skipped", why: "not_eligible" };
@@ -202,7 +205,10 @@ export async function simplifyTask(input: {
     if (pending) return { status: "skipped", why: "not_eligible" };
   }
 
-  const resplit = input.reason !== "create" && input.reason !== "backfill";
+  const resplit =
+    input.reason !== "create" &&
+    input.reason !== "backfill" &&
+    input.reason !== "repair";
   const plan = await generateEntryPlan({
     userId: task.userId,
     title: task.title,
@@ -272,6 +278,7 @@ export async function simplifyTask(input: {
         ...(plan.title ? { title: plan.title } : {}),
         ...(plan.subtasks.length ? { subtasks: plan.subtasks } : {}),
         reason: input.reason,
+        source: plan.source,
         // What the plan was made from: the op reads the task again inside its
         // transaction and refuses if the person (or a second job) changed it.
         expected: {
@@ -382,6 +389,9 @@ export async function applyProposal(
         ...(proposal.title ? { title: proposal.title } : {}),
         ...(proposal.subtasks.length ? { subtasks: proposal.subtasks } : {}),
         reason: proposal.reason,
+        ...(proposal.source === "ai" || proposal.source === "fallback"
+          ? { source: proposal.source }
+          : {}),
         expected: {
           simplifiedAt: task.simplifiedAt?.toISOString() ?? null,
           entry: task.entry ?? null,

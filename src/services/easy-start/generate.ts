@@ -78,13 +78,14 @@ function userPrompt(input: EntryRequest): string {
  *
  * The hosted AI breakdown is for Pro, Lifetime and trial accounts. A Free
  * account with its own key (BYOK) gets the AI breakdown too, on its own key,
- * which costs us nothing; a Free account without one always gets the fixed
+ * which costs us nothing; a Free account without one always gets the
  * fallback entry, and nothing is claimed or metered.
  *
  * No AI answer is never an error: out of allowance, in the slow lane (a
  * background job must not queue behind the person's own requests), no AI
  * configured, a failed call or an unreadable answer all give the fixed
- * fallback entry. Whenever a hosted action was claimed and the answer is the
+ * fallback entry (a short step made from the title's leading verb, no AI).
+ * Whenever a hosted action was claimed and the answer is the
  * fallback, the claim is released, so a fallback never costs an action.
  * `release` on the result gives the claim back if a later write fails, so a
  * retried job does not pay twice.
@@ -106,11 +107,11 @@ export async function generateEntryPlan(
   const fallback = async (): Promise<GeneratedPlan> => {
     await release();
     release = NOTHING_CLAIMED;
-    return { ...fallbackPlan(), release: NOTHING_CLAIMED };
+    return { ...fallbackPlan(input.title), release: NOTHING_CLAIMED };
   };
   try {
     const configured = await getConfiguredSchedulerAI(input.userId);
-    // Free has no hosted AI here: the fixed entry, no action claimed, so it
+    // Free has no hosted AI here: the fallback entry, no action claimed, so it
     // never touches the plan's monthly allowance. Its own key still works.
     if (configured.usage?.plan === "FREE" && configured.source !== "byok") {
       return await fallback();
@@ -126,7 +127,11 @@ export async function generateEntryPlan(
       return await fallback();
     }
     if (configured.source === "hosted" && input.holdHostedAi) {
-      return { ...fallbackPlan(), release: NOTHING_CLAIMED, deferred: true };
+      return {
+        ...fallbackPlan(input.title),
+        release: NOTHING_CLAIMED,
+        deferred: true,
+      };
     }
     const yearMonth = usageMonth();
     const prepared = await getPreparedSchedulerAI(input.userId, configured);
