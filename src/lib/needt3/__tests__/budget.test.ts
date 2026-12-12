@@ -1,6 +1,7 @@
 import {
   BUDGET_PROMO_PREF,
   BUDGET_SIDEBAR_PREF,
+  budgetCoverVisible,
   budgetFrameSrc,
   budgetNavItem,
   budgetView,
@@ -82,5 +83,29 @@ describe("paths and the frame", () => {
     expect(budgetFrameSrc("dark", "https://budget.example")).toBe(
       "https://budget.example/dashboard?embed=1&theme=dark"
     );
+  });
+});
+
+describe("budgetCoverVisible", () => {
+  const base = {
+    loaded: false,
+    capped: false,
+    ready: false,
+    waited: false,
+    readySeenBefore: false,
+  };
+  it("covers until load", () => {
+    expect(budgetCoverVisible(base)).toBe(true);
+    expect(budgetCoverVisible({ ...base, loaded: true })).toBe(false);
+  });
+  it("holds to the ready message where it is known, until the fallback wait", () => {
+    const known = { ...base, loaded: true, readySeenBefore: true };
+    expect(budgetCoverVisible(known)).toBe(true);
+    expect(budgetCoverVisible({ ...known, ready: true })).toBe(false);
+    expect(budgetCoverVisible({ ...known, waited: true })).toBe(false);
+  });
+  it("is lifted by the cap, and by ready even before load", () => {
+    expect(budgetCoverVisible({ ...base, capped: true })).toBe(false);
+    expect(budgetCoverVisible({ ...base, ready: true })).toBe(false);
   });
 });
