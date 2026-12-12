@@ -1,12 +1,10 @@
+import { getToken } from "next-auth/jwt";
 import { NextRequest } from "next/server";
 
-import { getToken } from "next-auth/jwt";
-
 import { GET } from "@/app/api/public-session/route";
+import { middleware } from "@/middleware";
 
 import { prisma } from "@/lib/prisma";
-
-import { middleware } from "@/middleware";
 
 jest.mock("next-auth/jwt", () => ({ getToken: jest.fn() }));
 jest.mock("@/lib/auth/auth-secret", () => ({ authSecret: () => "secret" }));

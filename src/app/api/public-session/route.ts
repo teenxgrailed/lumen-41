@@ -1,6 +1,5 @@
-import { NextRequest, NextResponse } from "next/server";
-
 import { getToken } from "next-auth/jwt";
+import { NextRequest, NextResponse } from "next/server";
 
 import { authSecret } from "@/lib/auth/auth-secret";
 import { sessionStateAllows } from "@/lib/auth/session-version";
