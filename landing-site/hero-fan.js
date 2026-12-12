@@ -14,27 +14,42 @@
   const rnd = (a, b) => a + Math.random() * (b - a);
   const ease = (q) => q * q * q * (q * (q * 6 - 15) + 10);
 
-  /* ── Rail: one tick per section, the active one shows its label ─────────── */
+  /* ── Rail: a fast section switcher. Every section's name is always visible, the current one is filled and bold ── */
   (() => {
-    const items = [["top", "Top"], ["one-place", "One place"], ["more-needt", "Plugin and Budget"], ["features", "Features"], ["tour", "Tour"], ["details", "Details"],
-      ["integrations", "Integrations"], ["devices", "Devices"], ["agents-flow", "Agents"], ["agents-map", "Agent map"], ["start", "Get started"]]
+    const items = [["top", "Top"], ["one-place", "One place"], ["more-needt", "More tools"], ["features", "Features"], ["tour", "Tour"], ["details", "Details"],
+      ["integrations", "Integrations"], ["devices", "Devices"], ["agents-flow", "Agents"], ["agents-map", "Agent map"], ["start", "Start"]]
       .map(([id, label]) => ({ id, label, el: document.getElementById(id) })).filter((x) => x.el);
     if (items.length < 3 || !("IntersectionObserver" in window)) return;
     const nav = document.createElement("nav");
     nav.className = "hf-rail"; nav.setAttribute("aria-label", "Page sections");
     items.forEach((x) => {
-      const a = document.createElement("a"); a.href = "#" + x.id; a.dataset.id = x.id; a.setAttribute("aria-label", x.label);
-      const s = document.createElement("span"); s.textContent = x.label; a.appendChild(s); nav.appendChild(a); x.a = a;
+      const a = document.createElement("a"); a.href = "#" + x.id; a.dataset.id = x.id;
+      const s = document.createElement("span"); s.textContent = x.label; s.dataset.t = x.label;
+      const m = document.createElement("i"); m.setAttribute("aria-hidden", "true");
+      a.append(s, m); nav.appendChild(a); x.a = a;
     });
-    document.body.appendChild(nav);
+    document.body.appendChild(nav); document.body.classList.add("has-rail");
+    /* a short, eased scroll (about 350 ms) instead of the browser's long smooth scroll; instant under reduced motion */
+    let sid = 0;
+    const glide = (to) => {
+      cancelAnimationFrame(sid);
+      const from = scrollY, d = to - from;
+      if (calm || Math.abs(d) < 4) { scrollTo(0, to); return; }
+      const t0 = performance.now(), T = clamp(Math.abs(d) / 12, 220, 380), stop = () => cancelAnimationFrame(sid);
+      addEventListener("wheel", stop, { once: true, passive: true }); addEventListener("touchstart", stop, { once: true, passive: true });
+      const step = (now) => { const q = clamp((now - t0) / T, 0, 1); scrollTo(0, from + d * (1 - Math.pow(1 - q, 3))); if (q < 1) sid = requestAnimationFrame(step); };
+      sid = requestAnimationFrame(step);
+    };
+    const mark = (cur) => items.forEach((x) => { const on = x === cur; x.a.classList.toggle("on", on); if (on) x.a.setAttribute("aria-current", "location"); else x.a.removeAttribute("aria-current"); });
     nav.addEventListener("click", (e) => {
-      const a = e.target.closest("a"); if (!a) return;
+      const a = e.target.closest("a"); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
       e.preventDefault(); const t = document.getElementById(a.dataset.id); if (!t) return;
-      scrollTo({ top: a.dataset.id === "top" ? 0 : t.getBoundingClientRect().top + scrollY - (a.dataset.id === "tour" ? 0 : 90), behavior: calm ? "auto" : "smooth" });
+      mark(items.find((x) => x.a === a));
+      glide(a.dataset.id === "top" ? 0 : t.getBoundingClientRect().top + scrollY - (a.dataset.id === "tour" ? 0 : 90));
     });
-    const ratio = new Map();
-    const pick = () => { let best = null; items.forEach((x) => { if (ratio.get(x.el)) best = x; }); items.forEach((x) => x.a.classList.toggle("on", x === best)); };
-    const band = new IntersectionObserver((es) => { es.forEach((e) => ratio.set(e.target, e.isIntersecting)); pick(); }, { rootMargin: "-46% 0px -53% 0px" });
+    const live = new Map();
+    const pick = () => { let best = null; items.forEach((x) => { if (live.get(x.el)) best = x; }); if (best) mark(best); };
+    const band = new IntersectionObserver((es) => { es.forEach((e) => live.set(e.target, e.isIntersecting)); pick(); }, { rootMargin: "-46% 0px -53% 0px" });
     items.forEach((x) => band.observe(x.el));
     new IntersectionObserver((es) => nav.classList.toggle("on", es[0].intersectionRatio < .3), { threshold: [0, .15, .3, .6] }).observe(hero);
   })();
@@ -54,7 +69,7 @@
     /* where the two pupils are, as a fraction of the image box (read from the markup), and where they rest */
     const em = eyes.length ? { x: eyes.reduce((a, e) => a + parseFloat(e.style.getPropertyValue("--ex")), 0) / eyes.length / 100, y: eyes.reduce((a, e) => a + parseFloat(e.style.getPropertyValue("--ey")), 0) / eyes.length / 100 } : null;
     const rest = { x: parseFloat(getComputedStyle(toy).getPropertyValue("--gx")) || 0, y: parseFloat(getComputedStyle(toy).getPropertyValue("--gy")) || 0 };
-    return { el, slot, toy, i, em, rest, gx: rest.x, gy: rest.y, nb: 0, bt: -1, ang: parseFloat(getComputedStyle(slot).getPropertyValue("--r")) || 0, hover: false,
+    return { el, slot, toy, i, em, rest, gx: rest.x, gy: rest.y, nb: 0, bt: -1, ang: parseFloat(getComputedStyle(slot).getPropertyValue("--r")) || 0, hover: false, hw: 1,
       rx: 0, ry: 0, lift: 0, rz: 0, px: 0, py: 0, nudge: -1, nudgeDir: 1, wx: 0, wy: 0, wt: 0, wa: 0, wv: 0, sa: 0, sv: 0, w: { rx: 0, ry: 0, lift: 0, rz: 0, px: 0, py: 0, wz: 0, wy: 0, wx: 0, wl: 0, sw: 0, gx: rest.x, gy: rest.y, bl: 1 } };
   });
   const floats = $$(".fl", hero).map((el) => ({ el, plane: el.classList.contains("fl-plane"), wa: 0, wv: 0, fly: null, back: 0, w: { wx: 0, wz: 0, fx: 0, fy: 0, fr: 0, fo: 1, fs: 1 } }));
@@ -232,11 +247,13 @@
         c.wv += (F - 95 * c.wa - 5.2 * c.wv) * hd; c.wa = clamp(c.wa + c.wv * hd, -10, 10);
         c.sv += (F * 1.8 - 60 * c.sa - 2.2 * c.sv) * hd; c.sa = clamp(c.sa + c.sv * hd, -34, 34);
       }
+      /* a hovered card behaves exactly as in the first prototype: the gust does not move it while the pointer is on it */
+      c.hw += ((c.hover ? 0 : 1) - c.hw) * k;
       if (!phone) {
-        set(c, "wz", c.wa + fl * 1.6, "deg", c.el); set(c, "wy", c.wa * .8 + fl * 6, "deg", c.el);
-        set(c, "wx", c.wa * 1.3, "", c.el); set(c, "wl", c.wa / 10, "", c.el);
+        set(c, "wz", (c.wa + fl * 1.6) * c.hw, "deg", c.el); set(c, "wy", (c.wa * .8 + fl * 6) * c.hw, "deg", c.el);
+        set(c, "wx", c.wa * 1.3 * c.hw, "", c.el); set(c, "wl", c.wa / 10 * c.hw, "", c.el);
       }
-      set(c, "sw", c.sa, "", c.toy);
+      set(c, "sw", c.sa * c.hw, "", c.toy);
       /* eyes: look at the pointer, rest toward the middle card, glance the way a gust is going; blink now and then */
       if (c.em) {
         const tr = trects[n]; let tgx = c.rest.x, tgy = c.rest.y;

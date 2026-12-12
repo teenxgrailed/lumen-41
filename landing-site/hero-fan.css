@@ -14,7 +14,6 @@
   font-size: clamp(40px, min(4.6vw, 7.3svh), 66px); margin: 0 auto; color: var(--ink); text-wrap: balance; animation: hfRise .9s cubic-bezier(.2,.8,.2,1) .05s backwards; }
 .hf-br { display: block; font-style: italic; letter-spacing: -.04em; }
 /* the plain what-is-Needt line: read by crawlers and screen readers, not shown (the visible line below is the pitch) */
-.hf-lead { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
 .hf-sub { margin: clamp(14px, 1.8vw, 22px) auto 0; max-width: 34em; font-size: clamp(16px, 1.25vw, 18px); line-height: 1.45; font-weight: 450; color: rgba(23,20,15,.72); text-wrap: balance;
   animation: hfRise .9s cubic-bezier(.2,.8,.2,1) .18s backwards; }
 .hf-cta { margin-top: 24px; animation: hfRise .9s cubic-bezier(.2,.8,.2,1) .3s backwards; }
@@ -41,7 +40,7 @@
 
 .hcard { --c: #2f5bff; position: absolute; inset: 0; display: block; color: var(--ink); text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
   transform-style: preserve-3d; transform-origin: 50% 60%; will-change: transform;
-  transform: perspective(1200px) translate3d(calc(var(--wx, 0) * 1px), calc(var(--lift, 0) * -16px), 0) rotate(calc(var(--rz, 0deg) + var(--wz, 0deg))) rotateX(var(--rx, 0deg)) rotateY(calc(var(--ry, 0deg) + var(--wy, 0deg))) scale(calc(1 + var(--lift, 0) * .028)); }
+  transform: perspective(1100px) translate3d(calc(var(--wx, 0) * 1px), calc(var(--lift, 0) * -16px), 0) rotate(calc(var(--rz, 0deg) + var(--wz, 0deg))) rotateX(var(--rx, 0deg)) rotateY(calc(var(--ry, 0deg) + var(--wy, 0deg))) scale(calc(1 + var(--lift, 0) * .028)); }
 /* a soft shadow under the card that slides away from the lean */
 .hcard::before { content: ""; position: absolute; inset: 0; border-radius: calc(var(--W) * .11); pointer-events: none; box-shadow: 0 30px 60px -20px rgba(0,0,0,.3);
   opacity: calc(.8 + var(--lift, 0) * .2); transform: translate3d(calc(var(--wl, 0) * -26px), calc(var(--lift, 0) * 12px), -12px); }
@@ -121,7 +120,7 @@
 @keyframes hfSquish { 0% { transform: scale(1, 1); } 16% { transform: scale(1.22, .76); } 40% { transform: scale(.88, 1.16); } 62% { transform: scale(1.06, .95); } 82% { transform: scale(.98, 1.02); } 100% { transform: scale(1, 1); } }
 
 /* ── Floating objects between and above the cards, half behind them (same slot mechanism) ── */
-.fl { position: absolute; left: 50%; z-index: 0; width: calc(var(--Wb) * var(--s)); margin-left: calc(var(--Wb) * var(--x) - var(--Wb) * var(--s) / 2); bottom: calc(var(--Wb) * var(--y));
+.fl { pointer-events: none; position: absolute; left: 50%; z-index: 0; width: calc(var(--Wb) * var(--s)); margin-left: calc(var(--Wb) * var(--x) - var(--Wb) * var(--s) / 2); bottom: calc(var(--Wb) * var(--y));
   transform-origin: 50% 100%; transform: translate3d(calc((var(--wx, 0) + var(--fx, 0)) * 1px), calc(var(--fy, 0) * 1px), 0) rotate(calc(var(--r0, 0deg) + (var(--wz, 0) + var(--fr, 0)) * 1deg)) scale(var(--fs, 1)); opacity: var(--fo, 1);
   animation: hfFloatIn 1s cubic-bezier(.2,.8,.2,1) 1s backwards; }
 .fl.fly { z-index: 14; }
@@ -166,19 +165,25 @@
 /* the hero is off screen: everything in it holds still */
 .hf.is-off *, .hf.is-off *::before, .hf.is-off *::after { animation-play-state: paused !important; }
 
-/* ── Section rail (desktop) ──────────────────────────── */
+/* ── Section rail (desktop): every name always visible, the current one filled and bold ── */
 .hf-rail { display: none; }
 @media (min-width: 1100px) {
-  .hf-rail { position: fixed; right: 16px; top: 50%; z-index: 45; display: flex; flex-direction: column; align-items: flex-end; padding: 9px 7px; border-radius: 999px;
-    background: #fbfaf7; box-shadow: 0 0 0 1px rgba(23,20,15,.14), 0 10px 24px -12px rgba(23,20,15,.4); opacity: 0; pointer-events: none; transform: translate(12px, -50%); transition: opacity .35s, transform .35s cubic-bezier(.2,.8,.2,1); }
-  .hf-rail.on { opacity: 1; pointer-events: auto; transform: translate(0, -50%); }
-  .hf-rail a { position: relative; display: flex; align-items: center; justify-content: flex-end; width: 30px; height: 21px; padding-right: 3px; color: var(--ink, #17140f); text-decoration: none; }
-  .hf-rail a::after { content: ""; display: block; width: 9px; height: 3px; border-radius: 2px; background: #17140f; opacity: .34; transition: width .25s cubic-bezier(.2,.8,.2,1), opacity .25s; }
-  .hf-rail a.on::after, .hf-rail a:hover::after { width: 20px; opacity: 1; }
-  .hf-rail a span { position: absolute; right: calc(100% + 8px); top: 50%; padding: 7px 12px 8px; border-radius: 999px; background: #17140f; color: #fbfaf7; font: 600 13px/1 var(--sans); letter-spacing: 0; white-space: nowrap;
-    opacity: 0; transform: translate(8px, -50%); pointer-events: none; transition: opacity .25s, transform .25s cubic-bezier(.2,.8,.2,1); }
-  .hf-rail a.on span, .hf-rail a:hover span, .hf-rail a:focus-visible span { opacity: 1; transform: translate(0, -50%); }
-  .hf-rail a:focus-visible { outline: 2px solid #17140f; outline-offset: 1px; border-radius: 6px; }
+  .hf-rail { position: fixed; right: 8px; top: 50%; z-index: 45; display: flex; flex-direction: column; align-items: stretch; padding: 6px; border-radius: 14px;
+    background: rgba(251,250,247,.94); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: 0 0 0 1px rgba(23,20,15,.12), 0 8px 20px -12px rgba(23,20,15,.35);
+    opacity: 0; visibility: hidden; transform: translate(10px, -50%); transition: opacity .2s, transform .2s cubic-bezier(.2,.8,.2,1), visibility 0s .2s; }
+  .hf-rail.on { opacity: 1; visibility: visible; transform: translate(0, -50%); transition-delay: 0s; }
+  .hf-rail a { display: flex; align-items: center; justify-content: flex-end; gap: 7px; height: 24px; padding: 0 6px 0 9px; border-radius: 8px; color: rgba(23,20,15,.62); text-decoration: none;
+    font: 600 12px/1 var(--sans); letter-spacing: 0; white-space: nowrap; transition: background-color .12s, color .12s; }
+  /* the bold weight is reserved by a hidden copy, so the rail does not change width as the current section moves */
+  .hf-rail a span { display: inline-grid; }
+  .hf-rail a span::after { content: attr(data-t); height: 0; overflow: hidden; visibility: hidden; font-weight: 800; }
+  .hf-rail a i { flex: none; width: 6px; height: 6px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px currentColor; opacity: .55; transition: transform .12s, opacity .12s, box-shadow .12s; }
+  .hf-rail a:hover { background: rgba(23,20,15,.06); color: #17140f; }
+  .hf-rail a.on { background: rgba(23,20,15,.09); color: #17140f; font-weight: 800; }
+  .hf-rail a.on i { opacity: 1; transform: scale(1.35); box-shadow: inset 0 0 0 4px currentColor; }
+  .hf-rail a:focus-visible { outline: 2px solid #17140f; outline-offset: 1px; }
+  /* where the page margin is narrower than the rail (about 1100 to 1365 px), the content keeps clear of it by giving up that much on the right */
+  body.has-rail .wrap, body.has-rail .ft-grid { padding-right: calc(var(--gutter) + max(0px, 131px - var(--gutter) - max(0px, (100vw - 1200px) / 2))); }
 }
 
 /* ── Tablet: a smaller hand ──────────────────────────── */
