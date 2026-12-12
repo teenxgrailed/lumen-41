@@ -1,0 +1,1 @@
+- Quick add: "on monday" no longer leaves a stray "on" in the task title.
