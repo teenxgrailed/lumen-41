@@ -1,3 +1,4 @@
+import { displayEntry } from "@/lib/easy-start-entry";
 import {
   type ProjectLike,
   cvDur,
@@ -104,7 +105,7 @@ export function taskView(
       ? { done: partsDone, total: parts.length, open: parts.length - partsDone }
       : null,
     value: event ? null : task.value || null,
-    entry: event ? null : task.entry || null,
+    entry: event ? null : displayEntry(task.entry, task.title),
     source: event ? null : task.source,
   };
 }

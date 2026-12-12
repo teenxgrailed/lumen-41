@@ -7,6 +7,8 @@
  * Task.entryDoneAt); it counts as done once ticked or once the task is closed.
  * Ticking it never closes the task and ticking a subtask never ticks it.
  */
+import { displayEntry } from "@/lib/easy-start-entry";
+
 import type { V3Task, V3TaskPart } from "./map";
 
 export interface StepItem {
@@ -21,12 +23,12 @@ export interface StepItem {
 }
 
 type Stepped = Pick<V3Task, "done"> &
-  Partial<Pick<V3Task, "entry" | "entryDone" | "parts">>;
+  Partial<Pick<V3Task, "entry" | "entryDone" | "parts" | "title">>;
 
 export function stepList(t: Stepped): StepItem[] {
   const parts = t.parts ?? [];
   if (!parts.length) return [];
-  const entry = t.entry?.trim();
+  const entry = displayEntry(t.entry, t.title);
   const items: Omit<StepItem, "n">[] = [];
   if (entry)
     items.push({

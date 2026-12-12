@@ -10,6 +10,7 @@
  *   - a task waits on at most one other task (`blockedBy` ↔ `dependsOnId`);
  *   - there is no parent/child link between two tasks (no `parentId`).
  */
+import { displayEntry } from "@/lib/easy-start-entry";
 import { blockerOf } from "@/lib/needt3/derive";
 import type { V3Task, V3TaskPart } from "@/lib/needt3/map";
 import { tickClosesTask } from "@/lib/needt3/steps";
@@ -33,13 +34,14 @@ export interface FlowSteps {
  * drawn alone, with its first step under it, as everywhere else).
  */
 export function flowSteps(
-  t: Pick<V3Task, "entry" | "entryDone" | "parts" | "done">
+  t: Pick<V3Task, "entry" | "entryDone" | "parts" | "done"> &
+    Partial<Pick<V3Task, "title">>
 ): FlowSteps | null {
   const parts = t.parts ?? [];
   if (!parts.length) return null;
   const done = parts.filter((p) => p.done).length;
   return {
-    entry: t.entry?.trim() || null,
+    entry: displayEntry(t.entry, t.title),
     entryDone: t.done || !!t.entryDone,
     parts,
     total: parts.length,

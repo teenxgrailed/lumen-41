@@ -21,6 +21,7 @@
  * person's IANA time zone.
  */
 import { formatInTimeZone, fromZonedTime } from "@/lib/date-utils";
+import { displayEntry } from "@/lib/easy-start-entry";
 import { notesText } from "@/lib/needt3/derive";
 import { isFolderStyle } from "@/lib/needt3/folder-style";
 import {
@@ -376,7 +377,7 @@ export function taskFromApi(row: ApiTask, tz: string): V3Task {
     auto: row.isAutoScheduled ?? false,
     noSlot: row.noSlot ?? false,
     atRisk: row.scheduleAtRisk ?? false,
-    entry: row.entry ?? null,
+    entry: displayEntry(row.entry, row.title),
     entryDone: !!row.entryDoneAt,
     chunk: row.minChunkMinutes ?? null,
     splitAllowed: row.splitAllowed ?? true,

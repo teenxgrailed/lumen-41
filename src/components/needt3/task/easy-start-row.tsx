@@ -2,6 +2,7 @@
 
 import { LuSparkles } from "react-icons/lu";
 
+import { displayEntry } from "@/lib/easy-start-entry";
 import type { EasyStartRowApi } from "@/lib/needt3/easy-start-row";
 import { notify } from "@/lib/notifications";
 
@@ -33,7 +34,8 @@ export function EsrText({
   entry?: string | null;
   titleClass: string;
 }) {
-  if (api.state === "suggest" || !entry)
+  const shown = displayEntry(entry, title);
+  if (api.state === "suggest" || !shown)
     return (
       <span className="esr esr-line esr-suggest-line">
         <span className={`${titleClass} esr-grow`} title={title}>
@@ -55,8 +57,8 @@ export function EsrText({
     );
   return (
     <span className="esr esr-col" data-esr-state={api.state}>
-      <span className={titleClass} title={entry}>
-        {entry}
+      <span className={titleClass} title={shown}>
+        {shown}
       </span>
       <span className="esr-sub">
         <span className="esr-sub-text" title={title}>

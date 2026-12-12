@@ -69,15 +69,23 @@ describe("runEasyStartBackfill", () => {
   it("looks only at open personal tasks with no entry that were never looked at, for people in auto mode", async () => {
     await runEasyStartBackfill(NOW);
     const where = groupBy.mock.calls[0][0].where;
-    expect(where).toMatchObject({
-      status: "todo",
-      isArchived: false,
-      isSample: false,
-      isRecurring: false,
-      habitId: null,
-      externalTaskId: null,
-      simplifiedAt: null,
-      userId: { not: null },
+    expect(where).toMatchObject({ userId: { not: null } });
+    // Either no entry and never looked at, or the old generic entry; both only
+    // for open personal tasks.
+    expect(where.OR).toHaveLength(2);
+    for (const branch of where.OR) {
+      expect(branch).toMatchObject({
+        status: "todo",
+        isArchived: false,
+        isSample: false,
+        isRecurring: false,
+        habitId: null,
+        externalTaskId: null,
+      });
+    }
+    expect(where.OR[0]).toMatchObject({ simplifiedAt: null });
+    expect(where.OR[1]).toMatchObject({
+      entry: "Open it and do the first 10 minutes.",
     });
     expect(where.user).toEqual({
       NOT: {
@@ -161,6 +169,23 @@ describe("runEasyStartBackfill", () => {
       createdAt: { gte: new Date("2026-11-22T00:00:00.000Z") },
     });
     expect(JSON.stringify(arg.where.AND)).toContain("backfill");
+    // Only answers written by the AI count against the cap, not the fallback.
+    expect(JSON.stringify(arg.where.AND)).toContain('"source"');
+  });
+
+  it("a task with the old generic entry goes through as a repair", async () => {
+    groupBy.mockResolvedValue([{ userId: "u1" }]);
+    findMany.mockResolvedValue([
+      { id: "old", entry: "Open it and do the first 10 minutes." },
+      { id: "new", entry: null },
+    ]);
+    await runEasyStartBackfill(NOW);
+    expect(
+      simplify.mock.calls.map(([arg]) => [arg.taskId, arg.reason])
+    ).toEqual([
+      ["old", "repair"],
+      ["new", "backfill"],
+    ]);
   });
 
   it("hosted AI is held once 10 were made today, and the rest waits for tomorrow", async () => {
