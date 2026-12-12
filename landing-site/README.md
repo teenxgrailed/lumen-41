@@ -328,3 +328,5 @@ so the folder also opens from disk (`site.js` rewrites folder links to `index.ht
 
 ## Copy consistency (19.11.26)
 Text only, no layout. One truth across pages: hosted AI agent is Pro, Lifetime and trial only (04.10 changelog entry kept, with a note); Agents hub MCP address `https://use.needt.app/api/mcp` (guide: `/resources/mcp/#agents`) next to the planner address `https://mcp.needt.app/mcp`; token is made in Settings → Connections → Needt API; plugin v0.15.0 (8 free skills, `/needt` and `/needt:roadmap` on Pro); attachments and webhooks are live; booking pages: Free 1, Pro unlimited; Needt Docs have tables, not databases; student discount (40%) is live; home shows the date of the newest changelog entry.
+
+- **One "Log in" per block (12.12.2026):** the final CTA and the footer Company column carry a single sign-in link. An export that brings back a second one gets it removed.
