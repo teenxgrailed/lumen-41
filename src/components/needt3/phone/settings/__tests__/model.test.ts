@@ -17,6 +17,7 @@ import {
   daySummary,
   escAction,
   isPsPage,
+  musicSummary,
   pillSlots,
   themeWord,
   toggleSlot,
@@ -201,5 +202,18 @@ describe("summaries", () => {
         c("integration", "slack"),
       ])
     ).toEqual(["gcal", "gmail", "notion"]);
+  });
+});
+
+describe("the Music row's summary", () => {
+  it("names the sound and its volume, or just Off", () => {
+    expect(musicSummary(undefined)).toBe("Off");
+    expect(musicSummary({ focusAmbient: "off", focusVolume: 80 })).toBe("Off");
+    expect(musicSummary({ focusAmbient: "rainfall" })).toBe("Rain · 50%");
+    expect(musicSummary({ focusAmbient: "adhd", focusVolume: 35 })).toBe(
+      "ADHD focus · 35%"
+    );
+    // The old label-only choice still reads as brown noise.
+    expect(musicSummary({ focusAmbient: "noise" })).toBe("Brown noise · 50%");
   });
 });

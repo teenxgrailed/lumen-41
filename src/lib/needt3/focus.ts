@@ -75,15 +75,22 @@ export function endsAt(run: FocusRun, nowMs: number, timeZone: string) {
 export const LENGTHS = ["25", "50", "90", "custom"] as const;
 export type LengthChoice = (typeof LENGTHS)[number];
 /**
- * What can play under a session. "off" is silence; "brown" and "pink" are
- * noise the browser makes itself (Web Audio, no download); the "lofi-*" ids
- * are the four CC0 tracks in /public/focus-sounds (see its CREDITS.md), fetched
- * only when picked.
+ * What can play under a session. "off" is silence. Everything up to the lo-fi
+ * tracks is made by the browser itself (Web Audio, no download); the "lofi-*"
+ * ids are the four CC0 tracks in /public/focus-sounds (see its CREDITS.md),
+ * fetched only when picked. Why each generated sound is here, and what the
+ * evidence for it is: docs/focus-sounds.md.
  */
 export const SOUNDS = [
   "off",
+  "adhd",
+  "pulse",
   "brown",
   "pink",
+  "rainfall",
+  "stream",
+  "waves",
+  "beta",
   "lofi-loop",
   "lofi-chill",
   "lofi-rain",
@@ -105,7 +112,8 @@ export const isSound = (v: unknown): v is Sound =>
 /**
  * The saved choice as a sound. Before the sounds were real the pref held
  * "rain", "cafe" or "noise" (labels only, nothing played): "noise" becomes the
- * default brown noise, the other two stay silent rather than surprise anyone.
+ * default brown noise, the other two stay silent rather than surprise anyone
+ * (which is why the generated rain is "rainfall", not "rain").
  */
 export const soundOf = (v: unknown): Sound =>
   isSound(v) ? v : v === "noise" ? "brown" : "off";
@@ -113,6 +121,65 @@ export const soundOf = (v: unknown): Sound =>
 /** Where a track lives; null for silence and the generated noises. */
 export const trackUrl = (s: Sound): string | null =>
   s.startsWith("lofi-") ? `/focus-sounds/${s}.m4a` : null;
+
+/** The picker's groups, in order: silence, then by what the sound is for. */
+export const SOUND_GROUPS: readonly {
+  id: "off" | "focus" | "noise" | "nature" | "headphones" | "lofi";
+  items: readonly Sound[];
+}[] = [
+  { id: "off", items: ["off"] },
+  { id: "focus", items: ["adhd", "pulse"] },
+  { id: "noise", items: ["brown", "pink"] },
+  { id: "nature", items: ["rainfall", "stream", "waves"] },
+  { id: "headphones", items: ["beta"] },
+  {
+    id: "lofi",
+    items: ["lofi-loop", "lofi-chill", "lofi-rain", "lofi-country"],
+  },
+];
+
+/** Generated noise and tones vs a recorded track: each has its own ceiling. */
+export type SoundKind = "off" | "generated" | "track";
+export const soundKind = (s: Sound): SoundKind =>
+  s === "off" ? "off" : s.startsWith("lofi-") ? "track" : "generated";
+
+/** Binaural beats need a different tone in each ear. */
+export const needsHeadphones = (s: Sound) => s === "beta";
+
+/* ---------- volume ---------- */
+
+/** `UserSettings.prefs` key for the sound's loudness, 0..100. */
+export const FOCUS_VOLUME_PREF = "focusVolume";
+/**
+ * The default sits low on purpose: noise studies ran near 80 dB, which a
+ * browser cannot calibrate, and long sessions should stay well under 85 dBA.
+ */
+export const DEFAULT_VOLUME = 50;
+
+/** A stored volume as a whole number 0..100; anything else is the default. */
+export function volumeOf(v: unknown): number {
+  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
+  if (typeof n !== "number" || !Number.isFinite(n)) return DEFAULT_VOLUME;
+  return Math.round(Math.min(100, Math.max(0, n)));
+}
+
+/** Gain at the default volume (the levels the sounds shipped with). */
+const BASE_GAIN: Record<Exclude<SoundKind, "off">, number> = {
+  generated: 0.22,
+  track: 0.6,
+};
+
+/**
+ * The gain a sound plays at. Loudness follows the square of the slider
+ * (an audio taper, so the low half is not all near-silent), the default
+ * volume gives the base gain, and nothing goes above 1 (no clipping).
+ */
+export function gainFor(s: Sound, volume: number): number {
+  const kind = soundKind(s);
+  if (kind === "off") return 0;
+  const v = volumeOf(volume) / DEFAULT_VOLUME;
+  return Math.min(1, BASE_GAIN[kind] * v * v);
+}
 
 /** The saved default length ("50") as a choice and a custom box. */
 export function lengthFromPref(pref: unknown): {

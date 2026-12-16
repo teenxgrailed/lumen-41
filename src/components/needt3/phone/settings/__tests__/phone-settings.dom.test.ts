@@ -291,6 +291,7 @@ describe("the list and its pages", () => {
       "day",
       "tasks",
       "focus",
+      "music",
       "alerts",
       "menu",
       "data",

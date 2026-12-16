@@ -16,6 +16,7 @@ export type SectionId =
   | "day"
   | "tasks"
   | "focus"
+  | "music"
   | "alerts"
   | "keys"
   | "app"
@@ -56,6 +57,7 @@ export const SETTINGS_NAV: readonly {
       { id: "day", name: "Your day" },
       { id: "tasks", name: "Tasks" },
       { id: "focus", name: "Focus" },
+      { id: "music", name: "Music" },
       { id: "alerts", name: "Notifications" },
       { id: "keys", name: "Shortcuts" },
     ],
@@ -85,6 +87,7 @@ export const SECTION_TITLES: Record<SectionId, string> = {
   day: "Your day",
   tasks: "Tasks",
   focus: "Focus",
+  music: "Music",
   appearance: "Appearance",
   alerts: "Notifications",
   keys: "Shortcuts",
@@ -141,6 +144,8 @@ const HASH_ALIASES: Record<string, SectionId> = {
   account: "account",
   data: "data",
   shortcuts: "keys",
+  sound: "music",
+  sounds: "music",
 };
 
 export function isSectionId(value: unknown): value is SectionId {

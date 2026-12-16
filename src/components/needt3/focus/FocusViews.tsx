@@ -607,7 +607,12 @@ function FcRun({ ctl }: { ctl: FocusController }) {
           <FcGlyph name="stop" size={13} />
           {stopLabel}
         </button>
-        <FcSoundPicker sound={ctl.sound} onPick={ctl.setSound} />
+        <FcSoundPicker
+          sound={ctl.sound}
+          onPick={ctl.setSound}
+          volume={ctl.volume}
+          onVolume={ctl.setVolume}
+        />
       </div>
 
       {confirming ? (

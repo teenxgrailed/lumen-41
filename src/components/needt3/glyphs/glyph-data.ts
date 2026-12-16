@@ -31,6 +31,7 @@ export const GLYPH_NAMES = [
   "markdown",
   "moodboards",
   "more",
+  "music",
   "page",
   "people",
   "planday",
@@ -173,6 +174,10 @@ export const GLYPHS: Record<GlyphName, { vb: string; body: string }> = {
   more: {
     vb: "0 0 24 24",
     body: '<circle cx="5" cy="8" r="3" fill="var(--accent)"></circle><circle cx="12" cy="8" r="3" fill="var(--destructive)"></circle><circle cx="19" cy="8" r="3" fill="var(--g-amber, #ed990e)"></circle><circle cx="5" cy="16" r="3" fill="var(--success)"></circle><circle cx="12" cy="16" r="3" fill="color-mix(in oklch, var(--text-primary) 70%, transparent)"></circle><circle cx="19" cy="16" r="3" fill="color-mix(in oklch, var(--accent) 60%, transparent)"></circle>',
+  },
+  music: {
+    vb: "0 0 24 24",
+    body: '<path d="M9 6.2 19 4v10.6h-2.4V7.3L11.4 8.5v8.3H9z" fill="var(--g-violet, oklch(0.62 0.19 300))"/><ellipse cx="7.2" cy="17.4" rx="3.2" ry="2.6" fill="var(--g-violet, oklch(0.62 0.19 300))"/><ellipse cx="16.8" cy="15.2" rx="3.2" ry="2.6" fill="color-mix(in oklch, var(--g-violet, oklch(0.62 0.19 300)) 55%, transparent)"/>',
   },
   page: {
     vb: "0 0 40 40",
