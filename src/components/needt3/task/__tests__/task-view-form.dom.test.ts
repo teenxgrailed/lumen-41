@@ -106,9 +106,9 @@ describe("TaskViewForm", () => {
       [...host.querySelectorAll("button")].find(
         (b) => b.textContent === name
       ) as HTMLButtonElement;
-    act(() => seg("All steps").click());
+    act(() => seg("All").click());
     act(() => seg("Count").click());
-    act(() => seg("Next step").click());
+    act(() => seg("Next").click());
     expect(changes).toEqual([
       { subtasks: "all" },
       { subtasks: "count" },

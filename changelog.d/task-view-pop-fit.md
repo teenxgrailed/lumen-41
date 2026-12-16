@@ -1,0 +1,2 @@
+- Task view gear: the Subtasks and Group by choices no longer spill past the popover edge.
+- Quick add: the "inferred" label next to Task/Event/Doc is gone.
