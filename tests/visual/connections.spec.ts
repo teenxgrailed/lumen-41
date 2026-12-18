@@ -162,3 +162,41 @@ test("Connections: AI tools on Free", async ({ page }) => {
   await settle(page);
   await expect(page).toHaveScreenshot("connections-ai-free.png");
 });
+
+for (const scheme of ["dark", "light"] as const) {
+  test(`Connections: Telegram code (${scheme})`, async ({ page }) => {
+    await prepare(page, "PRO");
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.route("**/api/channels", (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          channels: [{ channel: "telegram", configured: true, linked: false }],
+        }),
+      })
+    );
+    await page.route("**/api/channels/link-code", (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          channel: "telegram",
+          code: "483920",
+          expiresAt: new Date(
+            new Date(VISUAL_TEST_NOW).getTime() + 10 * 60_000
+          ).toISOString(),
+          deepLink: "https://t.me/needtapp_bot?start=483920",
+        }),
+      })
+    );
+    await page.goto("/connections");
+    await openTab(page, /Apps & services/);
+    const card = page.locator('[data-cn-card="telegram"]');
+    await card.scrollIntoViewIfNeeded();
+    await card.getByRole("button", { name: /^Connect$/ }).click();
+    await expect(card.locator("[data-cn-tg-code]")).toBeVisible();
+    await settle(page);
+    await expect(card).toHaveScreenshot(`connections-telegram-${scheme}.png`);
+  });
+}
