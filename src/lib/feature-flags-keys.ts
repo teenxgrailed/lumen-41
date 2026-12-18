@@ -193,6 +193,15 @@ export const SOMEDAY_SWEEP = "someday_sweep";
 export const DAY_PLAN_TOUCHES = "day_plan_touches";
 
 /**
+ * The shared Needt Telegram bot (docs/channels): linking, commands and the
+ * daily messages in Telegram. On at 100% for everybody from the first deploy
+ * (migration 20261219120000_telegram_bot_on); it stays a kill switch. Off: the
+ * webhook ignores updates, no code is handed out and no daily message goes to
+ * a messenger; links stay stored.
+ */
+export const TELEGRAM_BOT = "telegram_bot";
+
+/**
  * Workspaces: decides whether a call is scoped to a workspace or to the person
  * (an access gate, so never cached). `WORKSPACES_FEATURE_FLAG` in
  * workspace-auth is this same constant.

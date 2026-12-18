@@ -1,3 +1,4 @@
+import { registerTelegramBot } from "@/services/channels/telegram/register";
 import { warnIfVapidConfigurationIsMissingOnce } from "@/services/reminders/reminder-delivery";
 import { provisionSandboxAccounts } from "@/services/sandbox/sandbox-service";
 import { backfillProviderSecrets } from "@/services/security/provider-secrets-backfill";
@@ -33,4 +34,8 @@ export async function runWorkerStartupChecks() {
       LOG_SOURCE
     )
   );
+
+  // Telegram webhook + command menu (docs/channels). A no-op without the bot
+  // secrets; idempotent, never throws, never blocks the start.
+  void registerTelegramBot();
 }

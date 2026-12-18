@@ -1,10 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import {
-  CHANNELS,
-  channelConfigured,
-  listActiveLinks,
-} from "@/services/channels";
+import { CHANNELS, channelEnabled, listActiveLinks } from "@/services/channels";
 
 import { authenticateRequest } from "@/lib/auth/api-auth";
 import { logger } from "@/lib/logger";
@@ -18,10 +14,11 @@ export async function GET(request: NextRequest) {
   const userId = auth.userId as string;
   try {
     const links = await listActiveLinks(userId);
+    const enabled = await Promise.all(CHANNELS.map((c) => channelEnabled(c)));
     return NextResponse.json({
-      channels: CHANNELS.map((channel) => ({
+      channels: CHANNELS.map((channel, index) => ({
         channel,
-        configured: channelConfigured(channel),
+        configured: enabled[index],
         linked: links.some((link) => link.channel === channel),
       })),
     });

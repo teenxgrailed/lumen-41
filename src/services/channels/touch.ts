@@ -1,7 +1,7 @@
 import { logger } from "@/lib/logger";
 
 import { listActiveLinks } from "./links";
-import { configuredAdapters } from "./registry";
+import { enabledAdapters } from "./registry";
 import type { ChannelAdapter, OutgoingMessage } from "./types";
 
 const LOG_SOURCE = "channels-touch";
@@ -16,8 +16,10 @@ const LOG_SOURCE = "channels-touch";
 export async function sendChannelTouch(
   userId: string,
   message: OutgoingMessage,
-  adapters: ChannelAdapter[] = configuredAdapters()
+  adapters?: ChannelAdapter[]
 ): Promise<number> {
+  // The kill switch is read here, so a switched-off channel gets nothing.
+  adapters ??= await enabledAdapters();
   if (adapters.length === 0) return 0;
   const byChannel = new Map(adapters.map((a) => [a.channel, a]));
   let sent = 0;

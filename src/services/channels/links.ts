@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "crypto";
+import { createHash, randomInt } from "crypto";
 
 import { newDate } from "@/lib/date-utils";
 import { prisma } from "@/lib/prisma";
@@ -17,24 +17,54 @@ export interface ActiveLink {
 }
 
 const hashCode = (code: string) =>
-  createHash("sha256").update(code.trim()).digest("hex");
+  createHash("sha256").update(code.replace(/\s/g, "")).digest("hex");
 
-/** A fresh single-use code, valid for 10 minutes. Older unused ones stop working. */
+/** Digits in a link code: short enough to type from a phone screen. */
+export const LINK_CODE_DIGITS = 6;
+const CODE_ATTEMPTS = 8;
+
+const newCode = () =>
+  String(randomInt(0, 10 ** LINK_CODE_DIGITS)).padStart(LINK_CODE_DIGITS, "0");
+
+const isUniqueViolation = (error: unknown) =>
+  (error as { code?: string } | null)?.code === "P2002";
+
+/**
+ * A fresh single-use 6-digit code, valid for 10 minutes. Older unused ones of
+ * the person stop working. A code is never handed out twice while it is live:
+ * a used or expired row with the same digits is cleared first, and a live one
+ * (another person's) makes it draw again.
+ */
 export async function createLinkCode(
   userId: string,
   channel: string,
   now: Date = newDate()
 ): Promise<{ code: string; expiresAt: Date }> {
-  const code = randomBytes(12).toString("base64url");
   const expiresAt = new Date(now.getTime() + LINK_CODE_TTL_MS);
   await prisma.channelLinkCode.updateMany({
     where: { userId, channel, usedAt: null },
     data: { usedAt: now },
   });
-  await prisma.channelLinkCode.create({
-    data: { userId, channel, codeHash: hashCode(code), expiresAt },
-  });
-  return { code, expiresAt };
+  for (let attempt = 0; attempt < CODE_ATTEMPTS; attempt += 1) {
+    const code = newCode();
+    const codeHash = hashCode(code);
+    await prisma.channelLinkCode.deleteMany({
+      where: {
+        codeHash,
+        OR: [{ usedAt: { not: null } }, { expiresAt: { lte: now } }],
+      },
+    });
+    try {
+      await prisma.channelLinkCode.create({
+        data: { userId, channel, codeHash, expiresAt },
+      });
+      return { code, expiresAt };
+    } catch (error) {
+      // A live code with these digits: draw again.
+      if (!isUniqueViolation(error)) throw error;
+    }
+  }
+  throw new Error("Could not draw a free link code");
 }
 
 export type RedeemResult =

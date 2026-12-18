@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import {
   CHANNELS,
-  channelConfigured,
+  channelEnabled,
   createLinkCode,
   isChannelName,
 } from "@/services/channels";
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "invalid_input" }, { status: 400 });
     }
     const { channel } = parsed.data;
-    if (!channelConfigured(channel)) {
+    if (!(await channelEnabled(channel))) {
       return NextResponse.json(
         {
           error: "channel_not_configured",

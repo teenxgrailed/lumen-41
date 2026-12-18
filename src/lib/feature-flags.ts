@@ -17,6 +17,7 @@ import {
   HOME_V2,
   IDEA_CARDS,
   SOMEDAY_SWEEP,
+  TELEGRAM_BOT,
 } from "@/lib/feature-flags-keys";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
@@ -190,6 +191,18 @@ export async function dayPlanTouchesEnabled(userId: string | null | undefined) {
       (await isFeatureEnabled(DAY_PLAN, userId)) &&
       (await isFeatureEnabled(DAY_PLAN_TOUCHES, userId))
     );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The Telegram bot kill switch (`TELEGRAM_BOT`), read for everybody at once:
+ * the webhook has no user yet. Fails closed.
+ */
+export async function telegramBotEnabled() {
+  try {
+    return await isFeatureEnabledForEveryone(TELEGRAM_BOT);
   } catch {
     return false;
   }

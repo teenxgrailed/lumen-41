@@ -91,6 +91,7 @@ export function createDayPlanDb(start = new Date("2026-11-19T20:00:00Z")) {
     channelLink: [],
     channelLinkCode: [],
     channelUpdate: [],
+    user: [],
   };
   let clock = start.getTime();
   let ids = 0;
