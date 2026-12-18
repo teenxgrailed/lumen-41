@@ -1,42 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 
 import { FiCheckCircle, FiCopy, FiExternalLink, FiPlus } from "react-icons/fi";
-
-import { newDate } from "@/lib/date-utils";
-import { logger } from "@/lib/logger";
-import { ApiError, sendJson } from "@/lib/needt3/hooks/core";
-import { notify } from "@/lib/notifications";
 
 import { BrandIcon } from "../brand";
 import { Sheet } from "../ctx/Sheet";
 import { GlassCard } from "../scenes";
-import {
-  type LinkCode,
-  TELEGRAM_BLURB,
-  clock,
-  formatCode,
-  msLeft,
-  sendLine,
-} from "./telegram";
+import { TELEGRAM_BLURB, clock, formatCode, sendLine } from "./telegram";
+import { copyCode, useTelegramLink } from "./useTelegramLink";
 
-const LOG_SOURCE = "TelegramCard";
-
-/** How often the card asks whether the chat has been linked, while a code shows. */
-export const POLL_MS = 3000;
-
-const now = () => newDate().getTime();
-const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-async function copyCode(code: string) {
-  try {
-    await navigator.clipboard.writeText(code.replace(/\s+/g, ""));
-    notify.success("Code copied");
-  } catch {
-    notify.error("Could not copy");
-  }
-}
+export { POLL_MS } from "./useTelegramLink";
 
 /**
  * Telegram on the Connections screen, built on the same glass card as every
@@ -59,79 +33,12 @@ export function TelegramCard({
   linked: boolean;
   onChanged: () => Promise<unknown> | void;
 }) {
-  const [code, setCode] = useState<LinkCode | null>(null);
-  const [busy, setBusy] = useState<"code" | "unlink" | null>(null);
   const [confirm, setConfirm] = useState(false);
-  const [tick, setTick] = useState(now);
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
-
-  const left = code ? msLeft(code.expiresAt, tick) : 0;
-  const expired = !!code && left <= 0;
-  const showing = !!code && !linked;
-
-  // The clock under the code.
-  useEffect(() => {
-    if (!code || expired) return undefined;
-    const id = window.setInterval(() => setTick(now()), 1000);
-    return () => window.clearInterval(id);
-  }, [code, expired]);
-
-  // Has the bot seen the code? Stops with the code, on expiry and on unmount.
-  useEffect(() => {
-    if (!code || expired) return undefined;
-    const id = window.setInterval(() => void onChanged(), POLL_MS);
-    return () => window.clearInterval(id);
-  }, [code, expired, onChanged]);
-
-  // The chat got linked while a code was up: back to the quiet state.
-  useEffect(() => {
-    if (!linked || !code) return;
-    setCode(null);
-    notify.success("Telegram connected");
-  }, [linked, code]);
-
-  const makeCode = useCallback(async () => {
-    setBusy("code");
-    try {
-      const r = await sendJson<LinkCode>("/api/channels/link-code", "POST", {
-        channel: "telegram",
-      });
-      if (!alive.current) return;
-      setTick(now());
-      setCode(r);
-    } catch (error) {
-      void logger.error("link code failed", { error: why(error) }, LOG_SOURCE);
-      if (alive.current)
-        notify.error(
-          error instanceof ApiError && error.status === 429
-            ? "Too many codes. Wait a minute and try again."
-            : "Couldn't make a code. Try again."
-        );
-    } finally {
-      if (alive.current) setBusy(null);
-    }
-  }, []);
-
-  const unlink = useCallback(async () => {
-    setBusy("unlink");
-    try {
-      await sendJson("/api/channels/telegram", "DELETE");
-      if (alive.current) setConfirm(false);
-      await onChanged();
-      notify.success("Telegram disconnected");
-    } catch (error) {
-      void logger.error("unlink failed", { error: why(error) }, LOG_SOURCE);
-      notify.error("Couldn't disconnect Telegram. Try again.");
-    } finally {
-      if (alive.current) setBusy(null);
-    }
-  }, [onChanged]);
+  const { code, setCode, busy, left, expired, showing, makeCode, unlink } =
+    useTelegramLink({ linked, onChanged });
+  const disconnect = async () => {
+    if (await unlink()) setConfirm(false);
+  };
 
   const state = linked ? "connected" : configured ? "none" : "off";
   return (
@@ -304,7 +211,7 @@ export function TelegramCard({
             className="nx-btn nx-btn-danger"
             data-cn-tg-confirm=""
             disabled={busy === "unlink"}
-            onClick={() => void unlink()}
+            onClick={() => void disconnect()}
           >
             Disconnect
           </button>

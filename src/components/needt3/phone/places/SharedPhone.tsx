@@ -74,11 +74,7 @@ export function SharedPhone() {
 
   return (
     <>
-      <PkScreen
-        screen="shared"
-        title="Shared"
-        sub={sharedMeta(list.length)}
-      >
+      <PkScreen screen="shared" title="Shared" sub={sharedMeta(list.length)}>
         <PhoneState query={shared} screen="shared">
           {list.length ? (
             <div className="ppl-list">

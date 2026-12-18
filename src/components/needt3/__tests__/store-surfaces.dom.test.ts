@@ -32,6 +32,9 @@ import { StBannerStack } from "../states/StBanner";
 
 let planData: Record<string, unknown>;
 
+jest.mock("../connections/useTelegramChannel", () => ({
+  useTelegramChannel: () => ({ data: null, refetch: jest.fn() }),
+}));
 jest.mock("@/lib/needt3/hooks/plan", () => ({
   usePlan: () => ({ data: planData, refetch: jest.fn() }),
 }));

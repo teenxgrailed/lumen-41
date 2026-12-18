@@ -31,6 +31,9 @@ const daysAgo = (days: number) =>
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 // The desktop faces (also imported by Faces) read the flag from V3Root, which pulls in the whole frame.
+jest.mock("../../../connections/useTelegramChannel", () => ({
+  useTelegramChannel: () => ({ data: null, refetch: jest.fn() }),
+}));
 jest.mock("../../../root/V3Root", () => ({ useDesignV3: () => true }));
 jest.mock("@/components/needt3/connections/CalDavForm", () => ({
   CalDavForm: () => null,

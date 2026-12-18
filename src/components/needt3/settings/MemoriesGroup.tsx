@@ -1,10 +1,7 @@
 "use client";
 
 import { SBtn, SGroup, SRow, V3Switch } from "./kit";
-import {
-  memoryCaption,
-  useMemoriesControl,
-} from "./use-memories-control";
+import { memoryCaption, useMemoriesControl } from "./use-memories-control";
 
 /**
  * Settings, Memories. The switch is off until the person turns it on; off

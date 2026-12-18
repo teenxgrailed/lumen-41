@@ -192,11 +192,22 @@ for (const scheme of ["dark", "light"] as const) {
     );
     await page.goto("/connections");
     await openTab(page, /Apps & services/);
-    const card = page.locator('[data-cn-card="telegram"]');
-    await card.scrollIntoViewIfNeeded();
-    await card.getByRole("button", { name: /^Connect$/ }).click();
-    await expect(card.locator("[data-cn-tg-code]")).toBeVisible();
+    // The desktop card, or the phone row on narrow screens.
+    const desk = page.locator('[data-cn-card="telegram"]');
+    const phone = page.locator('[data-ppl-connect="telegram"]');
+    await expect(desk.or(phone).first()).toBeVisible({ timeout: 20_000 });
+    const onPhone = (await desk.count()) === 0;
+    if (onPhone) {
+      await phone.scrollIntoViewIfNeeded();
+      await phone.click();
+      await expect(page.locator("[data-ppl-tg-code]")).toBeVisible();
+    } else {
+      await desk.scrollIntoViewIfNeeded();
+      await desk.getByRole("button", { name: /^Connect$/ }).click();
+      await expect(desk.locator("[data-cn-tg-code]")).toBeVisible();
+    }
     await settle(page);
+    const card = onPhone ? page : desk;
     await expect(card).toHaveScreenshot(`connections-telegram-${scheme}.png`);
   });
 }
