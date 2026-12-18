@@ -13,5 +13,6 @@ has no click. No attribution is required; it is given anyway.
 | `lofi-rain.m4a`    | "Morning rain" from lofi Compilation, https://opengameart.org/content/lofi-compilation         | TAD                           | CC0     |
 | `lofi-country.m4a` | "Countryside" from lofi Compilation, https://opengameart.org/content/lofi-compilation          | TAD                           | CC0     |
 
-Brown and pink noise are not files: they are generated in the browser
+Every other focus sound (the noises, rain, stream, waves, the beats) is not a
+file: it is generated in the browser
 (`src/lib/needt3/focus-audio.ts`).

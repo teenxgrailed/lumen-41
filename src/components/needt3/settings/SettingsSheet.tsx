@@ -47,6 +47,7 @@ import {
   WidgetsSection,
 } from "./DesktopSections";
 import { KeysSection } from "./KeysSection";
+import { MusicSection } from "./MusicSection";
 import { PlanSection } from "./PlanSection";
 import { FocusSection, GeneralSection, TasksSection } from "./PrefSections";
 import { MarkProvider } from "./SettingsContext";
@@ -75,6 +76,7 @@ const NAV_GLYPHS: Record<string, GlyphName> = {
   day: "planday",
   tasks: "tasks",
   focus: "focus",
+  music: "music",
   alerts: "bell",
   keys: "api",
   app: "devices",
@@ -156,6 +158,8 @@ const Body = memo(function Body({ section }: { section: SectionId }) {
       return <TasksSection />;
     case "focus":
       return <FocusSection />;
+    case "music":
+      return <MusicSection />;
     case "alerts":
       return <AlertsSection />;
     case "keys":

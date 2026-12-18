@@ -287,11 +287,123 @@
   width: 224px;
   max-width: calc(100vw - 32px);
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-height: min(560px, calc(100dvh - 120px));
   padding: 6px;
   border-radius: 16px;
   background: var(--surface-raised);
   box-shadow: var(--shadow-ring);
   animation: v3-fc-snd-in 160ms var(--nx-ease) backwards;
+}
+/* the rows scroll; the volume and the gear stay at the foot */
+.needt-v3 .fc-snd-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.needt-v3 .fc-snd-list::-webkit-scrollbar {
+  display: none;
+}
+.needt-v3 .fc-snd-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 4px 0 0 10px;
+  box-shadow: inset 0 1px 0 var(--fill-4);
+}
+.needt-v3 .fc-snd-gear {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: default;
+  -webkit-appearance: none;
+}
+.needt-v3 .fc-snd-gear:hover {
+  background: var(--fill-2);
+  color: var(--text-primary);
+}
+.needt-v3 .fc-snd-gear:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+/* the volume: a mark, a thin track filled in text ink (never the accent) */
+.needt-v3 .fc-vol {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  color: var(--text-secondary);
+}
+.needt-v3 .fc-vol svg {
+  flex: none;
+}
+.needt-v3 .fc-vol-range {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 20px;
+  margin: 0;
+  background: transparent;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: default;
+}
+.needt-v3 .fc-vol-range:disabled {
+  opacity: 0.5;
+}
+.needt-v3 .fc-vol-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--text-secondary) var(--fc-vol, 50%),
+    var(--fill-4) var(--fc-vol, 50%)
+  );
+}
+.needt-v3 .fc-vol-range::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--fill-4);
+}
+.needt-v3 .fc-vol-range::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--text-secondary);
+}
+.needt-v3 .fc-vol-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-raised);
+}
+.needt-v3 .fc-vol-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-raised);
+}
+.needt-v3 .fc-vol-range:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 .needt-v3 .fc-snd[data-placement="up"] .fc-snd-panel {
   bottom: calc(100% + 8px);
@@ -410,4 +522,19 @@
 /* the focus sheet is the whole screen, not 92% of it */
 .needt-v3 .pk-sheet:has(.fcg) {
   max-height: 100%;
+}
+
+/* Settings → Music: the volume in a row's control column, the sound marks */
+.needt-v3 .settings-music-vol {
+  display: flex;
+  width: 200px;
+  max-width: 100%;
+}
+.needt-v3 .settings-music-glyph {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--text-secondary);
 }

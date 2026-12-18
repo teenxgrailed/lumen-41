@@ -92,6 +92,8 @@ export function PhoneFocusRun({ ctl }: { ctl: FocusController }) {
         <FcSoundPicker
           sound={ctl.sound}
           onPick={ctl.setSound}
+          volume={ctl.volume}
+          onVolume={ctl.setVolume}
           placement="down"
         />
       </div>

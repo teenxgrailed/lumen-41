@@ -77,6 +77,7 @@ const NAV_IDS = [
   "day",
   "tasks",
   "focus",
+  "music",
   "alerts",
   "keys",
   "connections",
