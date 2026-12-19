@@ -196,6 +196,7 @@ Every tool carries `readOnlyHint` and `destructiveHint` annotations.
 | `needt_list_ideas` | `needt.read` | The person's ideas by `state` (`ready`, `snoozed`, `all`), paged by `cursor`. See Ideas |
 | `needt_take_idea` | `needt.write` | Take an idea: it becomes a task and the scheduler places it now. See Ideas |
 | `needt_skip_idea` | `needt.write` | Hide an idea for 7 days; the 3rd skip archives it. See Ideas |
+| `needt_project_prompt` | `needt.read` | A ready brief for working one project with an AI (goal, open tasks, recent done, pages, memory lines, fitting connectors, rules) plus Claude and ChatGPT launch links. Same as `GET /api/projects/{id}/ai-prompt` |
 
 `needt_create_task`, `needt_schedule`, `needt_reschedule` and `needt_control`
 run the connector routes in-process with the caller's own token, so auth,
