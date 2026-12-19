@@ -1,0 +1,2 @@
+- Daily agent runs up to 4 times a day (default 07:00 full, 13:00 and 19:00 light) and reads your answers to its questions.
+- Daily agent proposes up to 3 new tasks a day with a "Why", starting with resale, stops moving a task after two moves, merges duplicates and rewrites placeholder first steps.

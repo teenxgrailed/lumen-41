@@ -64,7 +64,7 @@ describe("setupDailyAgent", () => {
     (createItemWithRecurrence as jest.Mock).mockResolvedValue({
       item: { recurrenceId: "rec1" },
     });
-    await setupDailyAgent(key, { hour: 7, minute: 0 });
+    await setupDailyAgent(key, { times: [{ hour: 7, minute: 0 }] });
     const [scope, input, options] = (createItemWithRecurrence as jest.Mock).mock
       .calls[0];
     expect(scope.actor).toEqual({ kind: "owner" });
@@ -83,7 +83,10 @@ describe("setupDailyAgent", () => {
 
   it("moves an existing one and restarts its health window", async () => {
     db.hubRecurrence.findFirst.mockResolvedValue({ id: "rec1" });
-    await setupDailyAgent(key, { hour: 21, minute: 15, timezone: "UTC" });
+    await setupDailyAgent(key, {
+      times: [{ hour: 21, minute: 15 }],
+      timezone: "UTC",
+    });
     expect(createItemWithRecurrence).not.toHaveBeenCalled();
     expect(db.hubRecurrence.update).toHaveBeenCalledWith({
       where: { id: "rec1" },
@@ -106,15 +109,46 @@ describe("setupDailyAgent", () => {
       })
     );
     await expect(
-      setupDailyAgent(key, { hour: 7, minute: 0 })
+      setupDailyAgent(key, { times: [{ hour: 7, minute: 0 }] })
     ).resolves.toBeDefined();
   });
 
   it("refuses when the kill switch is off", async () => {
     (isFeatureEnabled as jest.Mock).mockResolvedValue(false);
     await expect(
-      setupDailyAgent(key, { hour: 7, minute: 0 })
+      setupDailyAgent(key, { times: [{ hour: 7, minute: 0 }] })
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+});
+
+describe("setupDailyAgent times", () => {
+  it("writes three times as one rule", async () => {
+    db.hubRecurrence.findFirst.mockResolvedValue({ id: "rec1" });
+    await setupDailyAgent(key, {
+      times: [
+        { hour: 7, minute: 0 },
+        { hour: 13, minute: 0 },
+        { hour: 19, minute: 0 },
+      ],
+      timezone: "UTC",
+    });
+    expect(db.hubRecurrence.update).toHaveBeenCalledWith({
+      where: { id: "rec1" },
+      data: expect.objectContaining({
+        rrule: "FREQ=DAILY;BYHOUR=6,12,18;BYMINUTE=30;BYSECOND=0",
+      }),
+    });
+  });
+
+  it("refuses times on different minutes", async () => {
+    await expect(
+      setupDailyAgent(key, {
+        times: [
+          { hour: 7, minute: 0 },
+          { hour: 13, minute: 15 },
+        ],
+      })
+    ).rejects.toThrow("same minute");
   });
 });
 
@@ -148,7 +182,97 @@ describe("startDailyRun", () => {
       id: "item1",
       leaseMinutes: 60,
     });
-    expect(r).toMatchObject({ status: "claimed", itemId: "item1" });
+    expect(r).toMatchObject({
+      status: "claimed",
+      itemId: "item1",
+      mode: "full",
+    });
+  });
+
+  it("makes a later run the same day light and passes answers and asked questions", async () => {
+    const now = new Date("2026-12-19T12:05:00Z");
+    db.hubRecurrence.findFirst.mockResolvedValue({
+      id: "rec1",
+      active: true,
+      nextRunAt: null,
+      timezone: "UTC",
+    });
+    db.hubItem.findFirst.mockResolvedValue({ id: "item2" });
+    db.hubItem.findMany.mockResolvedValue([
+      {
+        closedAt: new Date("2026-12-19T06:10:00Z"),
+        createdAt: new Date("2026-12-19T06:00:00Z"),
+        result: {
+          data: {
+            questions: ["Keep the XGIMI task?"],
+            changes: [{ taskId: "t1", action: "moved" }],
+          },
+          ownerAnswers: [
+            { question: "Keep the XGIMI task?", answer: "no", at: "x" },
+          ],
+        },
+      },
+      {
+        closedAt: new Date("2026-12-18T06:10:00Z"),
+        createdAt: new Date("2026-12-18T06:00:00Z"),
+        result: { data: { changes: [{ taskId: "t1", action: "dated" }] } },
+      },
+    ]);
+    db.task.findMany.mockImplementation(
+      (args: { where: Record<string, unknown> }) =>
+        Promise.resolve(
+          "dueDate" in args.where
+            ? [
+                {
+                  id: "t1",
+                  title: "Order dyson",
+                  dueDate: new Date("2026-12-18T00:00:00Z"),
+                  scheduledStart: null,
+                  updatedAt: new Date("2026-12-19T06:05:00Z"),
+                  projectId: null,
+                  entry: "Open Order dyson and do 10 minutes",
+                  rescheduleCount: 0,
+                  isAutoScheduled: false,
+                },
+                {
+                  id: "bot1",
+                  title: "[grok:Needt Social] Post X",
+                  dueDate: new Date("2026-12-18T00:00:00Z"),
+                  scheduledStart: null,
+                  updatedAt: new Date("2026-12-19T06:05:00Z"),
+                  projectId: null,
+                  entry: null,
+                  rescheduleCount: 0,
+                  isAutoScheduled: false,
+                },
+              ]
+            : []
+        )
+    );
+    (claimItem as jest.Mock).mockResolvedValue({ id: "item2" });
+    const r = (await startDailyRun(scope([DAILY_AGENT_SKILL]), now)) as {
+      mode: string;
+      askedToday: string[];
+      answers: { answer: string }[];
+      queue: {
+        overdue: Record<string, unknown>[];
+        undated?: unknown;
+        changedSinceLastRun: unknown[];
+      };
+    };
+    expect(r.mode).toBe("light");
+    expect(r.askedToday).toEqual(["Keep the XGIMI task?"]);
+    expect(r.answers.map((a) => a.answer)).toEqual(["no"]);
+    expect(r.queue.undated).toBeUndefined();
+    expect(r.queue.overdue).toEqual([
+      expect.objectContaining({
+        id: "t1",
+        moves: 2,
+        stopMoving: true,
+        genericEntry: true,
+        notScheduled: true,
+      }),
+    ]);
   });
 
   it("opens the next run early when the AI comes before it is due", async () => {

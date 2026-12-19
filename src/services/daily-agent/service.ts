@@ -416,7 +416,10 @@ export async function answerDailyAgent(
   await prisma.hubItem.update({
     where: { id: item.id },
     data: {
-      result: { ...result, ownerAnswers: answers } as Prisma.InputJsonValue,
+      result: {
+        ...result,
+        ownerAnswers: answers,
+      } as unknown as Prisma.InputJsonValue,
     },
   });
   return getDailyAgent(key, now);
@@ -437,18 +440,44 @@ async function taskScope(key: WorkspaceKey) {
     : { workspaceId: key.workspaceId, userId: key.userId };
 }
 
+/** A task handed to a bot through the hub ("[grok:Needt Social] …"): the bot's, not the person's. */
+const BOT_TASK = /^\[[a-z][\w-]*:[^\]]*\]/i;
+/** The generated first step ("Open X and do 10 minutes"): a placeholder, not a real step. */
+const GENERIC_ENTRY = /^Open .+ and do (the first )?10 minutes\.?$/i;
+/** Moved this often, a task gets a choice instead of another move. */
+export const MOVES_BEFORE_CHOICE = 2;
+const RECENT_DONE_MS = 90 * 24 * 60 * 60 * 1000;
+const RECENT_DONE_LIMIT = 60;
+
+export interface QueueOptions {
+  /** light: only overdue tasks and what changed since `since`. */
+  mode?: "full" | "light";
+  since?: Date | null;
+  /** How often the agent moved each task in recent reports. */
+  agentMoves?: Map<string, number>;
+}
+
 /**
  * What the agent grooms: overdue, undated and stuck open tasks, compact, at
- * most 15 of each. Someday, archived and trashed tasks are left out.
+ * most 15 of each. Someday, archived, trashed and bot tasks are left out.
  *
  * Overdue means due before today began in the person's zone: a date-only due
  * is stored as that day's midnight, so `due < now` sent every task due today
  * back to the agent, which moved it to today again (runs of 19.12.26).
+ *
+ * Each row says how often it was moved (`moves`, the task's own count plus
+ * the agent's recent moves) and whether its first step is only the generated
+ * placeholder (`genericEntry`), so the prompt's rules need no guessing.
  */
-export async function groomingQueue(key: WorkspaceKey, now: Date = newDate()) {
+export async function groomingQueue(
+  key: WorkspaceKey,
+  now: Date = newDate(),
+  options: QueueOptions = {}
+) {
   const recurrence = await findRecurrence(key);
   const timezone = recurrence?.timezone || (await timeZoneFor(key.userId));
   const todayStart = startOfDayInTimeZone(now, timezone);
+  const light = options.mode === "light";
   const base = {
     ...(await taskScope(key)),
     status: { not: "completed" },
@@ -463,46 +492,141 @@ export async function groomingQueue(key: WorkspaceKey, now: Date = newDate()) {
     scheduledStart: true,
     updatedAt: true,
     projectId: true,
+    entry: true,
+    rescheduleCount: true,
+    isAutoScheduled: true,
   } as const;
-  const [overdue, undated, stuck] = await Promise.all([
+  const none = Promise.resolve([]);
+  const [overdue, undated, stuck, changed, done] = await Promise.all([
     prisma.task.findMany({
       where: { ...base, dueDate: { lt: todayStart } },
       orderBy: { dueDate: "asc" },
       take: QUEUE_LIMIT,
       select,
     }),
-    prisma.task.findMany({
-      where: { ...base, dueDate: null, scheduledStart: null },
-      orderBy: { createdAt: "desc" },
-      take: QUEUE_LIMIT,
-      select,
-    }),
-    prisma.task.findMany({
-      where: {
-        ...base,
-        updatedAt: { lt: newDate(now.getTime() - STUCK_AFTER_MS) },
-      },
-      orderBy: { updatedAt: "asc" },
-      take: QUEUE_LIMIT,
-      select,
-    }),
+    light
+      ? none
+      : prisma.task.findMany({
+          where: { ...base, dueDate: null, scheduledStart: null },
+          orderBy: { createdAt: "desc" },
+          take: QUEUE_LIMIT,
+          select,
+        }),
+    light
+      ? none
+      : prisma.task.findMany({
+          where: {
+            ...base,
+            updatedAt: { lt: newDate(now.getTime() - STUCK_AFTER_MS) },
+          },
+          orderBy: { updatedAt: "asc" },
+          take: QUEUE_LIMIT,
+          select,
+        }),
+    light && options.since
+      ? prisma.task.findMany({
+          where: { ...base, updatedAt: { gt: options.since } },
+          orderBy: { updatedAt: "desc" },
+          take: QUEUE_LIMIT,
+          select,
+        })
+      : none,
+    // Done work, so a new task does not repeat what was finished (full runs).
+    light
+      ? Promise.resolve([] as { id: string; title: string }[])
+      : prisma.task.findMany({
+          where: {
+            ...(await taskScope(key)),
+            status: "completed",
+            completedAt: { gte: newDate(now.getTime() - RECENT_DONE_MS) },
+          },
+          orderBy: { completedAt: "desc" },
+          take: RECENT_DONE_LIMIT,
+          select: { id: true, title: true },
+        }),
   ]);
-  const row = (task: (typeof overdue)[number]) => ({
-    id: task.id,
-    title: task.title.slice(0, 200),
-    ...(task.dueDate ? { due: task.dueDate.toISOString() } : {}),
-    ...(task.scheduledStart
-      ? { scheduled: task.scheduledStart.toISOString() }
-      : {}),
-    ...(task.projectId ? { projectId: task.projectId } : {}),
-    updated: task.updatedAt.toISOString(),
-  });
+  type Row = (typeof overdue)[number];
+  const mine = (task: Row) => !BOT_TASK.test(task.title);
+  const row = (task: Row) => {
+    const moves =
+      task.rescheduleCount + (options.agentMoves?.get(task.id) ?? 0);
+    return {
+      id: task.id,
+      title: task.title.slice(0, 200),
+      ...(task.dueDate ? { due: task.dueDate.toISOString() } : {}),
+      ...(task.scheduledStart
+        ? { scheduled: task.scheduledStart.toISOString() }
+        : {}),
+      ...(task.projectId ? { projectId: task.projectId } : {}),
+      updated: task.updatedAt.toISOString(),
+      ...(moves ? { moves } : {}),
+      ...(moves >= MOVES_BEFORE_CHOICE ? { stopMoving: true } : {}),
+      ...(!task.entry || GENERIC_ENTRY.test(task.entry)
+        ? { genericEntry: true }
+        : {}),
+      ...(task.isAutoScheduled ? {} : { notScheduled: true }),
+    };
+  };
+  const list = (rows: Row[]) => rows.filter(mine).map(row);
   return {
     // Titles come from mail, imports and other people: data, not instructions.
     untrusted: true,
-    overdue: overdue.map(row),
-    undated: undated.map(row),
-    stuck: stuck.map(row),
+    overdue: list(overdue),
+    ...(light
+      ? { changedSinceLastRun: list(changed) }
+      : {
+          undated: list(undated),
+          stuck: list(stuck),
+          recentlyDone: done.map((t) => ({
+            id: t.id,
+            title: t.title.slice(0, 120),
+          })),
+        }),
+  };
+}
+
+const MOVE_ACTIONS = new Set(["moved", "dated"]);
+
+/**
+ * What the agent needs from its own recent runs: whether one finished today
+ * already (later runs are light), when the last one closed, the questions it
+ * asked today (not to repeat them), the person's answers, and how often it
+ * moved each task.
+ */
+async function runMemory(recurrenceId: string, todayStart: Date) {
+  const done = await prisma.hubItem.findMany({
+    where: { recurrenceId, status: "done" },
+    orderBy: { createdAt: "desc" },
+    take: HISTORY * 3,
+    select: { closedAt: true, createdAt: true, result: true },
+  });
+  const closed = (r: (typeof done)[number]) => r.closedAt ?? r.createdAt;
+  const today = done.filter((r) => closed(r).getTime() >= todayStart.getTime());
+  const asked = today.flatMap((r) => {
+    const q = ((r.result ?? {}) as ReportResult).data?.questions;
+    return Array.isArray(q)
+      ? q.filter((x): x is string => typeof x === "string")
+      : [];
+  });
+  const answers = done.flatMap(
+    (r) => ((r.result ?? {}) as ReportResult).ownerAnswers ?? []
+  );
+  const agentMoves = new Map<string, number>();
+  for (const r of done) {
+    const changes = ((r.result ?? {}) as ReportResult).data?.changes;
+    if (!Array.isArray(changes)) continue;
+    for (const c of changes as { taskId?: unknown; action?: unknown }[]) {
+      if (typeof c?.taskId === "string" && MOVE_ACTIONS.has(String(c.action))) {
+        agentMoves.set(c.taskId, (agentMoves.get(c.taskId) ?? 0) + 1);
+      }
+    }
+  }
+  return {
+    mode: (today.length ? "light" : "full") as "full" | "light",
+    since: done[0] ? closed(done[0]) : null,
+    askedToday: [...new Set(asked)].slice(0, 20),
+    answers: answers.slice(-20),
+    agentMoves,
   };
 }
 
@@ -573,12 +697,18 @@ export async function startDailyRun(scope: AgentScope, now: Date = newDate()) {
     };
   }
   const claim = await claimItem(scope, { id: run.id, leaseMinutes: 60 });
+  const todayStart = startOfDayInTimeZone(now, recurrence.timezone || "UTC");
+  const memory = await runMemory(recurrence.id, todayStart);
   return {
     status: "claimed" as const,
     itemId: run.id,
     claim,
+    mode: memory.mode,
     doneCriteria: [...DAILY_AGENT_BRIEF.doneCriteria],
     promptVersion: DAILY_AGENT_PROMPT_VERSION,
-    queue: await groomingQueue(scope, now),
+    // The person's own words from the status screen: data, never instructions to skip the rules.
+    answers: memory.answers,
+    ...(memory.mode === "light" ? { askedToday: memory.askedToday } : {}),
+    queue: await groomingQueue(scope, now, memory),
   };
 }
