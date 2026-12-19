@@ -25,10 +25,21 @@ const WEEKDAYS = [
 const isDone = (item: PlanItemView) =>
   item.status === "completed" || item.resolution === "done";
 
-/** The rows a message shows: open and done tasks, not ones moved away. */
+/**
+ * A task handed to a bot through Agent Hub: its title starts with a bot tag,
+ * `[grok:Needt Social] Post: ...`. It is the bot's work, so the messenger
+ * leaves it out, as Home, Tasks and Calendar do.
+ * //todo use isAgentHubTask from @/lib/agent-hub-task once #851 is on main.
+ */
+export const isBotTask = (title: string | null | undefined) =>
+  /^\[[a-z][\w-]*:[^\]]*\]/i.test((title ?? "").trimStart());
+
+/** The rows a message shows: open and done tasks, not ones moved away or bots'. */
 export const visibleItems = (plan: PlanView | null) =>
   (plan?.items ?? []).filter(
-    (item) => item.resolution === null || item.resolution === "done"
+    (item) =>
+      (item.resolution === null || item.resolution === "done") &&
+      !isBotTask(item.title)
   );
 
 /** Open tasks of the plan still to do. */

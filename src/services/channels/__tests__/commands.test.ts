@@ -379,6 +379,23 @@ describe("/today", () => {
     );
   });
 
+  it("leaves out tasks handed to bots, in /today and /tasks", async () => {
+    linkChat(USER, CHAT);
+    const bot = seedTask(db(), { title: "[grok:Needt Social] Post: IG, X" });
+    const gym = seedTask(db(), { title: "Gym" });
+    seedPlan(db(), TODAY, [bot.id, gym.id], { status: "active" });
+    const today = await send("/today");
+    expect(sentTexts(today.calls)[0]).toBe(
+      "Today, Thursday\n1. Gym\n\nTap ✓ as you go. /tasks for the rest."
+    );
+    expect(buttonsOf(lastSend(today.calls)).map((b) => b.text)).toEqual([
+      "✓ 1",
+      "Later…",
+    ]);
+    const tasks = await send("/tasks");
+    expect(sentTexts(tasks.calls)[0]).not.toContain("grok");
+  });
+
   it("says the day is empty when nothing is planned", async () => {
     linkChat(USER, CHAT);
     const { calls } = await send("/today");
