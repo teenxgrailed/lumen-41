@@ -296,3 +296,12 @@ export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
 
 export const isKnownFeatureFlag = (key: string): boolean =>
   Object.prototype.hasOwnProperty.call(KNOWN_FEATURE_FLAGS, key);
+
+/**
+ * Kill switch for the daily agent (openspec add-schedule-agent): the person's
+ * own AI visits Needt on a schedule through the connector. On for everybody
+ * from migration 20261219120000_daily_agent; turning it off hides the
+ * Connections card and the `needt_daily_agent*` tools and stops new daily
+ * occurrences. Not cached, like other kill switches.
+ */
+export const DAILY_AGENT = "daily_agent";

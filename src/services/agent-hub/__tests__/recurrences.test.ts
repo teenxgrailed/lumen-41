@@ -9,7 +9,7 @@ import {
   canUseHubRecurring,
   hubHistoryWindow,
 } from "@/lib/entitlements";
-import { agentHubEnabled } from "@/lib/feature-flags";
+import { agentHubEnabled, isFeatureEnabled } from "@/lib/feature-flags";
 import { prisma } from "@/lib/prisma";
 
 import type { HubScope } from "../context";
@@ -49,7 +49,10 @@ jest.mock("@/lib/prisma", () => ({
     $transaction: jest.fn(),
   },
 }));
-jest.mock("@/lib/feature-flags", () => ({ agentHubEnabled: jest.fn() }));
+jest.mock("@/lib/feature-flags", () => ({
+  agentHubEnabled: jest.fn(),
+  isFeatureEnabled: jest.fn(),
+}));
 jest.mock("@/lib/entitlements", () => ({
   canUseHubRecurring: jest.fn(),
   canAddToHub: jest.fn(),
@@ -179,6 +182,20 @@ describe("spawn", () => {
     expect(update.lastSpawnedItemId).toBe("item2");
     expect(update.nextRunAt.toISOString()).toBe("2026-11-16T14:00:00.000Z");
     expect(update.active).toBe(true);
+  });
+
+  it("opened early, the next fire still follows this occurrence, not now", async () => {
+    // Two hours before the 09:00 Monday it is due: next is the Monday after.
+    const outcome = await processDueRecurrence(
+      tx() as never,
+      recurrence(),
+      new Date(DUE.getTime() - 2 * 60 * 60 * 1000),
+      { early: true }
+    );
+    expect(outcome).toEqual({ kind: "spawned", itemId: "item2" });
+    const update = db.hubRecurrence.update.mock.calls[0][0].data;
+    expect(update.nextRunAt.toISOString()).toBe("2026-11-16T14:00:00.000Z");
+    expect(db.hubItem.create.mock.calls[0][0].data.occurrenceAt).toEqual(DUE);
   });
 
   it("keeps 09:00 local when the next Monday is after the clock change", async () => {
@@ -690,6 +707,28 @@ describe("plan", () => {
     expect(db.hubRecurrence.update.mock.calls[0][0].data).toMatchObject({
       lastSkipReason: "plan",
     });
+  });
+
+  it("opens a daily agent occurrence on any plan (the person's own AI does the work)", async () => {
+    recurring.mockResolvedValue({ allowed: false, upgradeRequired: true });
+    (isFeatureEnabled as jest.Mock).mockResolvedValue(true);
+    const outcome = await processDueRecurrence(
+      tx() as never,
+      recurrence({ purpose: "daily_agent" } as Partial<HubRecurrence>),
+      NOW
+    );
+    expect(outcome).not.toEqual({ kind: "skipped", reason: "plan" });
+  });
+
+  it("skips a daily agent occurrence when its kill switch is off", async () => {
+    (isFeatureEnabled as jest.Mock).mockResolvedValue(false);
+    const outcome = await processDueRecurrence(
+      tx() as never,
+      recurrence({ purpose: "daily_agent" } as Partial<HubRecurrence>),
+      NOW
+    );
+    expect(outcome).toEqual({ kind: "skipped", reason: "daily_agent_off" });
+    expect(db.hubItem.create).not.toHaveBeenCalled();
   });
 
   it("respects the open-item limit: skips with plan_limit instead of creating", async () => {

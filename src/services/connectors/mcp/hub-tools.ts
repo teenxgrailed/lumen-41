@@ -44,6 +44,7 @@ import {
 import { listWebhooks } from "@/services/agent-hub/webhooks";
 import { z } from "zod";
 
+import { buildDailyAgentTools } from "./daily-agent-tools";
 import { buildHubMailTools } from "./hub-mail-tools";
 import type { McpTool, McpToolContext, McpToolResult } from "./tools";
 
@@ -343,6 +344,8 @@ export const HUB_TOOLS: McpTool[] = [
   ),
   // Mail and reservations: their own block in hub-mail-tools.ts.
   ...buildHubMailTools(hubTool),
+  // The daily agent (the person's own AI on a schedule): daily-agent-tools.ts.
+  ...buildDailyAgentTools(hubTool),
 ];
 
 export const HUB_TOOL_NAMES: ReadonlySet<string> = new Set(

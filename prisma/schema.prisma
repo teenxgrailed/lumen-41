@@ -4443,9 +4443,19 @@ model HubRecurrence {
   /// Why the latest due occurrence was not spawned (plan, plan_limit, previous_open, ...).
   lastSkipReason    String?
   lastSkipAt        DateTime?
+  /// What the recurrence is for: null for an ordinary standing job,
+  /// "daily_agent" for the person's own AI visiting daily (one per workspace).
+  purpose           String?
+  /// Daily agent: the last health alert sent (`yellow:<occurrenceId>` or
+  /// `red:<since>`), so a missed run alerts once. Cleared when green again.
+  healthAlertKey    String?
+  /// Daily agent: health is judged from here (set at setup, resume and time
+  /// change), so a long pause does not read as red the moment it resumes.
+  healthSince       DateTime?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
+  @@unique([userId, workspaceId, purpose])
   @@index([active, nextRunAt])
   @@index([userId, workspaceId])
 }

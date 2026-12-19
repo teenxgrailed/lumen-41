@@ -113,6 +113,7 @@ export function AiToolsPanel({ c }: { c: ConnectionsController }) {
           favourite AI.
         </span>
       </p>
+      {/* //todo daily agent card returns with the setup mini-game (owner, 19.12.26) */}
       {tools.length ? (
         <div className="cn-grid" data-cn-grid="ai" key={c.show + c.q}>
           {tools.map((id, i) => (
