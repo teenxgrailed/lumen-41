@@ -69,8 +69,8 @@
     /* where the two pupils are, as a fraction of the image box (read from the markup), and where they rest */
     const em = eyes.length ? { x: eyes.reduce((a, e) => a + parseFloat(e.style.getPropertyValue("--ex")), 0) / eyes.length / 100, y: eyes.reduce((a, e) => a + parseFloat(e.style.getPropertyValue("--ey")), 0) / eyes.length / 100 } : null;
     const rest = { x: parseFloat(getComputedStyle(toy).getPropertyValue("--gx")) || 0, y: parseFloat(getComputedStyle(toy).getPropertyValue("--gy")) || 0 };
-    return { el, slot, toy, i, em, rest, gx: rest.x, gy: rest.y, nb: 0, bt: -1, ang: parseFloat(getComputedStyle(slot).getPropertyValue("--r")) || 0, hover: false, hw: 1,
-      rx: 0, ry: 0, lift: 0, rz: 0, px: 0, py: 0, nudge: -1, nudgeDir: 1, wx: 0, wy: 0, wt: 0, wa: 0, wv: 0, sa: 0, sv: 0, w: { rx: 0, ry: 0, lift: 0, rz: 0, px: 0, py: 0, wz: 0, wy: 0, wx: 0, wl: 0, sw: 0, gx: rest.x, gy: rest.y, bl: 1 } };
+    return { el, slot, toy, i, em, rest, gx: rest.x, gy: rest.y, ang: parseFloat(getComputedStyle(slot).getPropertyValue("--r")) || 0, hover: false, hw: 1,
+      rx: 0, ry: 0, lift: 0, rz: 0, px: 0, py: 0, nudge: -1, nudgeDir: 1, wx: 0, wy: 0, wt: 0, wa: 0, wv: 0, sa: 0, sv: 0, w: { rx: 0, ry: 0, lift: 0, rz: 0, px: 0, py: 0, wz: 0, wy: 0, wx: 0, wl: 0, sw: 0, gx: rest.x, gy: rest.y } };
   });
   const floats = $$(".fl", hero).map((el) => ({ el, plane: el.classList.contains("fl-plane"), wa: 0, wv: 0, fly: null, back: 0, w: { wx: 0, wz: 0, fx: 0, fy: 0, fr: 0, fo: 1, fs: 1 } }));
   const plane = floats.find((f) => f.plane); let lastFlight = -1e9;
@@ -254,7 +254,7 @@
         set(c, "wx", c.wa * 1.3 * c.hw, "", c.el); set(c, "wl", c.wa / 10 * c.hw, "", c.el);
       }
       set(c, "sw", c.sa * c.hw, "", c.toy);
-      /* eyes: look at the pointer, rest toward the middle card, glance the way a gust is going; blink now and then */
+      /* eyes: look at the pointer, rest toward the middle card, glance the way a gust is going (no blink: a pupil-only squash read as flicker) */
       if (c.em) {
         const tr = trects[n]; let tgx = c.rest.x, tgy = c.rest.y;
         if (active) {
@@ -265,11 +265,6 @@
         const ke = 1 - Math.exp(-dt * 9);
         c.gx += (tgx - c.gx) * ke; c.gy += (tgy - c.gy) * ke;
         set(c, "gx", c.gx, "", c.toy); set(c, "gy", c.gy, "", c.toy);
-        if (!c.nb) c.nb = now + rnd(1200, 4200) + c.i * 400;
-        let bl = 1;
-        if (c.bt >= 0) { const q = (now - c.bt) / 170; if (q >= 1) { c.bt = -1; c.nb = now + (Math.random() < .2 ? 240 : rnd(2600, 6200)); } else bl = 1 - .92 * Math.sin(Math.PI * q); }
-        else if (now > c.nb) c.bt = now;
-        set(c, "bl", bl, "", c.toy);
       }
     });
     /* the floating objects ride the gust: light, so they travel further than the cards */

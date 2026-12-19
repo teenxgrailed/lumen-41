@@ -99,10 +99,13 @@
 @keyframes fcLock { 0%, 40%, 100% { transform: scale(1); } 20% { transform: scale(1.18); } }
 
 /* ── The characters: one slot per card (.asset) holding a transparent image and its two pupils ── */
-.asset { display: block; --aw: .8; --ax: 0; --gx: 0; --gy: .1; --bl: 1; position: absolute; left: 50%; top: calc(var(--W) * .66); width: calc(var(--W) * var(--aw)); aspect-ratio: var(--ar, 1); margin-left: calc(var(--W) * (var(--ax) - var(--aw) / 2)); transform-origin: 50% 85%;
+.asset { display: block; --aw: .8; --ax: 0; --gx: 0; --gy: .1; position: absolute; left: 50%; top: calc(var(--W) * .66); width: calc(var(--W) * var(--aw)); aspect-ratio: var(--ar, 1); margin-left: calc(var(--W) * (var(--ax) - var(--aw) / 2)); transform-origin: 50% 85%;
   transform-style: preserve-3d; transform: translateZ(70px) translate(calc(var(--px, 0) * 7px), calc(var(--py, 0) * 5px)) rotateX(calc(var(--rx, 0deg) * .9)) rotateY(calc(var(--ry, 0deg) * .9)) rotate(calc(var(--sw, 0) * .28deg)); }
 .slot:nth-child(1) .asset { --gx: .5; --gy: .1; } .slot:nth-child(2) .asset { --gx: .4; --gy: .1; } .slot:nth-child(4) .asset { --gx: -.4; --gy: .1; } .slot:nth-child(5) .asset { --gx: -.5; --gy: .1; }
-.asset, .bob, .sq { transform-style: preserve-3d; }
+.asset, .bob { transform-style: preserve-3d; }
+/* .sq stays flat: the image and its pupils are one plane painted in DOM order. In preserve-3d they sat at the same depth and Safari depth-sorted them,
+   so the pupils flickered in and out behind the image while the card tilted. */
+.sq { transform-style: flat; }
 .bob { position: absolute; inset: 0; display: block; animation: hfBob 5.2s ease-in-out calc(var(--i, 0) * -1.15s) infinite; }
 .sq { position: absolute; inset: 0; display: block; transform-origin: 50% 88%; }
 .sq > .hf-art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; user-select: none; -webkit-user-drag: none; filter: drop-shadow(0 calc(var(--W) * .08) calc(var(--W) * .08) rgba(0,0,0,.25)); }
@@ -113,7 +116,7 @@
 .eyes { position: absolute; inset: 0; display: block; pointer-events: none; }
 .eye { position: absolute; left: var(--ex); top: var(--ey); width: var(--ed); aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; }
 .pu { position: absolute; left: 24%; top: 24%; width: 52%; height: 52%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #3a3a3a, #050505 60%);
-  transform: translate(calc(var(--gx) * 44%), calc(var(--gy) * 44%)) scaleY(var(--bl)); will-change: transform; }
+  transform: translate(calc(var(--gx) * 44%), calc(var(--gy) * 44%)); }
 .pu::after { content: ""; position: absolute; left: 22%; top: 16%; width: 30%; height: 30%; border-radius: 50%; background: #fff; opacity: .95; }
 @keyframes hfBob { 0%, 100% { transform: translateY(0) rotateY(-8deg) rotateX(2deg); } 50% { transform: translateY(-8px) rotateY(8deg) rotateX(-2deg); } }
 .asset.squish .sq { animation: hfSquish .75s cubic-bezier(.3,.7,.3,1); }
