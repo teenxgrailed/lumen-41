@@ -70,3 +70,30 @@ test("Composer: an event keeps its place and lands in a calendar", async ({
     )
     .toBe(1);
 });
+
+test("Composer: the Date menu of a task has a month grid and a picked day is saved", async ({
+  page,
+}) => {
+  const user = await createV3User("composer-task-date");
+  await signInAs(page, user);
+
+  await openComposer(page);
+  await page.getByPlaceholder("New task").fill("Renew passport");
+  await page.getByRole("button", { name: /^Date/ }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByText("Tomorrow")).toBeVisible();
+  await expect(menu.locator(".tdc-cal")).toBeVisible();
+
+  await menu.locator(".tdc-cal-day", { hasText: /^20$/ }).first().click();
+  await expect(page.getByRole("button", { name: /20/ }).first()).toBeVisible();
+  await page.getByRole("button", { name: /Add task/ }).click();
+
+  await expect
+    .poll(async () => {
+      const t = await prisma.task.findFirst({
+        where: { userId: user.id, title: "Renew passport" },
+      });
+      return t?.dueDate?.getUTCDate() ?? null;
+    })
+    .toBe(20);
+});

@@ -671,7 +671,13 @@ export function Composer({ open, onClose }: ComposerProps) {
     as: CoKind,
     said: string | null
   ): Promise<string | null> {
-    const draft = composerDraft(parse, newDate(), as, said);
+    const draft = composerDraft(
+      parse,
+      newDate(),
+      as,
+      said,
+      as === "task" ? pickedDay : null
+    );
     const undoable = (msg: string, undo: () => Promise<void>) =>
       notify.success(msg, {
         action: { label: "Undo", onClick: () => void undo() },
@@ -800,7 +806,8 @@ export function Composer({ open, onClose }: ComposerProps) {
   const out = leaving ? " is-leaving" : "";
   /* A day picked on the grid replaces the day chip the line would show. */
   const chips = chipsOf(p, kind).filter(
-    (c) => !(pickedDay && kind === "event" && c.key === "date")
+    (c) =>
+      !(pickedDay && (kind === "event" || kind === "task") && c.key === "date")
   );
   const assumeToday =
     (kind === "task" || kind === "habit" || kind === "event") &&
@@ -854,8 +861,8 @@ export function Composer({ open, onClose }: ComposerProps) {
         onClear: () => edit((t) => stripFacet(t, p.time)),
       }
     : undefined;
-  /* The Date button of an Event: the quick days, plus a month grid. A day
-     picked on the grid is shown here and overrules the day in the line. */
+  /* The Date button of a Task or Event: the quick days, plus a month grid. A
+     day picked on the grid is shown here and overrules the day in the line. */
   const datePick: Custom = {
     value: pickedDay ? dayLabel(pickedDay) : (p.date?.label ?? null),
     rows: PICK.date,
@@ -1300,7 +1307,14 @@ export function Composer({ open, onClose }: ComposerProps) {
                 </>
               ) : (
                 <>
-                  {footBtn("date", LuCalendar, T.date, ACCENT)}
+                  {footBtn(
+                    "date",
+                    LuCalendar,
+                    T.date,
+                    ACCENT,
+                    kind === "task" ? datePick : undefined,
+                    kind === "task" ? dateGrid : undefined
+                  )}
                   {footBtn(
                     "duration",
                     LuClock,
