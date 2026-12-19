@@ -54,18 +54,53 @@ export const fullTimeAskSub = (title: string, plannedMin: number | null) =>
     ? `${title} is set to run the full ${cvDur(plannedMin)}.`
     : `${title} is set to run the full time.`;
 
-/* The sounds under a session (generated noise, then the CC0 lo-fi tracks). */
+/* The sounds under a session (generated, then the CC0 lo-fi tracks). */
 export const soundNames: Record<Sound, string> = {
   off: "Off",
+  adhd: "ADHD focus",
+  pulse: "Beta pulse",
   brown: "Brown noise",
   pink: "Pink noise",
+  rainfall: "Rain",
+  stream: "Stream",
+  waves: "Waves",
+  beta: "Beta beats",
   "lofi-loop": "Lo-fi, hip hop",
   "lofi-chill": "Lo-fi, chill",
   "lofi-rain": "Lo-fi, morning rain",
   "lofi-country": "Lo-fi, countryside",
 };
-export const soundGroups = { noise: "Noise", lofi: "Lo-fi" } as const;
+/**
+ * One honest line per sound, for the Music settings. The evidence behind each
+ * is in docs/focus-sounds.md: only steady noise for ADHD is well studied, and
+ * its effect is small; the rest is said as it is.
+ */
+export const soundNotes: Record<Sound, string> = {
+  off: "Silence.",
+  adhd: "White noise, the best-studied sound for ADHD. A small effect; without ADHD it can distract.",
+  pulse:
+    "Pink noise with a 16 Hz pulse. Early evidence from music, not yet tested on noise.",
+  brown: "A deep, even rumble. Popular, not studied for focus.",
+  pink: "Softer than white noise. Little evidence for focus.",
+  rainfall: "Steady rain. Calming; not shown to help focus.",
+  stream: "Running water. Lowers stress in studies; focus unproven.",
+  waves: "Slow surf on a shore. Relaxing; focus unproven.",
+  beta: "A 16 Hz binaural beat. Needs headphones; the evidence is mixed.",
+  "lofi-loop": "A short hip hop loop.",
+  "lofi-chill": "A slow, chill loop.",
+  "lofi-rain": "Lo-fi over rain.",
+  "lofi-country": "A calm countryside loop.",
+};
+export const soundGroups = {
+  focus: "Focus",
+  noise: "Noise",
+  nature: "Nature",
+  headphones: "Headphones",
+  lofi: "Lo-fi",
+} as const;
 export const SOUND_LABEL = "Sound";
+export const VOLUME_LABEL = "Volume";
+export const SOUND_SETTINGS_LABEL = "Music settings";
 export const phoneRun = {
   done: "Done",
   endBreak: "End break",

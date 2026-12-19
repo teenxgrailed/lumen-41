@@ -2,10 +2,11 @@
 
 import { useRef, useState } from "react";
 
-import { LuDownload } from "react-icons/lu";
+import { LuCheck, LuDownload, LuPause, LuPlay } from "react-icons/lu";
 
 import { currentBuildLabel } from "@/lib/build-info";
 import { type CityPlace, parseCityPlace } from "@/lib/needt3/city";
+import { SOUND_GROUPS } from "@/lib/needt3/focus";
 import { checkinTimeOptions } from "@/lib/needt3/habit-presence";
 import { openHelp } from "@/lib/needt3/help";
 import { useAlerts, useUpdateAlerts } from "@/lib/needt3/hooks/account";
@@ -28,9 +29,13 @@ import { useWhatsNewUnseen } from "@/lib/needt3/hooks/whats-new";
 import { notify } from "@/lib/notifications";
 import { useStoreDistribution } from "@/lib/use-store-distribution";
 
+import { FcVolume, SoundGlyph } from "../../focus/FcSoundPicker";
+import { soundGroups, soundNames, soundNotes } from "../../focus/strings";
 import { CityField } from "../../settings/CityField";
 import { useMark } from "../../settings/SettingsContext";
 import { type PrefKey, minutes, readPref } from "../../settings/derive";
+import { MUSIC_COPY } from "../../settings/music-copy";
+import { useMusicControl } from "../../settings/useMusicControl";
 import { KEY_GROUPS, SHELL_SHORTCUTS } from "../../shell/keys";
 import { PkButton } from "../kit";
 import { PhoneMemoriesGroup } from "./MemoriesGroup";
@@ -609,5 +614,85 @@ export function AboutPage() {
         onOpen={() => window.open("/subprocessors", "_blank")}
       />
     </PsGroup>
+  );
+}
+
+/** Settings → Music on the phone: the desktop section's rows, phone-drawn. */
+export function MusicPage() {
+  const m = useMusicControl();
+  return (
+    <>
+      <PsGroup title={MUSIC_COPY.playback} hint={MUSIC_COPY.playbackHint}>
+        <PsRow
+          title={MUSIC_COPY.volume}
+          control={
+            <span className="settings-music-vol">
+              <FcVolume
+                value={m.volume}
+                onChange={m.setVolume}
+                disabled={m.off}
+              />
+            </span>
+          }
+        />
+        <PsRow
+          title={MUSIC_COPY.listen}
+          desc={
+            !m.can
+              ? MUSIC_COPY.noAudio
+              : m.running
+                ? MUSIC_COPY.listenRunning
+                : MUSIC_COPY.listenDesc
+          }
+          control={
+            m.can && !m.running ? (
+              <PkButton
+                small
+                onClick={m.toggleListen}
+                disabled={m.off || m.sound === "off"}
+                icon={
+                  m.listening ? (
+                    <LuPause size={14} aria-hidden="true" />
+                  ) : (
+                    <LuPlay size={14} aria-hidden="true" />
+                  )
+                }
+              >
+                {m.listening ? MUSIC_COPY.stop : MUSIC_COPY.play}
+              </PkButton>
+            ) : undefined
+          }
+        />
+      </PsGroup>
+      {SOUND_GROUPS.map((g) => (
+        <PsGroup
+          key={g.id}
+          title={g.id === "off" ? MUSIC_COPY.sound : soundGroups[g.id]}
+          hint={g.id === "off" ? MUSIC_COPY.soundHint : undefined}
+        >
+          {g.items.map((s) => (
+            <PsRow
+              key={s}
+              glyph={
+                <span className="settings-music-glyph">
+                  <SoundGlyph sound={s} size={16} />
+                </span>
+              }
+              title={soundNames[s]}
+              desc={s === "off" ? undefined : soundNotes[s]}
+              value={
+                m.sound === s ? (
+                  <LuCheck size={16} aria-label={MUSIC_COPY.selected} />
+                ) : undefined
+              }
+              chevron={false}
+              disabled={m.off}
+              onOpen={() => m.setSound(s)}
+              data={{ "data-music-row": s }}
+            />
+          ))}
+        </PsGroup>
+      ))}
+    </>
   );
 }

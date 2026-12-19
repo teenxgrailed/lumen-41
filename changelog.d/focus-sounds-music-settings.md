@@ -1,0 +1,3 @@
+- Focus: new sounds under a session, all made in the browser: ADHD focus (white noise, the best-studied option), Beta pulse, Rain, Stream, Waves and Beta beats (headphones), next to brown and pink noise and the lo-fi tracks.
+- Focus: a volume slider in the sound menu; the sound and its volume are remembered.
+- Settings: a new Music section (desktop and phone) with every sound, an honest line on what each is good for, the volume and a Listen button. The gear in the sound menu opens it.
