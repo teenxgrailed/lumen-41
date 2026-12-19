@@ -36,13 +36,16 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   }
 
   try {
-    const result = await recordPopupEvent(
-      auth.userId,
-      decodeURIComponent(id),
-      parsed.data.event,
-      undefined,
-      parsed.data.in
-    );
+    const eventId = decodeURIComponent(id);
+    const result = parsed.data.in
+      ? await recordPopupEvent(
+          auth.userId,
+          eventId,
+          parsed.data.event,
+          undefined,
+          parsed.data.in
+        )
+      : await recordPopupEvent(auth.userId, eventId, parsed.data.event);
     if (result === "not_found") {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }

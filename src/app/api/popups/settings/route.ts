@@ -7,7 +7,6 @@ import { isFeatureEnabled } from "@/lib/feature-flags";
 import { WHATS_NEW_V2 } from "@/lib/feature-flags-keys";
 import { prisma } from "@/lib/prisma";
 import {
-  type WhatsNewPrefs,
   whatsNewFieldsSchema,
   whatsNewPrefsFrom,
 } from "@/lib/whats-new/features";
@@ -29,10 +28,7 @@ const SELECT = {
   whatsNewRemindSkipped: true,
 } as const;
 
-async function answer(
-  userId: string,
-  row: (Partial<WhatsNewPrefs> & { productUpdates?: boolean }) | null
-) {
+async function answer(userId: string, row: { productUpdates: boolean } | null) {
   return {
     productUpdates: row?.productUpdates ?? true,
     /** The What's new block replaces the single switch only while this is on. */

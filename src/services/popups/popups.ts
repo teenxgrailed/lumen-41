@@ -319,7 +319,11 @@ async function featureCandidates(
   facts: PopupFacts,
   now: Date
 ): Promise<PopupCandidate[]> {
-  if (!(await isFeatureEnabled(WHATS_NEW_V2, facts.user.id))) return [];
+  // A flag that cannot be read is a flag that is off: the other popups go on.
+  const on = await isFeatureEnabled(WHATS_NEW_V2, facts.user.id).catch(
+    () => false
+  );
+  if (!on) return [];
   if (facts.whatsNew.whatsNewFrequency === "never") return [];
   const [nudges, shows] = await Promise.all([
     prisma.featureNudge.findMany({ where: { userId: facts.user.id } }),

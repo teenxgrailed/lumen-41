@@ -212,4 +212,46 @@ describe("pickPopup", () => {
       );
     });
   });
+
+  describe("feature pop-ups", () => {
+    it("is held back by the 3-day cap, and goes first among the rest", () => {
+      const f = cand("feature", "habits");
+      const a = cand("announcement", "a1", 5);
+      expect(pickPopup(user(), [a, f], [], NOW)?.source).toBe("feature");
+      expect(
+        pickPopup(user(), [f], [shown("feedback", "csat", 2 * DAY)], NOW)
+      ).toBeNull();
+    });
+
+    it("obeys the product-updates switch", () => {
+      expect(
+        pickPopup(
+          user({ productUpdates: false }),
+          [cand("feature", "habits")],
+          [],
+          NOW
+        )
+      ).toBeNull();
+    });
+
+    it("keeps the weekly pace of a digest, counted from the last feature", () => {
+      const weekly = user({ featureCapMs: 7 * DAY });
+      const f = cand("feature", "mcp");
+      expect(
+        pickPopup(weekly, [f], [shown("feature", "habits", 5 * DAY)], NOW)
+      ).toBeNull();
+      expect(
+        pickPopup(weekly, [f], [shown("feature", "habits", 8 * DAY)], NOW)
+      ).not.toBeNull();
+    });
+
+    it("lets a snoozed feature skip the cap, but not the quiet first days", () => {
+      const f = { ...cand("feature", "habits"), explicit: true };
+      const history = [shown("feedback", "csat", 1 * DAY)];
+      expect(pickPopup(user(), [f], history, NOW)?.key).toBe("habits");
+      expect(
+        pickPopup(user({ signedUpAt: ago(1 * DAY) }), [f], [], NOW)
+      ).toBeNull();
+    });
+  });
 });
