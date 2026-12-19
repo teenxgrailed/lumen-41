@@ -7,6 +7,8 @@ import {
 import { logger } from "@/lib/logger";
 import type { UnscheduledReason } from "@/lib/scheduling-reasons";
 
+import { type DayFocusMap, focusLeanDay } from "./day-focus-lean";
+
 const LOG_SOURCE = "SchedulingEngine";
 
 export type SchedulingEnergyLevel = "LOW" | "MEDIUM" | "HIGH";
@@ -30,6 +32,8 @@ export interface SchedulableTask {
   priority: SchedulingTaskPriority;
   energyRequired: SchedulingEnergyLevel;
   contextTag?: string | null;
+  /** The task's project, for the soft day focus preference. */
+  projectId?: string | null;
   isFrozen?: boolean;
   dependsOnId?: string | null;
   dependencyIds?: string[];
@@ -96,6 +100,12 @@ export interface SchedulingPreferences {
    */
   timeZone?: string;
   calibrationFactors?: Record<string, number>;
+  /**
+   * Planned focus projects per local date (day focus). A task with a project
+   * leans, at most a week, toward a day that plans its project; deadlines win.
+   * Empty or left out: placement is exactly as before.
+   */
+  dayFocus?: DayFocusMap;
   /**
    * Real time over estimate, learned from the person's finished tasks (only
    * with "Let Needt learn about me" on). Scales a task's length unless its
@@ -685,6 +695,45 @@ function findSlot(
 }
 
 /**
+ * Day focus is a soft preference: when the first-fit day plans other projects
+ * and a day within a week plans this task's project, the task takes a slot on
+ * that day if one exists. A deadline close by, a hard deadline, or no such slot
+ * leaves the first fit alone, so focus never blocks or delays past a due date.
+ */
+function leanTowardFocus(
+  firstFit: { start: Date; end: Date } | null,
+  task: SchedulableTask,
+  prefs: SchedulingPreferences,
+  search: (earliest: Date) => { start: Date; end: Date } | null,
+  cursor: Date
+): { start: Date; end: Date } | null {
+  const map = prefs.dayFocus;
+  if (!firstFit || !map || map.size === 0 || !task.projectId) return firstFit;
+  const timeZone = prefs.timeZone;
+  const guardTask = {
+    deadlineKey: task.deadline
+      ? localDateKey(effectiveDeadline(task.deadline, timeZone), timeZone)
+      : null,
+    hardDeadline: task.hardDeadline,
+  };
+  let found: { start: Date; end: Date } | null = null;
+  const day = focusLeanDay({
+    map,
+    firstFitDayKey: localDateKey(firstFit.start, timeZone),
+    projectId: task.projectId,
+    task: guardTask,
+    fits: (key) => {
+      const open = fromZonedTime(`${key}T00:00:00`, timeZone ?? "UTC");
+      const slot = search(open > cursor ? open : cursor);
+      if (!slot || localDateKey(slot.start, timeZone) !== key) return false;
+      found = slot;
+      return true;
+    },
+  });
+  return day && found ? found : firstFit;
+}
+
+/**
  * Last resort before a deadline: relax the energy and deep-work limits, but
  * never the work schedule. A deadline does not move a task outside the
  * person's work hours. For a hard deadline, when nothing fits inside them
@@ -892,7 +941,7 @@ export function scheduleTasks(input: {
         deepWorkByDay,
         true
       );
-      const workScheduleSlot =
+      const firstFitSlot =
         strictSlot ??
         findSlot(
           chunk,
@@ -904,6 +953,33 @@ export function scheduleTasks(input: {
           deepWorkByDay,
           false
         );
+      const workScheduleSlot = leanTowardFocus(
+        firstFitSlot,
+        task,
+        input.prefs,
+        (earliest) =>
+          findSlot(
+            chunk,
+            occupied,
+            input.energyProfile,
+            input.prefs,
+            earliest,
+            planningHorizonEnd,
+            deepWorkByDay,
+            true
+          ) ??
+          findSlot(
+            chunk,
+            occupied,
+            input.energyProfile,
+            input.prefs,
+            earliest,
+            planningHorizonEnd,
+            deepWorkByDay,
+            false
+          ),
+        cursor
+      );
       const withinDeadline =
         workScheduleSlot ??
         findHardDeadlineOverflowSlot(

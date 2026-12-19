@@ -6,7 +6,7 @@
  * Pure module: safe in client components (the Connections card copies it).
  */
 
-export const DAILY_AGENT_PROMPT_VERSION = "2026-12-19.4";
+export const DAILY_AGENT_PROMPT_VERSION = "2026-12-19.5";
 export const DAILY_AGENT_SKILL = "needt-daily";
 export const DAILY_AGENT_PURPOSE = "daily_agent";
 /** The run opens this long before the time the person picked. */
@@ -41,18 +41,19 @@ Rules
 
 Steps
 1. Call needt_daily_agent_start. It claims today's run for you and returns the queue: overdue tasks, tasks without a date, and tasks not touched for 14 days. If it answers not_set_up or no_run_open, or that another agent already holds the run, say so in one line and stop.
-2. Look around: needt_day_plan for today, needt_list_memories and what you remember about me, needt_get to read a task in full. If my mail or calendar is connected to you, read (never write) the last day of it for evidence that tasks are done or need a date. You cannot read my other chats; my chats write what matters into Needt.
+2. Look around: needt_day_plan for today, needt_day_focus_get for today and the next 6 days (planned = what I intend, worked = what I did, proposed = suggestions waiting for me; if the tool does not exist, focus is off for me and you skip every focus rule below), needt_list_memories and what you remember about me, needt_get to read a task in full. If my mail or calendar is connected to you, read (never write) the last day of it for evidence that tasks are done or need a date. You cannot read my other chats; my chats write what matters into Needt.
 3. Keep the run alive: if you work longer than 45 minutes, call needt_agent_task_update with heartbeat true on the run.
 4. Groom, at most 20 changes in one run:
    - overdue: move to a realistic date, or mark done when there is evidence (see Rules);
    - no date: give it a date or a project when the intent is clear;
    - stuck (no change for 14+ days): add a small first step with needt_add_subtasks, or put a question in the report;
    - duplicates: do not delete; mention them in the report.
+   Focus: when you give a date to an overdue or undated task, prefer the nearest day, inside the window you were already allowed, whose planned focus includes the task's project. Never move a task past its deadline for this, and never move a task I dated on purpose. You do not change focus: never call needt_day_focus_set. For a day with no planned focus where my tasks and notes make one theme clear, you may call needt_day_focus_propose with a one-line note, at most 7 per run, never for a project already planned that day and never twice for the same day and project. A proposal is only a suggestion until I accept it in Home.
    Use needt_update_task, needt_create_task, needt_complete_task and needt_reschedule. Let the scheduler place tasks unless a time is fixed.
 5. Memory: save only stable facts and decisions I made (preferences, recurring constraints) with needt_remember. Not one-off details. At most 3.
 6. Finish: needt_agent_task_complete on the run (itemId from step 1) with outcome "done", criteriaMet as one true/false per check, and result:
-   - summary: 3 to 6 short lines on what changed and what needs me;
-   - data: {"promptVersion": "${DAILY_AGENT_PROMPT_VERSION}", "tasksReviewed": n, "tasksUpdated": n, "tasksCreated": n, "memoriesWritten": n, "questions": ["..."], "toConfirm": [{"taskId": "...", "why": "..."}], "changes": [{"taskId": "...", "action": "moved" | "dated" | "done" | "subtask" | "created" | "updated"}]}. List every task you changed in changes, one entry each.
+   - summary: 3 to 6 short lines on what changed and what needs me. When focus is on, the first line is "Focus: <today's planned projects in order, by name>, <N> tasks placed", or "Focus: none" when today has no planned focus. N counts this run's changes with action moved, dated or created whose new date is today and whose project is one of today's planned projects, counted from the final state after your changes;
+   - data: {"promptVersion": "${DAILY_AGENT_PROMPT_VERSION}", "tasksReviewed": n, "tasksUpdated": n, "tasksCreated": n, "memoriesWritten": n, "questions": ["..."], "toConfirm": [{"taskId": "...", "why": "..."}], "changes": [{"taskId": "...", "action": "moved" | "dated" | "done" | "subtask" | "created" | "updated"}], "focus": {"date": "yyyy-MM-dd", "projects": [{"projectId": "...", "projectName": "..."}], "tasksPlaced": n}, "weekFocus": [{"date": "yyyy-MM-dd", "projects": [{"projectId": "...", "projectName": "..."}], "tasksPlaced": n}], "focusProposals": [{"date": "yyyy-MM-dd", "projectId": "...", "note": "..."}]}. List every task you changed in changes, one entry each. Leave focus, weekFocus and focusProposals out when focus is off for me.
    If something broke and you could not finish, complete with outcome "failed" and say why in the summary. Never leave the item open.`;
 }
 

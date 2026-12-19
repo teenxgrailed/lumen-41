@@ -17,6 +17,7 @@ import { isAdminTool } from "@/services/connectors/mcp/admin-tools";
 import { isHubTool } from "@/services/connectors/mcp/hub-tools";
 import {
   MCP_TOOLS,
+  isDayFocusTool,
   isDayPlanTool,
   isQuitTool,
 } from "@/services/connectors/mcp/tools";
@@ -175,8 +176,9 @@ describe("remote MCP endpoint", () => {
           !isAdminTool(tool) &&
           !isHubTool(tool) &&
           !isQuitTool(tool) &&
-          // The flag row is null here, so the day plan kill switch is off.
-          !isDayPlanTool(tool)
+          // The flag rows are null here, so both kill switches are off.
+          !isDayPlanTool(tool) &&
+          !isDayFocusTool(tool)
       ).map((tool) => tool.name)
     );
     expect(result.tools[0].name).toBe("needt_whoami");

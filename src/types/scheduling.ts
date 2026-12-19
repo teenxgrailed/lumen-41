@@ -40,5 +40,7 @@ export interface SlotScore {
     timePreference: number;
     deadlineProximity: number;
     priorityScore: number;
+    /** Present only when the person has planned day focus (flag on). */
+    dayFocus?: number;
   };
 }

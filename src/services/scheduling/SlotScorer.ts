@@ -4,6 +4,7 @@ import { getEnergyLevelForTime } from "@/lib/autoSchedule";
 import {
   differenceInHours,
   differenceInMinutes,
+  formatInTimeZone,
   newDate,
   toZonedTime,
 } from "@/lib/date-utils";
@@ -12,6 +13,12 @@ import { DEFAULT_HIGH_ENERGY, inHighEnergy } from "@/lib/needt3/energy";
 
 import { EnergyLevel, SlotScore, TimeSlot } from "@/types/scheduling";
 import { Priority } from "@/types/task";
+
+import {
+  DAY_FOCUS_WEIGHT,
+  type DayFocusMap,
+  dayFocusFactor,
+} from "./day-focus-lean";
 
 interface ProjectTask {
   start: Date;
@@ -31,7 +38,12 @@ export class SlotScorer {
      * The person's chronotype curve, when they picked one and the
      * `energy_curve` flag and their plan allow it (`SchedulingService`).
      */
-    private chronotype: Chronotype | null = null
+    private chronotype: Chronotype | null = null,
+    /**
+     * Planned focus projects per local date (day focus). Empty = the factor
+     * is left out of the score entirely, so totals are exactly as before.
+     */
+    private dayFocus: DayFocusMap = new Map()
   ) {}
 
   /** The slot's hour on the person's clock. */
@@ -60,7 +72,7 @@ export class SlotScorer {
   }
 
   scoreSlot(slot: TimeSlot, task: Task): SlotScore {
-    const factors = {
+    const factors: SlotScore["factors"] = {
       workHourAlignment: this.scoreWorkHourAlignment(slot),
       energyLevelMatch: this.scoreEnergyLevelMatch(slot, task),
       projectProximity: this.scoreProjectProximity(slot, task),
@@ -69,9 +81,12 @@ export class SlotScorer {
       deadlineProximity: this.scoreDeadlineProximity(slot, task),
       priorityScore: this.scorePriority(task),
     };
+    if (this.dayFocus.size > 0) {
+      factors.dayFocus = this.scoreDayFocus(slot, task);
+    }
 
     // Calculate total score (weighted average)
-    const weights = {
+    const weights: Record<keyof SlotScore["factors"], number> = {
       workHourAlignment: 1.0,
       energyLevelMatch: 1.5,
       projectProximity: 0.5,
@@ -79,9 +94,14 @@ export class SlotScorer {
       timePreference: 1.2,
       deadlineProximity: 3.0,
       priorityScore: 1.8,
+      dayFocus: DAY_FOCUS_WEIGHT,
     };
 
-    const totalWeight = Object.values(weights).reduce((a, b) => a + b, 0);
+    // Only the factors present count, so a run without day focus is unchanged.
+    const totalWeight = Object.keys(factors).reduce(
+      (sum, key) => sum + weights[key as keyof typeof weights],
+      0
+    );
     const weightedSum = Object.entries(factors).reduce((sum, [key, value]) => {
       const weight = weights[key as keyof typeof weights];
       const contribution = value * weight;
@@ -94,6 +114,27 @@ export class SlotScorer {
       total,
       factors,
     };
+  }
+
+  /**
+   * Soft preference for the day's planned focus projects. Neutral without
+   * focus, without a project, or when a deadline is near (it wins).
+   */
+  private scoreDayFocus(slot: TimeSlot, task: Task): number {
+    const zone = this.timeZone;
+    const dayKey = formatInTimeZone(slot.start, zone ?? "UTC", "yyyy-MM-dd");
+    const due = task.deadline ?? task.dueDate;
+    return dayFocusFactor({
+      map: this.dayFocus,
+      dayKey,
+      projectId: task.projectId,
+      task: {
+        deadlineKey: due
+          ? formatInTimeZone(due, zone ?? "UTC", "yyyy-MM-dd")
+          : null,
+        hardDeadline: task.hardDeadline,
+      },
+    });
   }
 
   private scoreWorkHourAlignment(slot: TimeSlot): number {

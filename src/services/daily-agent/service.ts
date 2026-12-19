@@ -29,6 +29,7 @@ import {
   dailyAgentRule,
   runTimeFromRule,
 } from "./prompt";
+import { parseFocusReport } from "./schemas";
 
 /**
  * The daily agent (openspec add-schedule-agent): one hub recurrence with
@@ -312,6 +313,7 @@ export async function getDailyAgent(key: WorkspaceKey, now: Date = newDate()) {
             at: (lastDone.closedAt ?? lastDone.createdAt).toISOString(),
             summary: report.summary ?? "",
             data: report.data ?? {},
+            ...parseFocusReport(report.data),
             changes,
           }
         : null,

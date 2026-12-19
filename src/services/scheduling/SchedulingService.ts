@@ -1,3 +1,4 @@
+import { loadPlannedFocusHorizon } from "@/services/day-focus";
 import { AutoScheduleSettings, SubscriptionPlan, Task } from "@prisma/client";
 
 import { addDays, newDate } from "@/lib/date-utils";
@@ -13,10 +14,14 @@ import { useSettingsStore } from "@/store/settings";
 
 import { CalendarServiceImpl } from "./CalendarServiceImpl";
 import { TimeSlotManager, TimeSlotManagerImpl } from "./TimeSlotManager";
+import type { DayFocusMap } from "./day-focus-lean";
 
 // Import the global Prisma instance
 
 const DEFAULT_TASK_DURATION = 30; // Default duration in minutes
+/** Days of planned focus the legacy slot scorer reads per run. */
+const DAY_FOCUS_HORIZON_DAYS = 14;
+
 const LOG_SOURCE = "SchedulingService";
 
 interface PerformanceMetrics {
@@ -92,6 +97,7 @@ export class SchedulingService {
 
   private userTimeZone?: string;
   private chronotype: Chronotype | null = null;
+  private dayFocus: DayFocusMap = new Map();
 
   /** The chronotype curve, only for Pro people with `energy_curve` on. */
   private async loadChronotype(userId: string): Promise<void> {
@@ -103,6 +109,16 @@ export class SchedulingService {
       select: { chronotype: true },
     });
     if (isChronotype(profile?.chronotype)) this.chronotype = profile.chronotype;
+  }
+
+  /** Planned focus for the horizon; empty with `day_focus` off. */
+  private async loadDayFocus(userId: string): Promise<void> {
+    this.dayFocus = await loadPlannedFocusHorizon(
+      userId,
+      this.userTimeZone || "UTC",
+      newDate(),
+      DAY_FOCUS_HORIZON_DAYS
+    );
   }
 
   private async loadUserTimeZone(userId: string): Promise<void> {
@@ -138,7 +154,8 @@ export class SchedulingService {
       settings,
       this.calendarService,
       this.userTimeZone,
-      this.chronotype
+      this.chronotype,
+      this.dayFocus
     );
 
     this.endMetric("getTimeSlotManager", startTime);
@@ -158,6 +175,7 @@ export class SchedulingService {
     // Resolve the user's timezone so work hours apply in their local time
     await this.loadUserTimeZone(userId);
     await this.loadChronotype(userId);
+    await this.loadDayFocus(userId);
 
     // Get initial scores for all tasks
     const timeSlotManager = this.getTimeSlotManager();
