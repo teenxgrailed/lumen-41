@@ -353,7 +353,7 @@ export function WeekByProject() {
                     : summaryLine(selected, today, evCount, taskCount)}
                 </span>
                 {selected !== today && !expanded ? (
-                  <Button variant="text" onClick={toToday}>
+                  <Button variant="text" data-wp-today="" onClick={toToday}>
                     Today
                   </Button>
                 ) : null}

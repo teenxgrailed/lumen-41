@@ -437,7 +437,7 @@
 .needt-v3 .wp[data-phone] .wp-ph[data-back] .wp-sum {
   flex: 1 0 100%;
 }
-.needt-v3 .wp[data-phone] .wp-ph[data-back] .ds-btn:first-of-type {
+.needt-v3 .wp[data-phone] .wp-ph[data-back] [data-wp-today] {
   margin-left: auto;
 }
 .needt-v3 .wp-sum {
