@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { authenticateRequest } from "@/lib/auth/api-auth";
+import { newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
 import {
   parseV3Fields,
@@ -12,6 +13,12 @@ import {
   PREFS_MAX_KEYS,
 } from "@/lib/needt3/prefs-limits";
 import { SHEET_STYLE_PREF, isSheetStyle } from "@/lib/needt3/sheet-style";
+import {
+  LAST_SCREEN_PREF,
+  START_SCREEN_PREF,
+  isStartScreen,
+  rememberableLocation,
+} from "@/lib/needt3/start-screen";
 import { prisma } from "@/lib/prisma";
 
 const LOG_SOURCE = "UserSettingsAPI";
@@ -84,6 +91,36 @@ export async function PATCH(request: NextRequest) {
         { error: "Invalid sheetStyle" },
         { status: 400 }
       );
+    // "Open Needt on" is one of four names; the last screen is a local app
+    // path (it ends up in a redirect) and is stamped here with the server's
+    // clock, so a device with a wrong clock cannot make it fresh or stale.
+    const startScreen = (rawPrefs as Record<string, unknown> | undefined)?.[
+      START_SCREEN_PREF
+    ];
+    if (startScreen != null && !isStartScreen(startScreen))
+      return NextResponse.json(
+        { error: "Invalid startScreen" },
+        { status: 400 }
+      );
+    const lastScreen = (rawPrefs as Record<string, unknown> | undefined)?.[
+      LAST_SCREEN_PREF
+    ];
+    if (lastScreen != null) {
+      const path = rememberableLocation(
+        typeof lastScreen === "object"
+          ? ((lastScreen as { path?: unknown }).path as string | undefined)
+          : undefined
+      );
+      if (!path)
+        return NextResponse.json(
+          { error: "Invalid lastScreen" },
+          { status: 400 }
+        );
+      (rawPrefs as Record<string, unknown>)[LAST_SCREEN_PREF] = {
+        path,
+        at: newDate().getTime(),
+      };
+    }
     const v3 = parseV3Fields(userSettingsV3FieldsSchema, updates);
     if (!v3.ok) {
       return NextResponse.json({ error: v3.error }, { status: 400 });
