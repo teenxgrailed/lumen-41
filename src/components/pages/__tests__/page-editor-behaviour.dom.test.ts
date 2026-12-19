@@ -78,9 +78,11 @@ let host: HTMLDivElement;
 let root: Root;
 let loaded: ReturnType<typeof page>;
 let uploads: number;
+let createFails: boolean;
 
 beforeEach(() => {
   uploads = 0;
+  createFails = false;
   loaded = page();
   localStorage.clear();
   window.history.replaceState(null, "", "/");
@@ -95,6 +97,12 @@ beforeEach(() => {
         return reply(200, {
           asset: { id: "a1", originalName: "shot.png", mimeType: "image/png" },
           url: "/api/pages/p1/assets/a1",
+        });
+      }
+      if (url === "/api/pages" && method === "POST") {
+        if (createFails) return reply(500, { error: "boom" });
+        return reply(201, {
+          page: { id: "p-new", title: "Untitled", parentId: "p1" },
         });
       }
       return reply(200, { folders: [], tags: [], pages: [] });
@@ -438,6 +446,100 @@ describe("Callout, Toggle and Columns from the slash menu", () => {
     expect(editor.getText()).toContain("Heads up");
     expect(editor.getText()).toContain("Left");
     expect(host.querySelectorAll(".needt-column")).toHaveLength(2);
+  });
+});
+
+const pageBlocks = (editor: Editor) =>
+  ((editor.getJSON() as JSONContent).content ?? []).filter(
+    (node) => node.type === "needtPageBlock"
+  );
+const blockData = (node: JSONContent) =>
+  JSON.parse(String(node.attrs?.data)) as Record<string, string>;
+const localToday = () => {
+  const now = new Date();
+  return [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+};
+
+describe("quick inserts from the slash menu", () => {
+  it("/today puts today's date in with no dialog", async () => {
+    await mount();
+    const editor = editorOf();
+    await act(async () => {
+      editor.commands.insertContent("/today");
+    });
+    await key(editor, { key: "Enter" });
+    expect(document.getElementById("page-block-value")).toBeNull();
+    const blocks = pageBlocks(editor);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].attrs?.kind).toBe("DATE_MENTION");
+    expect(blockData(blocks[0]).date).toBe(localToday());
+    expect(editor.getText()).not.toContain("/today");
+  });
+
+  it("/tomorrow puts in the next day", async () => {
+    await mount();
+    const editor = editorOf();
+    await act(async () => {
+      editor.commands.insertContent("/tomorrow");
+    });
+    await key(editor, { key: "Enter" });
+    const [block] = pageBlocks(editor);
+    const next = new Date();
+    next.setDate(next.getDate() + 1);
+    const expected = [
+      next.getFullYear(),
+      String(next.getMonth() + 1).padStart(2, "0"),
+      String(next.getDate()).padStart(2, "0"),
+    ].join("-");
+    expect(block.attrs?.kind).toBe("DATE_MENTION");
+    expect(blockData(block).date).toBe(expected);
+  });
+
+  it("/new creates a page under this one and mentions it", async () => {
+    await mount();
+    const editor = editorOf();
+    await act(async () => {
+      editor.commands.insertContent("/new");
+    });
+    await key(editor, { key: "Enter" });
+    await wait(20);
+    const post = (fetch as jest.Mock).mock.calls.filter(
+      ([url, init]) => url === "/api/pages" && init?.method === "POST"
+    );
+    expect(post).toHaveLength(1);
+    expect(JSON.parse(post[0][1].body)).toEqual({
+      title: "Untitled",
+      parentId: "p1",
+    });
+    const blocks = pageBlocks(editor);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0].attrs?.kind).toBe("PAGE_MENTION");
+    expect(blockData(blocks[0])).toMatchObject({
+      pageId: "p-new",
+      title: "Untitled",
+      url: "/pages/p-new",
+    });
+    expect(editor.getText()).not.toContain("/new");
+  });
+
+  it("says so when the page cannot be created, and leaves no mention", async () => {
+    createFails = true;
+    await mount();
+    const editor = editorOf();
+    await act(async () => {
+      editor.commands.insertContent("/new");
+    });
+    await key(editor, { key: "Enter" });
+    await wait(20);
+    const { notify } = jest.requireMock("@/lib/notifications") as {
+      notify: { error: jest.Mock };
+    };
+    expect(notify.error).toHaveBeenCalledWith("Could not create the page.");
+    expect(pageBlocks(editor)).toHaveLength(0);
   });
 });
 
