@@ -4,6 +4,7 @@ import {
   appendPageBlocks,
   createPage,
   getPage,
+  restorePage,
   updatePage,
 } from "@/services/pages/page-service";
 import {
@@ -531,6 +532,150 @@ export const pageTrash = defineOp({
   },
 });
 
+const PAGE_UPDATE_KEYS = [
+  "title",
+  "icon",
+  "pinned",
+  "projectId",
+  "position",
+] as const;
+type PageUpdateKey = (typeof PAGE_UPDATE_KEYS)[number];
+type PageUpdateFields = {
+  title?: string;
+  icon?: string | null;
+  pinned?: boolean;
+  projectId?: string | null;
+  position?: number;
+};
+
+/** The page's current values for the keys a change touches. */
+function pickPageFields(
+  page: {
+    title: string;
+    icon: string | null;
+    isFavorite: boolean;
+    projectId: string | null;
+    position: number;
+  },
+  keys: PageUpdateKey[]
+) {
+  const out: PageUpdateFields = {};
+  for (const key of keys) {
+    if (key === "title") out.title = page.title;
+    if (key === "icon") out.icon = page.icon;
+    if (key === "pinned") out.pinned = page.isFavorite;
+    if (key === "projectId") out.projectId = page.projectId;
+    if (key === "position") out.position = page.position;
+  }
+  return out;
+}
+
+export const pageUpdate = defineOp({
+  name: "page.update",
+  description:
+    "Change a page you can edit: title, icon (null clears), pinned, projectId (null removes it from its project) or position (manual order). A Private page, or one filed under it, is out of reach for MCP and the agent. Undo puts the old values back.",
+  risk: "reversible",
+  transactional: false,
+  input: z
+    .object({
+      pageId: z.string().min(1),
+      title: z.string().trim().min(1).max(240).optional(),
+      icon: z.string().max(32).nullable().optional(),
+      pinned: z.boolean().optional(),
+      projectId: z.string().min(1).nullable().optional(),
+      position: z.number().finite().optional(),
+    })
+    .strict()
+    .refine((value) => Object.keys(value).length > 1, {
+      message: "Nothing to update",
+    }),
+  async run(ctx, input) {
+    const actor = pageActor(ctx);
+    const current = await getPage(actor, input.pageId);
+    if (!current) {
+      throw new OpError(
+        "NOT_FOUND",
+        actor.ai
+          ? AI_PAGE_NOT_EDITABLE
+          : "Page not found, or you cannot edit it"
+      );
+    }
+    const keys = PAGE_UPDATE_KEYS.filter((key) => input[key] !== undefined);
+    let page;
+    try {
+      page = await updatePage(actor, input.pageId, {
+        title: input.title,
+        icon: input.icon,
+        isFavorite: input.pinned,
+        projectId: input.projectId,
+        position: input.position,
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message === "Project not found") {
+        throw new OpError("NOT_FOUND", error.message);
+      }
+      pageWriteFailure(error);
+    }
+    if (!page) {
+      throw new OpError(
+        "NOT_FOUND",
+        actor.ai
+          ? AI_PAGE_NOT_EDITABLE
+          : "Page not found, or you cannot edit it"
+      );
+    }
+    const before = pickPageFields(current, keys);
+    return {
+      afterCommit: [publishRealtimeAfterCommit(ctx.userId, "docs-updated")],
+      result: { page: pageView(page), changed: true },
+      before: { fields: before },
+      inverse: {
+        op: "page.update",
+        input: { pageId: input.pageId, ...before },
+      },
+      touched: [touched("page", page, current)],
+    };
+  },
+});
+
+export const pageRestore = defineOp({
+  name: "page.restore",
+  description:
+    "Bring a page back from Trash (needs full access to it). A page that is not in Trash is left as it is. Undo moves it back to Trash.",
+  risk: "reversible",
+  transactional: false,
+  input: z.object({ pageId: z.string().min(1) }).strict(),
+  async run(ctx, input) {
+    const actor = pageActor(ctx);
+    const before = await prisma.page.findFirst({
+      where: { id: input.pageId },
+      select: { updatedAt: true, trashedAt: true },
+    });
+    const page = await restorePage(actor, input.pageId);
+    if (!page) {
+      throw new OpError(
+        "NOT_FOUND",
+        actor.ai
+          ? AI_PAGE_NOT_EDITABLE
+          : "Page not found, or you cannot restore it"
+      );
+    }
+    const wasTrashed = Boolean(before?.trashedAt);
+    return {
+      afterCommit: [publishRealtimeAfterCommit(ctx.userId, "docs-updated")],
+      result: { page: pageView(page), changed: wasTrashed },
+      before: { trashed: wasTrashed },
+      inverse: wasTrashed
+        ? {
+            op: "page.set_trashed",
+            input: { pageId: input.pageId, trashed: true },
+          }
+        : null,
+      touched: [touched("page", page, before)],
+    };
+  },
+});
+
 /** Inverse-only: removes blocks an append added. */
 export const pageRemoveBlocks = defineOp({
   name: "page.remove_blocks",
@@ -593,5 +738,7 @@ export const eventPageOps = [
   pageAppend,
   pageSetTrashed,
   pageTrash,
+  pageUpdate,
+  pageRestore,
   pageRemoveBlocks,
 ];

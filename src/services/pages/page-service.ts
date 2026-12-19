@@ -31,7 +31,77 @@ import {
 } from "@prisma/client";
 
 import { pageSummaryAccessRole } from "@/lib/auth/page-auth";
+import { newDate } from "@/lib/date-utils";
+import { logger } from "@/lib/logger";
+import { copyTitle, duplicateBlocks } from "@/lib/needt3/duplicate-doc";
+import {
+  DEFAULT_PAGE_SORT_DIR,
+  type PageListSort,
+} from "@/lib/pages/list-sort";
+import { proStyleRefusal } from "@/lib/pages/pro-style-gate";
 import { prisma } from "@/lib/prisma";
+
+const LOG_SOURCE = "PageService";
+
+type SortableRow = {
+  title: string;
+  position: number;
+  createdAt: Date;
+  updatedAt: Date;
+  viewedAt: Date | null;
+};
+
+/**
+ * Orders list rows for an explicit `sort`. `viewed` uses the caller's own last
+ * view and falls back to `updatedAt` for a page never opened; `manual` is the
+ * drag order (`position`, then `createdAt`). Ties break on `createdAt` so the
+ * order is stable.
+ */
+function sortPageRows<T extends SortableRow>(
+  rows: T[],
+  sort: PageListSort,
+  dir: "asc" | "desc" | undefined
+): T[] {
+  const sign = (dir ?? DEFAULT_PAGE_SORT_DIR[sort]) === "asc" ? 1 : -1;
+  const time = (value: Date) => value.getTime();
+  const compare = (a: T, b: T) => {
+    switch (sort) {
+      case "updated":
+        return time(a.updatedAt) - time(b.updatedAt);
+      case "created":
+        return time(a.createdAt) - time(b.createdAt);
+      case "title":
+        return a.title.localeCompare(b.title);
+      case "viewed":
+        return (
+          time(a.viewedAt ?? a.updatedAt) - time(b.viewedAt ?? b.updatedAt)
+        );
+      case "manual":
+        return a.position - b.position || time(a.createdAt) - time(b.createdAt);
+    }
+  };
+  return rows
+    .slice()
+    .sort(
+      (a, b) => sign * compare(a, b) || time(a.createdAt) - time(b.createdAt)
+    );
+}
+
+/**
+ * Records that the person opened the page. Best effort: a failure is logged
+ * and never reaches the caller.
+ */
+export async function markPageViewed(userId: string, pageId: string) {
+  try {
+    await prisma.pageView.upsert({
+      where: { userId_pageId: { userId, pageId } },
+      create: { userId, pageId, viewedAt: newDate() },
+      update: { viewedAt: newDate() },
+    });
+  } catch (error) {
+    logger.warn("Could not record a page view", { error, pageId }, LOG_SOURCE);
+  }
+}
 
 export type { PageActor } from "@/services/pages/page-model";
 
@@ -56,6 +126,13 @@ export async function listPages(
      * always sees everything (see `ai-notes-visibility.ts`).
      */
     includeAi?: boolean;
+    /**
+     * Explicit order. Absent keeps the default (pinned first, then manual
+     * position, then newest edit).
+     */
+    sort?: PageListSort;
+    /** Direction for `sort`; each sort has its own default. */
+    dir?: "asc" | "desc";
   }
 ) {
   const tagIds = [...new Set(options?.tagIds ?? [])];
@@ -105,6 +182,11 @@ export async function listPages(
         select: { role: true },
         take: 1,
       },
+      views: {
+        where: { userId: actorUserId(actor) },
+        select: { viewedAt: true },
+        take: 1,
+      },
     },
     orderBy: [
       { isFavorite: "desc" },
@@ -129,7 +211,15 @@ export async function listPages(
     options?.preview && !options.trashed
       ? await loadPagePreviews(pages.map((page) => page.id))
       : null;
-  return pages.map(({ userId, accessGrants, ...page }) => ({
+  // The caller's own last view, read with the page (no second query).
+  const withViews = pages.map(({ views, ...page }) => ({
+    ...page,
+    viewedAt: views?.[0]?.viewedAt ?? null,
+  }));
+  const ordered = options?.sort
+    ? sortPageRows(withViews, options.sort, options.dir)
+    : withViews;
+  return ordered.map(({ userId, accessGrants, ...page }) => ({
     ...page,
     accessRole: pageSummaryAccessRole(actor, {
       userId,
@@ -432,6 +522,61 @@ export async function updatePage(
     },
     include: pageDetailIncludeFor(actor),
   });
+}
+
+/**
+ * Copies a page for the actor: title "Copy of …", same icon, cover, parent
+ * and project, the style (dropped when the plan no longer allows it, the copy
+ * keeps the words and loses the look) and the body blocks by the rules of
+ * `duplicateBlocks`. Needs read access to the source and EDITOR on the
+ * parent. Returns null when the source is missing or not reachable; a
+ * failure after the copy exists trashes the copy and rethrows.
+ */
+export async function duplicatePage(actor: PageActor, pageId: string) {
+  const source = await getPage(actor, pageId);
+  if (!source) return null;
+  const style =
+    source.style && typeof source.style === "object"
+      ? (source.style as Prisma.InputJsonObject)
+      : null;
+  const refused = style
+    ? await proStyleRefusal(actorUserId(actor), null, style as never)
+    : null;
+  const created = await createPage(actor, {
+    title: copyTitle(source.title),
+    icon: source.icon,
+    parentId: source.parentId,
+    projectId: source.projectId,
+    style: refused ? null : style,
+    createdBy: actorIsAi(actor) ? PageAuthor.AI : PageAuthor.HUMAN,
+  });
+  try {
+    await writePageBlocks(
+      actor,
+      created.id,
+      duplicateBlocks(source.blocks).map((block) => ({
+        type: block.type as PageBlockType,
+        content: block.content as Prisma.InputJsonValue,
+        position: block.position,
+        createdBy: actorIsAi(actor) ? PageAuthor.AI : PageAuthor.HUMAN,
+      })),
+      actorIsAi(actor) ? PageAuthor.AI : PageAuthor.HUMAN,
+      source.documentFormatVersion === 2 ? 2 : 1,
+      created.contentRevision
+    );
+    if (source.coverUrl) {
+      await prisma.page.update({
+        where: { id: created.id },
+        data: { coverUrl: source.coverUrl },
+      });
+    }
+  } catch (error) {
+    await prisma.page
+      .update({ where: { id: created.id }, data: { trashedAt: newDate() } })
+      .catch(() => undefined);
+    throw error;
+  }
+  return getPage(actor, created.id);
 }
 
 export async function createDatabase(

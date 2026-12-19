@@ -401,6 +401,26 @@ describe("docFromApi: database pages", () => {
   });
 });
 
+describe("docFromApi: last viewed and manual order", () => {
+  it("carries viewedAt (null when never opened) and position when the list sent them", () => {
+    const base = { id: "p", title: "T" };
+    expect(
+      docFromApi({
+        ...base,
+        viewedAt: "2026-12-01T10:00:00.000Z",
+        position: 2048,
+      })
+    ).toMatchObject({ viewedAt: "2026-12-01T10:00:00.000Z", position: 2048 });
+    expect(docFromApi({ ...base, viewedAt: null }).viewedAt).toBeNull();
+  });
+
+  it("leaves both out when an older server did not send them", () => {
+    const doc = docFromApi({ id: "p", title: "T" });
+    expect(doc).not.toHaveProperty("viewedAt");
+    expect(doc).not.toHaveProperty("position");
+  });
+});
+
 describe("entryDone (Step 1 tick)", () => {
   it("reads entryDoneAt as entryDone and writes entryDone back", () => {
     expect(taskFromApi(ROW, TZ).entryDone).toBe(false);
