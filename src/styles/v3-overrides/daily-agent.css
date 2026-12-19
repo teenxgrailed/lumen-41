@@ -1,0 +1,568 @@
+/* Design v3 — the Daily agent status screen on Agents → Agents (flag
+ * `daily_agent_screen`). HAND-WRITTEN. Mock: ~/daily-agent-screen (approved
+ * 2026-12-19), mapped onto the Agents screen's own pieces: `ag-sec-head` and
+ * `ag-h` for the heading, `ag-glass` for the two cards (the night ground has
+ * no white plates), the ds Button and Chip for buttons, the ds Switch for On / Off.
+ *
+ * PORT rules: one grey ladder (text-primary .. text-muted), chrome type 13/12,
+ * no accent fill (the ink button is the lead), one form-row geometry: 105px
+ * label, 32px rows. A paused or waiting agent is a hollow ring, a verdict is a
+ * filled dot with a text label beside it; colour is only ever that dot.
+ * Phone: the panel is a size container, so the layout follows its own width,
+ * not the window's. */
+/* The ds aliases (--ds-ink-*, --ds-fill-*) are computed once on the
+   .needt-v3 root, in the app theme. Inside the Agents night, which is dark in
+   the light theme too, they would keep the light theme's dark ink: declared
+   again here they read the night's --text-* and --fill-*. */
+.needt-v3 .dap {
+  --ds-ink-100: var(--text-primary);
+  --ds-ink-85: var(--text-secondary);
+  --ds-ink-70: var(--text-tertiary);
+  --ds-ink-55: var(--text-quaternary);
+  --ds-ink-40: var(--text-muted);
+  --ds-ink-25: var(--text-disabled);
+  --ds-fill-2: var(--fill-1);
+  --ds-fill-3: var(--fill-2);
+  --ds-fill-4: var(--fill-3);
+  --ds-fill-6: var(--fill-4);
+  --ds-fill-8: var(--fill-5);
+  --ds-fill-12: var(--fill-6);
+  --ds-mark-wash: var(--fill-accent);
+  --ds-mark-wash-strong: var(--fill-accent-strong);
+  --ds-raised-surface-bg: var(--surface-raised);
+  --ds-flat-ring: var(--shadow-ring);
+  container-type: inline-size;
+  container-name: dap;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.needt-v3 .dap .ag-sec-head {
+  align-items: flex-start;
+}
+.needt-v3 .dap-tog {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+.needt-v3 .dap-tog-l {
+  min-width: 22px;
+  text-align: right;
+  font: var(--type-ui-medium);
+  color: var(--text-tertiary);
+}
+.needt-v3 .dap-card {
+  padding: 20px;
+}
+.needt-v3 .dap-num {
+  font-variant-numeric: tabular-nums;
+}
+.needt-v3 .dap-rule {
+  height: 1px;
+  margin: 16px 0;
+  background: var(--fill-5);
+}
+
+/* health: a dot, then the word */
+.needt-v3 .dap-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+.needt-v3 .dap-dot[data-tone="green"] {
+  background: var(--success);
+}
+.needt-v3 .dap-dot[data-tone="yellow"] {
+  background: oklch(0.8 0.15 80);
+}
+.needt-v3 .dap-dot[data-tone="red"] {
+  background: var(--destructive);
+}
+.needt-v3 .dap-dot.is-hollow {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--text-muted);
+}
+.needt-v3 .dap-hl {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.needt-v3 .dap-hl > .dap-dot {
+  margin-top: 4px;
+}
+.needt-v3 .dap-hl-t {
+  font: var(--type-ui-medium);
+  color: var(--text-primary);
+}
+.needt-v3 .dap-hl-r {
+  margin-top: 2px;
+  font: var(--type-meta);
+  color: var(--text-tertiary);
+  text-wrap: pretty;
+}
+
+/* one form-row geometry */
+.needt-v3 .dap-form {
+  display: grid;
+}
+.needt-v3 .dap-row {
+  display: grid;
+  grid-template-columns: 105px minmax(0, 1fr);
+  column-gap: 16px;
+  align-items: center;
+  min-height: 32px;
+}
+.needt-v3 .dap-lb {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--type-ui);
+  color: var(--text-quaternary);
+}
+.needt-v3 .dap-vl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font: var(--type-ui);
+  color: var(--text-primary);
+}
+.needt-v3 .dap-tx {
+  flex: none;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.needt-v3 .dap-me {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--type-meta);
+  color: var(--text-quaternary);
+}
+.needt-v3 .dap-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.needt-v3 .dap-vl .dap-edge {
+  margin-left: auto;
+  margin-right: -8px;
+}
+.needt-v3 .dap-row.is-dim .dap-vl {
+  color: var(--text-quaternary);
+}
+.needt-v3 .dap-note {
+  margin: 2px 0 4px;
+  padding-left: 121px;
+  font: var(--type-meta);
+  color: var(--text-tertiary);
+  text-wrap: pretty;
+}
+.needt-v3 .dap-hint {
+  margin: 12px 0 0;
+  font: var(--type-meta);
+  color: var(--text-tertiary);
+}
+
+/* visits editor */
+.needt-v3 .dap-edit {
+  margin: 4px 0 8px;
+  padding-left: 121px;
+}
+.needt-v3 .dap-edit-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.needt-v3 .dap-time {
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill-4);
+  box-shadow: inset 0 0 0 1px var(--fill-5);
+  font: var(--type-ui);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+  color-scheme: dark;
+}
+.needt-v3 .dap-edit-problem {
+  margin: 8px 0 0;
+  font: var(--type-meta);
+  color: var(--destructive);
+}
+.needt-v3 .dap-edit-acts {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+/* buttons row */
+.needt-v3 .dap-acts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.needt-v3 .dap-push {
+  margin-left: auto;
+}
+/* the lead button is ink: the light ink on the night ground */
+.needt-v3 .dap .dap-ink[data-variant="secondary"] {
+  background: var(--text-primary);
+  color: var(--night);
+  box-shadow: none;
+}
+
+/* the switch is ink like the lead button, never the accent (PORT.md: the
+   accent is a mark, not a control's fill) */
+.needt-v3 .dap [data-dap-switch][data-state="on"] {
+  background: var(--text-primary);
+  box-shadow: none;
+}
+.needt-v3 .dap [data-dap-switch][data-state="on"] > span {
+  background: var(--night);
+}
+
+/* report */
+.needt-v3 .dap-card-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 20px;
+}
+.needt-v3 .dap-card-t {
+  margin: 0;
+  font: var(--type-ui-medium);
+  color: var(--text-primary);
+}
+.needt-v3 .dap-card-m {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--type-meta);
+  color: var(--text-quaternary);
+}
+.needt-v3 .dap-sum {
+  display: grid;
+  gap: 4px;
+  margin-top: 12px;
+}
+.needt-v3 .dap-sum p {
+  margin: 0;
+  font: 400 13px/18px var(--font-sans);
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+.needt-v3 .dap-cnt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 12px;
+  font: var(--type-meta);
+  color: var(--text-quaternary);
+}
+.needt-v3 .dap-cnt b {
+  margin-right: 4px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+.needt-v3 .dap-sec {
+  margin: 16px 0 0;
+  font: var(--type-meta-medium);
+  color: var(--text-quaternary);
+}
+.needt-v3 .dap-chg {
+  display: grid;
+  margin-top: 4px;
+}
+.needt-v3 .dap-ch {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: center;
+  min-height: 36px;
+  border-top: 1px solid var(--fill-4);
+}
+.needt-v3 .dap-ch:first-child {
+  border-top: 0;
+}
+.needt-v3 .dap-tag {
+  font: var(--type-meta-medium);
+  color: var(--text-quaternary);
+}
+.needt-v3 .dap-ch-t {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font: var(--type-ui);
+  color: var(--text-primary);
+}
+.needt-v3 .dap-ch-t a {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  text-decoration: none;
+}
+.needt-v3 .dap-pj {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--type-meta);
+  color: var(--text-quaternary);
+}
+.needt-v3 .dap-mv {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font: var(--type-meta);
+  color: var(--text-tertiary);
+}
+.needt-v3 .dap-mv svg {
+  flex: none;
+  color: var(--text-muted);
+}
+.needt-v3 .dap-from {
+  color: var(--text-quaternary);
+}
+
+/* questions and to-confirm */
+.needt-v3 .dap-qs {
+  display: grid;
+  margin-top: 4px;
+}
+.needt-v3 .dap-q {
+  padding: 12px 0;
+  border-top: 1px solid var(--fill-4);
+}
+.needt-v3 .dap-q:first-child {
+  padding-top: 8px;
+  border-top: 0;
+}
+.needt-v3 .dap-q .dap-pj {
+  display: block;
+  max-width: none;
+  margin-top: 4px;
+}
+.needt-v3 .dap-q-t {
+  margin: 0;
+  font: 400 13px/18px var(--font-sans);
+  color: var(--text-primary);
+  text-wrap: pretty;
+}
+.needt-v3 .dap-q-why {
+  margin: 4px 0 0;
+  font: var(--type-meta);
+  color: var(--text-tertiary);
+  text-wrap: pretty;
+}
+.needt-v3 .dap-q.is-done .dap-q-t {
+  color: var(--text-tertiary);
+}
+.needt-v3 .dap-q-a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.needt-v3 .dap-q-ans {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  font: var(--type-meta);
+  color: var(--text-quaternary);
+}
+.needt-v3 .dap-q-ans svg {
+  flex: none;
+  color: var(--text-tertiary);
+}
+
+/* history: hairline rows on the canvas, like the Agents list */
+.needt-v3 .dap-hist-sec {
+  margin-top: 12px;
+}
+.needt-v3 .dap-h2 {
+  margin: 0 0 4px;
+  padding: 0 8px;
+}
+.needt-v3 .dap-hist {
+  display: grid;
+}
+.needt-v3 .dap-hr {
+  display: grid;
+  grid-template-columns: 132px 92px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 8px;
+  box-shadow: var(--fill-4) 0 -1px 0 0 inset;
+}
+.needt-v3 .dap-when {
+  white-space: nowrap;
+  font: var(--type-ui);
+  color: var(--text-primary);
+}
+.needt-v3 .dap-st {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: var(--type-meta);
+  color: var(--text-tertiary);
+}
+.needt-v3 .dap-st .dap-dot {
+  width: 6px;
+  height: 6px;
+}
+.needt-v3 .dap-res {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--type-meta);
+  color: var(--text-quaternary);
+}
+.needt-v3 .dap-empty-line {
+  padding: 12px 8px;
+  font: var(--type-meta);
+  color: var(--text-quaternary);
+  box-shadow: var(--fill-4) 0 -1px 0 0 inset;
+}
+
+/* start steps and the empty state */
+.needt-v3 .dap-steps {
+  display: grid;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: dap-s;
+}
+.needt-v3 .dap-step {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  column-gap: 10px;
+  padding: 8px 0;
+  font: 400 13px/18px var(--font-sans);
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+.needt-v3 .dap-step::before {
+  counter-increment: dap-s;
+  content: counter(dap-s);
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: -1px;
+  border-radius: 50%;
+  background: var(--fill-4);
+  font: var(--type-meta-medium);
+  color: var(--text-tertiary);
+}
+.needt-v3 .dap-lead {
+  max-width: 520px;
+  margin: 0;
+  font: 400 13px/18px var(--font-sans);
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+.needt-v3 .dap-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+.needt-v3 .dap-times span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--fill-3);
+  box-shadow: inset 0 0 0 1px var(--fill-5);
+  font: var(--type-ui-medium);
+  color: var(--text-secondary);
+}
+.needt-v3 .dap-times svg {
+  color: var(--text-quaternary);
+}
+.needt-v3 .dap-facts {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.needt-v3 .dap-facts li {
+  padding: 8px 0;
+  border-top: 1px solid var(--fill-4);
+  font: 400 13px/18px var(--font-sans);
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+.needt-v3 .dap-facts li:first-child {
+  border-top: 0;
+}
+
+/* phone: follow the panel's own width */
+@container dap (max-width: 520px) {
+  .needt-v3 .dap-card {
+    padding: 16px;
+  }
+  .needt-v3 .dap-note,
+  .needt-v3 .dap-edit {
+    padding-left: 0;
+  }
+  .needt-v3 .dap-note {
+    margin: 4px 0 8px;
+  }
+  .needt-v3 .dap-ch {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+    padding: 8px 0;
+    min-height: 0;
+  }
+  .needt-v3 .dap-tag {
+    display: none;
+  }
+  .needt-v3 .dap-mv::before {
+    content: attr(data-tag);
+    margin-right: 2px;
+    font-weight: 500;
+    color: var(--text-quaternary);
+  }
+  .needt-v3 .dap-hr {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "w s"
+      "r r";
+    row-gap: 2px;
+    padding: 8px;
+    min-height: 0;
+  }
+  .needt-v3 .dap-when {
+    grid-area: w;
+  }
+  .needt-v3 .dap-st {
+    grid-area: s;
+  }
+  .needt-v3 .dap-res {
+    grid-area: r;
+  }
+}
