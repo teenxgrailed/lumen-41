@@ -85,7 +85,7 @@ export function McpArt() {
             </span>
           </div>
           <div className="r1 mv mv-20-6" style={v({ "--fy": "14px" })}>
-            <div className="gl-row">
+            <div className="wnp-gl-row">
               <i className="wa-check" />
               Plan Friday<span className="meta">Claude</span>
               <span
@@ -97,7 +97,7 @@ export function McpArt() {
             </div>
           </div>
           <div className="r2 mv mv-24-6" style={v({ "--fy": "14px" })}>
-            <div className="gl-row">
+            <div className="wnp-gl-row">
               <i className="wa-check" />
               Move gym to 18:00<span className="meta">Codex</span>
               <span

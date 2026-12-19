@@ -9,7 +9,7 @@ export function IdeaCardsArt() {
   return (
     <div className="wnp-art is-s2" data-art="idea-cards" aria-hidden="true">
       <div className="wn-scene">
-        <div className="bn-grid ic">
+        <div className="bn-grid wnp-ic">
           <div
             className="bn l c-butter mv mv-1-5"
             style={v({ "--fy": "14px", "--fs": ".97" })}
