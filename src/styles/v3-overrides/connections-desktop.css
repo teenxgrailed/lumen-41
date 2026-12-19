@@ -483,9 +483,21 @@
   font: 500 13px/20px var(--font-sans);
   color: var(--text-secondary);
 }
+/* Same field as the personal-time editor (personal-band.css .pb-edit-input). */
 .needt-v3 .da-time {
+  box-sizing: border-box;
   width: 112px;
   height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--fill-3);
+  color: var(--text-primary);
+  font: 400 13px/1 var(--font-sans);
+  outline: none;
+}
+.needt-v3 .da-time:focus-visible {
+  box-shadow: var(--shadow-focus);
 }
 .needt-v3 .da-steps .cn-step-t {
   font-size: 13px;

@@ -118,7 +118,7 @@ export function DailyAgentCard() {
         <input
           id="da-time"
           type="time"
-          className="nx-input da-time"
+          className="da-time"
           value={value}
           onChange={(e) => setTime(e.target.value)}
         />

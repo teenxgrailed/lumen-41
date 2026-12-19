@@ -277,6 +277,14 @@ for (const scheme of ["dark", "light"] as const) {
   test(`Connections: daily agent card (${scheme})`, async ({ page }) => {
     await prepare(page, "PRO");
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    // The app theme is a user setting, not the media query (as the Telegram shot).
+    const before = await page.request.get("/api/user-settings");
+    expect(before.ok()).toBeTruthy();
+    const { theme: oldTheme } = (await before.json()) as { theme?: string };
+    const set = await page.request.patch("/api/user-settings", {
+      data: { theme: scheme },
+    });
+    expect(set.ok()).toBeTruthy();
     await page.goto("/connections");
     await openTab(page, /AI tools/);
     // Desktop and tablet show the card; the phone shows one row.
@@ -286,8 +294,16 @@ for (const scheme of ["dark", "light"] as const) {
     await expect(card).toBeVisible({ timeout: 20_000 });
     await settle(page);
     await card.scrollIntoViewIfNeeded();
-    await expect(card).toHaveScreenshot(
-      `connections-daily-agent-${scheme}.png`
-    );
+    try {
+      await expect(card).toHaveScreenshot(
+        `connections-daily-agent-${scheme}.png`
+      );
+    } finally {
+      if (oldTheme) {
+        await page.request.patch("/api/user-settings", {
+          data: { theme: oldTheme },
+        });
+      }
+    }
   });
 }

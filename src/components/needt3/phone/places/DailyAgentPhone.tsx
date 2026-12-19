@@ -19,12 +19,12 @@ export function DailyAgentPhone() {
     ? "Your own AI tidies Needt every day and leaves a report"
     : status === "green" || status === "off"
       ? HEALTH_LABEL[status]
-      : s.health.reason;
+      : `${HEALTH_LABEL[status]} · ${s.health.reason}`;
   return (
     <PkSection title="Daily agent" className="ppl-sec">
       <span id="daily-agent" />
       <PplRow
-        title={s.setUp ? HEALTH_LABEL[status] : "Not set up"}
+        title="Daily agent"
         meta={meta}
         tone={
           status === "green"
