@@ -1,6 +1,4 @@
 /* GENERATED from the approved design (~/whatsnew-popups/habits/index.html, 19.12.26). */
-
-/* eslint-disable @next/next/no-img-element */
 import type { CSSProperties } from "react";
 
 const v = (o: Record<string, string>) => o as CSSProperties;
