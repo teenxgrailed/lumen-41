@@ -1,8 +1,11 @@
 "use client";
 
 import type { PopupBullet, PopupView } from "@/lib/popups/types";
+import type { RemindChoice } from "@/lib/whats-new/features";
 
 import type { GlyphName } from "../glyphs/Glyph";
+import { FeatureNotice } from "../whatsnew/FeatureNotice";
+import { FeaturePopup } from "../whatsnew/FeaturePopup";
 import { UpsellPopup } from "./UpsellPopup";
 import {
   type AnnouncementKind,
@@ -72,6 +75,10 @@ export interface PopupContentProps {
   trialEligible: boolean;
   student: boolean;
   onDismiss: () => void;
+  /** A feature pop-up: "Remind me" with one of its choices. */
+  onRemind?: (choice: RemindChoice) => void;
+  /** A feature pop-up: "Don't remind me". */
+  onMute?: () => void;
   onPrimary: () => void;
   /** A plan card was chosen: the host closes the popup and opens the paywall on it. */
   onPlans: (pick: PlanPick) => void;
@@ -93,9 +100,37 @@ export function PopupContent({
   trialEligible,
   student,
   onDismiss,
+  onRemind,
+  onMute,
   onPrimary,
   onPlans,
 }: PopupContentProps) {
+  if (popup.source === "feature") {
+    if (popup.delivery === "notification") {
+      return (
+        <FeatureNotice
+          slug={popup.key}
+          open={open}
+          onAct={onPrimary}
+          onDismiss={onDismiss}
+        />
+      );
+    }
+    return (
+      <FeaturePopup
+        open={open}
+        slug={popup.key}
+        title={popup.title}
+        line={popup.body}
+        secondary={popup.secondary ?? "Later"}
+        primaryLabel={popup.primary?.label ?? "Open"}
+        onPrimary={onPrimary}
+        onDismiss={onDismiss}
+        onRemind={(choice) => onRemind?.(choice)}
+        onMute={() => onMute?.()}
+      />
+    );
+  }
   const moment = popup.source === "limit" || popup.source === "trial";
 
   if (moment && !store) {

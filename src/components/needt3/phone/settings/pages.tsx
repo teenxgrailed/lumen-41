@@ -40,6 +40,7 @@ import { KEY_GROUPS, SHELL_SHORTCUTS } from "../../shell/keys";
 import { PkButton } from "../kit";
 import { PhoneMemoriesGroup } from "./MemoriesGroup";
 import { PhonePushGroup } from "./PushGroup";
+import { PhoneWhatsNewGroup } from "./WhatsNewGroup";
 import { LINK_OPTIONS, SOUND_OPTIONS } from "./model";
 import { PsGroup, PsPick, PsRow, PsSwitch, usePs } from "./parts";
 
@@ -444,6 +445,7 @@ export function AlertsPage() {
           {row("Been a while", "habitReengage")}
         </PsGroup>
       ) : null}
+      <PhoneWhatsNewGroup />
     </>
   );
 }

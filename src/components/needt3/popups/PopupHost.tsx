@@ -11,6 +11,9 @@ import { LIMIT_HIT_EVENT, type LimitHitDetail } from "@/lib/popups/client";
 import type { PopupLimit, PopupView } from "@/lib/popups/types";
 import { useStoreDistribution } from "@/lib/use-store-distribution";
 import { getAppVersion } from "@/lib/version";
+import type { RemindChoice } from "@/lib/whats-new/features";
+
+import { useNeedt3Ui } from "@/store/needt3-ui";
 
 import { openPaywall } from "../paywall/store";
 import { type PlanPick, PopupContent } from "./PopupContent";
@@ -31,17 +34,17 @@ const MAX_TRIES = 6;
 /** The exit animation of the sheet. */
 const EXIT_MS = 220;
 
-type PopupEvent = "shown" | "dismiss" | "click" | "release";
+type PopupEvent = "shown" | "dismiss" | "click" | "release" | "snooze" | "mute";
 
 /** How often a popup that waits (a dialog, focus) looks whether it may show. */
 const PENDING_POLL_MS = 1_000;
 
-async function sendEvent(id: string, event: PopupEvent) {
+async function sendEvent(id: string, event: PopupEvent, remind?: RemindChoice) {
   try {
     await fetch(`/api/popups/${encodeURIComponent(id)}/event`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ event }),
+      body: JSON.stringify(remind ? { event, in: remind } : { event }),
       keepalive: true,
     });
   } catch (error) {
@@ -113,15 +116,18 @@ export function PopupHost() {
     void sendEvent(next.id, "shown");
   }, []);
 
-  const close = useCallback((event: "dismiss" | "click") => {
-    setOpen(false);
-    setPopup((current) => {
-      if (current) void sendEvent(current.id, event);
-      return current;
-    });
-    if (leaving.current) window.clearTimeout(leaving.current);
-    leaving.current = window.setTimeout(() => setPopup(null), EXIT_MS);
-  }, []);
+  const close = useCallback(
+    (event: "dismiss" | "click" | "snooze" | "mute", remind?: RemindChoice) => {
+      setOpen(false);
+      setPopup((current) => {
+        if (current) void sendEvent(current.id, event, remind);
+        return current;
+      });
+      if (leaving.current) window.clearTimeout(leaving.current);
+      leaving.current = window.setTimeout(() => setPopup(null), EXIT_MS);
+    },
+    []
+  );
 
   const check = useCallback(
     async (limit: PopupLimit | null) => {
@@ -207,6 +213,7 @@ export function PopupHost() {
     close("click");
     if (!cta) return;
     if (cta.action === "paywall") openPaywall({ feature: popup.feature });
+    else if (cta.action === "ask") useNeedt3Ui.getState().setAskOpen(true);
     else if (cta.href) router.push(cta.href);
   };
 
@@ -224,6 +231,8 @@ export function PopupHost() {
       trialEligible={trialEligible}
       student={student}
       onDismiss={() => close("dismiss")}
+      onRemind={(choice) => close("snooze", choice)}
+      onMute={() => close("mute")}
       onPrimary={onPrimary}
       onPlans={onPlans}
     />

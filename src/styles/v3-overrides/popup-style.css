@@ -678,3 +678,341 @@
 .needt-v3 .pp-phone .pp-btn:focus-visible {
   outline: none;
 }
+
+/* ---- feature pop-ups ("What's new" v2): the picture on top, then the words -
+ * Source: ~/whatsnew-popups (frame.css), approved 19.12.26. The ink button is
+ * the app's own (`.pp-btn-primary`), the light one `.pp-btn-quiet`; the picture
+ * is `.wnp-art` (whatsnew-art.css). The accent is the dot of the label and
+ * nothing else on the card.
+ */
+.needt-v3 .pp-card.pp-stack {
+  width: 440px;
+  border-radius: 28px;
+}
+.needt-v3 .pp-card.pp-stack .pp-pane {
+  flex-direction: column;
+  height: auto;
+}
+.needt-v3 .pp-stack .pp-copy {
+  flex: none;
+  overflow: visible;
+  padding: 12px 24px 0;
+}
+.needt-v3 .pp-fp-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font: 500 12px/16px var(--font-sans);
+  letter-spacing: 0.02em;
+  color: var(--text-quaternary);
+}
+.needt-v3 .pp-fp-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.needt-v3 .pp-fp-title {
+  margin: 6px 0 0;
+  font: 600 20px/24px var(--font-sans);
+  color: var(--text-primary);
+  text-wrap: balance;
+}
+.needt-v3 .pp-fp-line {
+  max-width: 392px;
+  margin: 6px 0 0;
+  font: 400 13px/18px var(--font-sans);
+  color: var(--text-tertiary);
+}
+.needt-v3 .pp-stack .pp-actions {
+  flex-direction: row;
+  gap: 8px;
+  padding: 20px 0 24px;
+}
+.needt-v3 .pp-fp-act,
+.needt-v3 .pp-fp-more {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.needt-v3 .pp-fp-more {
+  position: relative;
+  display: block;
+}
+.needt-v3 .pp-fp-act {
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  font-weight: 600;
+}
+.needt-v3 .pp-fp-ink {
+  background: var(--text-primary);
+  color: var(--surface-raised);
+  box-shadow: var(--shadow-raised);
+}
+.needt-v3 .pp-fp-ink:hover {
+  background: var(--text-secondary);
+}
+.needt-v3 .pp-fp-grey {
+  background: var(--fill-4);
+  color: var(--text-secondary);
+}
+.needt-v3 .pp-fp-grey:hover,
+.needt-v3 .pp-fp-grey[aria-expanded="true"] {
+  background: var(--fill-6);
+}
+.needt-v3 .pp-fp-act:focus-visible,
+.needt-v3 .pp-fp-menu-i:focus-visible {
+  outline: 2px solid var(--ring-accent);
+  outline-offset: 2px;
+}
+
+/* "Remind me": above the light button, its right edge on the card's inset */
+.needt-v3 .pp-fp-menu {
+  position: absolute;
+  z-index: 6;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: 236px;
+  padding: 6px;
+  border-radius: 16px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-floating);
+  transform-origin: 100% 100%;
+  animation: pp-fp-pop 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.needt-v3 .pp-fp-menu-h {
+  padding: 6px 10px 4px;
+  font: 500 12px/16px var(--font-sans);
+  color: var(--text-quaternary);
+}
+.needt-v3 .pp-fp-menu-i {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-secondary);
+  font: 500 13px/16px var(--font-sans);
+  text-align: left;
+  cursor: default;
+}
+.needt-v3 .pp-fp-menu-i em {
+  font: 400 12px/16px var(--font-sans);
+  font-style: normal;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.needt-v3 .pp-fp-menu-i:hover {
+  background: var(--fill-4);
+}
+.needt-v3 .pp-fp-menu-i.is-quiet {
+  color: var(--text-quaternary);
+}
+.needt-v3 .pp-fp-menu-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--fill-5);
+}
+@keyframes pp-fp-pop {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* the phone: the same as a sheet, buttons stacked, the menu full width */
+.needt-v3 .pp-phone .pp-copy {
+  overflow: visible;
+  padding: 16px 4px 0;
+}
+.needt-v3 .pp-phone .pp-fp-title {
+  margin-top: 8px;
+  font: 600 28px/32px var(--font-sans);
+  letter-spacing: -0.02em;
+}
+.needt-v3 .pp-phone .pp-fp-line {
+  max-width: none;
+  margin-top: 8px;
+  font: 400 16px/22px var(--font-sans);
+}
+.needt-v3 .pp-phone .pp-actions:has(.pp-fp-act) {
+  flex-direction: column;
+  padding: 16px 0 4px;
+}
+.needt-v3 .pp-phone .wnp-art {
+  /* the picture sits 8px from the sheet's edge, past the body's own padding */
+  margin: 8px -12px;
+}
+.needt-v3 .pp-phone .pp-fp-act {
+  flex: none;
+  width: 100%;
+  height: 44px;
+  font: 600 16px/20px var(--font-sans);
+}
+.needt-v3 .pp-phone .pp-fp-more {
+  flex: none;
+  width: 100%;
+}
+.needt-v3 .pp-phone .pp-fp-menu {
+  left: 0;
+  right: 0;
+  width: auto;
+  padding: 8px;
+  border-radius: 18px;
+}
+.needt-v3 .pp-phone .pp-fp-menu-h {
+  padding: 6px 12px;
+  font: 500 13px/16px var(--font-sans);
+}
+.needt-v3 .pp-phone .pp-fp-menu-i {
+  height: 48px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font: 500 16px/20px var(--font-sans);
+}
+.needt-v3 .pp-phone .pp-fp-menu-i em {
+  font: 400 13px/16px var(--font-sans);
+}
+
+/* ---- the notification card: the island's row, in the corner, no dim ------ */
+.needt-v3 .wn-notice {
+  position: fixed;
+  z-index: 20;
+  right: 20px;
+  bottom: 20px;
+  width: 376px;
+  max-width: calc(100vw - 24px);
+  border-radius: 18px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-floating);
+  animation: wn-notice-in 0.42s cubic-bezier(0.2, 0.9, 0.24, 1) 0.1s both;
+}
+.needt-v3 .wn-notice[data-leaving] {
+  animation: pp-out 0.17s ease-in both;
+}
+.needt-v3 .wn-notice-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  height: 54px;
+  padding: 0 8px 0 12px;
+}
+.needt-v3 .wn-plate {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  color: var(--accent);
+  background: var(--fill-accent);
+}
+.needt-v3 .wn-plate[data-tone="risk"] {
+  color: var(--destructive);
+  background: var(--fill-destructive);
+}
+.needt-v3 .wn-plate.is-brand {
+  background: none;
+}
+.needt-v3 .wn-notice-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.needt-v3 .wn-notice-t,
+.needt-v3 .wn-notice-l {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.needt-v3 .wn-notice-t {
+  font: 500 13px/16px var(--font-sans);
+  color: var(--text-primary);
+}
+.needt-v3 .wn-notice-l {
+  font: 400 12px/16px var(--font-sans);
+  color: var(--text-quaternary);
+}
+.needt-v3 .wn-notice-act {
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-raised);
+  font: 500 13px/16px var(--font-sans);
+  cursor: default;
+}
+.needt-v3 .wn-notice-x {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text-muted);
+  cursor: default;
+}
+.needt-v3 .wn-notice-x:hover {
+  background: var(--fill-4);
+  color: var(--text-primary);
+}
+.needt-v3 .wn-notice-act:focus-visible,
+.needt-v3 .wn-notice-x:focus-visible {
+  outline: 2px solid var(--ring-accent);
+  outline-offset: 2px;
+}
+@media (max-width: 700px) {
+  .needt-v3 .wn-notice {
+    left: 12px;
+    right: 12px;
+    bottom: 34px;
+    width: auto;
+    max-width: none;
+  }
+}
+@keyframes wn-notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .needt-v3 .pp-fp-menu,
+  .needt-v3 .wn-notice,
+  .needt-v3 .wn-notice[data-leaving] {
+    animation: none;
+  }
+}
+
+/* What's new in Settings: the switch that is on is the ink, never the accent
+ * (the design's own sheet used an accent fill here; PORT.md section 0 rules it
+ * out). Attribute selectors only: no new switch class. */
+.needt-v3 [data-wn-ink][role="switch"][aria-checked="true"] {
+  background: var(--text-primary);
+}
+.needt-v3 [data-wn-ink][role="switch"][aria-checked="true"] > span:first-child {
+  background: var(--surface-raised);
+}

@@ -17,7 +17,15 @@ export const ANNOUNCEMENT_KINDS = ["update", "tip", "event", "offer"] as const;
 export type AnnouncementKindName = (typeof ANNOUNCEMENT_KINDS)[number];
 
 /** Where a popup comes from. `feedback` is the feedback prompt's slot. */
-export type PopupSource = "limit" | "trial" | "announcement" | "feedback";
+export type PopupSource =
+  | "limit"
+  | "trial"
+  | "announcement"
+  | "feature"
+  | "feedback";
+
+/** How a popup reaches the person: the dimmed dialog, or a card in the corner with no dim. */
+export type PopupDelivery = "popup" | "notification";
 
 /** The limits a Free account can hit. Each maps to a check in `@/lib/entitlements`. */
 export const POPUP_LIMITS = [
@@ -49,8 +57,8 @@ export interface PopupBullet {
   text: string;
 }
 
-/** In-app actions a call to action may run. */
-export const POPUP_ACTIONS = ["paywall"] as const;
+/** In-app actions a call to action may run: open the paywall, or open Ask Needt. */
+export const POPUP_ACTIONS = ["paywall", "ask"] as const;
 export type PopupAction = (typeof POPUP_ACTIONS)[number];
 
 export interface PopupCta {
@@ -84,6 +92,11 @@ export interface PopupView {
   cards: PopupPlanCard[];
   /** The feature the paywall names when a card opens it. */
   feature: string | null;
+  /**
+   * `feature` source only: the dialog, or the corner card (the person's
+   * "What's new" setting for that kind of news). Absent means a dialog.
+   */
+  delivery?: PopupDelivery;
 }
 
 /** A popup that could be shown now. `priority` orders within a source. */
@@ -93,6 +106,11 @@ export interface PopupCandidate {
   key: string;
   priority: number;
   view: PopupView;
+  /**
+   * `feature` only: the person asked for this one ("Remind me" came due), so
+   * it does not wait for the shared cap.
+   */
+  explicit?: boolean;
 }
 
 /** Something already shown to this person, from any source. */
@@ -108,6 +126,11 @@ export interface PopupUser {
   signedUpAt: Date;
   /** Show announcements at all ("Product updates" in Settings). */
   productUpdates: boolean;
+  /**
+   * The least time between two feature pop-ups ("How often": every feature =
+   * the shared cap, weekly digest = 7 days). Absent means the shared cap.
+   */
+  featureCapMs?: number;
 }
 
 /** What only the client knows, sent along with the request. */
@@ -135,7 +158,10 @@ export function parseMomentId(
   const source = rest.slice(0, cut);
   const key = rest.slice(cut + 1);
   if (
-    (source !== "limit" && source !== "trial" && source !== "feedback") ||
+    (source !== "limit" &&
+      source !== "trial" &&
+      source !== "feature" &&
+      source !== "feedback") ||
     !key
   ) {
     return null;

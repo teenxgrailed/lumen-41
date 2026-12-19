@@ -1,0 +1,1 @@
+- Twelve new-feature pop-ups, each with a small animated picture and a button that takes you straight to the feature, and a "Remind me" menu (tomorrow, in 3 days, next week, or never). Settings, Notifications, What's new chooses how each kind of news arrives: a pop-up, a card in the corner, or nothing, how often, and whether Needt reminds you once about what you skipped.

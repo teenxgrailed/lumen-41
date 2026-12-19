@@ -162,6 +162,7 @@ model User {
   lifetimeHold                 LifetimeHold?
   trialGrant                   TrialGrant?
   announcementViews            AnnouncementView[]
+  featureNudges                FeatureNudge[]
   popupMomentViews             PopupMomentView[]
   accounts                     Account[]
   sessions                     Session[]
@@ -2952,6 +2953,15 @@ model UserSettings {
   // "Product updates" (Settings): off hides announcements only. Plan moments
   // (a limit that blocked an action, a trial ending) still show.
   productUpdates    Boolean   @default(true)
+  // What's new pop-ups v2 (behind the `whats_new_v2` flag): how each kind of
+  // news reaches the person ("popup" | "notification" | "off"), how often
+  // ("every" feature | "weekly" digest | "never"), and whether one skipped
+  // feature comes back once, a week later.
+  whatsNewFeatures      String  @default("popup")
+  whatsNewTips          String  @default("notification")
+  whatsNewIntegrations  String  @default("notification")
+  whatsNewFrequency     String  @default("every")
+  whatsNewRemindSkipped Boolean @default(true)
 
   @@index([userId])
 }
@@ -4966,6 +4976,32 @@ model Announcement {
   views          AnnouncementView[]
 
   @@index([status, startsAt, endsAt])
+}
+
+/// One feature pop-up (src/lib/whats-new/features.ts) as it stands for one
+/// person: snoozed ("Remind me" menu), muted ("Don't remind me"), skipped (the
+/// light dismiss) or acted on (the primary button). The shows themselves are
+/// PopupMomentView rows with source "feature".
+model FeatureNudge {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slug         String
+  /// Not shown again before this time.
+  snoozedUntil DateTime?
+  /// "Don't remind me": never again.
+  muted        Boolean   @default(false)
+  /// Dismissed with the light button; eligible for one reminder later.
+  skippedAt    DateTime?
+  /// The one reminder about a skipped feature has been shown.
+  remindedAt   DateTime?
+  /// The primary button was pressed.
+  actedAt      DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([userId, slug])
+  @@index([userId])
 }
 
 model AnnouncementView {

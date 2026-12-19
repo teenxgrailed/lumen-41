@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { newDate } from "@/lib/date-utils";
+import { whatsNewFieldsSchema } from "@/lib/whats-new/features";
 
 import { appIconPrefsError } from "./app-icon";
 import { parseCityPlace } from "./city";
@@ -106,6 +107,9 @@ export const userSettingsV3FieldsSchema = z.object({
   ideaCardsEnabled: z.boolean().optional(),
   // The occasional feedback prompt: on or off (src/services/feedback).
   feedbackPrompts: z.boolean().optional(),
+  // What's new v2: how each kind of news arrives, how often, and the reminder
+  // about skipped features (typed columns the popup service reads).
+  ...whatsNewFieldsSchema,
   // `prefs.taskView` is the one task-list view setting (task-view.ts); when
   // present it must be a valid one, so a bad write is a 400, not a stored typo
   // A patch: the server merges it into the stored map, and a key sent as
