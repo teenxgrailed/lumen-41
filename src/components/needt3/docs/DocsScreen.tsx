@@ -53,6 +53,7 @@ import { AI_NOTE_CLASS, AiMark } from "../AiMark";
 import { type CtxRow, registerCtx } from "../ctx/registry";
 import { useExit } from "../ctx/useExit";
 import { ShareSheet } from "../document/ShareSheet";
+import { Button, IconButton } from "../ds";
 import { Art } from "../menu/Art";
 import { RichMenu } from "../menu/RichMenu";
 import { StScreen } from "../states/StScreen";
@@ -1196,26 +1197,24 @@ export function DocsScreen({ ctl }: { ctl: DocsController }) {
         >
           <span className="docs-bulk-count">{W.selected(picked.length)}</span>
           <span className="docs-bulk-sep" aria-hidden />
-          <button
-            type="button"
-            className="docs-bulk-btn"
+          <Button
+            variant="text"
+            icon={<LuStar size={14} aria-hidden />}
             disabled={!picked.length}
             onClick={() => bulkPin(picked)}
           >
-            <LuStar size={14} aria-hidden />
             {allPinned ? W.unpin : W.pin}
-          </button>
+          </Button>
           <DropMenu
             width={220}
             trigger={() => (
-              <button
-                type="button"
-                className="docs-bulk-btn"
+              <Button
+                variant="text"
+                icon={<LuFolder size={14} aria-hidden />}
                 disabled={!picked.length}
               >
-                <LuFolder size={14} aria-hidden />
                 {W.move}
-              </button>
+              </Button>
             )}
           >
             <MenuRow icon={null} onClick={() => bulkMove(picked, null)}>
@@ -1231,34 +1230,29 @@ export function DocsScreen({ ctl }: { ctl: DocsController }) {
               </MenuRow>
             ))}
           </DropMenu>
-          <button
-            type="button"
-            className="docs-bulk-btn"
+          <Button
+            variant="text"
+            icon={<LuCopy size={14} aria-hidden />}
             disabled={!picked.length}
             onClick={() => bulkDuplicate(picked)}
           >
-            <LuCopy size={14} aria-hidden />
             {W.duplicate}
-          </button>
-          <button
-            type="button"
-            className="docs-bulk-btn is-danger"
+          </Button>
+          <Button
+            variant="text"
+            danger
+            icon={<LuTrash2 size={14} aria-hidden />}
             disabled={!picked.length}
             onClick={() => bulkTrash(picked)}
           >
-            <LuTrash2 size={14} aria-hidden />
             {W.trash}
-          </button>
+          </Button>
           <span className="docs-bulk-sep" aria-hidden />
-          <button
-            type="button"
-            className="docs-bulk-btn"
-            aria-label={W.done}
-            title={W.done}
+          <IconButton
+            label={W.done}
+            icon={<LuX size={14} aria-hidden />}
             onClick={clearSelection}
-          >
-            <LuX size={14} aria-hidden />
-          </button>
+          />
         </div>
       ) : null}
       <RenameDocSheet
