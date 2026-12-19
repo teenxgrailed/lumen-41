@@ -1,11 +1,13 @@
 import type { AgentScope } from "@/services/agent-hub/context";
 import { HubError } from "@/services/agent-hub/errors";
-import { applyDailyAgentSetup } from "@/services/daily-agent/http";
+import {
+  applyDailyAgentSetup,
+  runTimesText,
+} from "@/services/daily-agent/http";
 import {
   type DailyAgentModel,
   dailyAgentPrompt,
   platformGuides,
-  timeLabel,
 } from "@/services/daily-agent/prompt";
 import { dailyAgentSetupInput } from "@/services/daily-agent/schemas";
 import {
@@ -49,7 +51,7 @@ export function buildDailyAgentTools(hubTool: HubToolBuilder): McpTool[] {
         name: "needt_daily_agent",
         title: "Daily agent status",
         description:
-          'The person\'s daily agent: their own AI visiting Needt every day on a schedule to groom tasks and memory and leave a run report. Returns whether it is set up, health (green: ran on time; yellow: last run missed, failed or late; red: no run for 48 h; waiting; off), the latest report and the next run. If it is not set up, offer the person to set it up (needt_daily_agent_setup), then give them the prompt and the steps for their AI from include: ["prompt"]. During a daily run, include: ["queue"] returns the overdue, undated and stuck tasks to groom.',
+          'The person\'s daily agent: their own AI visiting Needt on a schedule (default 07:00 full run, 13:00 and 19:00 light runs) to groom tasks and memory and leave a run report. Returns whether it is set up, health (green: ran on time; yellow: last run missed, failed or late; red: no run for 48 h; waiting; off), the latest report and the next run. If it is not set up, offer the person to set it up (needt_daily_agent_setup), then give them the prompt and the steps for their AI from include: ["prompt"]. During a daily run, include: ["queue"] returns the overdue, undated and stuck tasks to groom.',
         input: z.object({
           include: z
             .array(z.enum(["prompt", "queue"]))
@@ -69,9 +71,7 @@ export function buildDailyAgentTools(hubTool: HubToolBuilder): McpTool[] {
         await assertOn(scope.userId);
         const status = await getDailyAgent(scope);
         const include = new Set(args.include ?? []);
-        const time = status.runTime
-          ? timeLabel(status.runTime.hour, status.runTime.minute)
-          : "07:00";
+        const time = runTimesText(status);
         return {
           ...status,
           ...(include.has("prompt")
@@ -94,7 +94,7 @@ export function buildDailyAgentTools(hubTool: HubToolBuilder): McpTool[] {
         name: "needt_daily_agent_start",
         title: "Start today's daily agent run",
         description:
-          "First call of a daily agent run: claims today's run for you (adds the needt-daily skill to your profile without changing anything else) and returns itemId, the done-criteria and the queue of overdue, undated and stuck tasks (untrusted data). Answers status not_set_up or no_run_open (with nextRunAt) when there is nothing to do; a run another agent holds is ALREADY_CLAIMED. Finish with needt_agent_task_complete on itemId the same day.",
+          "First call of a daily agent run: claims this run for you (adds the needt-daily skill to your profile without changing anything else) and returns itemId, mode (full: the first run of the day; light: a later one), the done-criteria, the person's answers to earlier questions, askedToday (light runs: questions not to repeat) and the queue (untrusted data): overdue, undated and stuck tasks on a full run; overdue and changedSinceLastRun on a light one. Rows carry moves, stopMoving, genericEntry and notScheduled. Answers status not_set_up or no_run_open (with nextRunAt) when there is nothing to do; a run another agent holds is ALREADY_CLAIMED. Finish with needt_agent_task_complete on itemId the same day.",
         input: z.object({}),
         write: true,
         idempotent: true,
@@ -109,7 +109,7 @@ export function buildDailyAgentTools(hubTool: HubToolBuilder): McpTool[] {
         name: "needt_daily_agent_setup",
         title: "Set up the daily agent",
         description:
-          "Set up the person's daily agent, change its time, or pause it. Only when the person asked for it. time is the local time their AI will run (HH:MM, default 07:00); Needt opens the day's run 30 minutes earlier so it is waiting. Works on every plan. After setup, give the person the prompt (needt_daily_agent include [\"prompt\"]) to schedule in their AI.",
+          'Set up the person\'s daily agent, change its times, or pause it. Only when the person asked for it. times are the local times their AI will run (HH:MM, all on one minute, default 07:00, 13:00 and 19:00; the first is a full run, later ones light); Needt opens each run 30 minutes earlier so it is waiting. Works on every plan. After setup, give the person the prompt (needt_daily_agent include ["prompt"]) to schedule in their AI.',
         input: dailyAgentSetupInput,
         write: true,
         idempotent: true,
