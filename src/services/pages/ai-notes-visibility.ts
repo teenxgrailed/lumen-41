@@ -1,7 +1,6 @@
 import { PageAuthor } from "@prisma/client";
 
 import { AI_NOTES_VISIBLE } from "@/lib/feature-flags-keys";
-import { prisma } from "@/lib/prisma";
 
 /**
  * Which pages a person sees in their own lists (owner decision, 19.12.26).
@@ -21,6 +20,7 @@ import { prisma } from "@/lib/prisma";
 
 /** True when AI-created pages must be left out of this person's lists. */
 export async function aiNotesHiddenFor(userId: string): Promise<boolean> {
+  const { prisma } = await import("@/lib/prisma");
   const [settings, everywhere] = await Promise.all([
     prisma.userSettings.findUnique({
       where: { userId },
@@ -37,6 +37,7 @@ export async function aiNotesHiddenFor(userId: string): Promise<boolean> {
 }
 
 export async function setShowAiNotes(userId: string, show: boolean) {
+  const { prisma } = await import("@/lib/prisma");
   await prisma.userSettings.upsert({
     where: { userId },
     update: { showAiNotes: show },
@@ -49,6 +50,7 @@ export async function setShowAiNotes(userId: string, show: boolean) {
 }
 
 export async function isShowingAiNotes(userId: string) {
+  const { prisma } = await import("@/lib/prisma");
   const row = await prisma.userSettings.findUnique({
     where: { userId },
     select: { showAiNotes: true },
