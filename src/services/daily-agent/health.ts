@@ -41,6 +41,8 @@ export interface HealthInput {
   lastDone?: OccurrenceRow | null;
   enabled: boolean;
   now: Date;
+  /** How long after a run the next one is still on time; default ON_TIME_MS (one run a day). */
+  onTimeMs?: number;
 }
 
 export interface HealthResult {
@@ -121,7 +123,7 @@ export function computeHealth(input: HealthInput): HealthResult {
           : "The last run was missed: it was not finished in time.",
     };
   }
-  if (sinceRun > ON_TIME_MS) {
+  if (sinceRun > (input.onTimeMs ?? ON_TIME_MS)) {
     return {
       status: "yellow",
       lastRunAt,

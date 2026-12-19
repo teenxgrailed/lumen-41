@@ -20,15 +20,19 @@ import { isFeatureEnabled } from "@/lib/feature-flags";
 import { DAILY_AGENT } from "@/lib/feature-flags-keys";
 import { prisma } from "@/lib/prisma";
 
-import { computeHealth } from "./health";
+import { ON_TIME_MS, computeHealth } from "./health";
 import {
   DAILY_AGENT_BRIEF,
+  DAILY_AGENT_MAX_RUNS,
   DAILY_AGENT_PROMPT_VERSION,
   DAILY_AGENT_PURPOSE,
   DAILY_AGENT_SKILL,
+  type RunTime,
   dailyAgentRule,
-  runTimeFromRule,
+  longestGapMs,
+  runTimesFromRule,
 } from "./prompt";
+import type { DailyAgentAnswerInput } from "./schemas";
 
 /**
  * The daily agent (openspec add-schedule-agent): one hub recurrence with
@@ -42,10 +46,15 @@ const QUEUE_LIMIT = 15;
 const STUCK_AFTER_MS = 14 * 24 * 60 * 60 * 1000;
 
 export interface SetupInput {
-  hour: number;
-  minute: number;
+  /** Local run times; the first of the day is a full run, later ones light. */
+  times: RunTime[];
   timezone?: string;
 }
+
+/** Slack on top of the longest gap between runs before a run counts as late. */
+const LATE_SLACK_MS = ON_TIME_MS - 24 * 60 * 60 * 1000;
+/** Answers kept on one report. */
+const MAX_ANSWERS = 50;
 
 export async function dailyAgentEnabled(userId: string) {
   return isFeatureEnabled(DAILY_AGENT, userId);
@@ -73,18 +82,38 @@ async function timeZoneFor(userId: string, given?: string) {
   return settings?.timeZone || "UTC";
 }
 
-function assertTime({ hour, minute }: SetupInput) {
-  if (
-    !Number.isInteger(hour) ||
-    !Number.isInteger(minute) ||
-    hour < 0 ||
-    hour > 23 ||
-    minute < 0 ||
-    minute > 59
-  ) {
-    throw new HubError("INVALID", "hour 0–23 and minute 0–59.", {
-      field: "time",
-    });
+function assertTimes({ times }: SetupInput) {
+  if (!times.length || times.length > DAILY_AGENT_MAX_RUNS) {
+    throw new HubError(
+      "INVALID",
+      `1 to ${DAILY_AGENT_MAX_RUNS} run times a day.`,
+      { field: "times" }
+    );
+  }
+  for (const { hour, minute } of times) {
+    if (
+      !Number.isInteger(hour) ||
+      !Number.isInteger(minute) ||
+      hour < 0 ||
+      hour > 23 ||
+      minute < 0 ||
+      minute > 59
+    ) {
+      throw new HubError("INVALID", "hour 0–23 and minute 0–59.", {
+        field: "times",
+      });
+    }
+  }
+  // One rule holds every time of the day, so they share the minute.
+  if (new Set(times.map((t) => t.minute)).size > 1) {
+    throw new HubError(
+      "INVALID",
+      "All run times must be on the same minute, such as 07:00, 13:00 and 19:00.",
+      { field: "times" }
+    );
+  }
+  if (new Set(times.map((t) => t.hour)).size < times.length) {
+    throw new HubError("INVALID", "Each run time once.", { field: "times" });
   }
 }
 
@@ -97,9 +126,9 @@ export async function setupDailyAgent(key: WorkspaceKey, input: SetupInput) {
   if (!(await dailyAgentEnabled(key.userId))) {
     throw new HubError("NOT_FOUND", "The daily agent is switched off.");
   }
-  assertTime(input);
+  assertTimes(input);
   const timezone = await timeZoneFor(key.userId, input.timezone);
-  const rrule = dailyAgentRule(input.hour, input.minute);
+  const rrule = dailyAgentRule(input.times);
   const existing = await findRecurrence(key);
   const now = newDate();
 
@@ -225,9 +254,18 @@ async function reportChanges(
   );
 }
 
+export interface OwnerAnswer {
+  question?: string;
+  taskId?: string;
+  answer: string;
+  at: string;
+}
+
 interface ReportResult {
   summary?: string;
   data?: Record<string, unknown>;
+  /** What the person answered on the status screen; the next run reads it. */
+  ownerAnswers?: OwnerAnswer[];
 }
 
 /** Status, health, the latest report and a week of runs. */
@@ -265,12 +303,14 @@ export async function getDailyAgent(key: WorkspaceKey, now: Date = newDate()) {
           },
         })
       : null);
+  const runTimes = recurrence ? runTimesFromRule(recurrence.rrule) : [];
   const health = computeHealth({
     recurrence,
     occurrences: items,
     lastDone,
     enabled,
     now,
+    onTimeMs: longestGapMs(runTimes) + LATE_SLACK_MS,
   });
   const report = lastDone ? ((lastDone.result ?? {}) as ReportResult) : null;
   const agentId =
@@ -293,7 +333,8 @@ export async function getDailyAgent(key: WorkspaceKey, now: Date = newDate()) {
     enabled,
     setUp: recurrence !== null,
     active: recurrence?.active ?? false,
-    runTime: recurrence ? runTimeFromRule(recurrence.rrule) : null,
+    runTime: runTimes[0] ?? null,
+    runTimes,
     timezone: recurrence?.timezone ?? null,
     nextRunAt: recurrence?.nextRunAt?.toISOString() ?? null,
     health: {
@@ -313,6 +354,7 @@ export async function getDailyAgent(key: WorkspaceKey, now: Date = newDate()) {
             summary: report.summary ?? "",
             data: report.data ?? {},
             changes,
+            answers: report.ownerAnswers ?? [],
           }
         : null,
     agent: agent
@@ -335,6 +377,50 @@ export async function getDailyAgent(key: WorkspaceKey, now: Date = newDate()) {
 }
 
 export type DailyAgentView = Awaited<ReturnType<typeof getDailyAgent>>;
+
+/**
+ * The person answers a question or a "To confirm" task of a run report on the
+ * status screen. Kept on that run's result (ownerAnswers), never acted on
+ * here: the next run reads it and does the work, so every change still goes
+ * through the agent and lands in its report.
+ */
+export async function answerDailyAgent(
+  key: WorkspaceKey,
+  input: DailyAgentAnswerInput,
+  now: Date = newDate()
+) {
+  if (!input.question && !input.taskId) {
+    throw new HubError("INVALID", "Answer a question or a task.", {
+      field: "question",
+    });
+  }
+  const recurrence = await findRecurrence(key);
+  if (!recurrence) throw new HubError("NOT_FOUND", "No daily agent set up.");
+  const item = await prisma.hubItem.findFirst({
+    where: { id: input.itemId, recurrenceId: recurrence.id, status: "done" },
+    select: { id: true, result: true },
+  });
+  if (!item) throw new HubError("NOT_FOUND", "No such run report.");
+  const result = (item.result ?? {}) as ReportResult;
+  const same = (a: OwnerAnswer) =>
+    input.taskId ? a.taskId === input.taskId : a.question === input.question;
+  const answers = [
+    ...(result.ownerAnswers ?? []).filter((a) => !same(a)),
+    {
+      ...(input.question ? { question: input.question } : {}),
+      ...(input.taskId ? { taskId: input.taskId } : {}),
+      answer: input.answer,
+      at: now.toISOString(),
+    },
+  ].slice(-MAX_ANSWERS);
+  await prisma.hubItem.update({
+    where: { id: item.id },
+    data: {
+      result: { ...result, ownerAnswers: answers } as Prisma.InputJsonValue,
+    },
+  });
+  return getDailyAgent(key, now);
+}
 
 async function taskScope(key: WorkspaceKey) {
   const workspace = await prisma.workspace.findUnique({

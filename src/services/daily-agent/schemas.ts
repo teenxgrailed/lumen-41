@@ -1,15 +1,25 @@
 import { z } from "zod";
 
+import { DAILY_AGENT_DEFAULT_TIMES, DAILY_AGENT_MAX_RUNS } from "./prompt";
+
 const TIME = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
-/** The body of a setup or pause call, shared by MCP and REST. */
+/** The body of a setup, pause or answer call, shared by MCP and REST. */
 export const dailyAgentSetupInput = z.object({
   action: z.enum(["setup", "pause"]).default("setup"),
   time: z
     .string()
     .regex(TIME, "HH:MM, 24-hour")
     .optional()
-    .describe("Local run time, HH:MM; default 07:00."),
+    .describe("One local run time, HH:MM. Older form of times."),
+  times: z
+    .array(z.string().regex(TIME, "HH:MM, 24-hour"))
+    .min(1)
+    .max(DAILY_AGENT_MAX_RUNS)
+    .optional()
+    .describe(
+      'Local run times, HH:MM, all on the same minute; default ["07:00","13:00","19:00"]. The first run of the day is full, later ones are light.'
+    ),
   timezone: z
     .string()
     .max(64)
@@ -23,3 +33,24 @@ export function parseRunTime(time: string | undefined) {
   const match = TIME.exec(time ?? "07:00");
   return { hour: Number(match?.[1] ?? 7), minute: Number(match?.[2] ?? 0) };
 }
+
+/** The run times a setup asks for: times, else the one time, else the defaults. */
+export function parseRunTimes(input: { time?: string; times?: string[] }) {
+  const raw = input.times?.length
+    ? input.times
+    : input.time
+      ? [input.time]
+      : [...DAILY_AGENT_DEFAULT_TIMES];
+  return raw.map((t) => parseRunTime(t));
+}
+
+/** An answer from the status screen to a question or a "To confirm" task of a report. */
+export const dailyAgentAnswerInput = z.object({
+  action: z.literal("answer"),
+  itemId: z.string().min(1).max(64),
+  /** The question text as the report put it, or a task id from toConfirm. */
+  question: z.string().min(1).max(500).optional(),
+  taskId: z.string().min(1).max(64).optional(),
+  answer: z.string().min(1).max(1000),
+});
+export type DailyAgentAnswerInput = z.infer<typeof dailyAgentAnswerInput>;
