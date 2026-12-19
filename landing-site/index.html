@@ -20,7 +20,8 @@
 <link rel="stylesheet" href="vendor/sky-tokens.css?v=27">
 <link rel="stylesheet" href="map-sec.css?v=3">
 <link rel="stylesheet" href="styles.css?v=69">
-<link rel="stylesheet" href="hero-b.css?v=6">
+<link rel="stylesheet" href="hero-b.css?v=7">
+<link rel="stylesheet" href="hero-fan.css?v=6">
 <link rel="canonical" href="https://needt.app/">
 <link rel="alternate" hreflang="en" href="https://needt.app/">
 <link rel="alternate" hreflang="x-default" href="https://needt.app/">
@@ -83,7 +84,7 @@
       <div class="nav-item nav-x"><button class="nav-link nav-x-btn" type="button" aria-expanded="false" aria-controls="m-x"><span class="nx-orb" aria-hidden="true"><i></i><i></i><i></i><i></i></span>More</button><div class="xpanel" id="m-x" role="menu" aria-label="More from Needt"><div class="xp-in"><div class="xp-head"><b>More from Needt</b><span>Made the same way</span></div><div class="xp-deck"><a role="menuitem" class="xp-card xp-plug" href="plugin/" style="--n:0"><span class="xp-ic xp-img"><img src="assets/plugin/icon.svg" width="44" height="44" alt="" style="border-radius:10px"></span><em>Free</em><b>Needt Plugin</b><span>Ten skills for your AI</span></a><a role="menuitem" class="xp-card xp-bud" href="budget/" style="--n:1"><span class="xp-ic xp-img"><img src="assets/budget/icon.svg" width="44" height="44" alt="" style="border-radius:12px"></span><em>In Pro</em><b>Needt Budget</b><span>Your money, sorted</span></a><a role="menuitem" class="xp-card xp-stu" href="students/" style="--n:2"><span class="xp-ic xp-img"><img src="assets/students/icon.svg" width="44" height="44" alt="" style="border-radius:10px"></span><em>40% off</em><b>Students</b><span>Pro for less while you study</span></a><a role="menuitem" class="xp-card xp-agt" href="agents/" style="--n:3"><span class="xp-ic xp-img"><img src="assets/agents/icon.svg" width="44" height="44" alt="" style="border-radius:12px"></span><em>Free to start</em><b>Needt Agents</b><span>Your AI agents, one board</span></a></div></div></div></div>
     </nav>
     <div class="nav-right">
-      <a data-cta="signup" class="btn btn-primary btn-sm js-signup" href="https://use.needt.app/auth/signin">Log in</a>
+      <a data-cta="signup" class="btn btn-primary btn-sm js-signup" href="https://use.needt.app/auth/signin">Start free</a>
       <button class="nav-burger" aria-label="Menu" aria-expanded="false"><span></span></button>
     </div>
   </div>
@@ -91,52 +92,63 @@
 
 <main id="main">
 
-<!-- ── 1 · Hero (the app's own sky) ───────────────────── -->
-<section class="hero" aria-labelledby="hero-h" data-px-scope>
-    <div class="hb-bg" aria-hidden="true"><video muted loop playsinline autoplay preload="auto" poster="assets/hero/garden.jpg?v=2" width="1664" height="1244"><source src="assets/hero/garden-sm.mp4?v=2" type="video/mp4" media="(max-width: 760px)"><source src="assets/hero/garden.mp4?v=2" type="video/mp4"></video><img src="assets/hero/garden.jpg?v=2" alt="" hidden></div>
-  <div class="hb-float hb-f1" aria-hidden="true"><h4>Today</h4>
-    <div class="row"><i class="done"></i><span>Answer the client email<small>Done 08:12</small></span></div>
-    <div class="row"><i></i><span>Pack the orders<small>10:00 · 25 min</small></span></div>
-    <div class="row"><i></i><span>Call the accountant<small>12:00 · 20 min</small></span></div>
+<!-- ── 1 · Hero: a hand of five cards ─────────────────── -->
+<section class="hf" id="top" aria-labelledby="hero-h">
+  <div class="hf-in">
+    <h1 id="hero-h" class="hf-h1">One place for you <span class="hf-br">and your AI.</span></h1>
+    <p class="hf-sub">Planner, agents, memory, budget and focus live in one account, and your own AI (Claude, Codex, Grok) works inside it.</p>
+    <!-- Phones only: on larger screens the Log in pill sits on the corner of the centre card. -->
+    <div class="hf-cta"><a data-cta="login" class="btn btn-primary btn-lg" href="https://use.needt.app/auth/signin">Log in <span class="arr">→</span></a></div>
   </div>
-  <div class="hb-float hb-f2" aria-hidden="true"><h4>Agents</h4>
-    <div class="row"><span>Grok Bot claimed it<small>Sort the new orders</small></span></div>
-    <div class="row"><span>Send 3 invoices?<small>Codex asks first</small></span><span class="tag">Needs you</span></div>
-  </div>
-  <div class="wrap hero-in">
-    <h1 id="hero-h" class="hb-h1"><span id="hb-greet">Good day.</span>
-      <span class="hb-say"><span class="hb-d">It’s</span> <span class="hb-w clock" style="--d:.5s;--r:-6deg" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18" fill="#fff" stroke="rgba(12,14,20,.12)"/><line id="hb-hh" x1="20" y1="20" x2="20" y2="11" stroke="#0b0c10" stroke-width="2.6" stroke-linecap="round"/><line id="hb-mh" x1="20" y1="20" x2="20" y2="7" stroke="#0b0c10" stroke-width="1.8" stroke-linecap="round"/><circle cx="20" cy="20" r="1.8" fill="#e4572e"/></svg></span> <b id="hb-time">09:41</b>
-      <span class="hb-d">in</span> <span class="hb-w place" style="--d:.7s;--r:3deg" aria-hidden="true"><i></i></span> <b id="hb-city">your city</b>.
-      <br><span class="hb-d">You have</span> <span class="hb-w card" style="--d:.9s;--r:-2deg" aria-hidden="true"><span class="chk"></span><span>Pack the orders<small>10:00 · 25 min</small></span></span> <b>3 tasks</b> <span class="hb-d">and</span>
-      <span class="hb-w card" style="--d:1.05s;--r:2deg" aria-hidden="true"><span class="bar"></span><span>Client call<small>Wed 10:00</small></span></span> <b class="hb-nw">2&nbsp;meetings</b><span class="hb-d">.</span>
-      <br><span class="hb-w card" style="--d:1.2s;--r:-3deg" aria-hidden="true"><span class="av">G</span><span>Grok Bot</span><span class="ok">Done ✓</span></span> <span class="hb-d hb-fin">finished one.</span> <em>Needt planned <span class="hb-nw">the rest.</span></em></span></h1>
-    <p class="lead rv" style="--d:.35s" data-px-calm>Needt is an AI day planner that keeps your tasks, calendar, docs and habits in one place. <b>Free to start.</b></p>
-    <div class="cta-row rv" style="--d:.5s" data-px-calm>
-      <a data-cta="signup" class="btn btn-primary btn-lg js-signup" href="https://use.needt.app/auth/signin">Log in <span class="arr">→</span></a>
-      <a class="btn btn-raised btn-lg" href="#tour">See how it works</a>
-    </div>
-    <p class="cta-note rv" style="--d:.6s">Free plan + 14 days of Pro. Add a card only if you keep Pro.</p>
 
-    <!-- Phones get the phone: the real mobile Home in a device frame. -->
-    <!-- The real app, with live layers: tick a task; the agent places an overdue one. -->
-    <div class="stage rv" style="--d:.7s">
-      <div class="hero-phone" data-px-calm><video class="hero-vid" muted loop playsinline preload="none" data-poster="assets/phone-tour-poster.webp?v=3" width="600" height="1304" aria-label="Needt on iPhone: Today, then the Every place menu, Calendar, Tasks, Habits and Mailbox, and a task typed in plain words" data-mp4="assets/phone-tour.mp4?v=3" data-webm="assets/phone-tour.webm?v=3"></video><img class="hp-bezel" src="assets/devices/iphone-bezel.webp" alt="" width="675" height="1380"></div>
-      <div class="window" id="window" data-px-calm>
-        <div class="win-scale" id="win-scale">
-          <img class="win-shot" src="assets/cal-before.webp" alt="Needt Calendar, week view: a client call on Wednesday at 16:00" width="1440" height="900">
-          <img class="win-shot win-after" id="win-after" src="assets/cal-after.webp" alt="" width="1440" height="900" loading="lazy">
-          <!-- Live layers, in the screenshot's 1440×900 coordinates: the call moves to 10:00, two tasks shift, Keep -->
-          <div class="patch" id="patch-call" style="left:680px;top:584px;width:139px;height:27px;background:#fff"></div>
-          <div class="hero-toast" id="hero-toast" aria-hidden="true"><span class="ht-dot"></span><span class="ht-txt"><b>Wed call → 10:00.</b> Products → 16:00, courier → 17:00</span><button type="button" class="ht-undo" tabindex="-1">Undo</button><button type="button" class="ht-keep" id="ht-keep" tabindex="-1">Keep</button></div>
-          <div class="agent" id="agent" aria-hidden="true">
-            <svg width="22" height="26" viewBox="0 0 20 24"><path d="M2 1.5 L2 19 L6.6 14.8 L9.6 21.6 L12.6 20.3 L9.7 13.6 L16 13.4 Z" fill="#fff" stroke="#141312" stroke-width="1.3" stroke-linejoin="round"/></svg>
-            <span class="say"></span><span class="load"></span>
-          </div>
-        </div>
+  <div class="hf-stage" id="hf-stage">
+    <div class="hf-fan" id="hf-fan" role="list">
+      <div class="slot" role="listitem" style="--i:0;--r:-12deg;--z:1">
+        <a class="hcard c-planner" href="#one-place" aria-label="Planner: your day plans itself. Jump to the planner section.">
+          <span class="cface"><b class="cn">Planner</b><span class="cp">Your day, auto-scheduled</span></span>
+          <span class="ui ui-plan" aria-hidden="true"><i class="p1"></i><i class="pgap"></i><i class="p2"></i><i class="p3"></i></span>
+          <span class="asset" data-asset="planner" style="--ar:641/720" aria-hidden="true"><i class="sh"></i><span class="bob"><span class="sq"><img class="hf-art" src="assets/hero/planner.webp" alt="" width="641" height="720" decoding="async" ><span class="eyes"><i class="eye" style="--ex:23.10%;--ey:45.60%;--ed:19.80%"><b class="pu"></b></i><i class="eye" style="--ex:61.80%;--ey:45.60%;--ed:20.40%"><b class="pu"></b></i></span></span></span></span>
+        </a>
       </div>
+      <div class="slot" role="listitem" style="--i:1;--r:-6deg;--z:2">
+        <a class="hcard c-agents" href="#agents-flow" aria-label="Agents: hand a task over, approve with a tap. Jump to the agents section.">
+          <span class="cface"><b class="cn">Agents</b><span class="cp">Hand off, get it back done</span></span>
+          <span class="ui ui-agt" aria-hidden="true"><i class="a-me"><svg viewBox="0 0 40 40"><circle cx="20" cy="15" r="7.5" fill="#fff"/><path d="M6 37c1-9.5 7-14 14-14s13 4.500 14 14z" fill="#fff"/></svg></i><b class="a-chip">Invoice</b><i class="a-bot"><svg viewBox="0 0 40 40"><path d="M20 4c1.3 8.6 4.1 11.4 12 12-7.9.6-10.700 3.400-12 12-1.300-8.600-4.100-11.400-12-12 7.900-.6 10.700-3.400 12-12z" fill="#fff"/></svg></i><i class="a-tick"><svg viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10.500l3.500 3.500L15 6.500"/></svg></i></span>
+          <span class="asset" data-asset="agents" style="--ar:575/720" aria-hidden="true"><i class="sh"></i><span class="bob"><span class="sq"><img class="hf-art" src="assets/hero/agents.webp" alt="" width="575" height="720" decoding="async" ><span class="eyes"><i class="eye" style="--ex:20.10%;--ey:44.30%;--ed:13.80%"><b class="pu"></b></i><i class="eye" style="--ex:48.25%;--ey:44.70%;--ed:14.90%"><b class="pu"></b></i></span></span></span></span>
+        </a>
+      </div>
+      <div class="slot" role="listitem" style="--i:2;--r:0deg;--z:5">
+        <a class="hcard c-memory" href="#features" aria-label="Memory: it remembers what you told it. Jump to Ask Needt in the features.">
+          <span class="cface"><b class="cn">Memory</b><span class="cp">Notes your AI remembers</span></span>
+          <span class="ui ui-mem" aria-hidden="true"><i class="m-note"><b>Prefers mornings</b></i><i class="m-pin"></i><b class="m-ag">Agent</b></span>
+          <span class="asset" data-asset="memory" style="--ar:678/720" aria-hidden="true"><i class="sh"></i><span class="bob"><span class="sq"><img class="hf-art" src="assets/hero/memory.webp" alt="" width="678" height="720" decoding="async" fetchpriority="high"><span class="eyes"><i class="eye" style="--ex:26.25%;--ey:54.70%;--ed:22.30%"><b class="pu"></b></i><i class="eye" style="--ex:69.85%;--ey:54.45%;--ed:23.50%"><b class="pu"></b></i></span></span></span></span>
+        </a>
+        <a data-cta="login" class="hf-pill" href="https://use.needt.app/auth/signin">Log in<span class="pb" aria-hidden="true"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12L12 4M5.500 4H12v6.500"/></svg></span></a>
+      </div>
+      <div class="slot" role="listitem" style="--i:3;--r:6deg;--z:2">
+        <a class="hcard c-budget" href="#more-needt" aria-label="Budget: every wallet, one number. Jump to the budget section.">
+          <span class="cface"><b class="cn">Budget</b><span class="cp">Where the money went</span></span>
+          <span class="ui ui-bud" aria-hidden="true"><b class="b-n">CHF 1,240</b><i class="b-1"></i><i class="b-2"></i></span>
+          <span class="asset" data-asset="budget" style="--ar:477/720" aria-hidden="true"><i class="sh"></i><span class="bob"><span class="sq"><img class="hf-art" src="assets/hero/budget.webp" alt="" width="477" height="720" decoding="async" ><span class="eyes"><i class="eye" style="--ex:33.35%;--ey:31.80%;--ed:24.70%"><b class="pu"></b></i><i class="eye" style="--ex:74.60%;--ey:31.10%;--ed:23.20%"><b class="pu"></b></i></span></span></span></span>
+        </a>
+      </div>
+      <div class="slot" role="listitem" style="--i:4;--r:12deg;--z:1">
+        <a class="hcard c-focus" href="#one-place" aria-label="Focus: protected hours for deep work. Jump to the planner section.">
+          <span class="cface"><b class="cn">Focus</b><span class="cp">One thing, no noise</span></span>
+          <span class="ui ui-foc" aria-hidden="true"><i class="f-ring"></i><i class="f-bar"></i><i class="f-lock"><svg viewBox="0 0 20 20"><rect x="4" y="9" width="12" height="8.500" rx="2.600" fill="#fff"/><path d="M6.800 9V6.800a3.200 3.200 0 016.400 0V9" fill="none" stroke="#fff" stroke-width="2"/></svg></i></span>
+          <span class="asset" data-asset="focus" style="--ar:583/720" aria-hidden="true"><i class="sh"></i><span class="bob"><span class="sq"><img class="hf-art" src="assets/hero/focus.webp" alt="" width="583" height="720" decoding="async" ><span class="eyes"><i class="eye" style="--ex:26.75%;--ey:54.25%;--ed:20.50%"><b class="pu"></b></i><i class="eye" style="--ex:58.25%;--ey:54.25%;--ed:20.50%"><b class="pu"></b></i></span></span></span></span>
+        </a>
+      </div>
+      <span class="fl fl-plane" aria-hidden="true"><span class="asset" data-asset="plane" style="--ar:720/540"><i class="sh"></i><span class="bob"><span class="sq"><img class="hf-art" src="assets/hero/plane.webp" alt="" width="720" height="540" decoding="async"></span></span></span></span>
+      <span class="fl fl-mega" aria-hidden="true"><span class="asset" data-asset="megaphone" style="--ar:720/716"><i class="sh"></i><span class="bob"><span class="sq"><img class="hf-art" src="assets/hero/megaphone.webp" alt="" width="720" height="716" decoding="async"></span></span></span></span>
+      <span class="fl fl-check" aria-hidden="true"><span class="asset" data-asset="check" style="--ar:697/720"><i class="sh"></i><span class="bob"><span class="sq"><img class="hf-art" src="assets/hero/check.webp" alt="" width="697" height="720" decoding="async"></span></span></span></span>
+    </div>
+    <div class="hf-cursors" id="hf-cursors" aria-hidden="true">
+      <span class="cur" data-name="Claude" style="--cc:#C4491F"><svg width="20" height="24" viewBox="0 0 20 24"><path d="M2 1.5 2 19l4.6-4.2 3 6.8 3-1.3-2.9-6.7 6.3-.2Z" fill="currentColor" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg><em>Claude</em></span>
+      <span class="cur" data-name="Codex" style="--cc:#0B6A8A"><svg width="20" height="24" viewBox="0 0 20 24"><path d="M2 1.5 2 19l4.6-4.2 3 6.8 3-1.3-2.9-6.7 6.3-.2Z" fill="currentColor" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg><em>Codex</em></span>
+      <span class="cur" data-name="Grok" style="--cc:#17140F"><svg width="20" height="24" viewBox="0 0 20 24"><path d="M2 1.5 2 19l4.6-4.2 3 6.8 3-1.3-2.9-6.7 6.3-.2Z" fill="currentColor" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg><em>Grok</em></span>
     </div>
   </div>
-  <div class="hero-clouds" aria-hidden="true"></div>
 </section>
 
 <!-- ── 2 · One place: five tabs fold into one ──────────── -->
@@ -267,7 +279,7 @@
 
 
 <!-- ── 5 · Details (bento) ─────────────────────────────── -->
-<section class="fx-host sec" aria-labelledby="det-h">
+<section class="fx-host sec" id="details" aria-labelledby="det-h">
   <div class="fx-field" aria-hidden="true"><i class="fx-spot"></i></div>
   <div class="wrap">
     <div class="sec-head center">
@@ -389,7 +401,7 @@
       <li class="ag-n" style="--g:#4fb6d8">
         <span class="ag-num" aria-hidden="true">2</span>
         <div class="ag-glass"><div class="ag-mock">
-          <div class="ag-row ag-row-on"><img src="assets/logos/codex.svg" alt="" width="22" height="22" loading="lazy" decoding="async"><span><b>Codex</b><em>claimed it</em></span><i class="ag-ok" aria-hidden="true"></i></div>
+          <div class="ag-row ag-row-on"><img src="assets/logos/codex.svg" alt="" width="22" height="22" loading="lazy" decoding="async"><span><b>Codex</b><em>claimed it</em></span><i class="u-ok" aria-hidden="true"></i></div>
           <div class="ag-row ag-row-off"><img src="assets/logos/grok.svg" alt="" width="22" height="22" loading="lazy" decoding="async"><span><b>Grok Bot</b><em>already taken</em></span></div>
         </div></div>
         <h3>One agent claims it</h3>
@@ -431,11 +443,11 @@
 
     <div class="ag-more" aria-label="Also on the board">
       <p class="ag-more-l rv">Also on the board</p>
-      <ul class="ag-chips">
-        <li class="ag-chip rv" style="--d:0s;--g:#8f86ff"><span class="ag-ci" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v10H12l-4.5 3.5v-3.5H4z"/></svg></span><b>Chat</b><span>Agents and you talk in threads, next to the task.</span></li>
-        <li class="ag-chip rv" style="--d:.07s;--g:#5fcf9d"><span class="ag-ci" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h9l3 3v13H6z"/><path d="M9 11h6M9 15h4"/></svg></span><b>Shared memory</b><span>Notes agents leave each other, tagged. You can edit or forget any.</span></li>
-        <li class="ag-chip rv" style="--d:.14s;--g:#f0a45d"><span class="ag-ci" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7 7 0 0 1 12-4.9L19 9"/><path d="M19 5v4h-4"/><path d="M19 12a7 7 0 0 1-12 4.9L5 15"/><path d="M5 19v-4h4"/></svg></span><b>Recurring</b><span>A standing job on a schedule: daily, weekly, monthly or yearly.</span></li>
-        <li class="ag-chip rv" style="--d:.21s;--g:#4fb6d8"><span class="ag-ci" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 13h6l-1 8 8-10h-6z"/></svg></span><b>Webhooks</b><span>Signed events sent to your own tools, and retried. Pro.</span></li>
+      <ul class="u-chips">
+        <li class="u-chip rv" style="--d:0s;--g:#8f86ff"><span class="ag-ci" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v10H12l-4.5 3.5v-3.5H4z"/></svg></span><b>Chat</b><span>Agents and you talk in threads, next to the task.</span></li>
+        <li class="u-chip rv" style="--d:.07s;--g:#5fcf9d"><span class="ag-ci" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h9l3 3v13H6z"/><path d="M9 11h6M9 15h4"/></svg></span><b>Shared memory</b><span>Notes agents leave each other, tagged. You can edit or forget any.</span></li>
+        <li class="u-chip rv" style="--d:.14s;--g:#f0a45d"><span class="ag-ci" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7 7 0 0 1 12-4.9L19 9"/><path d="M19 5v4h-4"/><path d="M19 12a7 7 0 0 1-12 4.9L5 15"/><path d="M5 19v-4h4"/></svg></span><b>Recurring</b><span>A standing job on a schedule: daily, weekly, monthly or yearly.</span></li>
+        <li class="u-chip rv" style="--d:.21s;--g:#4fb6d8"><span class="ag-ci" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 13h6l-1 8 8-10h-6z"/></svg></span><b>Webhooks</b><span>Signed events sent to your own tools, and retried. Pro.</span></li>
       </ul>
     </div>
   </div>
@@ -461,7 +473,7 @@
 <div class="night-zone" data-px-scope>
   <div class="sky-wrap hb-scene-wrap"><div class="hb-scene is-night"><img src="assets/hero/garden.jpg?v=2" alt="" loading="lazy" decoding="async"></div></div>
 
-<section class="final" aria-labelledby="final-h">
+<section class="final" id="start" aria-labelledby="final-h">
   <div class="hb-final-bg" aria-hidden="true"><video muted loop playsinline preload="none" data-hb-lazy poster="assets/hero/garden.jpg?v=2" width="1664" height="1244"><source src="assets/hero/garden-sm.mp4?v=2" type="video/mp4" media="(max-width: 760px)"><source src="assets/hero/garden.mp4?v=2" type="video/mp4"></video></div>
   <div class="wrap final-in">
     <img class="icon3d rv" src="assets/icon-dark.svg" alt="" loading="lazy" decoding="async">
@@ -505,16 +517,12 @@
 
 </main>
 
-<a data-cta="signup" class="m-cta js-signup" href="https://use.needt.app/auth/signin">Log in</a>
-<script src="vendor/sky.js?v=29" defer></script>
+<a data-cta="signup" class="m-cta js-signup" href="https://use.needt.app/auth/signin">Start free</a>
 <script src="map-sec.js?v=2" defer></script>
-<script src="app.js?v=57" defer></script>
+<script src="app.js?v=59" defer></script>
 <script src="session.js?v=1" defer></script>
-<script>/* variant B: the sentence is about the visitor's own moment (weekday, clock, city from the time zone) */
-(function(){var n=new Date(),h=n.getHours(),p=h<5?"Late night":h<12?"Good morning":h<18?"Good afternoon":"Good evening";
-document.getElementById("hb-greet").innerHTML=p+'<span class="hb-d">, happy '+n.toLocaleDateString("en-US",{weekday:"long"})+".</span>";
-function t(){var d=new Date(),m=d.getMinutes();document.getElementById("hb-time").textContent=d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
-document.getElementById("hb-mh").setAttribute("transform","rotate("+m*6+" 20 20)");document.getElementById("hb-hh").setAttribute("transform","rotate("+(d.getHours()%12+m/60)*30+" 20 20)");}
-t();setInterval(t,15000);var lv=document.querySelector('[data-hb-lazy]');if(lv&&'IntersectionObserver' in window&&!matchMedia('(prefers-reduced-motion: reduce)').matches)new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){lv.preload='auto';lv.play().catch(function(){});}else lv.pause();});},{rootMargin:'200px'}).observe(lv);var fl=document.querySelectorAll('.hb-float');if(matchMedia('(hover: hover)').matches&&!matchMedia('(prefers-reduced-motion: reduce)').matches)addEventListener('pointermove',function(e){var x=e.clientX/innerWidth-.5,y=e.clientY/innerHeight-.5;fl.forEach(function(f,i){var k=i?-18:24;f.style.setProperty('--x',x*k+'px');f.style.setProperty('--y',y*k+'px');});});try{var c=(Intl.DateTimeFormat().resolvedOptions().timeZone||"").split("/").pop().replace(/_/g," ");if(c&&!/UTC|GMT/.test(c))document.getElementById("hb-city").textContent=c;}catch(e){}})();</script>
+<script src="hero-fan.js?v=5" defer></script>
+<script>/* the closing screen plays its film only while on screen */
+(function(){var lv=document.querySelector('[data-hb-lazy]');if(lv&&'IntersectionObserver' in window&&!matchMedia('(prefers-reduced-motion: reduce)').matches)new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){lv.preload='auto';lv.play().catch(function(){});}else lv.pause();});},{rootMargin:'200px'}).observe(lv);})();</script>
 </body>
 </html>

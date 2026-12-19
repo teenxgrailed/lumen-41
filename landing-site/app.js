@@ -45,31 +45,6 @@ if (/[?&]edgedebug\b/.test(location.search)) { const s = document.createElement(
     glide(t.getBoundingClientRect().top + scrollY + (id === "#tour" ? 0 : -90));
   }));
 
-  /* ── Sky: the app's PxSky engine ───────────────────── */
-  /* The sky boots after first paint so it never delays the page; the host shows a CSS gradient meanwhile. */
-  /* Skies are still (they move only under the pointer and behind scrolling
-     text), so they cost nothing at rest. The ones on screen paint their first
-     frame immediately, with the page; the rest boot in idle time. */
-  const mountSkies = () => { if (window.NeedtSky) $$("[data-sky]").forEach((h) => {
-    const night = h.dataset.sky === "night", r = h.getBoundingClientRect();
-    const onScreen = r.bottom > 0 && r.top < innerHeight;
-    try { h.__sky = window.NeedtSky.mount(h, { variant: h.dataset.variant || "a", horizon: "cloudsea", interactive: true, still: true, sync: onScreen, fps: innerWidth < 760 ? 24 : 0, mood: night ? "night" : "lavender", dark: night }); }
-    catch (e) { h.style.background = night ? "linear-gradient(#121126,#2f2c47)" : "linear-gradient(#a7b0d8,#ebe4ea)"; }
-  }); };
-  mountSkies();
-
-
-  /* Phones: the hero phone is a short real recording of the app (Today →
-     Every place → Calendar, Tasks, Docs). Loaded only on phones, played only
-     while on screen, and left as its poster under reduced motion. */
-  const hv = document.querySelector(".hero-vid");
-  if (hv) {
-    if (calm) { hv.poster = hv.dataset.poster; } else {
-    hv.poster = hv.dataset.poster;
-    for (const [k, t] of [["mp4", "video/mp4"], ["webm", "video/webm"]]) { const so = document.createElement("source"); so.src = hv.dataset[k]; so.type = t; hv.appendChild(so); }
-    hv.preload = "auto"; hv.load();
-    new IntersectionObserver((es) => es.forEach((e) => (e.isIntersecting ? hv.play().catch(() => {}) : hv.pause()))).observe(hv);
-  } }
   /* Phones: a sticky "Try it free" once the hero is gone, hidden again at the final call. */
   const mc = document.querySelector(".m-cta");
   if (mc) {
@@ -136,57 +111,6 @@ if (/[?&]edgedebug\b/.test(location.search)) { const s = document.createElement(
     });
     c.addEventListener("pointerleave", () => { c.style.transform = ""; });
   });
-
-  /* ── Hero window: real screenshot, scaled; live layers on top ─ */
-  const win = $("#window"), scaleEl = $("#win-scale");
-  let K = 1;
-  const fit = () => { K = win.clientWidth / 1440; scaleEl.style.transform = `scale(${K})`; };
-  fit(); addEventListener("resize", fit);
-
-  // Floating cards drift with the pointer
-  if (fine && !calm) {
-    const hero = $(".hero"), cards = $$(".depth");
-    hero.addEventListener("pointermove", (e) => { const x = e.clientX / innerWidth - .5, y = e.clientY / innerHeight - .5;
-      cards.forEach((c) => { const d = +c.dataset.depth; c.style.transform = `translate(${-x * d}px, ${-y * d}px)`; }); });
-  }
-
-  // The agent: the client call moves 16:00 → 10:00, two tasks shift, toast → Keep
-  const agentEl = $("#agent"), say = $(".say", agentEl), load = $(".load", agentEl);
-  let ax = 1300, ay = 860;
-  const place = () => { agentEl.style.transform = `translate(${ax}px, ${ay}px) scale(${1 / Math.max(K, .55)})`; };
-  async function go(bx, by, ms) {
-    if (calm) { ax = bx; ay = by; place(); return; }
-    const sx = ax, sy = ay, len = Math.hypot(bx - sx, by - sy) || 1, bow = Math.min(len * .15, 60);
-    const cx = sx + (bx - sx) / 2 - (by - sy) / len * bow, cy = sy + (by - sy) / 2 + (bx - sx) / len * bow;
-    const dur = ms || 420 + Math.min(600, len * .5), t0 = performance.now();
-    await new Promise((res) => { const f = (now) => { const q = clamp((now - t0) / dur, 0, 1), e = 10 * q ** 3 - 15 * q ** 4 + 6 * q ** 5, u = 1 - e;
-      ax = u * u * sx + 2 * u * e * cx + e * e * bx; ay = u * u * sy + 2 * u * e * cy + e * e * by; place(); q < 1 ? requestAnimationFrame(f) : res(); }; requestAnimationFrame(f); });
-  }
-  let heroVis = true; new IntersectionObserver((es) => (heroVis = es[0].isIntersecting)).observe(win);
-  const after = $("#win-after"), patch = $("#patch-call"), toast = $("#hero-toast"), keep = $("#ht-keep");
-  if (calm) { after.classList.add("on"); }
-  else (async function heroLoop() {
-    for (;;) {
-      await wait(1800);
-      if (!heroVis) { await wait(1200); continue; }
-      ax = 1240; ay = 860; place(); say.textContent = ""; agentEl.classList.add("on");
-      say.textContent = "The client asked for the morning"; await go(760, 598);
-      await wait(500);
-      load.textContent = "16:00  Client call"; agentEl.classList.add("holding"); patch.classList.add("on"); say.textContent = "";
-      await go(760, 262, 1200);
-      load.textContent = "10:00  Client call"; await wait(350);
-      agentEl.classList.remove("holding"); patch.classList.remove("on"); after.classList.add("on");
-      say.textContent = "Products to 16:00, courier to 17:00";
-      await wait(700); toast.classList.add("on"); await wait(1100);
-      say.textContent = "";
-      const kr = keep.getBoundingClientRect(), wr = win.getBoundingClientRect();
-      await go((kr.left + kr.width / 2 - wr.left) / K - 6, (kr.top + kr.height / 2 - wr.top) / K - 4, 900);
-      await wait(350); keep.classList.add("press"); await wait(260); keep.classList.remove("press");
-      toast.classList.remove("on"); await wait(400); agentEl.classList.remove("on");
-      await wait(5200);
-      after.classList.remove("on"); await wait(900);
-    }
-  })();
 
   /* Screens: a gentle parallax while a phone is on screen (transform only, skipped for reduced motion and phones). */
   (() => {
@@ -413,7 +337,7 @@ if (/[?&]edgedebug\b/.test(location.search)) { const s = document.createElement(
     send("home_view", { variant });
     document.addEventListener("click", (e) => {
       const a = e.target.closest && e.target.closest(".js-signup, [data-cta=signup]"); if (!a) return;
-      send("signup_click", { variant, where: a.closest(".hero") ? "hero" : a.closest("header") ? "nav" : "page" });
+      send("signup_click", { variant, where: a.closest(".hf, .hero") ? "hero" : a.closest("header") ? "nav" : "page" });
     }, true);
   }
   document.addEventListener("submit", (e) => {
