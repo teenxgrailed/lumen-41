@@ -407,20 +407,26 @@ describe("Home v2 on the phone", () => {
     client.setQueryData(qk.tasks({}), [
       task("any1", { title: "Whenever" }),
       task("any2", { title: "Sometime" }),
+      task("any3", { title: "Later on" }),
     ]);
     mount(PhoneHomeV2);
     expect(host.textContent).toContain("Anytime");
-    expect(rows()).toEqual(expect.arrayContaining(["any1", "any2"]));
+    // One of them may lead as the Next card; the rest are rows, not folded away.
+    expect(
+      rows().filter((id) => id?.startsWith("any")).length
+    ).toBeGreaterThanOrEqual(2);
   });
 
   it("a task handed to a bot stays out of Home until the setting is on", () => {
     seedHomeEvents([]);
     client.setQueryData(qk.tasks({}), [
       task("own", { title: "Whenever" }),
+      task("own2", { title: "Sometime" }),
+      task("own3", { title: "Later on" }),
       task("bot", { title: "[grok:Needt Social] Post: IG, X, Threads" }),
     ]);
     mount(PhoneHomeV2);
-    expect(rows()).toContain("own");
+    expect(rows().some((id) => id?.startsWith("own"))).toBe(true);
     expect(rows()).not.toContain("bot");
     expect(host.textContent).not.toContain("Needt Social");
   });
