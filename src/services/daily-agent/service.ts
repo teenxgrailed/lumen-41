@@ -9,7 +9,10 @@ import {
   assertTimeZone,
   nextOccurrence,
 } from "@/services/agent-hub/recurrence-rule";
-import { createItemWithRecurrence } from "@/services/agent-hub/recurrences";
+import {
+  createItemWithRecurrence,
+  processDueRecurrence,
+} from "@/services/agent-hub/recurrences";
 import { Prisma, WorkspaceKind } from "@prisma/client";
 
 import { newDate } from "@/lib/date-utils";
@@ -176,6 +179,52 @@ export async function pauseDailyAgent(key: WorkspaceKey) {
   return getDailyAgent(key);
 }
 
+const CHANGE_ACTIONS = [
+  "moved",
+  "dated",
+  "done",
+  "subtask",
+  "created",
+  "updated",
+] as const;
+const MAX_CHANGES = 20;
+
+/**
+ * The tasks a run changed, from its report's `data.changes`. The agent's
+ * words are not trusted: ids are kept only for this person's own tasks and
+ * titles come from Needt, never from the report.
+ */
+async function reportChanges(
+  key: WorkspaceKey,
+  data: Record<string, unknown> | undefined
+) {
+  const raw = Array.isArray(data?.changes) ? data.changes : [];
+  const wanted = raw.slice(0, MAX_CHANGES).flatMap((entry) => {
+    const e = entry as { taskId?: unknown; action?: unknown };
+    if (typeof e?.taskId !== "string" || e.taskId.length > 64) return [];
+    const action = (CHANGE_ACTIONS as readonly string[]).includes(
+      String(e.action)
+    )
+      ? (e.action as (typeof CHANGE_ACTIONS)[number])
+      : "updated";
+    return [{ taskId: e.taskId, action }];
+  });
+  if (!wanted.length) return [];
+  const tasks = await prisma.task.findMany({
+    where: {
+      id: { in: wanted.map((w) => w.taskId) },
+      ...(await taskScope(key)),
+    },
+    select: { id: true, title: true },
+  });
+  const title = new Map(tasks.map((t) => [t.id, t.title.slice(0, 200)]));
+  return wanted.flatMap((w) =>
+    title.has(w.taskId)
+      ? [{ taskId: w.taskId, action: w.action, title: title.get(w.taskId)! }]
+      : []
+  );
+}
+
 interface ReportResult {
   summary?: string;
   data?: Record<string, unknown>;
@@ -234,6 +283,7 @@ export async function getDailyAgent(key: WorkspaceKey, now: Date = newDate()) {
         select: { id: true, name: true, lastSeenAt: true },
       })
     : null;
+  const changes = await reportChanges(key, report?.data);
   const reportVersion =
     typeof report?.data?.promptVersion === "string"
       ? report.data.promptVersion
@@ -262,6 +312,7 @@ export async function getDailyAgent(key: WorkspaceKey, now: Date = newDate()) {
             at: (lastDone.closedAt ?? lastDone.createdAt).toISOString(),
             summary: report.summary ?? "",
             data: report.data ?? {},
+            changes,
           }
         : null,
     agent: agent
@@ -362,6 +413,43 @@ export async function groomingQueue(key: WorkspaceKey, now: Date = newDate()) {
   };
 }
 
+/** How early an agent may start the next run: platforms fire early or drift. */
+export const EARLY_START_MS = 3 * 60 * 60 * 1000;
+
+function openRun(recurrenceId: string) {
+  return prisma.hubItem.findFirst({
+    where: {
+      recurrenceId,
+      status: { notIn: ["done", "failed", "cancelled"] },
+    },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+}
+
+/**
+ * The AI came before the run opened (a platform firing early): open the next
+ * run now when it is due within EARLY_START_MS, under the same row lock as
+ * the worker sweep, so the sweep later sees it as already opened.
+ */
+async function openEarly(recurrenceId: string, now: Date) {
+  const outcome = await prisma.$transaction(async (tx) => {
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "HubRecurrence"
+      WHERE "id" = ${recurrenceId} AND "active" = true
+        AND "nextRunAt" IS NOT NULL
+        AND "nextRunAt" <= ${new Date(now.getTime() + EARLY_START_MS)}
+      FOR UPDATE SKIP LOCKED`;
+    if (!rows.length) return null;
+    const rec = await tx.hubRecurrence.findUnique({
+      where: { id: recurrenceId },
+    });
+    if (!rec?.nextRunAt) return null;
+    return processDueRecurrence(tx, rec, now, { early: true });
+  });
+  return outcome?.kind === "spawned" ? { id: outcome.itemId } : null;
+}
+
 /**
  * Starts today's run for the calling agent in one call: adds the
  * `needt-daily` skill to its profile (merged, never replacing its other
@@ -383,14 +471,8 @@ export async function startDailyRun(scope: AgentScope, now: Date = newDate()) {
     });
     agent.skills = [...agent.skills.slice(0, 19), DAILY_AGENT_SKILL];
   }
-  const run = await prisma.hubItem.findFirst({
-    where: {
-      recurrenceId: recurrence.id,
-      status: { notIn: ["done", "failed", "cancelled"] },
-    },
-    orderBy: { createdAt: "desc" },
-    select: { id: true, status: true, claimedByAgentId: true },
-  });
+  const run =
+    (await openRun(recurrence.id)) ?? (await openEarly(recurrence.id, now));
   if (!run) {
     return {
       status: "no_run_open" as const,

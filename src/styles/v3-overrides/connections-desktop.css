@@ -504,3 +504,31 @@
   color: var(--text-secondary);
   white-space: pre-line;
 }
+.needt-v3 .da-changes {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.needt-v3 .da-changes li {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+  font: 400 13px/19px var(--font-sans);
+}
+.needt-v3 .da-changes .cn-c-kind {
+  flex: 0 0 72px;
+}
+.needt-v3 .da-changes a {
+  color: var(--text-primary);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.needt-v3 .da-changes a:hover {
+  text-decoration: underline;
+}

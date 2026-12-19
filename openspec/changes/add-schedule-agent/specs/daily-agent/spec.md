@@ -2,7 +2,7 @@
 
 ### Requirement: Daily agent setup
 
-The person SHALL be able to set up one daily agent per workspace, from Connections → AI or through the MCP tool `needt_daily_agent_setup`, on any plan, choosing a local time and a model preference.
+The person SHALL be able to set up one daily agent per workspace, from Connections → AI or through the MCP tool `needt_daily_agent_setup`, on any plan (the card shows on Free too), choosing a local time and a model preference.
 
 #### Scenario: Setup opens a daily recurrence
 
@@ -23,6 +23,11 @@ An agent SHALL start a run with one call, `needt_daily_agent_start` (REST `POST 
 - **WHEN** a run is open and an agent with skills ["research"] calls start
 - **THEN** its skills become ["research", "needt-daily"], its name and kind stay, the run is claimed for it, and the queue is returned
 
+#### Scenario: The AI comes early
+
+- **WHEN** no run is open and the next one is due within 3 hours
+- **THEN** start opens that run now and claims it, and the worker does not open it again
+
 #### Scenario: Nothing to start
 
 - **WHEN** no run is open
@@ -39,8 +44,22 @@ Needt SHALL show the daily agent's health from its own occurrences: green, yello
 
 #### Scenario: No run for two days is red
 
-- **WHEN** no occurrence was completed as done for more than 48 h
+- **WHEN** the agent has run before and no occurrence was completed as done for more than 48 h
 - **THEN** health is red
+
+#### Scenario: Before the first run there is no alarm
+
+- **WHEN** no occurrence was ever completed as done
+- **THEN** health is waiting, no alert is sent, and after 24 h the card says to schedule the prompt and run it once
+
+### Requirement: Changed tasks in the report
+
+The card SHALL list the tasks the last run changed, each linking to the task, from the report's `changes`, keeping only the person's own tasks and taking titles from Needt.
+
+#### Scenario: A foreign id in the report
+
+- **WHEN** a report lists a task id that is not the person's
+- **THEN** the card leaves it out
 
 ### Requirement: Alert on yellow or red
 

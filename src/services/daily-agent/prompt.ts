@@ -6,7 +6,7 @@
  * Pure module: safe in client components (the Connections card copies it).
  */
 
-export const DAILY_AGENT_PROMPT_VERSION = "2026-12-19.2";
+export const DAILY_AGENT_PROMPT_VERSION = "2026-12-19.3";
 export const DAILY_AGENT_SKILL = "needt-daily";
 export const DAILY_AGENT_PURPOSE = "daily_agent";
 /** The run opens this long before the time the person picked. */
@@ -51,7 +51,7 @@ Steps
 5. Memory: save only stable facts and decisions I made (preferences, recurring constraints) with needt_remember. Not one-off details. At most 3.
 6. Finish: needt_agent_task_complete on the run (itemId from step 1) with outcome "done", criteriaMet as one true/false per check, and result:
    - summary: 3 to 6 short lines on what changed and what needs me;
-   - data: {"promptVersion": "${DAILY_AGENT_PROMPT_VERSION}", "tasksReviewed": n, "tasksUpdated": n, "tasksCreated": n, "memoriesWritten": n, "questions": ["..."]}.
+   - data: {"promptVersion": "${DAILY_AGENT_PROMPT_VERSION}", "tasksReviewed": n, "tasksUpdated": n, "tasksCreated": n, "memoriesWritten": n, "questions": ["..."], "changes": [{"taskId": "...", "action": "moved" | "dated" | "done" | "subtask" | "created" | "updated"}]}. List every task you changed in changes, one entry each.
    If something broke and you could not finish, complete with outcome "failed" and say why in the summary. Never leave the item open.`;
 }
 

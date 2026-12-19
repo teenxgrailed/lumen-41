@@ -184,6 +184,20 @@ describe("spawn", () => {
     expect(update.active).toBe(true);
   });
 
+  it("opened early, the next fire still follows this occurrence, not now", async () => {
+    // Two hours before the 09:00 Monday it is due: next is the Monday after.
+    const outcome = await processDueRecurrence(
+      tx() as never,
+      recurrence(),
+      new Date(DUE.getTime() - 2 * 60 * 60 * 1000),
+      { early: true }
+    );
+    expect(outcome).toEqual({ kind: "spawned", itemId: "item2" });
+    const update = db.hubRecurrence.update.mock.calls[0][0].data;
+    expect(update.nextRunAt.toISOString()).toBe("2026-11-16T14:00:00.000Z");
+    expect(db.hubItem.create.mock.calls[0][0].data.occurrenceAt).toEqual(DUE);
+  });
+
   it("keeps 09:00 local when the next Monday is after the clock change", async () => {
     // Monday 2027-03-08 09:00 EST; the following Monday 2027-03-15 is EDT.
     const due = new Date("2027-03-08T14:00:00Z");

@@ -20,6 +20,15 @@ export const HEALTH_LABEL: Record<DailyAgentState["health"]["status"], string> =
     off: "Off",
   };
 
+const CHANGE_LABEL: Record<string, string> = {
+  moved: "Moved",
+  dated: "Dated",
+  done: "Done",
+  subtask: "First step",
+  created: "Created",
+  updated: "Updated",
+};
+
 const PLATFORMS: [DailyAgentPlatform, string][] = [
   ["claude", "Claude"],
   ["chatgpt", "ChatGPT"],
@@ -203,6 +212,20 @@ export function DailyAgentCard() {
             {s.agent ? ` · ${s.agent.name}` : ""}
           </span>
           <p className="da-report-text">{report.summary}</p>
+          {report.changes?.length ? (
+            <ul className="da-changes" data-da-changes="">
+              {report.changes.map((c) => (
+                <li key={`${c.taskId}-${c.action}`}>
+                  <span className="cn-c-kind">
+                    {CHANGE_LABEL[c.action] ?? "Updated"}
+                  </span>
+                  <a href={`/tasks?task=${encodeURIComponent(c.taskId)}`}>
+                    {c.title}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </div>
       ) : null}
 

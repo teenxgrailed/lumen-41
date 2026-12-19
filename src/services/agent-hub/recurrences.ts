@@ -518,13 +518,19 @@ async function liveAgent(
 export async function processDueRecurrence(
   tx: Prisma.TransactionClient,
   rec: HubRecurrence,
-  now: Date
+  now: Date,
+  /** Opened before it is due (the daily agent started early): the next fire follows this one, not now. */
+  options: { early?: boolean } = {}
 ): Promise<SpawnOutcome> {
   const occurrenceAt = rec.nextRunAt as Date;
+  const after =
+    options.early && occurrenceAt.getTime() > now.getTime()
+      ? occurrenceAt
+      : now;
 
   let next: Date | null;
   try {
-    next = nextOccurrence(rec.rrule, rec.timezone, now, rec.createdAt);
+    next = nextOccurrence(rec.rrule, rec.timezone, after, rec.createdAt);
   } catch {
     await tx.hubRecurrence.update({
       where: { id: rec.id },

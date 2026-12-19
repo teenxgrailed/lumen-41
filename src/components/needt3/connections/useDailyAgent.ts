@@ -28,6 +28,7 @@ export interface DailyAgentState {
     at: string;
     summary: string;
     data: Record<string, unknown>;
+    changes: { taskId: string; title: string; action: string }[];
   } | null;
   agent: { id: string; name: string; lastSeenAt: string | null } | null;
   promptOutdated: boolean;

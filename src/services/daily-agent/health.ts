@@ -18,6 +18,9 @@ export interface OccurrenceRow {
   closedAt: Date | null;
 }
 
+/** Before the first run ever, after this long the card says how to start. */
+export const FIRST_RUN_HINT_MS = 24 * 60 * 60 * 1000;
+
 /** An occurrence opened this close to setup is the "Run now" one: missing it is not a missed day. */
 const SETUP_GRACE_MS = 2 * 60 * 1000;
 
@@ -83,16 +86,28 @@ export function computeHealth(input: HealthInput): HealthResult {
       ? ` The last run did not open: ${recurrence.lastSkipReason}.`
       : "";
 
+  if (!lastRunAt) {
+    // Never ran yet: the person may not have scheduled the prompt in their AI.
+    // No yellow, no red, no alert until the first finished run; a hint after a day.
+    const failed = latestClosed?.status === "failed";
+    return {
+      status: "waiting",
+      lastRunAt: null,
+      occurrenceId: null,
+      reason: failed
+        ? "The first run failed. Run the prompt once in your AI to test it."
+        : sinceRun > FIRST_RUN_HINT_MS
+          ? "No run yet. Schedule the prompt in your AI, then run it once to test."
+          : "Waiting for the first run.",
+    };
+  }
   if (sinceRun > RED_AFTER_MS) {
     return {
       status: "red",
       lastRunAt,
       // Keyed on the baseline, so one dead streak alerts once.
       occurrenceId: `since-${baseline.toISOString()}`,
-      reason:
-        (lastRunAt
-          ? "No finished run for over 48 hours."
-          : "No run yet, 48 hours after setup.") + skipped,
+      reason: "No finished run for over 48 hours." + skipped,
     };
   }
   if (latestClosed && latestClosed.status !== "done") {
@@ -106,20 +121,12 @@ export function computeHealth(input: HealthInput): HealthResult {
           : "The last run was missed: it was not finished in time.",
     };
   }
-  if (lastRunAt && sinceRun > ON_TIME_MS) {
+  if (sinceRun > ON_TIME_MS) {
     return {
       status: "yellow",
       lastRunAt,
       occurrenceId: occurrences[0]?.id ?? null,
       reason: "The run is late." + skipped,
-    };
-  }
-  if (!lastRunAt) {
-    return {
-      status: "waiting",
-      lastRunAt: null,
-      occurrenceId: null,
-      reason: "Waiting for the first run.",
     };
   }
   return {

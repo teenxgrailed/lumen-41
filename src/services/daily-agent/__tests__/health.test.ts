@@ -99,13 +99,25 @@ describe("computeHealth", () => {
     expect(r.occurrenceId).toMatch(/^since-/);
   });
 
-  it("is red 48 h after setup with no run at all", () => {
+  it("stays waiting, with a hint and no alert key, before the first run ever", () => {
     const r = computeHealth({
       recurrence: { active: true, createdAt: ago(49) },
       occurrences: [occ("a", "cancelled", 26, 2)],
       enabled: true,
       now,
     });
-    expect(r.status).toBe("red");
+    expect(r).toMatchObject({ status: "waiting", occurrenceId: null });
+    expect(r.reason).toMatch(/Schedule the prompt in your AI/);
+  });
+
+  it("says plainly when the very first run failed", () => {
+    const r = computeHealth({
+      recurrence: { active: true, createdAt: ago(10) },
+      occurrences: [occ("a", "failed", 8, 7)],
+      enabled: true,
+      now,
+    });
+    expect(r.status).toBe("waiting");
+    expect(r.reason).toMatch(/first run failed/);
   });
 });

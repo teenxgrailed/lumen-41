@@ -38,6 +38,7 @@ import { AiToolsPanel } from "./AiToolsPanel";
 import { ApiAccess } from "./ApiAccess";
 import { CalDavForm } from "./CalDavForm";
 import { ConnectionsSetup } from "./ConnectionsSetup";
+import { DailyAgentCard } from "./DailyAgentCard";
 import { GoogleTasksLists } from "./GoogleTasksLists";
 import { MoreMenu, type MoreMenuItem, refocus } from "./MoreMenu";
 import { TelegramCard } from "./TelegramCard";
@@ -763,7 +764,11 @@ export function ConnectionsScreen({ c: ctl }: { c: ConnectionsController }) {
                   >
                     {tab === "ai" ? (
                       locked ? (
-                        <AiPromo />
+                        <>
+                          {/* The daily agent is the person's own AI: on every plan (owner, 19.12.26). */}
+                          <DailyAgentCard />
+                          <AiPromo />
+                        </>
                       ) : (
                         <AiToolsPanel c={ctl} />
                       )

@@ -82,7 +82,12 @@ const DAILY_AGENT = {
     at: at(60 * 5),
     summary:
       'Moved 3 overdue tasks to this week.\nGave 2 undated tasks a date.\nOne question: is "Renew permit" still needed?',
-    data: { promptVersion: "2026-12-19.1", tasksUpdated: 5 },
+    data: { promptVersion: "2026-12-19.3", tasksUpdated: 3 },
+    changes: [
+      { taskId: "t1", action: "moved", title: "Send the invoice to Lena" },
+      { taskId: "t2", action: "dated", title: "Renew the studio lease" },
+      { taskId: "t3", action: "subtask", title: "Plan the March shoot" },
+    ],
   },
   agent: { id: "a1", name: "Daily agent", lastSeenAt: at(60 * 5) },
   promptOutdated: false,
