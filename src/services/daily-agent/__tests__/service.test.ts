@@ -10,7 +10,7 @@ import { isFeatureEnabled } from "@/lib/feature-flags";
 import { prisma } from "@/lib/prisma";
 
 import { DAILY_AGENT_PURPOSE, DAILY_AGENT_SKILL } from "../prompt";
-import { setupDailyAgent, startDailyRun } from "../service";
+import { groomingQueue, setupDailyAgent, startDailyRun } from "../service";
 
 jest.mock("@/lib/prisma", () => ({
   prisma: {
@@ -234,5 +234,26 @@ describe("getDailyAgent report changes", () => {
     expect(db.task.findMany.mock.calls[0][0].where).toMatchObject({
       userId: "u1",
     });
+  });
+});
+
+describe("groomingQueue overdue", () => {
+  const overdueWhere = () =>
+    db.task.findMany.mock.calls[0][0].where.dueDate as { lt: Date };
+
+  it("counts a task due today as not overdue in the run's zone", async () => {
+    db.hubRecurrence.findFirst.mockResolvedValue({
+      timezone: "Europe/Zurich",
+    });
+    // 07:03 in Zurich: a task due today is stored as 2026-12-18T23:00Z.
+    await groomingQueue(key, new Date("2026-12-19T06:03:00.000Z"));
+    expect(overdueWhere().lt.toISOString()).toBe("2026-12-18T23:00:00.000Z");
+  });
+
+  it("falls back to the person's zone without a recurrence", async () => {
+    db.hubRecurrence.findFirst.mockResolvedValue(null);
+    db.userSettings.findUnique.mockResolvedValue({ timeZone: "UTC" });
+    await groomingQueue(key, new Date("2026-12-19T06:03:00.000Z"));
+    expect(overdueWhere().lt.toISOString()).toBe("2026-12-19T00:00:00.000Z");
   });
 });
