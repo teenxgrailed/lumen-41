@@ -34,7 +34,13 @@ import {
   redeemLinkCode,
   unlinkChat,
 } from "./links";
-import { EMPTY_DAY_TEXT, dayTitle, openCount, renderPlan } from "./render";
+import {
+  EMPTY_DAY_TEXT,
+  dayTitle,
+  openCount,
+  renderPlan,
+  visibleItems,
+} from "./render";
 import { type Transcriber, defaultTranscriber } from "./transcribe";
 import type { AudioPayload, IncomingEvent, OutgoingMessage } from "./types";
 
@@ -283,7 +289,7 @@ async function renderToday(
       ({ plan } = await getDayPlan(userId, dateKey, now));
     }
   }
-  if (!plan || plan.items.length === 0) return reply(EMPTY_DAY_TEXT);
+  if (!plan || visibleItems(plan).length === 0) return reply(EMPTY_DAY_TEXT);
   return { kind: "reply", ...renderPlan(dayTitle(plan.date), plan) };
 }
 
@@ -429,6 +435,20 @@ async function handleLinked(
         tasksCreated: created ? 1 : 0,
       });
       return message;
+    }
+    case "view": {
+      if (event.scope === "task") {
+        const list = await renderTaskList(userId, now, "update");
+        return { ...list, later: event.later };
+      }
+      const dateKey =
+        event.dateKey ?? habitDayKey(now, await userTimeZone(userId));
+      const { plan } = await getDayPlan(userId, dateKey, now);
+      return {
+        kind: "update",
+        ...renderPlan(dayTitle(dateKey), plan),
+        later: event.later,
+      };
     }
     case "setting": {
       const outcome = await handleSetting(userId, event.setting, now);
