@@ -430,6 +430,20 @@ async function handleLinked(
       });
       return message;
     }
+    case "view": {
+      if (event.scope === "task") {
+        const list = await renderTaskList(userId, now, "update");
+        return { ...list, later: event.later };
+      }
+      const dateKey =
+        event.dateKey ?? habitDayKey(now, await userTimeZone(userId));
+      const { plan } = await getDayPlan(userId, dateKey, now);
+      return {
+        kind: "update",
+        ...renderPlan(dayTitle(dateKey), plan),
+        later: event.later,
+      };
+    }
     case "setting": {
       const outcome = await handleSetting(userId, event.setting, now);
       if (outcome === "unlink") {

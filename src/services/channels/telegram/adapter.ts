@@ -8,6 +8,7 @@ import type {
   InboundUpdate,
   IncomingEvent,
   OutgoingMessage,
+  PlanAction,
   SettingCommand,
 } from "../types";
 import type { InlineButton, TelegramClient } from "./client";
@@ -69,6 +70,7 @@ const COMMAND = /^\/(today|tasks|settings)(?:@\w+)?\s*$/;
 const ADD = /^\/add(?:@\w+)?(?:\s+([\s\S]*))?$/;
 const CALLBACK =
   /^(?:([dl]):([A-Za-z0-9_-]{1,64})(?::(\d{4})(\d{2})(\d{2}))?|([DL]):([A-Za-z0-9_-]{1,64}))$/;
+const VIEW = /^v:([ld]):(?:t|p(?::(\d{4})(\d{2})(\d{2}))?)$/;
 const SETTING = /^s:(menu|mm|m:(\d{2})(\d{2})|e:([01])|p:([01])|ua|u)$/;
 
 const compactCode = (code: string) => code.replace(/\s/g, "");
@@ -147,7 +149,58 @@ interface Ref {
 const truncate = (value: string, max: number) =>
   value.length <= max ? value : `${value.slice(0, max - 1).trimEnd()}…`;
 
+/** Number buttons per row: five fit a phone without cutting the label. */
+const NUMBERS_PER_ROW = 5;
+
+const actionData = (action: PlanAction, kind: "done" | "later") =>
+  action.scope === "task"
+    ? `${kind === "done" ? "D" : "L"}:${action.taskId}`
+    : `${kind === "done" ? "d" : "l"}:${action.taskId}${
+        action.dateKey ? `:${action.dateKey.replace(/-/g, "")}` : ""
+      }`;
+
+const viewData = (later: boolean, action: PlanAction) =>
+  action.scope === "task"
+    ? `v:${later ? "l" : "d"}:t`
+    : `v:${later ? "l" : "d"}:p${
+        action.dateKey ? `:${action.dateKey.replace(/-/g, "")}` : ""
+      }`;
+
+/**
+ * A numbered list (today's plan, the task list): one "✓ n" per task, and one
+ * "Later…" that swaps them to "→ n" on the same message. The numbers match the
+ * list, so no title is cut.
+ */
+function numberedRows(message: OutgoingMessage): InlineButton[][] {
+  const tasks: PlanAction[] = [];
+  const seen = new Set<string>();
+  for (const action of message.actions) {
+    if (seen.has(action.taskId)) continue;
+    seen.add(action.taskId);
+    tasks.push(action);
+  }
+  const later = message.later === true;
+  const rows: InlineButton[][] = [];
+  tasks.forEach((action, index) => {
+    if (index % NUMBERS_PER_ROW === 0) rows.push([]);
+    rows[rows.length - 1].push({
+      text: `${later ? "→" : "✓"} ${index + 1}`,
+      callback_data: actionData(action, later ? "later" : "done"),
+    });
+  });
+  rows.push([
+    {
+      text: later ? "‹ Back" : "Later…",
+      callback_data: viewData(!later, tasks[0]),
+    },
+  ]);
+  return rows;
+}
+
 function keyboardOf(message: OutgoingMessage): InlineButton[][] {
+  if (message.kind !== "evening" && message.actions.length > 0) {
+    return [...numberedRows(message), ...controlRows(message)];
+  }
   const rows: InlineButton[][] = [];
   const byTask = new Map<string, InlineButton[]>();
   for (const action of message.actions) {
@@ -161,14 +214,14 @@ function keyboardOf(message: OutgoingMessage): InlineButton[][] {
         action.action === "done"
           ? `Done: ${truncate(action.title, BUTTON_TITLE_MAX)}`
           : "Later",
-      callback_data:
-        action.scope === "task"
-          ? `${action.action === "done" ? "D" : "L"}:${action.taskId}`
-          : `${action.action === "done" ? "d" : "l"}:${action.taskId}${
-              action.dateKey ? `:${action.dateKey.replace(/-/g, "")}` : ""
-            }`,
+      callback_data: actionData(action, action.action),
     });
   }
+  return [...rows, ...controlRows(message)];
+}
+
+function controlRows(message: OutgoingMessage): InlineButton[][] {
+  const rows: InlineButton[][] = [];
   for (const controls of message.controls ?? []) {
     rows.push(
       controls.map((control) => ({
@@ -231,6 +284,22 @@ export function createTelegramAdapter(options: {
             externalUpdateId,
             externalChatId: String(chat.id),
             event: { kind: "setting", setting },
+            ref,
+          };
+        }
+        const view = VIEW.exec(callback.data);
+        if (view) {
+          return {
+            externalUpdateId,
+            externalChatId: String(chat.id),
+            event: {
+              kind: "view",
+              later: view[1] === "l",
+              scope: callback.data.endsWith(":t") ? "task" : "plan",
+              ...(view[2]
+                ? { dateKey: `${view[2]}-${view[3]}-${view[4]}` }
+                : {}),
+            },
             ref,
           };
         }

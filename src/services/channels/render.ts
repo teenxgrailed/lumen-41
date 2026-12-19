@@ -44,7 +44,7 @@ export function dayTitle(dateKey: string | undefined): string {
 export const EMPTY_DAY_TEXT =
   "Nothing planned for today.\nSend me a task, or /add one, and I'll put it in.";
 
-const PLAN_FOOTER = "Tap Done as you go. /tasks for the rest.";
+const PLAN_FOOTER = "Tap ✓ as you go. /tasks for the rest.";
 
 /**
  * The plan as a numbered list with a Done/Later pair on every open task.

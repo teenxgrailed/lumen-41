@@ -46,7 +46,7 @@ plain words) at **Linear's length** (one or two lines, nothing decorative).
 2. Edit lookbook photos
 3. Gym
 
-Tap Done as you go. /tasks for the rest.
+Tap ✓ as you go. /tasks for the rest.
 ```
 
 Buttons: `Done: Send invoice to…` `Later` (one row per task)

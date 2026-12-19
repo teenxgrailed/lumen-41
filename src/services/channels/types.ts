@@ -25,6 +25,14 @@ export type IncomingEvent =
   | { kind: "add"; text: string }
   /** A settings control was pressed. */
   | { kind: "setting"; setting: SettingCommand }
+  /** Swap the task controls between Done and Later, on the same message. */
+  | {
+      kind: "view";
+      later: boolean;
+      scope: ActionScope;
+      /** The plan day (YYYY-MM-DD) of a plan message. */
+      dateKey?: string;
+    }
   /** Link this chat to the account that made `code`. */
   | {
       kind: "link";
@@ -92,6 +100,8 @@ export interface OutgoingMessage {
   celebrate?: boolean;
   /** Rows of settings controls, shown under the task controls. */
   controls?: ChannelControl[][];
+  /** The task controls show Later instead of Done. */
+  later?: boolean;
 }
 
 /** An incoming update after an adapter translated it. */

@@ -288,6 +288,7 @@ describe("webhook registration", () => {
   const client = () => ({
     setWebhook: jest.fn().mockResolvedValue(undefined),
     setMyCommands: jest.fn().mockResolvedValue(undefined),
+    setMenuWebApp: jest.fn().mockResolvedValue(undefined),
   });
 
   it("registers the webhook with the secret and the command menu", async () => {
@@ -311,6 +312,10 @@ describe("webhook registration", () => {
         (c) => c.command
       )
     ).toEqual(["today", "tasks", "add", "settings", "link", "stop"]);
+    expect(tg.setMenuWebApp).toHaveBeenCalledWith(
+      "Needt",
+      "https://use.needt.app/"
+    );
   });
 
   it("does nothing without the secrets or an https URL", async () => {
