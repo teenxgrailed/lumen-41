@@ -35,6 +35,9 @@ export function verifyTelegramInitData(
     .map(([key, value]) => `${key}=${value}`)
     .sort()
     .join("\n");
+  // "WebAppData" is the fixed public label from Telegram's spec, not a secret;
+  // the secret is the bot token passed to update().
+  // nosemgrep: javascript.lang.security.audit.hardcoded-hmac-key.hardcoded-hmac-key
   const secret = createHmac("sha256", "WebAppData").update(botToken).digest();
   const expected = createHmac("sha256", secret).update(checkString).digest();
   const given = Buffer.from(hash, "hex");

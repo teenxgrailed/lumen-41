@@ -13,6 +13,8 @@ function sign(fields: Record<string, string>, token = TOKEN): string {
     .map(([k, v]) => `${k}=${v}`)
     .sort()
     .join("\n");
+  // Telegram's public label, not a secret.
+  // nosemgrep: javascript.lang.security.audit.hardcoded-hmac-key.hardcoded-hmac-key
   const secret = createHmac("sha256", "WebAppData").update(token).digest();
   const hash = createHmac("sha256", secret).update(check).digest("hex");
   return new URLSearchParams({ ...fields, hash }).toString();
