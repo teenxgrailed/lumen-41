@@ -219,6 +219,14 @@ export const TELEGRAM_BOT = "telegram_bot";
 export const WORKSPACES = "workspaces";
 
 /**
+ * What's new pop-ups v2: twelve feature pop-ups with their pictures, the
+ * notification card and "Remind me" menu, and the What's new block in
+ * Settings, Notifications. Off until the owner turns it on after the
+ * screenshots; per-user override for testing.
+ */
+export const WHATS_NEW_V2 = "whats_new_v2";
+
+/**
  * Flags whose reads may be served from the 30 s in-process cache
  * (`isFeatureEnabled`): plain rollout flags where a lag of 30 s is harmless.
  * It is an allowlist: a flag that is not listed here is read from the database
@@ -265,15 +273,8 @@ export const UNCACHED_FLAGS: ReadonlySet<string> = new Set([
   SOMEDAY_SWEEP,
   DAY_PLAN_TOUCHES,
   AI_NOTES_VISIBLE,
+  WHATS_NEW_V2,
 ]);
-
-/**
- * What's new pop-ups v2: twelve feature pop-ups with their pictures, the
- * notification card and "Remind me" menu, and the What's new block in
- * Settings, Notifications. Off until the owner turns it on after the
- * screenshots; per-user override for testing.
- */
-export const WHATS_NEW_V2 = "whats_new_v2";
 
 export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
   [WORKSPACES]:
