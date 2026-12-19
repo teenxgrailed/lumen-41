@@ -25,7 +25,7 @@ objective: The person's own AI visits Needt daily through the connector, grooms 
 
 ## Verification
 
-- Passed: tsc --noEmit (NODE_OPTIONS=--max-old-space-size=7000); jest daily-agent, agent-hub recurrences, connectors (29 suites, 415 tests).
+- Passed (cec6d2df2): tsc --noEmit (NODE_OPTIONS=--max-old-space-size=7000); jest daily-agent, agent-hub, connectors (51 suites, 759 tests). Review fixes H1–H2, M1–M7, M9, L done.
 - Not run / still required: eslint (local eslint-patch broken; CI is the check); visual baselines need regeneration (new card); live run on owner account.
 
 ## Decisions and constraints
@@ -40,4 +40,6 @@ objective: The person's own AI visits Needt daily through the connector, grooms 
 
 ## Next action
 
-- Open the PR, regenerate visual baselines, send the light/dark screenshots to the owner.
+- PR #840 open. Baseline dispatch run 50423281691 → branch codex/daily-agent-baselines-1219; cherry-pick its commit, send connections-daily-agent-{dark,light}.png to the owner, merge on his ok, check /api/health buildSha.
+- needt-plugin: local commit 4c614a9 on feat/daily-agent-setup (/home/max/wt/needt-plugin-daily), not pushed: needs owner ok.
+- Ask Needt fixes: PR #839.
