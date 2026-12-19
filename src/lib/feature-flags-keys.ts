@@ -219,6 +219,17 @@ export const TELEGRAM_BOT = "telegram_bot";
 export const WORKSPACES = "workspaces";
 
 /**
+ * Day focus (openspec add-day-focus-project): planned and worked projects per
+ * day, the "Week by project" Home widget, the scheduler's soft lean toward the
+ * day's planned projects and the Daily agent's proposals. Off until the owner
+ * turns it on (migration 20261219200000_day_focus inserts the row disabled;
+ * per-account overrides turn it on by hand). Off: the REST routes answer 404,
+ * the three `needt_day_focus_*` tools do not exist, the scheduler ignores focus
+ * and the widget is not offered. No row is deleted.
+ */
+export const DAY_FOCUS = "day_focus";
+
+/**
  * Flags whose reads may be served from the 30 s in-process cache
  * (`isFeatureEnabled`): plain rollout flags where a lag of 30 s is harmless.
  * It is an allowlist: a flag that is not listed here is read from the database
@@ -265,6 +276,7 @@ export const UNCACHED_FLAGS: ReadonlySet<string> = new Set([
   SOMEDAY_SWEEP,
   DAY_PLAN_TOUCHES,
   AI_NOTES_VISIBLE,
+  DAY_FOCUS,
 ]);
 
 export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
@@ -303,6 +315,8 @@ export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
     "Nightly Someday sweep (off until the launch migration; per-user override for testing).",
   [DAY_PLAN_TOUCHES]:
     "Morning and evening day-plan pushes, and the morning digest skip (off until the day plan screen ships).",
+  [DAY_FOCUS]:
+    "Day focus: planned and worked projects per day, Week by project widget, scheduler lean, agent proposals (off until the owner's ok; per-user override).",
   [AI_NOTES_VISIBLE]:
     "Kill switch, off normally: on shows AI-created pages in everybody's lists again (they are hidden unless the person turns on Show AI notes and memory).",
 };

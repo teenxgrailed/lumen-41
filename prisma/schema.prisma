@@ -290,6 +290,8 @@ model User {
   HabitPush                    HabitPush[]
   activationEvents             ActivationEvent[]
   dayPlans                     DayPlan[]
+  dayFocus                     UserDayFocus[]
+  dayFocusRules                UserDayFocusRule[]
   phoneMenuLayout              PhoneMenuLayout?
   planSettings                 PlanSettings?
   somedayMigrationMoves        SomedayMigrationMove[]
@@ -701,6 +703,13 @@ model Project {
   // Soft delete: a trashed project leaves every list and sits in Trash until
   // it is restored. Archive (status) is a different, quieter state.
   trashedAt DateTime?
+
+  /// Same-origin path of the cover (`/api/projects/<id>/cover?v=<n>`) or null
+  /// (openspec add-day-focus-project).
+  coverUrl   String?
+  cover      ProjectCover?
+  dayFocus   UserDayFocus[]
+  focusRules UserDayFocusRule[]
 
   @@index([status])
   @@index([userId])
@@ -5004,4 +5013,54 @@ model PopupMomentView {
 
   @@index([userId, shownAt])
   @@index([userId, source, key, shownAt])
+}
+
+/// A project's cover image (openspec add-day-focus-project). Bytes live in the
+/// database like `PageAsset`; one cover per project, at most 1 MB.
+model ProjectCover {
+  projectId String   @id
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  mimeType  String
+  size      Int
+  bytes     Bytes
+  version   Int      @default(1)
+  updatedAt DateTime @updatedAt
+}
+
+/// A focus project on a local date (openspec add-day-focus-project).
+/// kind: planned | worked | proposed | dismissed (text, no Postgres enum).
+model UserDayFocus {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date       DateTime @db.Date
+  kind       String   @default("planned")
+  projectId  String
+  project    Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// 0 = the main project of the day.
+  position   Int      @default(0)
+  /// proposed: the agent's reason, at most 200 characters.
+  note       String?
+  /// proposed: who proposed it (a hub agent id or a label such as "claude").
+  proposedBy String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([userId, date, kind, projectId])
+  @@index([userId, date])
+  @@index([projectId])
+}
+
+/// The weekly default: weekday (1 = Monday ... 7 = Sunday) to ordered projects.
+model UserDayFocusRule {
+  id        String  @id @default(cuid())
+  userId    String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weekday   Int
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  position  Int     @default(0)
+
+  @@unique([userId, weekday, projectId])
+  @@index([projectId])
 }
