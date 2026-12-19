@@ -24,7 +24,7 @@
 }
 /* Three segments share a 195px control column: labels are kept to one word
  * and the side padding trimmed so "Priority" fits without widening the pop. */
-.needt-v3 .tv-form .shell-seg2-seg {
+.needt-v3 .tv-form [role="tab"] {
   min-width: 0;
   padding: 0 8px;
 }
