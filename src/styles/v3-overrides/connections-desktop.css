@@ -451,3 +451,56 @@
   font-size: 13px;
   line-height: 18px;
 }
+
+/* Daily agent card (openspec add-schedule-agent). The health colour is only on
+   the mark (the dot); the pill text stays one ink at a ladder alpha. */
+.needt-v3 .da-card {
+  min-height: 0;
+  margin-bottom: 16px;
+}
+.needt-v3 .da-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-tertiary);
+}
+.needt-v3 .da-pill[data-da-health="green"] .da-dot {
+  background: var(--success);
+}
+.needt-v3 .da-pill[data-da-health="yellow"] .da-dot {
+  background: oklch(0.8 0.15 80);
+}
+.needt-v3 .da-pill[data-da-health="red"] .da-dot {
+  background: var(--destructive);
+}
+.needt-v3 .da-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.needt-v3 .da-label {
+  font: 500 13px/20px var(--font-sans);
+  color: var(--text-secondary);
+}
+.needt-v3 .da-time {
+  width: 112px;
+  height: 32px;
+}
+.needt-v3 .da-steps .cn-step-t {
+  font-size: 13px;
+  line-height: 20px;
+}
+.needt-v3 .da-report {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 12px;
+  box-shadow: var(--border) 0 1px 0 0 inset;
+}
+.needt-v3 .da-report-text {
+  margin: 0;
+  font: 400 13px/19px var(--font-sans);
+  color: var(--text-secondary);
+  white-space: pre-line;
+}

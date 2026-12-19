@@ -1,0 +1,41 @@
+import {
+  DAILY_AGENT_PROMPT_VERSION,
+  dailyAgentPrompt,
+  dailyAgentRule,
+  openTime,
+  platformGuides,
+  runTimeFromRule,
+} from "../prompt";
+
+describe("daily agent prompt", () => {
+  it("carries the version, the skill and the safety rules", () => {
+    const text = dailyAgentPrompt();
+    expect(text).toContain(DAILY_AGENT_PROMPT_VERSION);
+    expect(text).toContain("needt-daily");
+    expect(text).toMatch(
+      /Never send a message or email, pay for anything, publish, or delete/
+    );
+    expect(text).toContain("needt_agent_task_complete");
+  });
+
+  it("opens the run 30 minutes early and reads the time back", () => {
+    expect(openTime(7, 0)).toEqual({ hour: 6, minute: 30 });
+    expect(openTime(0, 10)).toEqual({ hour: 23, minute: 40 });
+    const rule = dailyAgentRule(7, 0);
+    expect(rule).toBe("FREQ=DAILY;BYHOUR=6;BYMINUTE=30;BYSECOND=0");
+    expect(runTimeFromRule(rule)).toEqual({ hour: 7, minute: 0 });
+    expect(runTimeFromRule(dailyAgentRule(0, 10))).toEqual({
+      hour: 0,
+      minute: 10,
+    });
+  });
+
+  it("marks only Claude as documented for connectors in scheduled runs", () => {
+    const guides = platformGuides("07:00", "opus");
+    expect(
+      guides.find((g) => g.platform === "claude")?.mcpInScheduledRuns
+    ).toBe(true);
+    expect(guides.filter((g) => g.mcpInScheduledRuns)).toHaveLength(1);
+    expect(guides[0].steps.join(" ")).toContain("Opus");
+  });
+});

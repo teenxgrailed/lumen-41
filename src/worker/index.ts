@@ -14,6 +14,7 @@ import {
   sweepPendingDeliveries,
 } from "@/services/agent-hub/webhooks";
 import { syncBugReportToGithub } from "@/services/bug-reports/bug-report-service";
+import { sweepDailyAgentHealth } from "@/services/daily-agent/alerts";
 import { sweepSomeday } from "@/services/day-plan/someday";
 import { runDayPlanTouchSweep } from "@/services/day-plan/touches";
 import { runEasyStartBackfill } from "@/services/easy-start/backfill";
@@ -352,6 +353,8 @@ async function processFocus(job: Job<FocusJobData>) {
 
 async function processHubRecurrences() {
   await spawnDueRecurrences();
+  // Daily agent health is read from the occurrences just opened or expired.
+  await sweepDailyAgentHealth();
 }
 
 async function processNudges() {

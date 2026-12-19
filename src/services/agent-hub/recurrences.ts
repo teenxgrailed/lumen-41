@@ -1,3 +1,4 @@
+import { DAILY_AGENT_PURPOSE } from "@/services/daily-agent/prompt";
 import {
   type HubAgent,
   type HubItem,
@@ -7,7 +8,8 @@ import {
 
 import { newDate } from "@/lib/date-utils";
 import { canUseHubRecurring } from "@/lib/entitlements";
-import { agentHubEnabled } from "@/lib/feature-flags";
+import { agentHubEnabled, isFeatureEnabled } from "@/lib/feature-flags";
+import { DAILY_AGENT } from "@/lib/feature-flags-keys";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 
@@ -71,7 +73,8 @@ export type SkipReason =
   | "previous_open"
   | "assignee_unavailable"
   | "creator_unavailable"
-  | "invalid_rule";
+  | "invalid_rule"
+  | "daily_agent_off";
 
 const SKIP_TEXT: Record<SkipReason, string> = {
   hub_disabled: "The agent hub is off for this account.",
@@ -81,7 +84,13 @@ const SKIP_TEXT: Record<SkipReason, string> = {
   assignee_unavailable: "The assigned agent is gone or disabled.",
   creator_unavailable: "The agent that created this is gone or disabled.",
   invalid_rule: "The schedule could not be read; the recurrence was paused.",
+  daily_agent_off: "The daily agent is switched off for this account.",
 };
+
+/** Recurrences that run on the person's own AI and so need no paid plan. */
+function isPlanExempt(purpose: string | null | undefined) {
+  return purpose === DAILY_AGENT_PURPOSE;
+}
 
 export async function assertRecurrenceAllowed(userId: string) {
   const gate = await canUseHubRecurring(userId);
@@ -303,7 +312,8 @@ export async function expireStaleOccurrences(now: Date = newDate()) {
  */
 export async function createItemWithRecurrence(
   scope: HubScope,
-  rawInput: CreateItemWithRecurrenceInput
+  rawInput: CreateItemWithRecurrenceInput,
+  options: { purpose?: string } = {}
 ) {
   const { recurrence, ...brief } = withCreateKey(rawInput);
   if (!recurrence) return createItem(scope, brief);
@@ -324,7 +334,11 @@ export async function createItemWithRecurrence(
     };
   }
 
-  await assertRecurrenceAllowed(scope.userId);
+  // The daily agent runs on the person's own AI, so it costs Needt nothing and
+  // is open on every plan (openspec add-schedule-agent).
+  if (!isPlanExempt(options.purpose)) {
+    await assertRecurrenceAllowed(scope.userId);
+  }
   const timezone =
     recurrence.timezone?.trim() || (await defaultTimeZone(scope.userId));
   const rrule = cleanRule(recurrence.rrule);
@@ -364,6 +378,7 @@ export async function createItemWithRecurrence(
           nextRunAt: next,
           active: next !== null,
           allowOverlap: recurrence.allowOverlap ?? false,
+          purpose: options.purpose ?? null,
           lastSpawnedItemId: created.id,
           lastSpawnedAt: now,
           spawnCount: 1,
@@ -459,7 +474,7 @@ export async function updateRecurrence(
     });
     return { recurrence: recurrenceView(updated, await namesFor([updated])) };
   }
-  await assertRecurrenceAllowed(scope.userId);
+  if (!isPlanExempt(row.purpose)) await assertRecurrenceAllowed(scope.userId);
   const now = newDate();
   const next = nextOccurrence(row.rrule, row.timezone, now, row.createdAt);
   const updated = await prisma.hubRecurrence.update({
@@ -539,7 +554,18 @@ export async function processDueRecurrence(
   };
 
   if (!(await agentHubEnabled(rec.userId))) return skip("hub_disabled");
-  if (!(await canUseHubRecurring(rec.userId)).allowed) return skip("plan");
+  if (
+    rec.purpose === DAILY_AGENT_PURPOSE &&
+    !(await isFeatureEnabled(DAILY_AGENT, rec.userId))
+  ) {
+    return skip("daily_agent_off");
+  }
+  if (
+    !isPlanExempt(rec.purpose) &&
+    !(await canUseHubRecurring(rec.userId)).allowed
+  ) {
+    return skip("plan");
+  }
 
   // Close occurrences that outlived their lease first: a missed run must not
   // block this one, nor count against the open-item limit.

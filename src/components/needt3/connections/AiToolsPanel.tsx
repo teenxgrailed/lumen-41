@@ -5,6 +5,7 @@ import { FiCheckCircle, FiLink2, FiPlus } from "react-icons/fi";
 import { BrandIcon, brandIdFor } from "../brand";
 import { GlassCard } from "../scenes";
 import { ConnectedApps } from "./ConnectedApps";
+import { DailyAgentCard } from "./DailyAgentCard";
 import {
   AI_META,
   AI_TOOL_IDS,
@@ -113,6 +114,7 @@ export function AiToolsPanel({ c }: { c: ConnectionsController }) {
           favourite AI.
         </span>
       </p>
+      <DailyAgentCard />
       {tools.length ? (
         <div className="cn-grid" data-cn-grid="ai" key={c.show + c.q}>
           {tools.map((id, i) => (

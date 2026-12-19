@@ -586,6 +586,36 @@ sees it: `{ "error": "RATE_LIMITED", "retryAfterSeconds": 17, "message": "..." }
 `needt_delete` with 100 items counts as one write, so a reorganisation of
 hundreds of tasks is a handful of calls.
 
+## Daily agent
+
+The person's own AI (Claude scheduled tasks, ChatGPT Tasks, Gemini scheduled
+actions) visits Needt once a day through this connector (openspec
+`add-schedule-agent`). It is a hub recurrence with `purpose: "daily_agent"`,
+one per workspace, open on every plan. Each day's run (a hub item titled
+"Daily agent run", assigned to any agent with the skill `needt-daily`) opens
+30 minutes before the person's chosen time.
+
+- `needt_daily_agent { include?: ["prompt" | "queue"], model?: "sonnet" | "opus" }`:
+  set up or not, `health` (`green`, `yellow`, `red`, `waiting`, `off`, with a
+  reason and `lastRunAt`), the latest report, the last 7 runs and `nextRunAt`.
+  `prompt` adds the paste-ready prompt and setup steps per AI; `queue` adds the
+  overdue, undated and stuck (14 days without a change) open tasks, at most 15
+  of each.
+- `needt_daily_agent_setup { action: "setup" | "pause", time?: "HH:MM", timezone? }`.
+
+A run: `needt_agent_register` with `skills: ["needt-daily"]`, then
+`needt_agent_inbox`, `needt_agent_task_claim`, the grooming itself, and
+`needt_agent_task_complete` with `result.summary` and `result.data`
+(`promptVersion`, `tasksReviewed`, `tasksUpdated`, `tasksCreated`,
+`memoriesWritten`, `questions`). A run that is not completed is closed as
+missed by the hub. That run turns health yellow, and the owner gets one push
+(plus Telegram, when linked).
+
+REST: `GET /api/connect/daily-agent` (`?queue=true`) and `POST
+/api/connect/daily-agent` with the setup body (bearer). The owner's card uses
+`GET` and `POST /api/daily-agent` (session). The `daily_agent` flag is the kill
+switch.
+
 ## Create Task
 
 ```bash
