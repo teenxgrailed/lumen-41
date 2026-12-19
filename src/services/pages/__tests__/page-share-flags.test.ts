@@ -6,7 +6,13 @@ import type { WorkspaceAccess } from "@/lib/auth/workspace-auth";
 const findMany = jest.fn();
 
 jest.mock("@/lib/prisma", () => ({
-  prisma: { page: { findMany: (...args: unknown[]) => findMany(...args) } },
+  prisma: {
+    page: { findMany: (...args: unknown[]) => findMany(...args) },
+    userSettings: { findUnique: jest.fn().mockResolvedValue(null) },
+  },
+}));
+jest.mock("@/lib/feature-flags", () => ({
+  isFeatureEnabled: jest.fn().mockResolvedValue(false),
 }));
 
 const row = (

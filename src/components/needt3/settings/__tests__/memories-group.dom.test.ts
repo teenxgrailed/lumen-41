@@ -27,6 +27,7 @@ jest.mock("@/lib/needt3/hooks/memories", () => ({
   useMemories: () => ({ data: state }),
   useMemoryActions: () => ({
     setEnabled: { mutate: setEnabled, isPending: false },
+    setShowAi: { mutate: jest.fn(), isPending: false },
     edit: { mutate: edit, isPending: false },
     forget: { mutate: forget, isPending: false },
   }),
@@ -57,7 +58,7 @@ let root: Root;
 
 beforeEach(() => {
   jest.clearAllMocks();
-  state = { enabled: false, memories: [] };
+  state = { enabled: false, showAi: true, memories: [] };
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -98,7 +99,7 @@ it("turns on straight away, with nothing to keep or delete", () => {
 });
 
 it("lists every line with its source and date", () => {
-  state = { enabled: true, memories: LINES };
+  state = { enabled: true, showAi: true, memories: LINES };
   render();
   expect(toggle().checked).toBe(true);
   const text = host.textContent ?? "";
@@ -111,6 +112,7 @@ it("lists every line with its source and date", () => {
 it("labels a line an assistant saved, and never prints undefined", () => {
   state = {
     enabled: true,
+    showAi: true,
     memories: [
       {
         ...LINES[0],
@@ -134,7 +136,7 @@ it("labels a line an assistant saved, and never prints undefined", () => {
 });
 
 it("stays readable with the switch off", () => {
-  state = { enabled: false, memories: LINES };
+  state = { enabled: false, showAi: true, memories: LINES };
   render();
   expect(toggle().checked).toBe(false);
   expect(host.textContent).toContain("No meetings before 10");
@@ -142,14 +144,14 @@ it("stays readable with the switch off", () => {
 });
 
 it("deletes one line", () => {
-  state = { enabled: true, memories: LINES };
+  state = { enabled: true, showAi: true, memories: LINES };
   render();
   click(button("Delete"));
   expect(forget).toHaveBeenCalledWith({ memoryId: "m1" }, expect.any(Object));
 });
 
 it("edits a line and saves the new text", () => {
-  state = { enabled: true, memories: LINES };
+  state = { enabled: true, showAi: true, memories: LINES };
   render();
   click(button("Edit"));
   const input = host.querySelector<HTMLInputElement>(
@@ -172,7 +174,7 @@ it("edits a line and saves the new text", () => {
 });
 
 it("forgets all", () => {
-  state = { enabled: true, memories: LINES };
+  state = { enabled: true, showAi: true, memories: LINES };
   render();
   click(button("Forget all"));
   expect(forget).toHaveBeenCalledWith({ all: true }, expect.any(Object));
@@ -180,7 +182,7 @@ it("forgets all", () => {
 
 describe("turning the switch off with memories on the list", () => {
   beforeEach(() => {
-    state = { enabled: true, memories: LINES };
+    state = { enabled: true, showAi: true, memories: LINES };
     render();
     click(toggle());
   });

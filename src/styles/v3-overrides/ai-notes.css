@@ -1,0 +1,27 @@
+/* Pages and memory an assistant wrote, shown only when Settings, "Show AI notes
+ * and memory" is on. They read quieter than the person's own: one text colour
+ * at a ladder alpha (55, the same quiet the archived folders use), full again
+ * on hover or focus so they stay readable. The mark is a 12px label on the
+ * 6% fill; no new grey, no accent. */
+.is-ai-note {
+  opacity: 0.55;
+  transition: opacity 120ms ease;
+}
+.is-ai-note:hover,
+.is-ai-note:focus-visible,
+.is-ai-note:focus-within {
+  opacity: 1;
+}
+.ai-mark {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  margin-right: 6px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--fill-4);
+  color: var(--text-muted);
+  font: 600 12px / 16px var(--font-sans);
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+}

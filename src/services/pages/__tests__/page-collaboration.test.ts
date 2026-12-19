@@ -4,14 +4,14 @@ import {
   reauthorizePageCollaboration,
 } from "@/services/pages/page-collaboration-auth";
 import {
-  type PageCollaborationClaims,
-  verifyPageCollaborationToken,
-} from "@/services/pages/page-collaboration-token";
-import {
   legacyPageCollaborationDraftKey,
   pageCollaborationDocumentName,
   pageCollaborationDraftKey,
 } from "@/services/pages/page-collaboration-protocol";
+import {
+  type PageCollaborationClaims,
+  verifyPageCollaborationToken,
+} from "@/services/pages/page-collaboration-token";
 import { PageAccessRole, WorkspaceKind, WorkspaceRole } from "@prisma/client";
 import { createHmac, randomBytes } from "node:crypto";
 import * as Y from "yjs";

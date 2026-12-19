@@ -1019,6 +1019,8 @@ export interface ApiPage {
   style?: Record<string, unknown> | null;
   createdAt?: string;
   updatedAt?: string;
+  /** Who made the page; the list sends it. An assistant's page shows muted with an AI mark. */
+  createdBy?: "HUMAN" | "AI";
   /** Present on `GET /api/pages/:id`: a database page has no text editor. */
   database?: { id: string } | null;
   /** The first blocks as plain rows (`GET /api/pages`); absent from other routes. */
@@ -1036,6 +1038,12 @@ export interface V3Doc {
   style: Record<string, unknown> | null;
   createdAt: string | null;
   updatedAt: string | null;
+  /**
+   * An assistant created it and no person has edited it since. Lists draw it
+   * muted with an AI mark; it is in the list only when "Show AI notes and
+   * memory" is on.
+   */
+  byAi?: boolean;
   /** A database page: rows, not blocks, so no Insert tab. */
   isDatabase?: boolean;
   /**
@@ -1103,6 +1111,7 @@ export function docFromApi(row: ApiPage): V3Doc {
     style: row.style ?? null,
     createdAt: row.createdAt ?? null,
     updatedAt: row.updatedAt ?? null,
+    ...(row.createdBy === "AI" ? { byAi: true } : null),
     ...(row.database ? { isDatabase: true } : null),
     ...(preview ? { preview } : {}),
   };

@@ -1,13 +1,17 @@
 "use client";
 
+import { AI_NOTE_CLASS, AiMark } from "../AiMark";
 import { SBtn, SGroup, SRow, V3Switch } from "./kit";
 import { memoryCaption, useMemoriesControl } from "./use-memories-control";
 
 /**
  * Settings, Memories. The switch is off until the person turns it on; off
  * means nothing is learned and nothing learned is used. Turning it off with
- * memories on the list asks whether to keep or delete them. The list is
- * readable either way, and every line can be edited or deleted.
+ * memories on the list asks whether to keep or delete them. "Show AI notes and
+ * memory" is off until turned on: off, the list and the pages an assistant
+ * created stay out of sight (stored, and still read by agents and the API); on,
+ * the lines are listed muted with an AI mark, and every line can be edited or
+ * deleted.
  */
 export function MemoriesGroup({
   title = "Memories",
@@ -33,10 +37,21 @@ export function MemoriesGroup({
           onChange={m.turn}
         />
       </SRow>
+      <SRow
+        title="Show AI notes and memory"
+        desc="Pages an assistant created for you and what Needt learned. Off, they stay out of your lists and search, and assistants can still use them. On, they appear muted with an AI mark."
+      >
+        <V3Switch
+          label="Show AI notes and memory"
+          checked={m.showAi}
+          disabled={!m.loaded || m.switchingShowAi}
+          onChange={m.turnShowAi}
+        />
+      </SRow>
       {m.asking ? (
         <SRow
           title="Keep what Needt learned?"
-          desc={`${m.memories.length} ${m.memories.length === 1 ? "memory" : "memories"}. Kept, they stay on this list but nothing uses them.`}
+          desc={`${m.total} ${m.total === 1 ? "memory" : "memories"}. Kept, they stay on this list but nothing uses them.`}
         >
           <SBtn onClick={() => m.turnOff(true)}>Keep them</SBtn>
           <SBtn tone="danger" onClick={() => m.turnOff(false)}>
@@ -45,7 +60,13 @@ export function MemoriesGroup({
           <SBtn onClick={m.cancelAsking}>Cancel</SBtn>
         </SRow>
       ) : null}
-      {m.loaded && m.memories.length === 0 ? (
+      {m.loaded && m.total > 0 && !m.showAi ? (
+        <SRow
+          title={`${m.total} ${m.total === 1 ? "memory" : "memories"} hidden`}
+          desc="Turn on Show AI notes and memory to read, edit or delete them."
+        />
+      ) : null}
+      {m.loaded && m.total === 0 ? (
         <SRow
           title="Nothing learned yet"
           desc={
@@ -80,7 +101,12 @@ export function MemoriesGroup({
         ) : (
           <SRow
             key={memory.id}
-            title={memory.content}
+            title={
+              <span className={AI_NOTE_CLASS}>
+                <AiMark />
+                {memory.content}
+              </span>
+            }
             desc={memoryCaption(memory.source, memory.updatedAt)}
           >
             <SBtn
@@ -100,7 +126,7 @@ export function MemoriesGroup({
           </SRow>
         )
       )}
-      {m.memories.length > 0 ? (
+      {m.total > 0 ? (
         <SRow
           title="Forget all"
           desc="Deletes every memory on this list. It cannot be undone."

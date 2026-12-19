@@ -6,9 +6,13 @@ import type { WorkspaceAccess } from "@/lib/auth/workspace-auth";
 const findMany = jest.fn();
 const queryRaw = jest.fn();
 
+jest.mock("@/lib/feature-flags", () => ({
+  isFeatureEnabled: jest.fn().mockResolvedValue(false),
+}));
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     page: { findMany: (...args: unknown[]) => findMany(...args) },
+    userSettings: { findUnique: jest.fn().mockResolvedValue(null) },
     $queryRaw: (...args: unknown[]) => queryRaw(...args),
   },
 }));

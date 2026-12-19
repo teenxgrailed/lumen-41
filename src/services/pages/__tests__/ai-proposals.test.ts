@@ -14,9 +14,8 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-const { prisma } = jest.requireMock<typeof import("@/lib/prisma")>(
-  "@/lib/prisma"
-);
+const { prisma } =
+  jest.requireMock<typeof import("@/lib/prisma")>("@/lib/prisma");
 const pageFindFirst = prisma.page.findFirst as jest.Mock;
 const proposalCreate = prisma.aiPageChangeProposal.create as jest.Mock;
 const proposalFindFirst = prisma.aiPageChangeProposal.findFirst as jest.Mock;

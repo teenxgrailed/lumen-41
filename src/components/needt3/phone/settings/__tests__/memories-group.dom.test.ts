@@ -26,6 +26,7 @@ jest.mock("@/lib/needt3/hooks/memories", () => ({
   useMemories: () => ({ data: state }),
   useMemoryActions: () => ({
     setEnabled: { mutate: setEnabled, isPending: false },
+    setShowAi: { mutate: jest.fn(), isPending: false },
     edit: { mutate: edit, isPending: false },
     forget: { mutate: forget, isPending: false },
   }),
@@ -56,7 +57,7 @@ let root: Root;
 
 beforeEach(() => {
   jest.clearAllMocks();
-  state = { enabled: false, memories: [] };
+  state = { enabled: false, showAi: true, memories: [] };
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -95,7 +96,7 @@ it("turns on straight away", () => {
 });
 
 it("lists every line with its source and date, with the switch off too", () => {
-  state = { enabled: false, memories: LINES };
+  state = { enabled: false, showAi: true, memories: LINES };
   render();
   const text = host.textContent ?? "";
   expect(text).toContain("No meetings before 10");
@@ -105,7 +106,7 @@ it("lists every line with its source and date, with the switch off too", () => {
 });
 
 it("deletes one line and forgets all", () => {
-  state = { enabled: true, memories: LINES };
+  state = { enabled: true, showAi: true, memories: LINES };
   render();
   click(button("Delete"));
   expect(forget).toHaveBeenCalledWith({ memoryId: "m1" }, expect.any(Object));
@@ -114,7 +115,7 @@ it("deletes one line and forgets all", () => {
 });
 
 it("edits a line and saves the new text", () => {
-  state = { enabled: true, memories: LINES };
+  state = { enabled: true, showAi: true, memories: LINES };
   render();
   click(button("Edit"));
   const input = host.querySelector<HTMLInputElement>(
@@ -138,7 +139,7 @@ it("edits a line and saves the new text", () => {
 
 describe("turning the switch off with memories listed", () => {
   beforeEach(() => {
-    state = { enabled: true, memories: LINES };
+    state = { enabled: true, showAi: true, memories: LINES };
     render();
     click(toggle());
   });

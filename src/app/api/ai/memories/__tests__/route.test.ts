@@ -32,6 +32,10 @@ jest.mock("@/services/ai/memory", () => ({
   updateMemoryForUser: jest.fn(),
 }));
 jest.mock("@/services/ai/memory-learning", () => ({ runLearning: jest.fn() }));
+jest.mock("@/services/pages/ai-notes-visibility", () => ({
+  isShowingAiNotes: jest.fn().mockResolvedValue(false),
+  setShowAiNotes: jest.fn(),
+}));
 
 const workspace = { workspaceId: "ws-1" };
 const req = (method: string, body?: unknown) =>
@@ -76,6 +80,7 @@ describe("GET /api/ai/memories", () => {
     const { status, body } = await call(GET, req("GET"));
     expect(status).toBe(200);
     expect(body.enabled).toBe(false);
+    expect(body.showAi).toBe(false);
     expect(body.memories).toEqual([
       {
         id: "m1",
@@ -87,6 +92,16 @@ describe("GET /api/ai/memories", () => {
       },
     ]);
     expect(listAgentMemories).toHaveBeenCalledWith("u1", "ws-1");
+  });
+
+  it("PATCH { showAi } saves Show AI notes and memory", async () => {
+    const { setShowAiNotes } = jest.requireMock(
+      "@/services/pages/ai-notes-visibility"
+    );
+    const { status, body } = await call(PATCH, req("PATCH", { showAi: true }));
+    expect(status).toBe(200);
+    expect(body).toEqual({ showAi: true });
+    expect(setShowAiNotes).toHaveBeenCalledWith("u1", true);
   });
 
   it("passes the auth refusal through", async () => {

@@ -198,6 +198,8 @@ describe("page write path", () => {
       data: {
         contentRevision: { increment: 1 },
         updatedAt: expect.any(Date),
+        // a person wrote it: an AI-created page becomes theirs
+        createdBy: "HUMAN",
       },
     });
     const savedState = tx.pageCollaborationState.upsert.mock.calls[0][0].create
@@ -233,14 +235,7 @@ describe("page write path", () => {
     transaction.mockImplementation(async (callback) => callback(tx));
 
     await expect(
-      writePageBlocks(
-        "user-1",
-        "page-1",
-        [],
-        PageAuthor.HUMAN,
-        1,
-        1
-      )
+      writePageBlocks("user-1", "page-1", [], PageAuthor.HUMAN, 1, 1)
     ).rejects.toBeInstanceOf(PageRevisionConflictError);
 
     expect(tx.$queryRaw).toHaveBeenCalledTimes(1);

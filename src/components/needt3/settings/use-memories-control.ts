@@ -24,17 +24,21 @@ const fail = (error: unknown) =>
  */
 export function useMemoriesControl() {
   const state = useMemories();
-  const { setEnabled, edit, forget } = useMemoryActions();
+  const { setEnabled, setShowAi, edit, forget } = useMemoryActions();
   const [asking, setAsking] = useState(false);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(
     null
   );
 
   const enabled = state.data?.enabled === true;
-  const memories = state.data?.memories ?? [];
+  const all = state.data?.memories ?? [];
+  // "Show AI notes and memory": off, the list stays out of sight (still stored,
+  // still readable through the API); on, it is listed muted with an AI mark.
+  const showAi = state.data?.showAi === true;
+  const memories = showAi ? all : [];
 
   const turn = (on: boolean) => {
-    if (!on && memories.length > 0) {
+    if (!on && all.length > 0) {
       setAsking(true);
       return;
     }
@@ -63,7 +67,15 @@ export function useMemoriesControl() {
   return {
     loaded: !!state.data,
     enabled,
+    showAi,
+    /** Every memory there is, shown or not. */
+    total: all.length,
     memories,
+    switchingShowAi: setShowAi.isPending,
+    turnShowAi: (on: boolean) =>
+      setShowAi.mutate(on, {
+        onError: fail,
+      }),
     switching: setEnabled.isPending,
     forgetting: forget.isPending,
     saving: edit.isPending,
