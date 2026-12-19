@@ -297,7 +297,12 @@ function Chip({
  * Deep links: `?tab=`, `?item=<id>` (opens one item and reads its alert),
  * `?thread=<id>`, `?agent=<id>`.
  */
-export function AgentsScreen() {
+export function AgentsScreen({
+  dailyAgentScreen = false,
+}: {
+  /** The Daily agent status screen on the Agents tab (flag `daily_agent_screen`). */
+  dailyAgentScreen?: boolean;
+} = {}) {
   const qc = useQueryClient();
   const params = useSearchParams();
   const itemParam = params.get("item");
@@ -829,6 +834,7 @@ export function AgentsScreen() {
         showGuide={showGuide}
         onGuide={setManualGuide}
         run={run}
+        dailyAgent={dailyAgentScreen}
       />
     );
   else if (tab === "tasks")
