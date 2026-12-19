@@ -36,7 +36,7 @@ MCP in scheduled runs; schedules drift and can run twice or early.
   nothing, because the person's AI does the work. It is exempt from the Pro
   gate on recurrences.
 - **Kill switch** `daily_agent` (FeatureFlag, on for everyone). When it is
-  off, the card and the tools are hidden and no occurrence opens.
+  off, the card is hidden, the tools refuse and no occurrence opens.
 
 ## Impact
 

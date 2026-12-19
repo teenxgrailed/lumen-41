@@ -48,9 +48,9 @@ The agent prompt SHALL be one versioned text in the repository, forbid sending m
 
 ### Requirement: Kill switch
 
-The `daily_agent` flag SHALL hide the card and tools and stop new occurrences when turned off.
+The `daily_agent` flag SHALL hide the card, refuse the tools and stop new occurrences when turned off.
 
 #### Scenario: Switch off
 
 - **WHEN** the flag is off
-- **THEN** `needt_daily_agent` is absent from tools/list and due daily occurrences are skipped
+- **THEN** the daily agent tools and routes answer that it is switched off, the card is hidden, and due daily occurrences are skipped
