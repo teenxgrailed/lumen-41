@@ -75,6 +75,19 @@ describe("homeBlocksError", () => {
     expect(homeBlocksError({ order: ["inbox", "inbox"] })).toMatch(/repeat/);
     expect(homeBlocksError({ sidebar: true })).toMatch(/not an option/);
   });
+  it("knows weekByProject: a boolean, shown by default", () => {
+    expect(DEFAULT_HOME_BLOCKS.weekByProject).toBe(true);
+    expect(readHomeBlocks({}).weekByProject).toBe(true);
+    expect(readHomeBlocks({ weekByProject: false }).weekByProject).toBe(false);
+    expect(readHomeBlocks({ weekByProject: "no" }).weekByProject).toBe(true);
+    expect(homeBlocksError({ weekByProject: false })).toBeUndefined();
+    expect(homeBlocksError({ weekByProject: 1 })).toMatch(/weekByProject/);
+  });
+  it("keeps weekByProject out of the rail", () => {
+    const b = readHomeBlocks({ weekByProject: false });
+    expect(shownRailTiles(b)).toEqual(shownRailTiles(DEFAULT_HOME_BLOCKS));
+    expect(b.order).toEqual(DEFAULT_HOME_BLOCKS.order);
+  });
   it("uses prefs.homeBlocks as its key", () => {
     expect(HOME_BLOCKS_PREF).toBe("homeBlocks");
   });

@@ -1,5 +1,6 @@
 import {
   agentHubEnabled,
+  dayFocusEnabled,
   dayPlanEnabled,
   isFeatureEnabled,
 } from "@/lib/feature-flags";
@@ -11,6 +12,7 @@ import {
   type McpTool,
   type McpToolContext,
   findMcpTool,
+  isDayFocusTool,
   isDayPlanTool,
   isQuitTool,
   listMcpTools,
@@ -136,6 +138,14 @@ export async function dayPlanToolHidden(
   return isDayPlanTool(tool) && !(await dayPlanEnabled(userId));
 }
 
+/** The day focus kill switch: with `day_focus` off the three tools do not exist. */
+export async function dayFocusToolHidden(
+  tool: { name: string },
+  userId: string
+): Promise<boolean> {
+  return isDayFocusTool(tool) && !(await dayFocusEnabled(userId));
+}
+
 async function callTool(ctx: McpToolContext, id: JsonRpcId, params: unknown) {
   const { name, arguments: rawArgs } = (params ?? {}) as {
     name?: unknown;
@@ -148,6 +158,7 @@ async function callTool(ctx: McpToolContext, id: JsonRpcId, params: unknown) {
     hubToolHidden(tool, ctx.userId),
     quitToolHidden(tool, ctx.userId),
     dayPlanToolHidden(tool, ctx.userId),
+    dayFocusToolHidden(tool, ctx.userId),
   ]);
   if (hidden.some(Boolean)) {
     return failure(id, METHOD_NOT_FOUND, `Unknown method: ${tool.name}`);
@@ -215,13 +226,14 @@ export async function handleMcpMessage(
     case "ping":
       return result(id, {});
     case "tools/list": {
-      const [hub, quit, dayPlan] = await Promise.all([
+      const [hub, quit, dayPlan, dayFocus] = await Promise.all([
         agentHubEnabled(ctx.userId),
         isFeatureEnabled(HABITS_QUIT, ctx.userId),
         dayPlanEnabled(ctx.userId),
+        dayFocusEnabled(ctx.userId),
       ]);
       return result(id, {
-        tools: listMcpTools(ctx.auth.scopes, { hub, quit, dayPlan }),
+        tools: listMcpTools(ctx.auth.scopes, { hub, quit, dayPlan, dayFocus }),
       });
     }
     case "tools/call":

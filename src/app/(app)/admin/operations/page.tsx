@@ -48,6 +48,116 @@ function serviceState(entry: ServiceReadiness) {
   return { label: "Configured", tone: "bg-emerald-500" };
 }
 
+interface HostStatusSnapshot {
+  disk: HostDisk | null;
+  appDisk: HostDisk | null;
+  memory: { totalGb: number; freeGb: number; usedPercent: number };
+  loadavg: [number, number, number];
+  buildSha: string;
+  verdict: "ok" | "low" | "critical";
+  checkedAt: string;
+}
+
+interface HostDisk {
+  path: string;
+  totalGb: number;
+  freeGb: number;
+  usedPercent: number;
+}
+
+const HOST_VERDICTS = {
+  ok: { label: "OK, 10 GB or more free", tone: "bg-emerald-500" },
+  low: { label: "Low, 5 to 10 GB free", tone: "bg-amber-500" },
+  critical: { label: "Critical, under 5 GB free", tone: "bg-red-500" },
+} as const;
+
+function HostSection() {
+  const [host, setHost] = useState<HostStatusSnapshot | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const response = await fetch("/api/admin/ops/host", {
+          cache: "no-store",
+        });
+        if (cancelled) return;
+        if (!response.ok) {
+          setError("Could not read host status.");
+          return;
+        }
+        setHost((await response.json()) as HostStatusSnapshot);
+        setError(null);
+      } catch {
+        if (!cancelled) setError("Could not read host status.");
+      }
+    };
+    void load();
+    const interval = window.setInterval(() => void load(), 60_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  const rows: Array<{ label: string; value: string }> = host
+    ? [
+        ...(host.disk ? [diskRow("Disk /", host.disk)] : []),
+        ...(host.appDisk ? [diskRow("Disk /app", host.appDisk)] : []),
+        {
+          label: "Memory",
+          value: `${host.memory.freeGb.toFixed(1)} GB free of ${host.memory.totalGb.toFixed(1)} GB, ${host.memory.usedPercent}% used`,
+        },
+        { label: "Load", value: host.loadavg.join(" / ") },
+        { label: "Build", value: host.buildSha.slice(0, 7) },
+      ]
+    : [];
+  const verdict = host ? HOST_VERDICTS[host.verdict] : null;
+
+  return (
+    <section className="admin-card p-4">
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="text-[13px] font-medium">Host</h2>
+        {verdict && (
+          <span className="flex shrink-0 items-center gap-2 text-[12px] text-[var(--text-secondary)]">
+            <span
+              aria-hidden
+              className={`h-1.5 w-1.5 rounded-full ${verdict.tone}`}
+            />
+            {verdict.label}
+          </span>
+        )}
+      </div>
+      {error && (
+        <p className="mt-2 text-[12px] text-[var(--text-secondary)]">{error}</p>
+      )}
+      {host && (
+        <ul className="mt-3 divide-y divide-[var(--border-subtle)]">
+          {rows.map((row) => (
+            <li
+              key={row.label}
+              className="flex items-start justify-between gap-4 py-2.5"
+            >
+              <span className="text-[13px]">{row.label}</span>
+              <span className="text-right text-[12px] text-[var(--text-secondary)]">
+                {row.value}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function diskRow(label: string, disk: HostDisk) {
+  return {
+    label,
+    value: `${disk.freeGb.toFixed(1)} GB free of ${disk.totalGb.toFixed(1)} GB, ${disk.usedPercent}% used`,
+  };
+}
+
 function ServicesSection({ services }: { services: ServiceReadiness[] }) {
   const [sentryResult, setSentryResult] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -154,7 +264,7 @@ export default function OperationsPage() {
   return (
     <AdminPage
       title="Operations"
-      lead="Queues, cron jobs and service readiness. Refreshes every 15 seconds."
+      lead="Host disk and memory, queues, cron jobs and service readiness. Refreshes every 15 seconds."
       actions={
         <Button variant="outline" onClick={() => void load()}>
           Refresh
@@ -163,6 +273,7 @@ export default function OperationsPage() {
     >
       <div className="admin-stack">
         {error && <div className="admin-card p-4 text-sm">{error}</div>}
+        <HostSection />
         {snapshot && (
           <>
             {snapshot.services && (

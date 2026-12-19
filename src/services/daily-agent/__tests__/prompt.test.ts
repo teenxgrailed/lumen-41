@@ -9,6 +9,7 @@ import {
   runTimesFromRule,
   timesLabel,
 } from "../prompt";
+import { parseFocusReport } from "../schemas";
 
 describe("daily agent prompt", () => {
   it("carries the version, the skill and the safety rules", () => {
@@ -22,6 +23,46 @@ describe("daily agent prompt", () => {
     expect(text).toContain("needt_agent_task_complete");
     expect(text).toContain("Mark a task done only on evidence");
     expect(text).toContain("toConfirm");
+  });
+
+  it("test_prompt_reads_focus_and_only_proposes", () => {
+    const text = dailyAgentPrompt();
+    expect(DAILY_AGENT_PROMPT_VERSION).toBe("2026-12-19.7");
+    expect(text).toContain("needt_day_focus_get");
+    expect(text).toContain("needt_day_focus_propose");
+    expect(text).toContain("at most 7 per run");
+    expect(text).toContain("Focus: <today's planned projects in order");
+    expect(text).toContain("Focus: none");
+    expect(text).toContain('"weekFocus"');
+    expect(text).toContain('"focusProposals"');
+    // The agent is told never to set focus, and never to call the setter.
+    expect(text).toContain("never call needt_day_focus_set");
+    expect(text).not.toMatch(/(?<!never )call needt_day_focus_set/);
+  });
+
+  it("reads the focus part of a report and drops what is malformed", () => {
+    const good = {
+      focus: {
+        date: "2026-12-21",
+        projects: [{ projectId: "p1", projectName: "Needt" }],
+        tasksPlaced: 3,
+      },
+      weekFocus: [
+        { date: "2026-12-21", projects: [], tasksPlaced: 0 },
+        { date: "2026-12-22", projects: [], tasksPlaced: 1 },
+      ],
+      focusProposals: [{ date: "2026-12-23", projectId: "p2", note: "4 open" }],
+    };
+    expect(parseFocusReport(good)).toEqual(good);
+    expect(parseFocusReport({ focus: { date: "tomorrow" } })).toEqual({
+      focus: null,
+      weekFocus: [],
+      focusProposals: [],
+    });
+    expect(parseFocusReport(undefined).focus).toBeNull();
+    expect(
+      parseFocusReport({ promptVersion: "2026-12-19.4" }).weekFocus
+    ).toEqual([]);
   });
 
   it("opens the run 30 minutes early and reads the time back", () => {
