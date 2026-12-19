@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { durLabel, moveOverdue } from "@/lib/needt3/day";
 import { useProjects } from "@/lib/needt3/hooks/projects";
 import { useTaskView } from "@/lib/needt3/hooks/task-view";
-import { useTasks, useUpdateTask } from "@/lib/needt3/hooks/tasks";
+import { usePersonTasks, useUpdateTask } from "@/lib/needt3/hooks/tasks";
 import type { V3Project, V3Task } from "@/lib/needt3/map";
 
 import {
@@ -53,11 +53,11 @@ export const phoneTab = (): PtkTab => lastTab;
  * down = search / add to today. Hold a row to lift it and drop it in another
  * section (the day, the project or the time is the data: `dropPatch`).
  *
- * Data: `useTasks` / `useProjects`; the loading, offline and error states are
+ * Data: `usePersonTasks` / `useProjects`; the loading, offline and error states are
  * the states layer's (`StScreen`).
  */
 export function PhoneTasks({ state }: { state: WorkState }) {
-  const tasksQ = useTasks();
+  const tasksQ = usePersonTasks();
   const projectsQ = useProjects();
   return (
     <StScreen query={tasksQ} screen="tasks">

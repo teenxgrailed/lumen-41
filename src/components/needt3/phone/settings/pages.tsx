@@ -228,6 +228,18 @@ export function TasksPage() {
             />
           }
         />
+        <PsRow
+          title="Show Agent Hub tasks and questions"
+          desc="Tasks handed to your bots stay out of Home, Tasks and Calendar. On, they show with the bot's mark."
+          control={
+            <PsSwitch
+              label="Show Agent Hub tasks and questions"
+              on={p.get("showAgentHubTasks")}
+              disabled={p.off}
+              onChange={(v) => p.set("showAgentHubTasks", v)}
+            />
+          }
+        />
       </PsGroup>
     </>
   );

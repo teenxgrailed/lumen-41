@@ -16,7 +16,7 @@ import { useMail } from "@/lib/needt3/hooks/mail";
 import { usePlan } from "@/lib/needt3/hooks/plan";
 import { useProjects } from "@/lib/needt3/hooks/projects";
 import { useSettings, useTimeZone } from "@/lib/needt3/hooks/settings";
-import { useTasks } from "@/lib/needt3/hooks/tasks";
+import { usePersonTasks } from "@/lib/needt3/hooks/tasks";
 import { learnNavItem } from "@/lib/needt3/learn";
 import { isPro } from "@/lib/needt3/paywall";
 
@@ -53,7 +53,7 @@ function useNowStamp(timeZone: string) {
 export function usePhoneCounts(): MenuCounts {
   const timeZone = useTimeZone();
   const now = useNowStamp(timeZone);
-  const tasks = useTasks();
+  const tasks = usePersonTasks();
   const mail = useMail("inbox");
   const events = useEvents();
   const docs = useDocs();

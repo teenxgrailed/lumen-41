@@ -4,6 +4,7 @@
  * where it matters, `nowHour` (decimal hour in their zone); nothing here
  * reads the clock.
  */
+import { isAgentHubTask } from "@/lib/agent-hub-task";
 import { taskMinutes } from "@/lib/needt3/day-set";
 import {
   addDays,
@@ -207,7 +208,8 @@ export function pickNextUp(
   dayOpen: readonly V3Task[],
   skipped: readonly string[] = []
 ): NextUp | null {
-  const cands = [...lateOpen, ...dayOpen];
+  // an Agent Hub task (a bot's) is never the person's Next up
+  const cands = [...lateOpen, ...dayOpen].filter((t) => !isAgentHubTask(t));
   if (!cands.length) return null;
   const fresh = cands.filter((t) => !skipped.includes(t.id));
   const task = (fresh.length ? fresh : cands)[0];
