@@ -49,7 +49,6 @@ import {
   pkCx,
 } from "../kit";
 import { usePhoneOverlays } from "../overlays/store";
-import { DailyAgentPhone } from "./DailyAgentPhone";
 import { PhoneState, PplRow, PplTile } from "./Parts";
 import { TelegramPhoneRow } from "./TelegramPhoneRow";
 import {
@@ -319,45 +318,37 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
   );
 
   const aiTab = c.locked ? (
-    <>
-      <DailyAgentPhone />
-      <PkGlass className="ppl-promo" data-ppl-ai-promo="">
-        <PkHueTile icon={<LuLock size={18} aria-hidden />} size={40} />
-        <span className="ppl-promo-title">Bring Needt into your AI tools</span>
-        <span className="ppl-promo-line">
-          Your tasks, calendar and notes {"—"} right where you already ask
-          questions.
-        </span>
-        {/* No buttons to buy or try Pro in a store build. */}
-        {store ? null : (
-          <>
-            <PkButton
-              kind="primary"
-              block
-              onClick={() => openPaywall("AI tools")}
-              data-ppl-promo-try=""
-            >
-              {offersTrial(plan.data)
-                ? `Try Pro free for ${P.trialDays} days`
-                : "Get Pro"}
-            </PkButton>
-            <PkButton
-              block
-              onClick={() => openPaywall()}
-              data-ppl-promo-plans=""
-            >
-              See plans
-            </PkButton>
-          </>
-        )}
-      </PkGlass>
-    </>
+    <PkGlass className="ppl-promo" data-ppl-ai-promo="">
+      <PkHueTile icon={<LuLock size={18} aria-hidden />} size={40} />
+      <span className="ppl-promo-title">Bring Needt into your AI tools</span>
+      <span className="ppl-promo-line">
+        Your tasks, calendar and notes {"—"} right where you already ask
+        questions.
+      </span>
+      {/* No buttons to buy or try Pro in a store build. */}
+      {store ? null : (
+        <>
+          <PkButton
+            kind="primary"
+            block
+            onClick={() => openPaywall("AI tools")}
+            data-ppl-promo-try=""
+          >
+            {offersTrial(plan.data)
+              ? `Try Pro free for ${P.trialDays} days`
+              : "Get Pro"}
+          </PkButton>
+          <PkButton block onClick={() => openPaywall()} data-ppl-promo-plans="">
+            See plans
+          </PkButton>
+        </>
+      )}
+    </PkGlass>
   ) : (
     <div className="ppl-list" data-ppl-ai-list="" tabIndex={-1}>
       <span className="ppl-row-meta">
         Needt MCP — use your tasks, calendar and notes in your favourite AI.
       </span>
-      <DailyAgentPhone />
       {visibleTools(c).map((id) => {
         const ready = toolAvailable(id, c.mcp.oauthUrl);
         const on = appsFor(id, c.mcp.apps ?? []).length > 0;

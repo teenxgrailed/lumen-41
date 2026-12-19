@@ -68,47 +68,6 @@ const billing = (plan: "PRO" | "FREE") => ({
   trialEligible: false,
 });
 
-/** The daily agent card: set up for 07:00, ran on time this morning. */
-const DAILY_AGENT = {
-  enabled: true,
-  setUp: true,
-  active: true,
-  runTime: { hour: 7, minute: 0 },
-  timezone: "Europe/Zurich",
-  nextRunAt: at(-60 * 18),
-  health: { status: "green", reason: "Ran on time.", lastRunAt: at(60 * 5) },
-  lastReport: {
-    itemId: "h1",
-    at: at(60 * 5),
-    summary:
-      'Moved 3 overdue tasks to this week.\nGave 2 undated tasks a date.\nOne question: is "Renew permit" still needed?',
-    data: { promptVersion: "2026-12-19.3", tasksUpdated: 3 },
-    changes: [
-      { taskId: "t1", action: "moved", title: "Send the invoice to Lena" },
-      { taskId: "t2", action: "dated", title: "Renew the studio lease" },
-      { taskId: "t3", action: "subtask", title: "Plan the March shoot" },
-    ],
-  },
-  agent: { id: "a1", name: "Daily agent", lastSeenAt: at(60 * 5) },
-  promptOutdated: false,
-  prompt: "You are my daily Needt agent.",
-  setup: [
-    {
-      platform: "claude",
-      label: "Claude",
-      mcpInScheduledRuns: true,
-      steps: [
-        "Connect Needt in Claude: Settings → Connectors (see the Claude card above).",
-        "Open Scheduled in Claude's sidebar → New task (or claude.ai/code/routines → New task).",
-        "Paste the prompt. Set it to run daily at 07:00.",
-        "Choose the model Sonnet (fast and light on your plan).",
-        'Make sure the Needt connector is on for the task and its tools are allowed, not "Always ask".',
-        "Press Run now once and check that this card turns green.",
-      ],
-    },
-  ],
-};
-
 async function prepare(page: Page, plan: "PRO" | "FREE") {
   await page.clock.setFixedTime(new Date(VISUAL_TEST_NOW));
   await page.addInitScript(() => {
@@ -135,7 +94,6 @@ async function prepare(page: Page, plan: "PRO" | "FREE") {
   await page.route("**/api/personal-tokens", (r) =>
     r.fulfill(json({ tokens: [] }))
   );
-  await page.route("**/api/daily-agent*", (r) => r.fulfill(json(DAILY_AGENT)));
   await signInVisualUser(page);
 }
 
@@ -265,39 +223,6 @@ for (const scheme of ["dark", "light"] as const) {
     const card = onPhone ? page : desk;
     try {
       await expect(card).toHaveScreenshot(`connections-telegram-${scheme}.png`);
-    } finally {
-      if (oldTheme) {
-        await page.request.patch("/api/user-settings", {
-          data: { theme: oldTheme },
-        });
-      }
-    }
-  });
-
-  test(`Connections: daily agent card (${scheme})`, async ({ page }) => {
-    await prepare(page, "PRO");
-    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
-    // The app theme is a user setting, not the media query (as the Telegram shot).
-    const before = await page.request.get("/api/user-settings");
-    expect(before.ok()).toBeTruthy();
-    const { theme: oldTheme } = (await before.json()) as { theme?: string };
-    const set = await page.request.patch("/api/user-settings", {
-      data: { theme: scheme },
-    });
-    expect(set.ok()).toBeTruthy();
-    await page.goto("/connections");
-    await openTab(page, /AI tools/);
-    // Desktop and tablet show the card; the phone shows one row.
-    const card = page
-      .locator('[data-cn-card="daily-agent"], [data-ppl-da]')
-      .first();
-    await expect(card).toBeVisible({ timeout: 20_000 });
-    await settle(page);
-    await card.scrollIntoViewIfNeeded();
-    try {
-      await expect(card).toHaveScreenshot(
-        `connections-daily-agent-${scheme}.png`
-      );
     } finally {
       if (oldTheme) {
         await page.request.patch("/api/user-settings", {
