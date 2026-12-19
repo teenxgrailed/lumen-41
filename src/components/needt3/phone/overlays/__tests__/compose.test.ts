@@ -12,6 +12,8 @@ import {
   canCommit,
   composeFromLine,
   composeFromParse,
+  dateWords,
+  dateWordsMax,
   settleCommit,
   vocabularyOf,
   writeFacet,
@@ -216,5 +218,20 @@ describe("the form rows of the composer", () => {
       composeFromParse(p, TODAY, "  ask about the invoice ")?.draft.notes
     ).toBe("ask about the invoice");
     expect(composeFromParse(p, TODAY, "   ")?.draft.notes).toBeUndefined();
+  });
+});
+
+describe("the date field's day, written into the line", () => {
+  it("turns a native date into words the parser reads back", () => {
+    expect(dateWords("2026-12-24")).toBe("dec 24");
+    expect(dateWords("2026-09-05")).toBe("sep 5");
+    expect(dateWords("")).toBe("");
+    expect(dateWords("tomorrow")).toBe("");
+    const p = coParse(`pay rent ${dateWords("2026-12-24")}`, NOW);
+    expect(p.found.date?.label).toBe("24 Dec");
+  });
+
+  it("the field ends the day before the parser would wrap to next year", () => {
+    expect(dateWordsMax("2026-09-01")).toBe("2027-08-31");
   });
 });

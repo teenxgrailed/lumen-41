@@ -85,3 +85,16 @@
   font: inherit;
   color-scheme: inherit;
 }
+
+/* A chip row's "Pick a date…": the native date field, in a chip */
+.needt-v3 .pov-date-pick {
+  cursor: pointer;
+}
+.needt-v3 .pov-date-pick input {
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  color-scheme: inherit;
+}

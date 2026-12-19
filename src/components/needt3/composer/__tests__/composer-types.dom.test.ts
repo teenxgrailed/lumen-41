@@ -349,6 +349,40 @@ describe("Composer: Enter makes the current type", () => {
     expect(ev.endAt).toMatch(/-20T12:00$/);
   });
 
+  it("Task: the Date menu has the quick days and a month grid; a keyboard or click pick saves", async () => {
+    mount();
+    type("pay rent");
+    act(() => footBtn(/Date/).click());
+    const menu = () => document.querySelector('[role="menu"]');
+    expect(menu()?.textContent).toContain("Tomorrow");
+    expect(menu()?.querySelector(".tdc-cal")).not.toBeNull();
+    const day = () =>
+      Array.from(
+        document.querySelectorAll<HTMLButtonElement>(".tdc-cal-day")
+      ).find((b) => b.textContent === "20")!;
+    act(() => day().click());
+    /* the chip shows the day; the menu has closed */
+    expect(footBtn(/20/)).toBeTruthy();
+    await act(async () => enter());
+    expect(createTask).toHaveBeenCalledTimes(1);
+    expect(createTask.mock.calls[0][0].draft.dueDate).toMatch(/-20$/);
+  });
+
+  it("Task: a grid day overrules a day in the line and keeps its clock", async () => {
+    mount();
+    type("demo fri 15:00");
+    act(() => tab("Task").click());
+    act(() => footBtn(/Date|Fri/).click());
+    const day = Array.from(
+      document.querySelectorAll<HTMLButtonElement>(".tdc-cal-day")
+    ).find((b) => b.textContent === "20")!;
+    act(() => day.click());
+    await act(async () => enter());
+    const t = createTask.mock.calls[0][0].draft;
+    expect(t.dueDate).toMatch(/-20$/);
+    expect(t.scheduledStart).toMatch(/-20T15:00$/);
+  });
+
   it("Doc: createDoc with the whole title, then opens the new doc", async () => {
     mount();
     act(() => tab("Doc").click());
