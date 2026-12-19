@@ -2,6 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { agentChatResponse } from "@/services/ai/agent/chat-turn";
 import { type ToolResult, executeTool } from "@/services/ai/agent/legacy-tools";
+import { fallbackToolFromMessage } from "@/services/ai/chat-fallback";
+import {
+  CHAT_HISTORY_WINDOW,
+  toHistoryMessages,
+} from "@/services/ai/chat-history";
 import { buildAgentPromptForUser } from "@/services/ai/context";
 import {
   type AiProviderReport,
@@ -75,33 +80,6 @@ function titleFromMessage(message: string) {
   return message.trim().slice(0, 42) || "New chat";
 }
 
-function fallbackToolFromMessage(message: string): AIChatToolCall | null {
-  const lower = message.toLowerCase();
-
-  const createMatch = message.match(
-    /create (?:a )?task(?: called| named)? (.+)/i
-  );
-  if (createMatch?.[1]) {
-    return {
-      name: "create_task",
-      arguments: {
-        title: createMatch[1].replace(/[.!?]$/, "").slice(0, 160),
-        autoSchedule: true,
-      },
-    };
-  }
-
-  if (lower.includes("schedule") || lower.includes("reschedule")) {
-    return { name: "auto_schedule", arguments: { reason: message } };
-  }
-
-  if (lower.includes("what should i work on") || lower.includes("next")) {
-    return { name: "query_schedule", arguments: { limit: 5 } };
-  }
-
-  return null;
-}
-
 async function recentMessages(
   conversationId: string,
   workspaceId: string
@@ -109,18 +87,10 @@ async function recentMessages(
   const messages = await prisma.aiMessage.findMany({
     where: { conversationId, workspaceId },
     orderBy: { createdAt: "desc" },
-    take: 16,
+    take: CHAT_HISTORY_WINDOW,
   });
 
-  return messages
-    .reverse()
-    .filter(
-      (message) => message.role === "user" || message.role === "assistant"
-    )
-    .map((message) => ({
-      role: message.role === "assistant" ? "assistant" : "user",
-      content: message.content,
-    }));
+  return toHistoryMessages(messages);
 }
 
 function streamText(

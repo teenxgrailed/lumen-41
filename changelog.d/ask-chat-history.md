@@ -1,0 +1,1 @@
+- The Ask Needt chat remembers what it already did in the conversation, no longer reschedules your day when you only ask about it, and says plainly when memory is off.
