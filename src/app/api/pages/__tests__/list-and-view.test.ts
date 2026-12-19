@@ -32,8 +32,12 @@ jest.mock("@/lib/logger", () => ({
   },
 }));
 
-function list(query = "") {
-  return getList(new NextRequest(`http://localhost/api/pages${query}`));
+async function list(query = "") {
+  const response = await getList(
+    new NextRequest(`http://localhost/api/pages${query}`)
+  );
+  if (!response) throw new Error("no response");
+  return response;
 }
 
 beforeEach(() => {
@@ -79,9 +83,12 @@ describe("GET /api/pages sort", () => {
 
 describe("GET /api/pages/[id] last viewed", () => {
   async function detail() {
-    return getDetail(new NextRequest("http://localhost/api/pages/page-1"), {
-      params: Promise.resolve({ id: "page-1" }),
-    });
+    const response = await getDetail(
+      new NextRequest("http://localhost/api/pages/page-1"),
+      { params: Promise.resolve({ id: "page-1" }) }
+    );
+    if (!response) throw new Error("no response");
+    return response;
   }
 
   beforeEach(() => {

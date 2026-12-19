@@ -99,7 +99,11 @@ export async function markPageViewed(userId: string, pageId: string) {
       update: { viewedAt: newDate() },
     });
   } catch (error) {
-    logger.warn("Could not record a page view", { error, pageId }, LOG_SOURCE);
+    logger.warn(
+      "Could not record a page view",
+      { error: error instanceof Error ? error.message : String(error), pageId },
+      LOG_SOURCE
+    );
   }
 }
 

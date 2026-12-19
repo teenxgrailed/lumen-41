@@ -105,7 +105,11 @@ export async function POST(request: NextRequest) {
         if (result) updated.push(id);
         else failed.push({ id, error: "Page not found or access denied" });
       } catch (error) {
-        logger.warn("Bulk page change failed", { error, id }, LOG_SOURCE);
+        logger.warn(
+          "Bulk page change failed",
+          { error: error instanceof Error ? error.message : String(error), id },
+          LOG_SOURCE
+        );
         failed.push({
           id,
           error: error instanceof Error ? error.message : "Update failed",
