@@ -1,6 +1,5 @@
 import { PageAuthor } from "@prisma/client";
 
-import { isFeatureEnabled } from "@/lib/feature-flags";
 import { AI_NOTES_VISIBLE } from "@/lib/feature-flags-keys";
 import { prisma } from "@/lib/prisma";
 
@@ -27,7 +26,11 @@ export async function aiNotesHiddenFor(userId: string): Promise<boolean> {
       where: { userId },
       select: { showAiNotes: true },
     }),
-    isFeatureEnabled(AI_NOTES_VISIBLE, userId).catch(() => false),
+    // Loaded on use: the flags module pulls the entitlement code, which the
+    // page service should not drag into every importer.
+    import("@/lib/feature-flags")
+      .then((flags) => flags.isFeatureEnabled(AI_NOTES_VISIBLE, userId))
+      .catch(() => false),
   ]);
   if (everywhere) return false;
   return settings?.showAiNotes !== true;
