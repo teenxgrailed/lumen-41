@@ -20,6 +20,7 @@ const SORT_WORDS: Record<DocSort["key"], string> = {
   viewed: "Recently viewed",
   created: "Recently created",
   updated: "Recently edited",
+  manual: "Your order",
 };
 
 /** The sort in words (pdSortLine): what the list is ordered by. */
@@ -27,6 +28,8 @@ export function sortLine(sort: DocSort) {
   if (sort.key === "name") {
     return sort.dir === "desc" ? "By name, Z to A" : SORT_WORDS.name;
   }
+  // Manual has one direction: the person's own order.
+  if (sort.key === "manual") return SORT_WORDS.manual;
   if (sort.dir === "asc") {
     const label = DOC_SORTS.find(([k]) => k === sort.key)?.[1] ?? sort.key;
     return `${label}, oldest first`;

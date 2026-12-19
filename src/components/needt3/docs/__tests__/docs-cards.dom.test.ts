@@ -22,6 +22,10 @@ import { PhoneUiProvider } from "../../root/phone-ui-context";
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const bulkDocs = jest.fn((..._args: unknown[]) =>
+  Promise.resolve({ result: { updated: [], failed: [] }, undo: jest.fn() })
+);
 jest.mock("../../root/V3Root", () => ({ useDesignV3: () => true }));
 
 const push = jest.fn();
@@ -48,6 +52,14 @@ jest.mock("@/lib/needt3/hooks/docs", () => ({
     mutateAsync: (...a: unknown[]) => duplicateDoc(...a),
   }),
   useUpdateDoc: () => ({ mutateAsync: (...a: unknown[]) => updateDoc(...a) }),
+}));
+jest.mock("@/lib/needt3/hooks/docs-bulk", () => ({
+  useBulkDocs: () => ({ mutateAsync: (...a: unknown[]) => bulkDocs(...a) }),
+}));
+jest.mock("@/lib/needt3/hooks/places", () => ({
+  useTemplates: () => ({ data: [] }),
+  useCreateFromTemplate: () => ({ mutateAsync: jest.fn() }),
+  useCreateFromBuiltin: () => ({ mutateAsync: jest.fn() }),
 }));
 jest.mock("@/lib/needt3/hooks/projects", () => ({
   useProjects: () => ({
@@ -90,6 +102,7 @@ let root: Root;
 
 beforeEach(() => {
   push.mockClear();
+  bulkDocs.mockClear();
   updateDoc.mockReset();
   updateDoc.mockResolvedValue({ undo: jest.fn() });
   duplicateDoc.mockReset();
@@ -336,6 +349,110 @@ describe("desktop Docs card menu (right-click)", () => {
     expect(updateDoc).toHaveBeenCalledWith({
       id: "a",
       patch: { title: "Alpha 2" },
+    });
+  });
+});
+
+describe("desktop Docs quick functions", () => {
+  const key = (el: Element, k: string, mods: KeyboardEventInit = {}) =>
+    act(() => {
+      el.dispatchEvent(
+        new KeyboardEvent("keydown", { key: k, bubbles: true, ...mods })
+      );
+    });
+  const clickWith = (el: Element, mods: MouseEventInit = {}) =>
+    act(() => {
+      el.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true, ...mods })
+      );
+    });
+
+  it("arrows move focus between cards; P pins and ⌘D duplicates the focused one", () => {
+    mount([doc("a"), doc("b"), doc("c")]);
+    const ids = () =>
+      Array.from(host.querySelectorAll(".docs-card")).map((c) =>
+        c.getAttribute("data-ctx-id")
+      );
+    const order = ids();
+    const first = card(order[0]!);
+    first.focus();
+    key(first, "ArrowRight");
+    expect(document.activeElement).toBe(card(order[1]!));
+    key(document.activeElement!, "p");
+    expect(updateDoc).toHaveBeenCalledWith({
+      id: order[1],
+      patch: { isFavorite: true },
+    });
+    key(document.activeElement!, "d", { metaKey: true });
+    expect(duplicateDoc).toHaveBeenCalledWith({ id: order[1] });
+    key(document.activeElement!, "Enter");
+    expect(push).toHaveBeenCalledWith(`/pages/${order[1]}`);
+  });
+
+  it("⌘-click selects instead of opening; the bar pins the selection in one bulk write", () => {
+    mount([doc("a"), doc("b"), doc("c")]);
+    clickWith(card("a"), { metaKey: true });
+    expect(push).not.toHaveBeenCalled();
+    expect(card("a").classList.contains("is-selected")).toBe(true);
+    const bar = host.querySelector("[data-docs-bulk]")!;
+    expect(bar.textContent).toContain("1 selected");
+    // in select mode a plain click adds, Shift adds a range
+    clickWith(card("c"), { shiftKey: true });
+    expect(bar.textContent).toContain("3 selected");
+    const pinBtn = Array.from(bar.querySelectorAll("button")).find(
+      (b) => b.textContent === "Pin"
+    )!;
+    clickWith(pinBtn);
+    expect(bulkDocs).toHaveBeenCalledTimes(1);
+    const [{ ops }] = bulkDocs.mock.calls[0] as [
+      { ops: { action: string; ids: string[] }[] },
+    ];
+    expect(ops[0].action).toBe("pin");
+    expect([...ops[0].ids].sort()).toEqual(["a", "b", "c"]);
+    // Escape leaves select mode
+    key(card("a"), "Escape");
+    expect(host.querySelector("[data-docs-bulk]")).toBeNull();
+  });
+
+  it("right-click inside a selection of several acts on all of them", () => {
+    mount([doc("a"), doc("b")]);
+    clickWith(card("a"), { metaKey: true });
+    clickWith(card("b"), { metaKey: true });
+    const menu = ctxMenuFor(card("a"))!;
+    expect(menu[0][0].label).toBe("2 selected");
+    act(() => menu[1][0].run!());
+    const [{ ops }] = bulkDocs.mock.calls[0] as [{ ops: { action: string }[] }];
+    expect(ops[0].action).toBe("trash");
+  });
+
+  it("the Pinned filter shows pinned documents and offers the way back", () => {
+    window.localStorage.setItem(
+      "needt.docsList",
+      JSON.stringify({ filter: "pinned", pinnedTop: false })
+    );
+    mount([doc("a", { isFavorite: true }), doc("b")]);
+    expect(card("a")).not.toBeNull();
+    expect(card("b")).toBeNull();
+  });
+
+  it("Manual order: Alt+arrow moves the document with one reorder write", () => {
+    window.localStorage.setItem(
+      "needt.docsSort",
+      JSON.stringify({ key: "manual", dir: "asc" })
+    );
+    mount([
+      doc("a", { position: 1024 } as Partial<V3Doc>),
+      doc("b", { position: 2048 } as Partial<V3Doc>),
+      doc("c", { position: 3072 } as Partial<V3Doc>),
+    ]);
+    card("a").focus();
+    key(card("a"), "ArrowRight", { altKey: true });
+    const [{ ops }] = bulkDocs.mock.calls[0] as [
+      { ops: { action: string; positions: Record<string, number> }[] },
+    ];
+    expect(ops[0]).toMatchObject({
+      action: "reorder",
+      positions: { a: 2560 },
     });
   });
 });

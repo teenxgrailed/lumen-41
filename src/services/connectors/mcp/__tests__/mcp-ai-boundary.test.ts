@@ -217,6 +217,18 @@ describe("MCP and private pages", () => {
     expect(writePageBlocks).toHaveBeenCalledTimes(1);
   });
 
+  it("needt_update_page and needt_duplicate_page cannot reach a private tree", async () => {
+    for (const id of ["journal", "daily", "nested"]) {
+      const renamed = await call("needt_update_page", { id, title: "Hijack" });
+      expect(renamed.isError).toBe(true);
+      expect(renamed.payload.status).toBe(404);
+      const copied = await call("needt_duplicate_page", { id });
+      expect(copied.isError).toBe(true);
+      expect(copied.payload.status).toBe(404);
+    }
+    expect(prisma.page.create).not.toHaveBeenCalled();
+  });
+
   it("needt_create_page cannot file a page under a private tree", async () => {
     const refused = await call("needt_create_page", {
       title: "Child",

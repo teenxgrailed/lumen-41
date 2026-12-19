@@ -6,7 +6,7 @@
  * (`needt.docsSort` in localStorage), not a synced preference.
  */
 
-export type DocSortKey = "name" | "viewed" | "created" | "updated";
+export type DocSortKey = "name" | "viewed" | "created" | "updated" | "manual";
 export type SortDir = "asc" | "desc";
 
 export interface DocSort {
@@ -19,25 +19,31 @@ export const DOC_SORTS: [DocSortKey, string][] = [
   ["viewed", "Last viewed"],
   ["created", "Date created"],
   ["updated", "Date updated"],
+  ["manual", "Manual"],
 ];
 
 export const DEFAULT_SORT: DocSort = { key: "updated", dir: "desc" };
 
 export const sortDefault = (key: DocSortKey): SortDir =>
-  key === "name" ? "asc" : "desc";
+  key === "name" || key === "manual" ? "asc" : "desc";
 
 export const dirLabel = (key: DocSortKey, dir: SortDir) =>
-  key === "name"
+  key === "manual"
     ? dir === "asc"
-      ? "A to Z"
-      : "Z to A"
-    : dir === "desc"
-      ? "Newest first"
-      : "Oldest first";
+      ? "Your order"
+      : "Reversed"
+    : key === "name"
+      ? dir === "asc"
+        ? "A to Z"
+        : "Z to A"
+      : dir === "desc"
+        ? "Newest first"
+        : "Oldest first";
 
-/** The next sort after choosing `key` (the active key flips direction). */
+/** The next sort after choosing `key` (the active key flips direction;
+ * Manual has one direction: the order the person set). */
 export function nextSort(cur: DocSort, key: DocSortKey): DocSort {
-  if (cur.key === key) {
+  if (cur.key === key && key !== "manual") {
     return { key, dir: cur.dir === "asc" ? "desc" : "asc" };
   }
   return { key, dir: sortDefault(key) };
@@ -48,6 +54,8 @@ export interface SortableDoc {
   createdAt: string | null;
   updatedAt: string | null;
   viewedAt?: string | null;
+  /** The person's own order (`Page.position`), for Manual. */
+  position?: number;
 }
 
 /** ISO stamp → epoch ms; a missing or bad stamp sorts as the oldest. */
@@ -57,9 +65,9 @@ const time = (v: string | null | undefined) => {
 };
 
 /**
- * Sort a copy; ties keep their incoming order. "Last viewed" reads
- * `viewedAt` and falls back to `updatedAt` until the API sends a per-person
- * view time.
+ * Sort a copy; ties keep their incoming order. "Last viewed" reads the
+ * person's own `viewedAt` and falls back to `updatedAt` for a page they never
+ * opened. Manual reads `position`; ties keep the list's order.
  */
 export function sortDocs<T extends SortableDoc>(
   list: readonly T[],
@@ -72,7 +80,9 @@ export function sortDocs<T extends SortableDoc>(
         ? time(d.createdAt)
         : key === "viewed"
           ? time(d.viewedAt ?? d.updatedAt)
-          : time(d.updatedAt);
+          : key === "manual"
+            ? (d.position ?? 0)
+            : time(d.updatedAt);
   return list
     .map((d, i) => ({ d, v: val(d), i }))
     .sort((a, b) => {
@@ -101,7 +111,9 @@ export function parseSort(raw: string | null | undefined): DocSort {
       DOC_SORTS.some(([k]) => k === v.key) &&
       (v.dir === "asc" || v.dir === "desc")
     ) {
-      return { key: v.key as DocSortKey, dir: v.dir };
+      // Manual has one direction: the person's own order.
+      const key = v.key as DocSortKey;
+      return { key, dir: key === "manual" ? "asc" : v.dir };
     }
   } catch {
     // fall through to the default

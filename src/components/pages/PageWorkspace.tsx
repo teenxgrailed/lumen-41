@@ -31,6 +31,7 @@ import { TaskList } from "@tiptap/extension-list";
 import Placeholder from "@tiptap/extension-placeholder";
 import { TableKit } from "@tiptap/extension-table";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import type { Transaction } from "@tiptap/pm/state";
 import { Editor, EditorContent, useEditor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
@@ -48,6 +49,7 @@ import {
   Download,
   File,
   FilePlus,
+  FilePlus2,
   FileText,
   Folder,
   FolderKanban,
@@ -143,6 +145,7 @@ import {
   guardFocusScroll,
   linkAtSelection,
   openBlockAt,
+  quickDate,
   rankCommands,
   revealBlock,
   revealPosition,
@@ -234,7 +237,10 @@ type SpecialKind =
   | "PROJECT_REFERENCE"
   | "DATE_MENTION"
   | "FORM";
-type PageCommand = BasicCommand | SpecialKind;
+// One-keystroke inserts (no dialog): today's / tomorrow's date, and a new
+// page created inside this one.
+type QuickCommand = "TODAY" | "TOMORROW" | "SUBPAGE";
+type PageCommand = BasicCommand | SpecialKind | QuickCommand;
 // `page-commands` lists the same ids for the v3 Insert tab: this stops
 // compiling when one list gains or loses an id the other does not have.
 type CommandsInStep = [PageCommand] extends [PageCommandId]
@@ -462,6 +468,13 @@ const COMMANDS: Array<{
     icon: Columns3,
   },
   {
+    id: "SUBPAGE",
+    label: "New page",
+    hint: "Create a page inside this one and link it",
+    keywords: "page subpage child doc new",
+    icon: FilePlus2,
+  },
+  {
     id: "PAGE_MENTION",
     label: "Page mention",
     hint: "Reference another Page",
@@ -473,6 +486,20 @@ const COMMANDS: Array<{
     label: "Date mention",
     hint: "Reference a date",
     keywords: "calendar date",
+    icon: CalendarDays,
+  },
+  {
+    id: "TODAY",
+    label: "Today",
+    hint: "Insert today’s date",
+    keywords: "date now today",
+    icon: CalendarDays,
+  },
+  {
+    id: "TOMORROW",
+    label: "Tomorrow",
+    hint: "Insert tomorrow’s date",
+    keywords: "date next",
     icon: CalendarDays,
   },
   {
@@ -2240,6 +2267,61 @@ export function PageWorkspace({
     setSlash(null);
   };
 
+  // A block that is not text cannot live in a quote or a list item: step out.
+  const leaveQuoteAndLists = () => {
+    if (!editor) return;
+    if (editor.isActive("blockquote")) {
+      editor.chain().focus(null, NO_SCROLL).lift("blockquote").run();
+    }
+    if (editor.isActive("listItem")) {
+      editor.chain().focus(null, NO_SCROLL).liftListItem("listItem").run();
+    }
+    if (editor.isActive("taskItem")) {
+      editor.chain().focus(null, NO_SCROLL).liftListItem("taskItem").run();
+    }
+  };
+
+  // "/new page": a new Untitled page under this one, then a mention of it
+  // where the slash was. `at` follows the document while the request runs, so
+  // typing meanwhile does not move the mention into the middle of a word.
+  const creatingSubpage = useRef(false);
+  const createLinkedSubpage = async (start: number) => {
+    if (!editor || creatingSubpage.current) return;
+    creatingSubpage.current = true;
+    let at = start;
+    const follow = ({ transaction }: { transaction: Transaction }) => {
+      at = transaction.mapping.map(at);
+    };
+    editor.on("transaction", follow);
+    try {
+      const response = await fetch("/api/pages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title: "Untitled", parentId: pageId }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        page?: { id: string; title: string };
+      };
+      if (!response.ok || !data.page) {
+        notify.error("Could not create the page.");
+        return;
+      }
+      window.dispatchEvent(new Event("pages-changed"));
+      if (editor.isDestroyed) return;
+      pendingRange.current = { from: at, to: at };
+      insertSpecial("PAGE_MENTION", data.page.title, {
+        pageId: data.page.id,
+        title: data.page.title,
+        url: `/pages/${data.page.id}`,
+      });
+    } catch {
+      notify.error("Could not create the page.");
+    } finally {
+      editor.off("transaction", follow);
+      creatingSubpage.current = false;
+    }
+  };
+
   const applyCommand = (command: PageCommand, fromSlash = true) => {
     if (!editor) return;
     if (
@@ -2248,6 +2330,27 @@ export function PageWorkspace({
       command === "COLUMNS"
     ) {
       insertContainerBlock(command, fromSlash);
+      return;
+    }
+    if (
+      command === "TODAY" ||
+      command === "TOMORROW" ||
+      command === "SUBPAGE"
+    ) {
+      leaveQuoteAndLists();
+      const hit = fromSlash ? slashAtSelection(editor) : null;
+      const { from } = editor.state.selection;
+      const range = hit ? { from: hit.from, to: hit.to } : { from, to: from };
+      if (command === "SUBPAGE") {
+        if (hit) {
+          editor.chain().focus(null, NO_SCROLL).deleteRange(range).run();
+        }
+        setSlash(null);
+        void createLinkedSubpage(range.from);
+        return;
+      }
+      pendingRange.current = range;
+      insertSpecial("DATE_MENTION", quickDate(command === "TODAY" ? 0 : 1));
       return;
     }
     if (
@@ -2261,15 +2364,7 @@ export function PageWorkspace({
       command === "DATE_MENTION" ||
       command === "FORM"
     ) {
-      if (editor.isActive("blockquote")) {
-        editor.chain().focus(null, NO_SCROLL).lift("blockquote").run();
-      }
-      if (editor.isActive("listItem")) {
-        editor.chain().focus(null, NO_SCROLL).liftListItem("listItem").run();
-      }
-      if (editor.isActive("taskItem")) {
-        editor.chain().focus(null, NO_SCROLL).liftListItem("taskItem").run();
-      }
+      leaveQuoteAndLists();
       if (command === "PAGE_MENTION") {
         void fetch("/api/pages/search?q=")
           .then((response) =>

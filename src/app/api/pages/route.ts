@@ -6,6 +6,7 @@ import { PageAuthor, Prisma, WorkspaceRole } from "@prisma/client";
 import { routeErrorResponse } from "@/lib/api/route-error";
 import { authenticateRequest } from "@/lib/auth/api-auth";
 import { pageV3FieldsSchema, parseV3Fields } from "@/lib/needt3/api-fields";
+import { PAGE_LIST_SORTS } from "@/lib/pages/list-sort";
 import { proStyleRefusal } from "@/lib/pages/pro-style-gate";
 
 const LOG_SOURCE = "PagesAPI";
@@ -17,7 +18,24 @@ export async function GET(request: NextRequest) {
     const tagIds = request.nextUrl.searchParams
       .getAll("tagId")
       .filter((tagId) => tagId.length > 0);
+    const sortParam = request.nextUrl.searchParams.get("sort");
+    const dirParam = request.nextUrl.searchParams.get("dir");
+    const sort = PAGE_LIST_SORTS.find((name) => name === sortParam);
+    if (sortParam !== null && !sort) {
+      return NextResponse.json(
+        { error: `sort must be one of ${PAGE_LIST_SORTS.join(", ")}` },
+        { status: 400 }
+      );
+    }
+    if (dirParam !== null && dirParam !== "asc" && dirParam !== "desc") {
+      return NextResponse.json(
+        { error: "dir must be asc or desc" },
+        { status: 400 }
+      );
+    }
     const pages = await listPages(auth, {
+      sort,
+      dir: dirParam ?? undefined,
       search: request.nextUrl.searchParams.get("q") ?? undefined,
       folderId: request.nextUrl.searchParams.get("folderId") ?? undefined,
       tagIds,
