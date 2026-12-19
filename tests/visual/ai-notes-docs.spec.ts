@@ -7,7 +7,7 @@ import { signInVisualUser } from "./helpers";
 
 /*
  * Docs with and without "Show AI notes and memory" (owner decision 19.12.26).
- * Three pages a person wrote and two an assistant created. Default: only the
+ * Three pages a person wrote (plus the seeded design-notes page) and two an assistant created. Default: only the
  * person's three. Setting on: the assistant's two appear muted with the AI
  * mark. Light and dark, a 1440-px desktop and a 390-px phone.
  */
@@ -109,7 +109,7 @@ for (const size of ["desktop", "phone"] as const) {
           page,
         }) => {
           await open(page, theme, show);
-          await expect(page.locator(card)).toHaveCount(show ? 5 : 3, {
+          await expect(page.locator(card)).toHaveCount(show ? 6 : 4, {
             timeout: 60_000,
           });
           await expect(page.locator(`${card}.is-ai-note`)).toHaveCount(
