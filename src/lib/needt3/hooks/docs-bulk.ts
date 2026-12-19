@@ -53,6 +53,34 @@ function chunks(op: BulkDocOp): BulkDocOp[] {
   return out;
 }
 
+/**
+ * Sends every chunk, one after another. A chunk that fails counts its
+ * documents as failed and the rest still go: the earlier chunks are already
+ * written, so the change must not be rolled back to the old cache (the
+ * success path refetches the list instead). Only when nothing at all was
+ * written does it throw, which reverts the optimistic change.
+ */
+export async function sendChunks(
+  ops: BulkDocOp[],
+  send: (op: BulkDocOp) => Promise<BulkDocsResult | null | undefined>
+): Promise<BulkDocsResult> {
+  const out: BulkDocsResult = { updated: [], failed: [] };
+  let firstError: unknown = null;
+  for (const op of ops.flatMap(chunks)) {
+    try {
+      const r = await send(op);
+      out.updated.push(...(r?.updated ?? []));
+      out.failed.push(...(r?.failed ?? []));
+    } catch (error) {
+      firstError ??= error;
+      const message = error instanceof Error ? error.message : String(error);
+      out.failed.push(...op.ids.map((id) => ({ id, error: message })));
+    }
+  }
+  if (firstError && !out.updated.length) throw firstError;
+  return out;
+}
+
 const docOf = (qc: QueryClient, id: string) =>
   findListItem<V3Doc>(qc, DOCS, id);
 
@@ -147,14 +175,9 @@ export function useBulkDocs() {
       const at = newDate().toISOString();
       vars.ops.forEach((op) => applyOp(qc, op, at));
     },
-    request: async (vars) => {
-      const out: BulkDocsResult = { updated: [], failed: [] };
-      for (const op of vars.ops.flatMap(chunks)) {
-        const r = await sendJson<BulkDocsResult>("/api/pages/bulk", "POST", op);
-        out.updated.push(...(r?.updated ?? []));
-        out.failed.push(...(r?.failed ?? []));
-      }
-      return out;
-    },
+    request: (vars) =>
+      sendChunks(vars.ops, (op) =>
+        sendJson<BulkDocsResult>("/api/pages/bulk", "POST", op)
+      ),
   });
 }

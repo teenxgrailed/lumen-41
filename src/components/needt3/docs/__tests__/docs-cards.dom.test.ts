@@ -435,7 +435,7 @@ describe("desktop Docs quick functions", () => {
     expect(card("b")).toBeNull();
   });
 
-  it("Manual order: Alt+arrow moves the document with one reorder write", () => {
+  it("Manual order: Alt+arrow moves the document with one reorder write", async () => {
     window.localStorage.setItem(
       "needt.docsSort",
       JSON.stringify({ key: "manual", dir: "asc" })
@@ -447,6 +447,7 @@ describe("desktop Docs quick functions", () => {
     ]);
     card("a").focus();
     key(card("a"), "ArrowRight", { altKey: true });
+    await act(async () => undefined);
     const [{ ops }] = bulkDocs.mock.calls[0] as [
       { ops: { action: string; positions: Record<string, number> }[] },
     ];
@@ -454,5 +455,55 @@ describe("desktop Docs quick functions", () => {
       action: "reorder",
       positions: { a: 2560 },
     });
+  });
+
+  it("fast Alt+arrows build on each other and write one at a time", async () => {
+    window.localStorage.setItem(
+      "needt.docsSort",
+      JSON.stringify({ key: "manual", dir: "asc" })
+    );
+    let release: () => void = () => undefined;
+    bulkDocs.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () =>
+            resolve({
+              result: { updated: ["a"], failed: [] },
+              undo: jest.fn(),
+            });
+        })
+    );
+    mount([
+      doc("a", { position: 1024 } as Partial<V3Doc>),
+      doc("b", { position: 2048 } as Partial<V3Doc>),
+      doc("c", { position: 3072 } as Partial<V3Doc>),
+    ]);
+    card("a").focus();
+    key(card("a"), "ArrowRight", { altKey: true });
+    key(card("a"), "ArrowRight", { altKey: true });
+    await act(async () => undefined);
+    // The second waits for the first.
+    expect(bulkDocs).toHaveBeenCalledTimes(1);
+    await act(async () => release());
+    expect(bulkDocs).toHaveBeenCalledTimes(2);
+    const pos = (i: number) =>
+      (
+        bulkDocs.mock.calls[i] as [
+          { ops: { positions: Record<string, number> }[] },
+        ]
+      )[0].ops[0].positions;
+    expect(pos(0)).toEqual({ a: 2560 });
+    // From b, a, c (not the stale a, b, c): a goes past c.
+    expect(pos(1).a).toBeGreaterThan(3072);
+  });
+
+  it("with nothing focused, ⌘A selects every document and Esc clears it", () => {
+    mount([doc("a"), doc("b")]);
+    (document.activeElement as HTMLElement | null)?.blur();
+    key(document.body, "a", { metaKey: true });
+    expect(document.querySelector("[data-docs-bulk]")).not.toBeNull();
+    expect(card("a").classList.contains("is-selected")).toBe(true);
+    key(document.body, "Escape");
+    expect(document.querySelector("[data-docs-bulk]")).toBeNull();
   });
 });
