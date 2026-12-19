@@ -1,0 +1,1 @@
+- The one-tap personal time presets (Lunch, Break, Walk, Dinner, Gym, Party, Rest) are hidden in the Create and New menus, under the calendar card, on Home and on the phone's day. Personal time itself works as before.

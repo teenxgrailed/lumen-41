@@ -227,6 +227,17 @@ export const WORKSPACES = "workspaces";
 export const WHATS_NEW_V2 = "whats_new_v2";
 
 /**
+ * The one-tap personal time presets (Lunch, Break, Walk, Dinner, Gym, Party,
+ * Rest): their rows in the Create and New menus, the chips under the calendar
+ * card, "Keep time for you" on Home and the phone's day. Hidden for everybody
+ * (owner decision, 19.12.26: nobody uses them), so it is OFF in normal
+ * operation. Turning it ON (admin feature-flags API, 100%, or a per-account
+ * override) shows them again with no deploy. Personal time itself, its API and
+ * the `needt_*_personal_time` MCP tools never depend on it.
+ */
+export const PERSONAL_PRESETS_VISIBLE = "personal_presets_visible";
+
+/**
  * Flags whose reads may be served from the 30 s in-process cache
  * (`isFeatureEnabled`): plain rollout flags where a lag of 30 s is harmless.
  * It is an allowlist: a flag that is not listed here is read from the database
@@ -274,6 +285,7 @@ export const UNCACHED_FLAGS: ReadonlySet<string> = new Set([
   DAY_PLAN_TOUCHES,
   AI_NOTES_VISIBLE,
   WHATS_NEW_V2,
+  PERSONAL_PRESETS_VISIBLE,
 ]);
 
 export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
@@ -314,6 +326,8 @@ export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
     "Morning and evening day-plan pushes, and the morning digest skip (off until the day plan screen ships).",
   [WHATS_NEW_V2]:
     "What's new pop-ups v2: feature pop-ups, notification card, Remind me menu and the What's new settings block (off until the owner turns it on).",
+  [PERSONAL_PRESETS_VISIBLE]:
+    "Off normally: on shows the one-tap personal time presets (Lunch, Break, Walk, Dinner, Gym, Party, Rest) in menus, chips and Home again.",
   [AI_NOTES_VISIBLE]:
     "Kill switch, off normally: on shows AI-created pages in everybody's lists again (they are hidden unless the person turns on Show AI notes and memory).",
 };

@@ -52,6 +52,8 @@ export const qk = {
 
   /** Personal time blocks (`GET /api/personal-blocks`). */
   personal: () => [V3, "personal"] as const,
+  /** Whether the personal time presets are shown (`GET /api/personal-blocks/presets`). */
+  personalPresets: () => [V3, "personal-presets"] as const,
 
   docs: (sort?: DocsSort) =>
     sort ? ([V3, "docs", sort] as const) : ([V3, "docs"] as const),

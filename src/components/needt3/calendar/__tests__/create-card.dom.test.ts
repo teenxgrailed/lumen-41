@@ -9,7 +9,10 @@
  */
 import { act, createRef, createElement as h } from "react";
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type Root, createRoot } from "react-dom/client";
+
+import { qk } from "@/lib/needt3/query-keys";
 
 import { useNeedt3Ui } from "@/store/needt3-ui";
 
@@ -64,6 +67,10 @@ beforeEach(() => {
   onCreate = jest.fn();
   onCancel = jest.fn();
   onRange = jest.fn();
+  // the preset chips ask the server (flag, off normally): never answered here
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  (globalThis as { fetch?: unknown }).fetch = () =>
+    new Promise<never>(() => undefined);
   mockPortal = document.createElement("div");
   mockPortal.className = "needt-v3";
   document.body.appendChild(mockPortal);
@@ -81,29 +88,37 @@ afterEach(() => {
   mockPortal.remove();
 });
 
+let client: QueryClient;
+
 function mount(kind: "task" | "event" | "personal" = "event") {
   const anchor = createRef<HTMLElement>();
   (anchor as { current: HTMLElement | null }).current = ghost;
   act(() => {
     root.render(
-      h(CreateCard, {
-        anchor,
-        date: "2026-09-09",
-        at: 9,
-        end: 10,
-        sized: true,
-        kind,
-        onKind: () => undefined,
-        onRange,
-        calendars: CALENDARS,
-        onCreate,
-        onCancel,
-      })
+      h(
+        QueryClientProvider,
+        { client },
+        h(CreateCard, {
+          anchor,
+          date: "2026-09-09",
+          at: 9,
+          end: 10,
+          sized: true,
+          kind,
+          onKind: () => undefined,
+          onRange,
+          calendars: CALENDARS,
+          onCreate,
+          onCancel,
+        })
+      )
     );
   });
 }
 
 const q = <T extends Element>(sel: string) => mockPortal.querySelector<T>(sel);
+const qa = (sel: string) =>
+  Array.from(mockPortal.querySelectorAll<HTMLElement>(sel));
 const mouse = (type: string, init: MouseEventInit = {}) =>
   new MouseEvent(type, { bubbles: true, cancelable: true, button: 0, ...init });
 const click = (el: Element) => act(() => void el.dispatchEvent(mouse("click")));
@@ -121,6 +136,21 @@ function typeTitle(value: string) {
     el.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+
+describe("the preset chips", () => {
+  it("are not drawn, with no divider, while the presets are hidden", () => {
+    mount("personal");
+    expect(q("[data-pb-preset]")).toBeNull();
+    expect(q(".c2-create-chips")).toBeNull();
+  });
+
+  it("are drawn when the flag shows the presets", () => {
+    client.setQueryData(qk.personalPresets(), { visible: true });
+    mount("personal");
+    expect(q(".c2-create-chips")).not.toBeNull();
+    expect(qa("[data-pb-preset]")).toHaveLength(6);
+  });
+});
 
 describe("the Date row", () => {
   it("shows the day the card was opened on", () => {

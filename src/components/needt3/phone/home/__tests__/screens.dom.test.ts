@@ -975,7 +975,17 @@ describe("Calendar", () => {
     expect(host.textContent).not.toContain("Personal");
   });
 
+  it("the ▾ menu has no Keep time for you while the presets are hidden", () => {
+    mount(PhoneCalendar);
+    click(q("[data-v2p-month-menu]"));
+    const menu = q("[data-v2p-calmenu]");
+    expect(menu.textContent).toContain("Add event");
+    expect(menu.textContent).not.toContain("Keep time for you");
+    expect(qa("[data-p5-personal]")).toHaveLength(0);
+  });
+
   it("the ▾ menu holds the week, Add event and Keep time for you", () => {
+    client.setQueryData(qk.personalPresets(), { visible: true });
     mount(PhoneCalendar);
     expect(qa("[data-v2p-calmenu]")).toHaveLength(0);
     click(q("[data-v2p-month-menu]"));

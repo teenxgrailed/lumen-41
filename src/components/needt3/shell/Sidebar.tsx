@@ -36,7 +36,10 @@ import { useConnections } from "@/lib/needt3/hooks/connections";
 import { useCreateDoc, useDocs, useUpdateDoc } from "@/lib/needt3/hooks/docs";
 import { useEvents } from "@/lib/needt3/hooks/events";
 import { useMail } from "@/lib/needt3/hooks/mail";
-import { useQuickPersonal } from "@/lib/needt3/hooks/personal";
+import {
+  usePersonalPresetsVisible,
+  useQuickPersonal,
+} from "@/lib/needt3/hooks/personal";
 import { usePlan } from "@/lib/needt3/hooks/plan";
 import {
   useArchiveProject,
@@ -634,6 +637,7 @@ export function Sidebar() {
   const docs = useDocs();
   const createDoc = useCreateDoc();
   const keepPersonal = useQuickPersonal();
+  const presetsVisible = usePersonalPresetsVisible();
   const updateDoc = useUpdateDoc();
   const projects = useProjects();
   const updateProject = useUpdateProject();
@@ -1232,7 +1236,10 @@ export function Sidebar() {
                   onClick: () =>
                     router.push(newHref("/moodboards", "moodboard")),
                 },
-                ...personalMenuItems((preset) => void keepPersonal(preset)),
+                ...personalMenuItems(
+                  (preset) => void keepPersonal(preset),
+                  presetsVisible
+                ),
               ]}
             />
           </span>
