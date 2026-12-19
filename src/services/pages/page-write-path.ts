@@ -5,6 +5,7 @@ import {
 import {
   type PageActor,
   pageActorCanAccess,
+  pageActorIsAi,
   pageActorCanAccessInTransaction,
   pageActorUserId,
   pageDetailIncludeFor,
@@ -334,7 +335,15 @@ async function persistPageBlocks(
     });
     await tx.page.update({
       where: { id: pageId },
-      data: { contentRevision: { increment: 1 }, updatedAt: newDate() },
+      data: {
+        contentRevision: { increment: 1 },
+        updatedAt: newDate(),
+        // A person writing to an AI-created page makes it their own: it stays
+        // in their lists whatever "Show AI notes and memory" says.
+        ...(createdBy === PageAuthor.HUMAN && !pageActorIsAi(actor)
+          ? { createdBy: PageAuthor.HUMAN }
+          : {}),
+      },
     });
     return tx.page.findUnique({
       where: { id: pageId },

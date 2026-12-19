@@ -1,0 +1,1 @@
+- Pages an assistant creates, and the memory list, stay out of your Docs, sidebar and search by default. Settings, Memories has a new "Show AI notes and memory" switch (off); on, they appear muted with an AI mark. A page you edit becomes yours and is never hidden. Assistants and the API still read and write everything.

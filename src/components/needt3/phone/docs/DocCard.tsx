@@ -6,6 +6,7 @@ import { LuStar } from "react-icons/lu";
 
 import type { V3Doc } from "@/lib/needt3/map";
 
+import { AI_NOTE_CLASS, AiMark } from "../../AiMark";
 import { MiniRows } from "../../docs/DocMini";
 import { DcCover } from "../../docs/DocParts";
 import { backdropVars } from "../../docs/backdrop";
@@ -91,7 +92,7 @@ export function DocCard({
     <PkHold onHold={() => onHold(doc)} data={{ role: "listitem" }}>
       <button
         type="button"
-        className="pd-card"
+        className={pkCx("pd-card", doc.byAi && AI_NOTE_CLASS)}
         data-pd-card={doc.id}
         onClick={() => onOpen(doc)}
       >
@@ -103,6 +104,7 @@ export function DocCard({
                 <LuStar size={12} aria-hidden />
               </span>
             ) : null}
+            {doc.byAi ? <AiMark /> : null}
             {doc.title || "Untitled"}
           </span>
           <span className="pd-card-meta">

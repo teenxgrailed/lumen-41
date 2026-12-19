@@ -141,6 +141,8 @@ export const qk = {
   notifications: (group: string) => [V3, "nudges", "feed", group] as const,
   shell: () => [V3, "shell"] as const,
   search: (q: string) => [V3, "search", q] as const,
+  /** Every cached search, whatever the query. */
+  searches: () => [V3, "search"] as const,
 } as const;
 
 export type QueryKeyOf<K extends keyof typeof qk> = ReturnType<(typeof qk)[K]>;

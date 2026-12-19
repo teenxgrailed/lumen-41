@@ -193,6 +193,16 @@ export const SOMEDAY_SWEEP = "someday_sweep";
 export const DAY_PLAN_TOUCHES = "day_plan_touches";
 
 /**
+ * Kill switch for hiding AI-created pages and memory (owner decision,
+ * 19.12.26). Unlike the other flags it is OFF in normal operation: with no row,
+ * AI-created pages are hidden from people's lists unless the person turned on
+ * "Show AI notes and memory". Turning this ON (admin feature-flags API, 100%, or
+ * a per-account override) shows every AI-created page again for that account,
+ * with no deploy. Agents and the API are never affected either way.
+ */
+export const AI_NOTES_VISIBLE = "ai_notes_visible";
+
+/**
  * The shared Needt Telegram bot (docs/channels): linking, commands and the
  * daily messages in Telegram. On at 100% for everybody from the first deploy
  * (migration 20261219120000_telegram_bot_on); it stays a kill switch. Off: the
@@ -254,6 +264,7 @@ export const UNCACHED_FLAGS: ReadonlySet<string> = new Set([
   IDEA_CARDS,
   SOMEDAY_SWEEP,
   DAY_PLAN_TOUCHES,
+  AI_NOTES_VISIBLE,
 ]);
 
 export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
@@ -292,6 +303,8 @@ export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
     "Nightly Someday sweep (off until the launch migration; per-user override for testing).",
   [DAY_PLAN_TOUCHES]:
     "Morning and evening day-plan pushes, and the morning digest skip (off until the day plan screen ships).",
+  [AI_NOTES_VISIBLE]:
+    "Kill switch, off normally: on shows AI-created pages in everybody's lists again (they are hidden unless the person turns on Show AI notes and memory).",
 };
 
 export const isKnownFeatureFlag = (key: string): boolean =>

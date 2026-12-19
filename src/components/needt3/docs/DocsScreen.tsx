@@ -34,6 +34,7 @@ import { notify } from "@/lib/notifications";
 
 import { useNeedt3Ui } from "@/store/needt3-ui";
 
+import { AI_NOTE_CLASS, AiMark } from "../AiMark";
 import { type CtxRow, registerCtx } from "../ctx/registry";
 import { useExit } from "../ctx/useExit";
 import { ShareSheet } from "../document/ShareSheet";
@@ -144,7 +145,8 @@ function DocCard({
       className={
         "docs-card" +
         (bd ? " dc-bd is-on" : "") +
-        (masonry ? " is-masonry" : "")
+        (masonry ? " is-masonry" : "") +
+        (doc.byAi ? ` ${AI_NOTE_CLASS}` : "")
       }
       style={bd ? backdropVars(s.backdrop, read) : undefined}
     >
@@ -170,6 +172,7 @@ function DocCard({
                 style={{ fontFamily: f.css }}
                 title={doc.title || undefined}
               >
+                {doc.byAi ? <AiMark /> : null}
                 {doc.title || copy.DocCard.untitled_document}
               </span>
               <span
@@ -259,7 +262,9 @@ function DocList({
           onKeyDown={(e) => {
             if (e.key === "Enter") onOpen(d.id);
           }}
-          className="nav-row docs-doc-list-2"
+          className={
+            "nav-row docs-doc-list-2" + (d.byAi ? ` ${AI_NOTE_CLASS}` : "")
+          }
           data-ctx="doc-card"
           data-ctx-id={d.id}
           style={{ gridTemplateColumns: cols }}
@@ -273,6 +278,7 @@ function DocList({
                 }
                 title={d.title || undefined}
               >
+                {d.byAi ? <AiMark /> : null}
                 {d.title || copy.DocList.untitled}
               </span>
             </span>

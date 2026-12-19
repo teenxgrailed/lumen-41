@@ -4,6 +4,7 @@ import {
   memoryCaption,
   useMemoriesControl,
 } from "../../settings/use-memories-control";
+import { AI_NOTE_CLASS, AiMark } from "../../AiMark";
 import { PkButton } from "../kit";
 import { PsGroup, PsRow, PsSwitch } from "./parts";
 
@@ -34,10 +35,22 @@ export function PhoneMemoriesGroup() {
           />
         }
       />
+      <PsRow
+        title="Show AI notes and memory"
+        desc="Pages an assistant created and what Needt learned. Off, they stay out of your lists and assistants can still use them. On, they show muted with an AI mark."
+        control={
+          <PsSwitch
+            label="Show AI notes and memory"
+            on={m.showAi}
+            disabled={!m.loaded || m.switchingShowAi}
+            onChange={m.turnShowAi}
+          />
+        }
+      />
       {m.asking ? (
         <PsRow
           title="Keep what Needt learned?"
-          desc={`${m.memories.length} ${m.memories.length === 1 ? "memory" : "memories"}. Kept, they stay listed but nothing uses them.`}
+          desc={`${m.total} ${m.total === 1 ? "memory" : "memories"}. Kept, they stay listed but nothing uses them.`}
           control={
             <>
               <PkButton kind="chip" onClick={() => m.turnOff(true)}>
@@ -53,7 +66,13 @@ export function PhoneMemoriesGroup() {
           }
         />
       ) : null}
-      {m.loaded && m.memories.length === 0 ? (
+      {m.loaded && m.total > 0 && !m.showAi ? (
+        <PsRow
+          title={`${m.total} ${m.total === 1 ? "memory" : "memories"} hidden`}
+          desc="Turn on Show AI notes and memory to read, edit or delete them."
+        />
+      ) : null}
+      {m.loaded && m.total === 0 ? (
         <PsRow
           title="Nothing learned yet"
           desc={
@@ -98,7 +117,12 @@ export function PhoneMemoriesGroup() {
         ) : (
           <PsRow
             key={memory.id}
-            title={memory.content}
+            title={
+              <span className={AI_NOTE_CLASS}>
+                <AiMark />
+                {memory.content}
+              </span>
+            }
             desc={memoryCaption(memory.source, memory.updatedAt)}
             control={
               <>
@@ -122,7 +146,7 @@ export function PhoneMemoriesGroup() {
           />
         )
       )}
-      {m.memories.length > 0 ? (
+      {m.total > 0 ? (
         <PsRow
           tone="danger"
           title="Forget all"

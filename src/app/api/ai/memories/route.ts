@@ -15,6 +15,10 @@ import {
   updateMemoryForUser,
 } from "@/services/ai/memory";
 import { runLearning } from "@/services/ai/memory-learning";
+import {
+  isShowingAiNotes,
+  setShowAiNotes,
+} from "@/services/pages/ai-notes-visibility";
 import { AgentMemoryKind } from "@prisma/client";
 import { z } from "zod";
 
@@ -25,20 +29,23 @@ const LOG_SOURCE = "ai-memories-api";
 const NO_STORE = { "Cache-Control": "no-store" };
 
 /**
- * GET /api/ai/memories -> { enabled, memories }
+ * GET /api/ai/memories -> { enabled, showAi, memories }
  * `enabled` is "Let Needt learn about me" (off by default). The list is
  * readable whether the switch is on or off; while it is off nothing in it is
- * used.
+ * used. `showAi` is "Show AI notes and memory" (off by default): the app lists
+ * the memories only when it is on, and draws them muted. The API still returns
+ * the list, so an integration or agent is never cut off.
  */
 export async function GET(request: NextRequest) {
   const auth = await authenticateRequest(request, LOG_SOURCE);
   if ("response" in auth) return auth.response;
-  const [enabled, memories] = await Promise.all([
+  const [enabled, showAi, memories] = await Promise.all([
     isLearningEnabled(auth.userId),
+    isShowingAiNotes(auth.userId),
     listAgentMemories(auth.userId, auth.workspace!.workspaceId),
   ]);
   return NextResponse.json(
-    { enabled, memories: memories.map(publicMemory) },
+    { enabled, showAi, memories: memories.map(publicMemory) },
     { headers: NO_STORE }
   );
 }
@@ -90,6 +97,7 @@ export async function POST(request: NextRequest) {
   }
 }
 
+const showAiSchema = z.object({ showAi: z.boolean() }).strict();
 const switchSchema = z.object({
   enabled: z.boolean(),
   /** With enabled: false: what happens to what was learned. Keep is the default. */
@@ -106,6 +114,7 @@ const editSchema = z
   });
 
 /**
+ * PATCH { showAi } -> { showAi }                       "Show AI notes and memory"
  * PATCH { enabled, memories? } -> { enabled, deleted }   the switch
  * PATCH { memoryId, content?, kind? } -> { memory }       edit one line
  * Turning the switch off with `memories: "delete"` deletes every memory in
@@ -134,6 +143,15 @@ export async function PATCH(request: NextRequest) {
       }
       return NextResponse.json(
         { memory: publicMemory(memory) },
+        { headers: NO_STORE }
+      );
+    }
+
+    const show = showAiSchema.safeParse(body);
+    if (show.success) {
+      await setShowAiNotes(auth.userId, show.data.showAi);
+      return NextResponse.json(
+        { showAi: show.data.showAi },
         { headers: NO_STORE }
       );
     }

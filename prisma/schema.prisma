@@ -2927,6 +2927,10 @@ model UserSettings {
   // "Let Needt learn about me": off until the person turns it on. Off means nothing
   // is learned and no memory is used.
   learnAboutMe                Boolean   @default(false)
+  // "Show AI notes and memory": off until the person turns it on. Off keeps pages
+  // an assistant created (Page.createdBy = AI, until the person edits them) and the
+  // memory list out of their lists. Only hides; agents and the API still read them.
+  showAiNotes                 Boolean   @default(false)
   // When the last learning pass ran, so passes are at most daily.
   learnedAt                   DateTime?
   learnedContentAt            DateTime?

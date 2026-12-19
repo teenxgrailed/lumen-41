@@ -1,4 +1,8 @@
 import {
+  aiNotesHiddenFor,
+  withoutAiCreated,
+} from "@/services/pages/ai-notes-visibility";
+import {
   isPageInPrivateTree,
   withoutPrivateTrees,
 } from "@/services/pages/ai-page-access";
@@ -46,6 +50,12 @@ export async function listPages(
      * rows) with one extra query for the whole list. Never for the trash.
      */
     preview?: boolean;
+    /**
+     * Keep pages an assistant created in the list. By default a person's list
+     * leaves them out unless "Show AI notes and memory" is on; an AI actor
+     * always sees everything (see `ai-notes-visibility.ts`).
+     */
+    includeAi?: boolean;
   }
 ) {
   const tagIds = [...new Set(options?.tagIds ?? [])];
@@ -103,7 +113,16 @@ export async function listPages(
     ],
   });
   // The AI agent and MCP callers never see a page in a private tree.
-  const pages = actorIsAi(actor) ? await withoutPrivateTrees(found) : found;
+  const privateSafe = actorIsAi(actor)
+    ? await withoutPrivateTrees(found)
+    : found;
+  // A person's own list leaves out AI-created pages unless they opted in.
+  const pages =
+    actorIsAi(actor) || options?.includeAi
+      ? privateSafe
+      : (await aiNotesHiddenFor(actorUserId(actor)))
+        ? withoutAiCreated(privateSafe)
+        : privateSafe;
   // Only the ids the scoped query above returned: the preview does no access
   // check of its own.
   const previews =
@@ -377,9 +396,17 @@ export async function updatePage(
   if (input.projectId !== undefined) {
     await assertScopedProject(actor, input.projectId);
   }
+  // A person who renames or restyles an AI-created page makes it their own.
+  const personEdited =
+    !actorIsAi(actor) &&
+    (input.title !== undefined ||
+      input.icon !== undefined ||
+      input.coverUrl !== undefined ||
+      input.style !== undefined);
   return prisma.page.update({
     where: { id: pageId },
     data: {
+      ...(personEdited ? { createdBy: PageAuthor.HUMAN } : {}),
       ...(input.title !== undefined
         ? { title: input.title.trim().slice(0, 240) || "Untitled" }
         : {}),

@@ -30,6 +30,11 @@ export interface Memory {
 
 export interface MemoriesState {
   enabled: boolean;
+  /**
+   * "Show AI notes and memory": off until turned on. Off, the app leaves the
+   * memory list and every page an assistant created out of the lists.
+   */
+  showAi?: boolean;
   memories: Memory[];
 }
 
@@ -49,6 +54,18 @@ export function useMemoryActions() {
       sendJson("/api/ai/memories", "PATCH", v),
     onSettled: refresh,
   });
+  const setShowAi = useMutation({
+    mutationFn: (showAi: boolean) =>
+      sendJson("/api/ai/memories", "PATCH", { showAi }),
+    onSettled: () => {
+      refresh();
+      // Pages the assistant created come and go with the switch.
+      void qc.invalidateQueries({ queryKey: qk.docs() });
+      void qc.invalidateQueries({ queryKey: qk.shared() });
+      void qc.invalidateQueries({ queryKey: qk.searches() });
+      void qc.invalidateQueries({ queryKey: qk.trash() });
+    },
+  });
   const edit = useMutation({
     mutationFn: (v: { memoryId: string; content: string }) =>
       sendJson("/api/ai/memories", "PATCH", v),
@@ -59,5 +76,5 @@ export function useMemoryActions() {
       sendJson("/api/ai/memories", "DELETE", v),
     onSettled: refresh,
   });
-  return { setEnabled, edit, forget };
+  return { setEnabled, setShowAi, edit, forget };
 }
