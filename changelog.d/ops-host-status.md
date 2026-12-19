@@ -1,0 +1,1 @@
+- Admin: Operations shows the host's free disk, memory and load with a verdict (OK from 10 GB free). Admin tools can read the same through the new `needt_ops_host` tool and `GET /api/admin/ops/host`.
