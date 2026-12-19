@@ -211,6 +211,7 @@ function DocCard({
         (bd ? " dc-bd is-on" : "") +
         (masonry ? " is-masonry" : "") +
         (selected ? " is-selected" : "") +
+        (selecting ? " is-selecting" : "") +
         (doc.byAi ? ` ${AI_NOTE_CLASS}` : "")
       }
       style={bd ? backdropVars(s.backdrop, read) : undefined}

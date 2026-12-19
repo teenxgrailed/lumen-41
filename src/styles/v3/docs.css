@@ -717,3 +717,6 @@
 .needt-v3 .docs-bulk-bar .docs-drop-pop { top: auto; bottom: calc(100% + 8px); left: 0; right: auto; }
 /* room under the last row for the floating bar while selecting */
 .needt-v3 .docs-docs-screen-6.is-selecting { padding-bottom: 132px; }
+/* select mode: the title row makes room for the check mark */
+.needt-v3 .docs-card.is-selecting .docs-doc-card-4 { padding-left: 24px; }
+.needt-v3 .docs-card.is-selecting.is-on .docs-select-mark { top: 22px; left: 22px; }
