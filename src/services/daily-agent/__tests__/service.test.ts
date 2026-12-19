@@ -15,7 +15,7 @@ import { groomingQueue, setupDailyAgent, startDailyRun } from "../service";
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     hubRecurrence: { findFirst: jest.fn(), update: jest.fn() },
-    hubItem: { findMany: jest.fn(), findFirst: jest.fn() },
+    hubItem: { findMany: jest.fn(), findFirst: jest.fn(), update: jest.fn() },
     hubAgent: { update: jest.fn(), findUnique: jest.fn() },
     userSettings: { findUnique: jest.fn() },
     workspace: { findUnique: jest.fn() },
@@ -30,10 +30,14 @@ jest.mock("@/services/agent-hub/recurrences", () => ({
   processDueRecurrence: jest.fn(),
 }));
 jest.mock("@/services/agent-hub/items", () => ({ claimItem: jest.fn() }));
+jest.mock("@/services/ops", () => ({ runOp: jest.fn() }));
+jest.mock("@/lib/auth/workspace-auth", () => ({
+  resolveWorkspaceAccess: jest.fn().mockResolvedValue({ workspaceId: "ws1" }),
+}));
 
 const db = prisma as unknown as {
   hubRecurrence: { findFirst: jest.Mock; update: jest.Mock };
-  hubItem: { findMany: jest.Mock; findFirst: jest.Mock };
+  hubItem: { findMany: jest.Mock; findFirst: jest.Mock; update: jest.Mock };
   hubAgent: { update: jest.Mock; findUnique: jest.Mock };
   userSettings: { findUnique: jest.Mock };
   workspace: { findUnique: jest.Mock };
@@ -352,11 +356,187 @@ describe("getDailyAgent report changes", () => {
     ]);
     const view = await getDailyAgent(key);
     expect(view.lastReport?.changes).toEqual([
-      { taskId: "t1", action: "moved", title: "Pay rent" },
-      { taskId: "t2", action: "updated", title: "Call RAV" },
+      { taskId: "t1", action: "moved", title: "Pay rent", project: null },
+      { taskId: "t2", action: "updated", title: "Call RAV", project: null },
     ]);
     expect(db.task.findMany.mock.calls[0][0].where).toMatchObject({
       userId: "u1",
+    });
+  });
+});
+
+describe("getDailyAgent report for the status screen", () => {
+  const rec = {
+    id: "rec1",
+    active: true,
+    createdAt: new Date("2026-12-10T00:00:00Z"),
+    rrule: "FREQ=DAILY;BYHOUR=6,12,18;BYMINUTE=30;BYSECOND=0",
+    timezone: "UTC",
+    nextRunAt: null,
+  };
+  const closed = new Date("2026-12-19T06:10:00Z");
+  const done = {
+    id: "item1",
+    status: "done",
+    createdAt: closed,
+    closedAt: closed,
+    claimedByAgentId: null,
+    result: {
+      summary: "Moved 2 tasks off Saturday.\nOne question.",
+      data: {
+        changes: [
+          {
+            taskId: "t1",
+            action: "moved",
+            from: "2026-12-18",
+            to: "2026-12-21",
+          },
+          { taskId: "t2", action: "dated", from: null, to: "bad date" },
+        ],
+        questions: [
+          "Plain question?",
+          {
+            text: "Sunday or Someday?",
+            options: ["Sunday", "Someday", "x", "y"],
+            taskId: "t1",
+          },
+        ],
+        toConfirm: [
+          { taskId: "t2", why: "Invoice paid on 16 Dec." },
+          { taskId: "foreign", why: "not mine" },
+        ],
+      },
+      ownerAnswers: [{ question: "Plain question?", answer: "Yes", at: "x" }],
+    },
+  };
+
+  it("gives from/to, projects, question options, confirm titles and a one-line run result", async () => {
+    const { getDailyAgent } = await import("../service");
+    db.hubRecurrence.findFirst.mockResolvedValue(rec);
+    db.hubItem.findMany.mockResolvedValue([done]);
+    db.hubItem.findFirst.mockResolvedValue(done);
+    db.task.findMany.mockResolvedValue([
+      {
+        id: "t1",
+        title: "List ACG parka",
+        status: "todo",
+        project: { id: "p1", name: "Resale" },
+      },
+      { id: "t2", title: "Order hangtags", status: "todo", project: null },
+    ]);
+    const view = await getDailyAgent(key);
+    expect(view.runTimes).toHaveLength(3);
+    expect(view.lastReport?.changes).toEqual([
+      expect.objectContaining({
+        taskId: "t1",
+        from: "2026-12-18",
+        to: "2026-12-21",
+        project: { id: "p1", name: "Resale" },
+      }),
+      expect.objectContaining({ taskId: "t2", from: null }),
+    ]);
+    expect(view.lastReport?.changes[1]).not.toHaveProperty("to");
+    expect(view.lastReport?.questions).toEqual([
+      { text: "Plain question?", options: [], answered: "Yes" },
+      {
+        text: "Sunday or Someday?",
+        options: ["Sunday", "Someday", "x"],
+        taskId: "t1",
+        project: { id: "p1", name: "Resale" },
+        answered: null,
+      },
+    ]);
+    expect(view.lastReport?.toConfirm).toEqual([
+      {
+        taskId: "t2",
+        title: "Order hangtags",
+        project: null,
+        why: "Invoice paid on 16 Dec.",
+        done: false,
+        answered: null,
+      },
+    ]);
+    expect(view.runs[0].result).toBe("Moved 2 tasks off Saturday.");
+  });
+
+  it("completes a confirmed task as the person's own action", async () => {
+    const { answerDailyAgent } = await import("../service");
+    const { runOp } = await import("@/services/ops");
+    db.hubRecurrence.findFirst.mockResolvedValue(rec);
+    db.hubItem.findFirst.mockResolvedValue(done);
+    db.task.findMany.mockResolvedValue([
+      { id: "t2", title: "Order hangtags", status: "todo", project: null },
+    ]);
+    await answerDailyAgent(key, {
+      action: "answer",
+      itemId: "item1",
+      taskId: "t2",
+      answer: "done",
+    });
+    expect(runOp).toHaveBeenCalledWith(
+      "task.complete",
+      { taskId: "t2" },
+      expect.objectContaining({ userId: "u1", actor: "user" })
+    );
+    expect(db.hubItem.update.mock.calls[0][0].data.result.ownerAnswers).toEqual(
+      [
+        expect.objectContaining({ question: "Plain question?" }),
+        expect.objectContaining({ taskId: "t2", answer: "done" }),
+      ]
+    );
+  });
+
+  it("does not complete on not_yet and refuses a task that is not the person's", async () => {
+    const { answerDailyAgent } = await import("../service");
+    const { runOp } = await import("@/services/ops");
+    db.hubRecurrence.findFirst.mockResolvedValue(rec);
+    db.hubItem.findFirst.mockResolvedValue(done);
+    await answerDailyAgent(key, {
+      action: "answer",
+      itemId: "item1",
+      taskId: "t2",
+      answer: "not_yet",
+    });
+    expect(runOp).not.toHaveBeenCalled();
+    db.task.findMany.mockResolvedValue([]);
+    await expect(
+      answerDailyAgent(key, {
+        action: "answer",
+        itemId: "item1",
+        taskId: "foreign",
+        answer: "done",
+      })
+    ).rejects.toThrow("No such task");
+  });
+
+  it("run now opens a run in place of the next one, and refuses while paused", async () => {
+    const { runDailyAgentNow } = await import("../service");
+    const next = new Date("2026-12-19T12:30:00Z");
+    const live = { ...rec, nextRunAt: next };
+    db.hubRecurrence.findFirst.mockResolvedValue(live);
+    db.$queryRaw.mockResolvedValue([{ id: "rec1" }]);
+    (db.hubRecurrence as unknown as { findUnique: jest.Mock }).findUnique = jest
+      .fn()
+      .mockResolvedValue(live);
+    const now = new Date("2026-12-19T09:00:00Z");
+    await runDailyAgentNow(key, now);
+    expect(processDueRecurrence).toHaveBeenCalledWith(
+      expect.anything(),
+      live,
+      now,
+      { early: true }
+    );
+    db.hubRecurrence.findFirst.mockResolvedValue({ ...rec, active: false });
+    await expect(runDailyAgentNow(key, now)).rejects.toThrow("paused");
+  });
+
+  it("resume keeps the same times", async () => {
+    const { resumeDailyAgent } = await import("../service");
+    db.hubRecurrence.findFirst.mockResolvedValue({ ...rec, active: false });
+    await resumeDailyAgent(key);
+    expect(db.hubRecurrence.update).toHaveBeenCalledWith({
+      where: { id: "rec1" },
+      data: expect.objectContaining({ rrule: rec.rrule, active: true }),
     });
   });
 });

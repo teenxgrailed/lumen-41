@@ -6,7 +6,7 @@ const TIME = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
 /** The body of a setup, pause or answer call, shared by MCP and REST. */
 export const dailyAgentSetupInput = z.object({
-  action: z.enum(["setup", "pause"]).default("setup"),
+  action: z.enum(["setup", "pause", "resume", "run_now"]).default("setup"),
   time: z
     .string()
     .regex(TIME, "HH:MM, 24-hour")
@@ -51,6 +51,7 @@ export const dailyAgentAnswerInput = z.object({
   /** The question text as the report put it, or a task id from toConfirm. */
   question: z.string().min(1).max(500).optional(),
   taskId: z.string().min(1).max(64).optional(),
+  /** For a task: "done" completes it now; "not_yet" or any other words go to the next run. */
   answer: z.string().min(1).max(1000),
 });
 export type DailyAgentAnswerInput = z.infer<typeof dailyAgentAnswerInput>;

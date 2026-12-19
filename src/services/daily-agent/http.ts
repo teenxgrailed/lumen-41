@@ -9,7 +9,13 @@ import {
 } from "./prompt";
 import type { DailyAgentSetupInput } from "./schemas";
 import { parseRunTimes } from "./schemas";
-import { getDailyAgent, pauseDailyAgent, setupDailyAgent } from "./service";
+import {
+  getDailyAgent,
+  pauseDailyAgent,
+  resumeDailyAgent,
+  runDailyAgentNow,
+  setupDailyAgent,
+} from "./service";
 
 /** "07:00, 13:00 and 19:00" for the status, or the defaults before setup. */
 export function runTimesText(status: {
@@ -38,6 +44,8 @@ export async function applyDailyAgentSetup(
   input: DailyAgentSetupInput
 ) {
   if (input.action === "pause") return pauseDailyAgent(key);
+  if (input.action === "resume") return resumeDailyAgent(key);
+  if (input.action === "run_now") return runDailyAgentNow(key);
   return setupDailyAgent(key, {
     times: parseRunTimes(input),
     timezone: input.timezone,

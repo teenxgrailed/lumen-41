@@ -37,8 +37,10 @@ export async function GET(request: NextRequest) {
 const postBody = z.union([dailyAgentAnswerInput, dailyAgentSetupInput]);
 
 /**
- * Set up, move or pause: { action: "setup" | "pause", times?: ["HH:MM"], timezone? };
- * or answer a report: { action: "answer", itemId, question | taskId, answer }.
+ * Set up or move: { action: "setup", times?: ["HH:MM"], timezone? }; switch
+ * off and on: { action: "pause" | "resume" }; open a run at once in place of
+ * the next one: { action: "run_now" }; or answer a report: { action: "answer",
+ * itemId, question | taskId, answer } ("done" on a task completes it).
  */
 export async function POST(request: NextRequest) {
   return hubRoute(async () => {

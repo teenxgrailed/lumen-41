@@ -13,8 +13,10 @@ import {
   createItemWithRecurrence,
   processDueRecurrence,
 } from "@/services/agent-hub/recurrences";
+import { runOp } from "@/services/ops";
 import { Prisma, WorkspaceKind } from "@prisma/client";
 
+import { resolveWorkspaceAccess } from "@/lib/auth/workspace-auth";
 import { newDate, startOfDayInTimeZone } from "@/lib/date-utils";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { DAILY_AGENT } from "@/lib/feature-flags-keys";
@@ -229,30 +231,169 @@ async function reportChanges(
 ) {
   const raw = Array.isArray(data?.changes) ? data.changes : [];
   const wanted = raw.slice(0, MAX_CHANGES).flatMap((entry) => {
-    const e = entry as { taskId?: unknown; action?: unknown };
+    const e = entry as {
+      taskId?: unknown;
+      action?: unknown;
+      from?: unknown;
+      to?: unknown;
+    };
     if (typeof e?.taskId !== "string" || e.taskId.length > 64) return [];
     const action = (CHANGE_ACTIONS as readonly string[]).includes(
       String(e.action)
     )
       ? (e.action as (typeof CHANGE_ACTIONS)[number])
       : "updated";
-    return [{ taskId: e.taskId, action }];
+    return [
+      {
+        taskId: e.taskId,
+        action,
+        ...dateField("from", e.from),
+        ...dateField("to", e.to),
+      },
+    ];
   });
   if (!wanted.length) return [];
-  const tasks = await prisma.task.findMany({
-    where: {
-      id: { in: wanted.map((w) => w.taskId) },
-      ...(await taskScope(key)),
-    },
-    select: { id: true, title: true },
+  const tasks = await namedTasks(
+    key,
+    wanted.map((w) => w.taskId)
+  );
+  return wanted.flatMap((w) => {
+    const task = tasks.get(w.taskId);
+    return task ? [{ ...w, title: task.title, project: task.project }] : [];
   });
-  const title = new Map(tasks.map((t) => [t.id, t.title.slice(0, 200)]));
-  return wanted.flatMap((w) =>
-    title.has(w.taskId)
-      ? [{ taskId: w.taskId, action: w.action, title: title.get(w.taskId)! }]
-      : []
+}
+
+/** The agent's from/to: a date (YYYY-MM-DD or ISO) or null for "no date"; anything else is dropped. */
+const DATE_VALUE = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
+function dateField(name: "from" | "to", value: unknown) {
+  if (value === null) return { [name]: null };
+  return typeof value === "string" && DATE_VALUE.test(value)
+    ? { [name]: value }
+    : {};
+}
+
+/** Titles and projects come from Needt, never from the report; only the person's own tasks. */
+async function namedTasks(key: WorkspaceKey, ids: string[]) {
+  if (!ids.length) return new Map<string, NamedTask>();
+  const rows = await prisma.task.findMany({
+    where: { id: { in: ids }, ...(await taskScope(key)) },
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      project: { select: { id: true, name: true } },
+    },
+  });
+  return new Map<string, NamedTask>(
+    rows.map((t) => [
+      t.id,
+      {
+        title: t.title.slice(0, 200),
+        done: t.status === "completed",
+        project: t.project
+          ? { id: t.project.id, name: t.project.name.slice(0, 80) }
+          : null,
+      },
+    ])
   );
 }
+
+interface NamedTask {
+  title: string;
+  done: boolean;
+  project: { id: string; name: string } | null;
+}
+
+/**
+ * Questions of a report as the status screen draws them: the agent writes a
+ * plain string or { text, options, taskId }; options are 2–3 short answers.
+ * `answered` is the person's own answer, if any.
+ */
+function reportQuestions(
+  data: Record<string, unknown> | undefined,
+  answers: OwnerAnswer[],
+  tasks: Map<string, NamedTask>
+) {
+  const raw = Array.isArray(data?.questions) ? data.questions : [];
+  return raw.slice(0, MAX_QUESTIONS).flatMap((entry) => {
+    const e =
+      typeof entry === "string"
+        ? { text: entry }
+        : ((entry ?? {}) as {
+            text?: unknown;
+            options?: unknown;
+            taskId?: unknown;
+          });
+    if (typeof e.text !== "string" || !e.text.trim()) return [];
+    const text = e.text.slice(0, 500);
+    const options = Array.isArray(e.options)
+      ? e.options
+          .filter((o): o is string => typeof o === "string" && !!o.trim())
+          .slice(0, 3)
+          .map((o) => o.slice(0, 40))
+      : [];
+    const task = typeof e.taskId === "string" ? tasks.get(e.taskId) : undefined;
+    const answered = answers.find((a) => a.question === text)?.answer ?? null;
+    return [
+      {
+        text,
+        options,
+        ...(task && typeof e.taskId === "string"
+          ? { taskId: e.taskId, project: task.project }
+          : {}),
+        answered,
+      },
+    ];
+  });
+}
+
+/** "To confirm" rows with the task's title and project from Needt, and the person's answer. */
+function reportToConfirm(
+  data: Record<string, unknown> | undefined,
+  answers: OwnerAnswer[],
+  tasks: Map<string, NamedTask>
+) {
+  const raw = Array.isArray(data?.toConfirm) ? data.toConfirm : [];
+  return raw.slice(0, MAX_QUESTIONS).flatMap((entry) => {
+    const e = (entry ?? {}) as { taskId?: unknown; why?: unknown };
+    if (typeof e.taskId !== "string") return [];
+    const task = tasks.get(e.taskId);
+    if (!task) return [];
+    return [
+      {
+        taskId: e.taskId,
+        title: task.title,
+        project: task.project,
+        why: typeof e.why === "string" ? e.why.slice(0, 300) : "",
+        done: task.done,
+        answered: answers.find((a) => a.taskId === e.taskId)?.answer ?? null,
+      },
+    ];
+  });
+}
+
+function taskIdsOf(data: Record<string, unknown> | undefined) {
+  const ids = new Set<string>();
+  for (const list of [data?.questions, data?.toConfirm]) {
+    if (!Array.isArray(list)) continue;
+    for (const e of list as { taskId?: unknown }[]) {
+      if (typeof e?.taskId === "string" && e.taskId.length <= 64) {
+        ids.add(e.taskId);
+      }
+    }
+  }
+  return [...ids].slice(0, 2 * MAX_QUESTIONS);
+}
+
+/** One line for a run in the history: the first line of its summary. */
+function oneLine(result: unknown) {
+  const summary = ((result ?? {}) as ReportResult).summary;
+  if (typeof summary !== "string") return null;
+  const line = summary.split("\n").find((l) => l.trim());
+  return line ? line.trim().slice(0, 140) : null;
+}
+
+const MAX_QUESTIONS = 10;
 
 export interface OwnerAnswer {
   question?: string;
@@ -324,6 +465,8 @@ export async function getDailyAgent(key: WorkspaceKey, now: Date = newDate()) {
       })
     : null;
   const changes = await reportChanges(key, report?.data);
+  const answers = report?.ownerAnswers ?? [];
+  const asked = await namedTasks(key, taskIdsOf(report?.data));
   const reportVersion =
     typeof report?.data?.promptVersion === "string"
       ? report.data.promptVersion
@@ -354,7 +497,9 @@ export async function getDailyAgent(key: WorkspaceKey, now: Date = newDate()) {
             summary: report.summary ?? "",
             data: report.data ?? {},
             changes,
-            answers: report.ownerAnswers ?? [],
+            questions: reportQuestions(report.data, answers, asked),
+            toConfirm: reportToConfirm(report.data, answers, asked),
+            answers,
           }
         : null,
     agent: agent
@@ -372,6 +517,7 @@ export async function getDailyAgent(key: WorkspaceKey, now: Date = newDate()) {
       status: item.status === "cancelled" ? "missed" : item.status,
       openedAt: item.createdAt.toISOString(),
       closedAt: item.closedAt?.toISOString() ?? null,
+      result: item.status === "done" ? oneLine(item.result) : null,
     })),
   };
 }
@@ -413,6 +559,28 @@ export async function answerDailyAgent(
       at: now.toISOString(),
     },
   ].slice(-MAX_ANSWERS);
+  if (input.taskId && input.answer === "done") {
+    // The person said it is done: complete it now, as their own action
+    // (undoable like any other), not on the next run.
+    const owned = await namedTasks(key, [input.taskId]);
+    if (!owned.has(input.taskId)) {
+      throw new HubError("NOT_FOUND", "No such task.");
+    }
+    if (!owned.get(input.taskId)!.done) {
+      await runOp(
+        "task.complete",
+        { taskId: input.taskId },
+        {
+          userId: key.userId,
+          workspace: await resolveWorkspaceAccess({
+            userId: key.userId,
+            requestedWorkspaceId: key.workspaceId,
+          }),
+          actor: "user",
+        }
+      );
+    }
+  }
   await prisma.hubItem.update({
     where: { id: item.id },
     data: {
@@ -423,6 +591,53 @@ export async function answerDailyAgent(
     },
   });
   return getDailyAgent(key, now);
+}
+
+/**
+ * "Run now" on the status screen: opens a run at once in place of the next
+ * one (the schedule then continues from the one after), so pressing Run in
+ * the person's AI finds it waiting. An open run is returned as it is.
+ */
+export async function runDailyAgentNow(
+  key: WorkspaceKey,
+  now: Date = newDate()
+) {
+  const recurrence = await findRecurrence(key);
+  if (!recurrence) throw new HubError("NOT_FOUND", "No daily agent set up.");
+  if (!recurrence.active) {
+    throw new HubError(
+      "INVALID",
+      "The daily agent is paused. Resume it first."
+    );
+  }
+  const open = await openRun(recurrence.id);
+  if (!open) {
+    await prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "HubRecurrence"
+        WHERE "id" = ${recurrence.id} AND "active" = true
+          AND "nextRunAt" IS NOT NULL
+        FOR UPDATE SKIP LOCKED`;
+      if (!rows.length) return;
+      const rec = await tx.hubRecurrence.findUnique({
+        where: { id: recurrence.id },
+      });
+      if (rec?.nextRunAt) {
+        await processDueRecurrence(tx, rec, now, { early: true });
+      }
+    });
+  }
+  return getDailyAgent(key, now);
+}
+
+/** Resume after a pause at the same times (pause and resume are the switch). */
+export async function resumeDailyAgent(key: WorkspaceKey) {
+  const existing = await findRecurrence(key);
+  if (!existing) throw new HubError("NOT_FOUND", "No daily agent set up.");
+  return setupDailyAgent(key, {
+    times: runTimesFromRule(existing.rrule),
+    timezone: existing.timezone,
+  });
 }
 
 async function taskScope(key: WorkspaceKey) {

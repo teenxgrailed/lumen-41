@@ -6,7 +6,7 @@
  * Pure module: safe in client components (the Connections card copies it).
  */
 
-export const DAILY_AGENT_PROMPT_VERSION = "2026-12-19.5";
+export const DAILY_AGENT_PROMPT_VERSION = "2026-12-19.6";
 export const DAILY_AGENT_SKILL = "needt-daily";
 export const DAILY_AGENT_PURPOSE = "daily_agent";
 /** The run opens this long before the time the person picked. */
@@ -73,7 +73,7 @@ Steps
 6. Memory: save only stable facts and decisions I made (preferences, recurring constraints) with needt_remember. Not one-off details. At most 3.
 7. Finish: needt_agent_task_complete on the run (itemId from step 1) with outcome "done", criteriaMet as one true/false per check, and result:
    - summary: 3 to 6 short lines on what changed and what needs me (a light run with nothing to do: one line);
-   - data: {"promptVersion": "${DAILY_AGENT_PROMPT_VERSION}", "tasksReviewed": n, "tasksUpdated": n, "tasksCreated": n, "memoriesWritten": n, "questions": ["..."], "toConfirm": [{"taskId": "...", "why": "..."}], "changes": [{"taskId": "...", "action": "moved" | "dated" | "done" | "subtask" | "created" | "updated"}], "ideas": [{"taskId": "...", "why": "..."}]}. List every task you changed in changes, one entry each, and every task or idea you proposed in ideas.
+   - data: {"promptVersion": "${DAILY_AGENT_PROMPT_VERSION}", "tasksReviewed": n, "tasksUpdated": n, "tasksCreated": n, "memoriesWritten": n, "questions": [{"text": "...", "options": ["short answer", "other answer"], "taskId": "..."}], "toConfirm": [{"taskId": "...", "why": "..."}], "changes": [{"taskId": "...", "action": "moved" | "dated" | "done" | "subtask" | "created" | "updated", "from": "YYYY-MM-DD" | null, "to": "YYYY-MM-DD" | null}], "ideas": [{"taskId": "...", "why": "..."}]}. List every task you changed in changes, one entry each, with its date before and after (null for none), and every task or idea you proposed in ideas. Give each question 2 or 3 short options I can tap, and the taskId when it is about one task.
    If something broke and you could not finish, complete with outcome "failed" and say why in the summary. Never leave the item open.`;
 }
 
