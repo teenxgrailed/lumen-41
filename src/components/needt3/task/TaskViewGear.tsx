@@ -171,8 +171,11 @@ export function TaskViewForm({
 export function TaskViewGear({
   scope,
   extra,
+  dayFocus = false,
 }: {
   scope: TaskViewScope;
+  /** Home only: flag `day_focus` is on, so "Week by project" can be switched. */
+  dayFocus?: boolean;
   /** Rows of the screen's own (the Calendar's Hide done), saved by the screen. */
   extra?: React.ReactNode;
 }) {
@@ -215,6 +218,7 @@ export function TaskViewGear({
             />
             {scope === "home" ? (
               <HomeBlocksForm
+                dayFocus={dayFocus}
                 blocks={blocks}
                 onChange={(p) => void setBlocks(p)}
               />

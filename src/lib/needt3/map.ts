@@ -518,6 +518,8 @@ export interface ApiProject {
   trashedAt?: string | null;
   /** 1..6, or null for Auto (random by id). */
   folderStyle?: number | null;
+  /** Same-origin cover path (`/api/projects/<id>/cover?v=<n>`) or null. */
+  coverUrl?: string | null;
   updatedAt?: string | null;
   /** Task apps the project syncs with (TaskProvider.type), list route only. */
   connectedApps?: string[];
@@ -535,6 +537,8 @@ export interface V3Project {
   trashedAt?: string | null;
   /** The chosen folder look 1..6; null is Auto. */
   folderStyle?: number | null;
+  /** Same-origin cover path, or null (the mark falls back to colour). */
+  coverUrl?: string | null;
   /** Last change, ISO; null when the API did not send it. */
   updatedAt?: string | null;
   /** Provider types of the connected task apps (`brandIdFor` turns them into marks). */
@@ -552,6 +556,7 @@ export function projectFromApi(row: ApiProject): V3Project {
     archived: row.status === "archived",
     trashedAt: row.trashedAt ?? null,
     folderStyle: isFolderStyle(row.folderStyle) ? row.folderStyle : null,
+    coverUrl: row.coverUrl ?? null,
     updatedAt: row.updatedAt ?? null,
     connectedApps: row.connectedApps ?? [],
   };

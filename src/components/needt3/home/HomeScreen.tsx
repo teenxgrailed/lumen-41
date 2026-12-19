@@ -103,6 +103,7 @@ import { OnboardingResumeBanner } from "./OnboardingResumeBanner";
 import { ReviewCard } from "./ReviewCard";
 import { SampleBanner } from "./SampleBanner";
 import { StatsSheet } from "./Stats";
+import { WeekByProject } from "./WeekByProject";
 import { briefFactsOf, doneTodayCount } from "./brief";
 import { firstEvent } from "./day-line-model";
 import {
@@ -168,7 +169,16 @@ const BACK_MS = 320;
 
 type Tab = HomeTab;
 
-function DesktopHome({ ctl, v2 }: { ctl: HomeController; v2: boolean }) {
+function DesktopHome({
+  ctl,
+  v2,
+  dayFocus,
+}: {
+  ctl: HomeController;
+  v2: boolean;
+  /** Flag `day_focus`: "Week by project" may be drawn. */
+  dayFocus: boolean;
+}) {
   const router = useRouter();
   const tz = useTimeZone();
   const reduced = useNeedtReducedMotion();
@@ -1006,7 +1016,7 @@ function DesktopHome({ ctl, v2 }: { ctl: HomeController; v2: boolean }) {
             }))}
           />
           {planButton(false, true)}
-          <TaskViewGear scope="home" />
+          <TaskViewGear scope="home" dayFocus={dayFocus} />
         </span>
       </header>
 
@@ -1115,6 +1125,12 @@ function DesktopHome({ ctl, v2 }: { ctl: HomeController; v2: boolean }) {
                   ) : (
                     <NextUpNone closed={closedDay} />
                   )}
+                </div>
+              ) : null}
+
+              {dayFocus && blocks.weekByProject && tab === "day" ? (
+                <div className="hd-wp" data-hd-wp="">
+                  <WeekByProject />
                 </div>
               ) : null}
 
@@ -1322,8 +1338,19 @@ const EventIcon = () => <FiCalendar size={13} aria-hidden />;
  * otherwise. The phone's state lives in `HomeFaces`, above the switch, so
  * crossing the width loses none of it.
  */
-export function HomeScreen({ v2 = false }: { v2?: boolean }) {
+export function HomeScreen({
+  v2 = false,
+  dayFocus = false,
+}: {
+  v2?: boolean;
+  /** Flag `day_focus` (read on the server): "Week by project". */
+  dayFocus?: boolean;
+}) {
   return (
-    <HomeFaces v2={v2} desktop={(ctl) => <DesktopHome ctl={ctl} v2={v2} />} />
+    <HomeFaces
+      v2={v2}
+      dayFocus={dayFocus}
+      desktop={(ctl) => <DesktopHome ctl={ctl} v2={v2} dayFocus={dayFocus} />}
+    />
   );
 }

@@ -1,0 +1,706 @@
+/*
+ * WEEK BY PROJECT (Home, flag `day_focus`). Marks are a project's cover in a
+ * ring of its colour: solid = worked, dashed = planned, dotted grey = an
+ * agent's suggestion. Every grey is a ladder token, the chrome type is 13px
+ * and 12px, the accent is only ever a ring or a letter (never a fill), motion
+ * is transform and opacity only and stops under reduced motion. Nothing here
+ * applies without `.wp`, `.fm`, `.fc` or `.fp`.
+ */
+
+.needt-v3 .wp {
+  --wp-plate: var(--ds-raised-surface-bg);
+  display: block;
+  color: var(--ds-ink-100);
+}
+
+/* ---- header ---- */
+.needt-v3 .wp-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-4);
+  min-height: var(--ds-h-32);
+}
+.needt-v3 .wp-title {
+  /* The title keeps its words; the range and the buttons give way first. */
+  flex: 1 0 auto;
+  min-width: 0;
+  margin: 0;
+  font: var(--ds-type-ui-medium);
+  color: var(--ds-ink-100);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.needt-v3 .wp-nav {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+}
+/* A phone's month needs the whole header for its own title and buttons. */
+.needt-v3 .wp[data-phone][data-wp="month"] .wp-title {
+  display: none;
+}
+.needt-v3 .wp-range {
+  min-width: 56px;
+  text-align: center;
+  font: var(--ds-type-meta-medium);
+  color: var(--ds-ink-70);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.needt-v3 .wp[data-wp="month"] .wp-range {
+  min-width: 96px;
+}
+
+/* ---- the marks ---- */
+.needt-v3 .fc {
+  --fm: 36px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 3px 0;
+}
+.needt-v3 .fc-n1 {
+  --fm: 36px;
+}
+.needt-v3 .fc-n2 {
+  --fm: 32px;
+}
+.needt-v3 .fc-n3 {
+  --fm: 30px;
+}
+.needt-v3 .fc .fm + .fm {
+  margin-top: calc(var(--fm) * -0.16);
+}
+.needt-v3 .wp:not([data-phone]) .fc {
+  flex-direction: row;
+}
+.needt-v3 .wp:not([data-phone]) .fc-n1 {
+  --fm: 44px;
+}
+.needt-v3 .wp:not([data-phone]) .fc-n2 {
+  --fm: 40px;
+}
+.needt-v3 .wp:not([data-phone]) .fc-n3 {
+  --fm: 34px;
+}
+.needt-v3 .wp:not([data-phone]) .fc .fm + .fm {
+  margin-top: 0;
+  margin-left: calc(var(--fm) * -0.16);
+}
+.needt-v3 .fc[data-small] {
+  flex-direction: row;
+  padding: 0;
+}
+.needt-v3 .fc[data-small].fc-n1 {
+  --fm: 26px;
+}
+.needt-v3 .fc[data-small].fc-n2 {
+  --fm: 22px;
+}
+.needt-v3 .wp:not([data-phone]) .fc[data-small].fc-n1 {
+  --fm: 32px;
+}
+.needt-v3 .wp:not([data-phone]) .fc[data-small].fc-n2 {
+  --fm: 28px;
+}
+.needt-v3 .fc[data-small] .fm + .fm {
+  margin-top: 0;
+  margin-left: calc(var(--fm) * -0.12);
+}
+
+.needt-v3 .fm {
+  --fm-hue: var(--ds-ink-40);
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--fm, 28px);
+  height: var(--fm, 28px);
+  border-radius: 50%;
+  box-shadow: 0 0 0 4.5px var(--wp-plate, var(--ds-raised-surface-bg));
+}
+.needt-v3 .fm::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1.5px solid var(--fm-hue);
+  pointer-events: none;
+}
+.needt-v3 .fc[data-small] .fm {
+  box-shadow: 0 0 0 3px var(--wp-plate, var(--ds-raised-surface-bg));
+}
+.needt-v3 .fc[data-small] .fm::after {
+  inset: -2px;
+  border-width: 1.2px;
+}
+.needt-v3 .fm-ph {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.needt-v3 .fm-in {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--fm-hue) 22%, var(--wp-plate));
+  color: var(--fm-hue);
+  font: 600 13px/16px var(--font-sans);
+}
+.needt-v3 .fm[data-kind="worked"] .fm-ph {
+  box-shadow: 0 1px 2px var(--black-a20, rgba(18, 16, 40, 0.28));
+}
+.needt-v3 .fm[data-kind="planned"]::after,
+.needt-v3 .fm[data-kind="unconfirmed"]::after {
+  border-style: dashed;
+}
+.needt-v3 .fm[data-kind="planned"] .fm-ph,
+.needt-v3 .fm[data-kind="unconfirmed"] .fm-ph {
+  opacity: 0.5;
+  filter: saturate(0.85);
+}
+.needt-v3 .fm[data-kind="planned"] .fm-in,
+.needt-v3 .fm[data-kind="unconfirmed"] .fm-in {
+  opacity: 0.55;
+}
+.needt-v3 .fm[data-kind="suggest"]::after {
+  border: 1.5px dotted var(--ds-ink-40);
+}
+.needt-v3 .fm[data-kind="suggest"] .fm-ph {
+  opacity: 0.24;
+  filter: grayscale(0.8);
+}
+.needt-v3 .fm[data-kind="suggest"] .fm-in {
+  opacity: 0.3;
+}
+.needt-v3 .fm-ag {
+  position: absolute;
+  right: calc(var(--fm, 28px) * -0.14);
+  bottom: calc(var(--fm, 28px) * -0.14);
+  z-index: 4;
+  display: grid;
+  line-height: 0;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1.5px var(--wp-plate);
+}
+.needt-v3 .fc[data-small] .fm-ag {
+  display: none;
+}
+.needt-v3 .fm-more::after {
+  border-color: var(--ds-ink-25);
+}
+.needt-v3 .fm-n {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--ds-raised-control-bg);
+  box-shadow: var(--ds-raised-control-shadow);
+  font: var(--ds-type-meta-medium);
+  color: var(--ds-ink-85);
+  font-variant-numeric: tabular-nums;
+}
+.needt-v3 .fm-empty {
+  display: grid;
+  place-items: center;
+  box-shadow: none;
+  color: var(--ds-ink-25);
+}
+.needt-v3 .fm-empty::after {
+  inset: 0;
+  border: 1.5px dashed var(--ds-ink-25);
+}
+.needt-v3 .fm-skel {
+  box-shadow: none;
+  background: var(--ds-fill-6);
+}
+.needt-v3 .fm-skel::after {
+  border-color: transparent;
+}
+
+/* ---- the week strip ---- */
+.needt-v3 .wp-strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  margin-top: var(--ds-space-4);
+}
+.needt-v3 .wp-day,
+.needt-v3 .wp-mday {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ds-space-4);
+  min-width: 0;
+  padding: 8px 0 10px;
+  border: 0;
+  border-radius: var(--ds-radius-card);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.needt-v3 .wp-day:focus-visible,
+.needt-v3 .wp-mday:focus-visible {
+  outline: 2px solid var(--ds-ink-40);
+  outline-offset: -2px;
+}
+.needt-v3 .wp-dow {
+  font: var(--ds-type-meta-medium);
+  color: var(--ds-ink-55);
+}
+.needt-v3 .wp-date {
+  display: grid;
+  place-items: center;
+  height: 26px;
+  min-width: 26px;
+  border-radius: 13px;
+  font: var(--ds-type-ui-medium);
+  color: var(--ds-ink-85);
+  font-variant-numeric: tabular-nums;
+}
+.needt-v3 .wp-marks {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 48px;
+  padding-top: 2px;
+}
+.needt-v3 .wp:not([data-phone]) .wp-marks {
+  min-height: 56px;
+}
+.needt-v3 .wp-marks .fc {
+  transition: transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.needt-v3 .wp-day[data-sel] .wp-dow,
+.needt-v3 .wp-day[data-rel="today"] .wp-dow {
+  color: var(--ds-ink-100);
+}
+.needt-v3 .wp-day[data-sel] .wp-date,
+.needt-v3 .wp-mday[data-sel] .wp-date {
+  background: var(--ds-raised-control-bg);
+  box-shadow: var(--ds-raised-control-shadow);
+  color: var(--ds-ink-100);
+}
+.needt-v3 .wp-day[data-sel] .wp-marks .fc {
+  transform: translateY(-2px);
+}
+.needt-v3 .wp-day[data-rel="today"] .wp-date,
+.needt-v3 .wp-mday[data-rel="today"] .wp-date {
+  background: var(--ds-raised-ink-bg);
+  color: var(--ds-raised-ink-on);
+  box-shadow: var(--ds-raised-ink-shadow);
+}
+.needt-v3 .wp-day[data-rel="past"] .wp-dow,
+.needt-v3 .wp-day[data-rel="past"] .wp-date,
+.needt-v3 .wp-mday[data-rel="past"] .wp-date {
+  color: var(--ds-ink-40);
+}
+.needt-v3 .wp-day[data-rel="past"] .fc,
+.needt-v3 .wp-mday[data-rel="past"] .fc {
+  opacity: 0.74;
+}
+.needt-v3 .wp-name {
+  max-width: 100%;
+  padding: 0 var(--ds-space-4);
+  font: var(--ds-type-meta-medium);
+  color: var(--ds-ink-70);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.needt-v3 .wp-name[data-none] {
+  color: var(--ds-ink-40);
+}
+/* a 44px hit area on a phone, whatever the cell draws */
+.needt-v3 .wp[data-phone] .wp-day,
+.needt-v3 .wp[data-phone] .wp-mday {
+  min-height: var(--ds-h-44);
+}
+
+/* ---- the month ---- */
+.needt-v3 .wp-month {
+  margin-top: var(--ds-space-8);
+}
+.needt-v3 .wp-mdow,
+.needt-v3 .wp-mrow {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+.needt-v3 .wp-mdow span {
+  padding: 4px 0 6px;
+  text-align: center;
+  font: var(--ds-type-meta-medium);
+  color: var(--ds-ink-55);
+}
+.needt-v3 .wp-mday {
+  gap: var(--ds-space-4);
+  padding: 4px 0 6px;
+  border-radius: 12px;
+}
+.needt-v3 .wp-mday .wp-date {
+  height: 22px;
+  min-width: 22px;
+  border-radius: 11px;
+  font: var(--ds-type-meta-medium);
+  color: var(--ds-ink-70);
+}
+.needt-v3 .wp-mday[data-other] .wp-date {
+  color: var(--ds-ink-25);
+}
+.needt-v3 .wp-mm {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  width: 100%;
+}
+.needt-v3 .wp:not([data-phone]) .wp-mm {
+  height: 38px;
+}
+.needt-v3 .wp-quiet {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ds-ink-25);
+}
+.needt-v3 .wp-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 10px;
+  font: var(--ds-type-meta);
+  color: var(--ds-ink-70);
+}
+.needt-v3 .wp-key > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.needt-v3 .wp-key .fm {
+  --fm: 16px;
+  box-shadow: 0 0 0 3px var(--wp-plate);
+  margin: 0 4px 0 3px;
+}
+.needt-v3 .wp-key .fm::after {
+  inset: -2px;
+  border-width: 1.2px;
+}
+.needt-v3 .wp-key .fm-in {
+  font-size: 12px;
+  line-height: 16px;
+}
+.needt-v3 .wp-key .fm-ag {
+  display: none;
+}
+.needt-v3 .wp-key .wp-today {
+  margin-left: auto;
+}
+.needt-v3 .wp-legend {
+  margin-top: 6px;
+}
+
+/* ---- the day under the strip ---- */
+.needt-v3 .wp-panel {
+  position: relative;
+  margin-top: 6px;
+  padding-top: var(--ds-space-12);
+  border-top: 1px solid var(--ds-fill-8);
+}
+.needt-v3 .wp-panel[data-loading] .wp-sum {
+  display: block;
+  width: 140px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--ds-fill-6);
+}
+.needt-v3 .wp-ph {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-8);
+  min-height: var(--ds-h-32);
+}
+/* "Today" beside the summary would cut it on a phone: the summary takes the
+ * first row and the actions the second. */
+.needt-v3 .wp[data-phone] .wp-ph[data-back] {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.needt-v3 .wp[data-phone] .wp-ph[data-back] .wp-sum {
+  flex: 1 0 100%;
+}
+.needt-v3 .wp[data-phone] .wp-ph[data-back] .ds-btn:first-of-type {
+  margin-left: auto;
+}
+.needt-v3 .wp-sum {
+  flex: 1;
+  min-width: 0;
+  font: var(--ds-type-ui-medium);
+  color: var(--ds-ink-100);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.needt-v3 .wp-anchor {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+.needt-v3 .wp-g {
+  margin: 0;
+  padding: var(--ds-space-12) 0 var(--ds-space-2);
+  font: var(--ds-type-meta-medium);
+  color: var(--ds-ink-55);
+}
+.needt-v3 .wp-note {
+  margin: var(--ds-space-4) 0 0;
+  font: var(--ds-type-meta);
+  color: var(--ds-ink-55);
+}
+.needt-v3 .wp-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.needt-v3 .wp-row,
+.needt-v3 .wp-sug {
+  --fm: 28px;
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-12);
+  min-height: 40px;
+}
+.needt-v3 .wp-row .fm,
+.needt-v3 .wp-sug .fm {
+  margin: 0 5px;
+}
+.needt-v3 .wp-sug {
+  min-height: 48px;
+}
+.needt-v3 .wp-nm {
+  font: var(--ds-type-ui-medium);
+  color: var(--ds-ink-100);
+  white-space: nowrap;
+}
+.needt-v3 .wp-me {
+  margin-left: auto;
+  font: var(--ds-type-meta);
+  color: var(--ds-ink-55);
+  white-space: nowrap;
+}
+.needt-v3 .wp-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+.needt-v3 .wp-main .wp-me {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.needt-v3 .wp-acts {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.needt-v3 .wp-confirm {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-4);
+  margin-top: var(--ds-space-8);
+}
+.needt-v3 .wp-tasks {
+  margin: var(--ds-space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.needt-v3 .wp-task {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-12);
+  min-height: 40px;
+  padding: 0 var(--ds-space-4);
+}
+.needt-v3 .wp-task + .wp-task {
+  border-top: 1px solid var(--ds-fill-6);
+}
+.needt-v3 .wp-chk {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid var(--fm-hue);
+  color: var(--wp-plate);
+}
+.needt-v3 .wp-task[data-done] .wp-chk {
+  background: var(--fm-hue);
+}
+.needt-v3 .wp-tt {
+  flex: 1;
+  min-width: 0;
+  font: var(--ds-type-ui-medium);
+  color: var(--ds-ink-100);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.needt-v3 .wp-task[data-done] .wp-tt {
+  color: var(--ds-ink-55);
+}
+.needt-v3 .wp-tm {
+  font: var(--ds-type-meta);
+  color: var(--ds-ink-55);
+  font-variant-numeric: tabular-nums;
+}
+.needt-v3 .wp-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-12);
+  padding: var(--ds-space-12) 0 var(--ds-space-4);
+  font: var(--ds-type-meta);
+  color: var(--ds-ink-70);
+}
+.needt-v3 .wp-state p {
+  margin: 0;
+}
+
+/* ---- the picker and the rotation ---- */
+.needt-v3 .fp {
+  --wp-plate: var(--ds-raised-surface-bg);
+  display: grid;
+  gap: var(--ds-space-8);
+}
+.needt-v3 .fp-line {
+  margin: 0;
+  font: var(--ds-type-meta);
+  color: var(--ds-ink-70);
+}
+.needt-v3 .fp-rows {
+  display: grid;
+}
+.needt-v3 .fp-row {
+  display: flex;
+  align-items: center;
+}
+.needt-v3 .fp-pick {
+  --fm: 22px;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-12);
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.needt-v3 .fp[data-phone] .fp-pick {
+  --fm: 28px;
+  min-height: 48px;
+}
+.needt-v3 .fp-pick .fm {
+  margin: 0 4px;
+}
+.needt-v3 .fp-name {
+  flex: 1;
+  min-width: 0;
+  font: var(--ds-type-ui-medium);
+  color: var(--ds-ink-100);
+}
+.needt-v3 .fp-cbx {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1.5px var(--ds-ink-25);
+}
+.needt-v3 .fp-cbx[data-on] {
+  background: var(--ds-raised-ink-bg);
+  color: var(--ds-raised-ink-on);
+  box-shadow: var(--ds-raised-ink-shadow);
+}
+.needt-v3 .fp-order {
+  display: flex;
+  flex: none;
+}
+.needt-v3 .fp-repeat {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-12);
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--ds-fill-8);
+  background: none;
+  color: var(--ds-ink-85);
+  font: var(--ds-type-ui);
+  cursor: pointer;
+}
+.needt-v3 .fp-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+.needt-v3 .fp-empty,
+.needt-v3 .fp-rot-none {
+  margin: 0;
+  font: var(--ds-type-meta);
+  color: var(--ds-ink-55);
+}
+.needt-v3 .fp-rot-head {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-12);
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.needt-v3 .fp-rot-marks {
+  display: inline-flex;
+  align-items: center;
+  min-width: 56px;
+  justify-content: flex-end;
+}
+.needt-v3 .fp-sub {
+  padding-left: var(--ds-space-12);
+}
+.needt-v3 .fp-sheet[data-variant="anchored"] {
+  width: 300px;
+  /* Radix copies this onto its positioning wrapper; with "auto" the popover
+   * sat under the widget's own surface. Same level as the DS scrim. */
+  z-index: 60;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .needt-v3 .wp-marks .fc {
+    transition: none;
+  }
+}
+
+/* where Home draws it: one block under the Now card */
+.needt-v3 .hd-wp {
+  margin: var(--ds-space-12) 0;
+}

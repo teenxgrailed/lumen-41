@@ -13,6 +13,7 @@ import TodayPage from "../page";
 
 const mockSession = jest.fn();
 const mockEnabled = jest.fn();
+const mockDayFocus = jest.fn();
 
 jest.mock("next-auth", () => ({ getServerSession: () => mockSession() }));
 jest.mock("next/headers", () => ({
@@ -28,6 +29,7 @@ jest.mock("@/lib/auth/auth-options", () => ({
 }));
 jest.mock("@/lib/feature-flags", () => ({
   homeV2Enabled: (id: string) => mockEnabled(id),
+  dayFocusEnabled: (id: string) => mockDayFocus(id),
 }));
 jest.mock("@/lib/onboarding/entry", () => ({
   BANNER_DISMISSED_COOKIE: "d",
@@ -47,7 +49,9 @@ jest.mock("@/components/needt3/home/OnboardingResumeBanner", () => ({
 /** The HomeScreen element inside the provider the page returns. */
 const homeProps = async () => {
   const tree = (await TodayPage()) as {
-    props: { children: { type: unknown; props: { v2: boolean } } };
+    props: {
+      children: { type: unknown; props: { v2: boolean; dayFocus: boolean } };
+    };
   };
   const home = tree.props.children;
   expect(home.type).toBe(HomeScreen);
@@ -57,6 +61,7 @@ const homeProps = async () => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockSession.mockResolvedValue({ user: { id: "u1" } });
+  mockDayFocus.mockResolvedValue(false);
 });
 
 it("flag off: the current Home (v2 false)", async () => {
@@ -85,4 +90,26 @@ it("home_v2 is a known flag, so the admin API can switch it", () => {
   expect(HOME_V2).toBe("home_v2");
   expect(KNOWN_FEATURE_FLAGS[HOME_V2]).toBeTruthy();
   void createElement;
+});
+
+it("day_focus off: Week by project is not offered", async () => {
+  mockDayFocus.mockResolvedValue(false);
+  expect((await homeProps()).dayFocus).toBe(false);
+});
+
+it("day_focus on: Home gets dayFocus", async () => {
+  mockDayFocus.mockResolvedValue(true);
+  expect((await homeProps()).dayFocus).toBe(true);
+  expect(mockDayFocus).toHaveBeenCalledWith("u1");
+});
+
+it("an unreadable day_focus flag hides the widget, not Home", async () => {
+  mockDayFocus.mockRejectedValue(new Error("db down"));
+  expect((await homeProps()).dayFocus).toBe(false);
+});
+
+it("signed out: day_focus is not read", async () => {
+  mockSession.mockResolvedValue(null);
+  expect((await homeProps()).dayFocus).toBe(false);
+  expect(mockDayFocus).not.toHaveBeenCalled();
 });
