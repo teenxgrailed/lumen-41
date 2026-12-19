@@ -202,6 +202,16 @@
   box-shadow: none;
 }
 
+/* the switch is ink like the lead button, never the accent (PORT.md: the
+   accent is a mark, not a control's fill) */
+.needt-v3 .dap .ds-switch[data-dap-switch][data-state="on"] {
+  background: var(--text-primary);
+  box-shadow: none;
+}
+.needt-v3 .dap .ds-switch[data-dap-switch][data-state="on"] .ds-switch-knob {
+  background: var(--night);
+}
+
 /* report */
 .needt-v3 .dap-card-h {
   display: flex;
