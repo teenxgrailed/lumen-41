@@ -20,11 +20,11 @@ test.use({ serviceWorkers: "block" });
 const NOW = "2026-07-16T10:30:00+02:00";
 const TODAY = new Date("2026-07-16T00:00:00+02:00");
 const BOT_TITLE = "[grok:Needt Social] Post: IG, X, Threads";
+// three own tasks and the bot stay under the phone list cap (3 + 1 slack)
 const OWN = [
   "Write the onboarding email",
   "Review the pricing page copy",
   "Prepare the investor update",
-  "Clean up the design tokens",
 ];
 
 async function seedUntimedDay() {
