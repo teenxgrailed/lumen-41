@@ -39,3 +39,38 @@ describe("rankCommands", () => {
     expect(rankCommands(menu, "zzz")).toEqual([]);
   });
 });
+
+describe("rankCommands with the quick inserts", () => {
+  const quick = [
+    { id: "TOGGLE", label: "Toggle", keywords: "collapse" },
+    { id: "DATE_MENTION", label: "Date mention", keywords: "calendar date" },
+    { id: "TODAY", label: "Today", keywords: "date now today" },
+    { id: "TOMORROW", label: "Tomorrow", keywords: "date next" },
+    {
+      id: "SUBPAGE",
+      label: "New page",
+      keywords: "page subpage child doc new",
+    },
+    { id: "PAGE_MENTION", label: "Page mention", keywords: "page link" },
+  ];
+  it("/date finds Date mention first, then the date inserts", () => {
+    expect(rankCommands(quick, "date").map((c) => c.id)).toEqual([
+      "DATE_MENTION",
+      "TODAY",
+      "TOMORROW",
+    ]);
+  });
+  it("/to keeps Toggle, Today and Tomorrow together", () => {
+    expect(rankCommands(quick, "to").map((c) => c.id)).toEqual([
+      "TOGGLE",
+      "TODAY",
+      "TOMORROW",
+    ]);
+  });
+  it("/today is Today alone", () => {
+    expect(rankCommands(quick, "today").map((c) => c.id)).toEqual(["TODAY"]);
+  });
+  it("/new is New page first", () => {
+    expect(rankCommands(quick, "new")[0].id).toBe("SUBPAGE");
+  });
+});

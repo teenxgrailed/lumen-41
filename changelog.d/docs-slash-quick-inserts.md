@@ -1,0 +1,1 @@
+- Pages: type `/today` or `/tomorrow` to drop in that day's date, and `/new page` to create a page inside the current one and link it, each in one keystroke with no dialog.

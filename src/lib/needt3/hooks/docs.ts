@@ -23,9 +23,7 @@ import {
 } from "@/lib/needt3/page-events";
 import { type DocsSort, qk } from "@/lib/needt3/query-keys";
 
-import { type SourceBlock, copyTitle, duplicateBlocks } from "../duplicate-doc";
 import {
-  ApiError,
   dropListItem,
   fetchJson,
   findListItem,
@@ -41,9 +39,11 @@ function sortDocs(list: V3Doc[], sort: DocsSort) {
   const by = {
     updated: (a: V3Doc, b: V3Doc) =>
       (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""),
-    //todo: "viewed" needs PageView reads (migration M2); until then it is "updated".
+    // The caller's own last open; a page never opened sorts by its last edit.
     viewed: (a: V3Doc, b: V3Doc) =>
-      (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""),
+      (b.viewedAt ?? b.updatedAt ?? "").localeCompare(
+        a.viewedAt ?? a.updatedAt ?? ""
+      ),
     created: (a: V3Doc, b: V3Doc) =>
       (b.createdAt ?? "").localeCompare(a.createdAt ?? ""),
     title: (a: V3Doc, b: V3Doc) => a.title.localeCompare(b.title),
@@ -298,51 +298,14 @@ export function useDuplicateDoc() {
         });
         return null;
       }
-      const { page: source } = await fetchJson<{
-        page: ApiPage & { parentId?: string | null; blocks?: SourceBlock[] };
-      }>(`/api/pages/${vars.id}`);
-      const draft = {
-        title: copyTitle(source.title),
-        icon: source.icon ?? undefined,
-        parentId: source.parentId ?? undefined,
-        projectId: source.projectId ?? undefined,
-      };
-      let created: ApiPage;
-      try {
-        created = (
-          await sendJson<{ page: ApiPage }>("/api/pages", "POST", {
-            ...draft,
-            ...(source.style ? { style: source.style } : {}),
-          })
-        ).page;
-      } catch (error) {
-        // A Pro look on a page whose owner is no longer Pro: the copy keeps
-        // the words and drops the look rather than fail.
-        if (!(error instanceof ApiError) || error.status !== 403) throw error;
-        created = (
-          await sendJson<{ page: ApiPage }>("/api/pages", "POST", draft)
-        ).page;
-      }
-      try {
-        await sendJson(`/api/pages/${created.id}/blocks`, "PUT", {
-          blocks: duplicateBlocks(source.blocks ?? []),
-        });
-        if (source.coverUrl) {
-          await sendJson(`/api/pages/${created.id}`, "PATCH", {
-            coverUrl: source.coverUrl,
-          });
-        }
-      } catch (error) {
-        try {
-          await sendJson(`/api/pages/${created.id}`, "PATCH", {
-            trashed: true,
-          });
-        } catch {
-          /* the copy stays; the error below is the one to report */
-        }
-        throw error;
-      }
-      return docFromApi({ ...created, coverUrl: source.coverUrl });
+      // One call: the server copies the title, look and blocks, and drops a
+      // Pro look the owner's plan no longer allows.
+      const { page } = await sendJson<{ page: ApiPage }>(
+        `/api/pages/${vars.id}/duplicate`,
+        "POST",
+        {}
+      );
+      return docFromApi(page);
     },
   });
 }

@@ -1,0 +1,3 @@
+- Docs: select several documents (⌘-click, Shift-click, X, ⌘A, or Select in the ⋯ menu) and pin, move, duplicate or trash them at once, with one Undo.
+- Docs: keyboard on the grid — arrows, Enter, ⌘Enter, F2 rename, P pin, ⌘D duplicate, ⌘⌫ trash, ⌘C copy link, N new doc.
+- Docs: Manual order (drag or Alt+arrows), a Show filter (All, Pinned, Written by AI), Pinned on top, and up to four templates right in the + menu.

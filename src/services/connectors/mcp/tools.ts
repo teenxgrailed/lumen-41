@@ -102,8 +102,10 @@ import {
 import {
   appendPageBlocks,
   createPage,
+  duplicatePage,
   getPage,
   listPages,
+  updatePage,
 } from "@/services/pages/page-service";
 import {
   PAGE_TEXT_MAX_LENGTH,
@@ -172,6 +174,7 @@ import {
   DAY_FOCUS_MAX_RANGE_DAYS,
 } from "@/lib/needt3/day-focus";
 import { DOC_ORIGIN, withOriginPageId } from "@/lib/needt3/origin-page";
+import { PAGE_LIST_SORTS, type PageListSort } from "@/lib/pages/list-sort";
 import { PLAN_LIMITS } from "@/lib/plan-limits";
 import { prisma } from "@/lib/prisma";
 import type { RealtimeEventType } from "@/lib/realtime/channels";
@@ -486,6 +489,8 @@ async function listRows(
     to?: string;
     originPageId?: string;
     kind?: "task" | "idea" | "any";
+    sort?: PageListSort;
+    dir?: "asc" | "desc";
   }
 ) {
   const { userId } = ctx;
@@ -569,7 +574,13 @@ async function listRows(
         args.limit
       );
     case "page":
-      return sliceAfter(await listPages(mcpPageActor(ctx, workspace)), args);
+      return sliceAfter(
+        await listPages(mcpPageActor(ctx, workspace), {
+          sort: args.sort,
+          dir: args.dir,
+        }),
+        args
+      );
     case "moodboard":
       // Slim rows: the app's list also carries member emails and previews.
       return sliceAfter(
@@ -919,7 +930,7 @@ export const MCP_TOOLS: McpTool[] = [
   defineTool({
     name: "needt_list",
     description:
-      "List objects of one type from the active Needt workspace, newest first, with cursor pagination. Types: task, project, event, calendar, page, habit, mail, moodboard, personal_time (lunch, walks, gym and other time kept for the person; tasks are never scheduled in it), goal (with progress; never scheduled). Answers are compact: a field that is null, empty or an internal column is left out (start, end, due date, completion, project and status always stay, null when unset); verbose: true returns every column.",
+      "List objects of one type from the active Needt workspace, newest first, with cursor pagination (pages: sort by updated, created, title, viewed or manual, with dir asc or desc). Types: task, project, event, calendar, page, habit, mail, moodboard, personal_time (lunch, walks, gym and other time kept for the person; tasks are never scheduled in it), goal (with progress; never scheduled). Answers are compact: a field that is null, empty or an internal column is left out (start, end, due date, completion, project and status always stay, null when unset); verbose: true returns every column.",
     annotations: {
       title: "List objects",
       readOnlyHint: true,
@@ -961,6 +972,18 @@ export const MCP_TOOLS: McpTool[] = [
         .optional()
         .describe(
           "Tasks only: task (default) lists tasks, idea lists the optional ideas (needt_list_ideas pages them by state), any lists both."
+        ),
+      sort: z
+        .enum(PAGE_LIST_SORTS)
+        .optional()
+        .describe(
+          "Pages only: updated, created, title, viewed (your last open) or manual (the drag order). Leave out for the default order (pinned first)."
+        ),
+      dir: z
+        .enum(["asc", "desc"])
+        .optional()
+        .describe(
+          "Pages only: direction for sort (updated, created and viewed default to desc; title and manual to asc)."
         ),
       verbose: VERBOSE_FIELD,
     }),
@@ -1895,6 +1918,117 @@ const WRITE_TOOLS: McpTool[] = [
   ),
   defineTool(
     {
+      name: "needt_update_page",
+      description:
+        "Change a page you can edit: title, icon (null clears it), pinned (shows it in Pinned), projectId (null removes it from its project) or position (manual order, lower comes first). Give at least one. The body is changed with needt_append_page. Pages in a private tree cannot be edited.",
+      annotations: {
+        title: "Update page",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      input: z
+        .object({
+          id: z.string().min(1).describe("Page id."),
+          title: z.string().trim().min(1).max(240).optional(),
+          icon: z
+            .string()
+            .max(32)
+            .nullable()
+            .optional()
+            .describe("An emoji or short icon name; null clears it."),
+          pinned: z.boolean().optional().describe("Pin or unpin the page."),
+          projectId: z
+            .string()
+            .min(1)
+            .nullable()
+            .optional()
+            .describe("File the page under this project; null removes it."),
+          position: z.number().finite().optional(),
+        })
+        .strict()
+        .refine((value) => Object.keys(value).length > 1, {
+          message: "Give at least one field to change",
+        }),
+      async invoke(ctx, args) {
+        const access = await writeAccess(ctx);
+        if ("error" in access) return access.error;
+        const actor = mcpPageActor(ctx, access.workspace);
+        try {
+          if (!(await getPage(actor, args.id))) {
+            return toolError({ status: 404, error: AI_PAGE_NOT_EDITABLE });
+          }
+          const updated = await updatePage(actor, args.id, {
+            title: args.title,
+            icon: args.icon,
+            isFavorite: args.pinned,
+            projectId: args.projectId,
+            position: args.position,
+          });
+          if (!updated) {
+            return toolError({ status: 404, error: AI_PAGE_NOT_EDITABLE });
+          }
+          return toolResult({
+            id: updated.id,
+            title: updated.title,
+            icon: updated.icon,
+            pinned: updated.isFavorite,
+            projectId: updated.projectId,
+            position: updated.position,
+            parentId: updated.parentId,
+          });
+        } catch (error) {
+          if (error instanceof Error && error.message === "Project not found") {
+            return toolError({ status: 404, error: error.message });
+          }
+          return pageWriteError(error);
+        }
+      },
+    },
+    ["docs-updated"]
+  ),
+  defineTool(
+    {
+      name: "needt_duplicate_page",
+      description:
+        'Copy a page you can read: the copy is titled "Copy of …" and keeps the icon, cover, look, parent page, project and every block of the body. Pages in a private tree cannot be copied.',
+      annotations: {
+        title: "Duplicate page",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
+      input: z.object({ id: z.string().min(1).describe("Page id.") }).strict(),
+      async invoke(ctx, args) {
+        const access = await writeAccess(ctx);
+        if ("error" in access) return access.error;
+        try {
+          const copy = await duplicatePage(
+            mcpPageActor(ctx, access.workspace),
+            args.id
+          );
+          if (!copy) {
+            return toolError({ status: 404, error: AI_PAGE_NOT_EDITABLE });
+          }
+          return toolResult({
+            id: copy.id,
+            title: copy.title,
+            parentId: copy.parentId,
+            projectId: copy.projectId,
+            blockCount: copy.blocks.length,
+            copiedFrom: args.id,
+          });
+        } catch (error) {
+          return pageWriteError(error);
+        }
+      },
+    },
+    ["docs-updated"]
+  ),
+  defineTool(
+    {
       name: "needt_log_habit",
       description:
         "Mark a habit kept for a day (today in your time zone by default), or not kept with kept: false. Safe to repeat. Future days are refused.",
@@ -2630,7 +2764,7 @@ MCP_TOOLS.push(
   }),
   defineTool({
     name: "needt_bulk",
-    description: `Change many things in one call: up to ${BATCH_MAX_ITEMS} operations, run in order inside one transaction, counted as ONE write (the rate limit is 30 writes a minute), undone together with one actionId. Use it whenever more than about 5 changes are needed instead of calling a tool for each. Each operation is { op, input } with the input as that operation takes it on its own: task.update { taskId, title, notes, dueDate, deadline, priority (NONE clears), projectId, tagIds, estimateMinutes, recurrenceRule, goalId, start, pinned, autoSchedule }, task.create { title, notes, dueDate, priority, projectId, tagIds, estimateMinutes }, task.complete { taskId }, task.uncomplete { taskId }, task.move_to_day { taskId, date: YYYY-MM-DD }, task.trash { taskId }, task.archive { taskId }, project.create { name, description, color, icon }, project.update { projectId, name, description, color, icon, archived }, goal.update { goalId, ... } (goals are Pro), page.trash { pageId }, personal.update, event.update. onError "abort" (default) changes nothing if any step fails and says which; "skip" applies the steps that work and lists the failures. The scheduler is not run: call needt_schedule afterwards if tasks were placed or handed back.`,
+    description: `Change many things in one call: up to ${BATCH_MAX_ITEMS} operations, run in order inside one transaction, counted as ONE write (the rate limit is 30 writes a minute), undone together with one actionId. Use it whenever more than about 5 changes are needed instead of calling a tool for each. Each operation is { op, input } with the input as that operation takes it on its own: task.update { taskId, title, notes, dueDate, deadline, priority (NONE clears), projectId, tagIds, estimateMinutes, recurrenceRule, goalId, start, pinned, autoSchedule }, task.create { title, notes, dueDate, priority, projectId, tagIds, estimateMinutes }, task.complete { taskId }, task.uncomplete { taskId }, task.move_to_day { taskId, date: YYYY-MM-DD }, task.trash { taskId }, task.archive { taskId }, project.create { name, description, color, icon }, project.update { projectId, name, description, color, icon, archived }, goal.update { goalId, ... } (goals are Pro), page.trash { pageId }, page.update { pageId, title, icon (null clears), pinned, projectId (null removes), position }, page.restore { pageId }, personal.update, event.update. onError "abort" (default) changes nothing if any step fails and says which; "skip" applies the steps that work and lists the failures. The scheduler is not run: call needt_schedule afterwards if tasks were placed or handed back.`,
     annotations: {
       title: "Change many at once",
       readOnlyHint: false,

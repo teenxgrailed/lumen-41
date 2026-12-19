@@ -1024,6 +1024,10 @@ export interface ApiPage {
   style?: Record<string, unknown> | null;
   createdAt?: string;
   updatedAt?: string;
+  /** When the caller last opened the page (`GET /api/pages`), `null` if never. */
+  viewedAt?: string | null;
+  /** Manual order among siblings (`GET /api/pages`). */
+  position?: number;
   /** Who made the page; the list sends it. An assistant's page shows muted with an AI mark. */
   createdBy?: "HUMAN" | "AI";
   /** Present on `GET /api/pages/:id`: a database page has no text editor. */
@@ -1043,6 +1047,10 @@ export interface V3Doc {
   style: Record<string, unknown> | null;
   createdAt: string | null;
   updatedAt: string | null;
+  /** When the caller last opened it; `null` if never, absent from older servers. */
+  viewedAt?: string | null;
+  /** Manual order among siblings, when the list sent it. */
+  position?: number;
   /**
    * An assistant created it and no person has edited it since. Lists draw it
    * muted with an AI mark; it is in the list only when "Show AI notes and
@@ -1116,6 +1124,8 @@ export function docFromApi(row: ApiPage): V3Doc {
     style: row.style ?? null,
     createdAt: row.createdAt ?? null,
     updatedAt: row.updatedAt ?? null,
+    ...(row.viewedAt !== undefined ? { viewedAt: row.viewedAt } : null),
+    ...(typeof row.position === "number" ? { position: row.position } : null),
     ...(row.createdBy === "AI" ? { byAi: true } : null),
     ...(row.database ? { isDatabase: true } : null),
     ...(preview ? { preview } : {}),
