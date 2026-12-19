@@ -8,6 +8,7 @@ import type {
   InboundUpdate,
   IncomingEvent,
   OutgoingMessage,
+  SettingCommand,
 } from "../types";
 import type { InlineButton, TelegramClient } from "./client";
 
@@ -58,19 +59,81 @@ export function secretMatches(
   return timingSafeEqual(sha(presented), sha(secret));
 }
 
-const START = /^\/start(?:@\w+)?(?:\s+([A-Za-z0-9_-]{8,64}))?\s*$/;
+/** A link code: 6 digits (spaces allowed, "483 920"), or a legacy long code. */
+const CODE = String.raw`(\d{3}\s?\d{3}|[A-Za-z0-9_-]{8,64})`;
+const START = new RegExp(String.raw`^\/start(?:@\w+)?(?:\s+${CODE})?\s*$`);
+const LINK = new RegExp(String.raw`^\/link(?:@\w+)?(?:\s+${CODE})?\s*$`);
+const BARE_CODE = /^\d{3}\s?\d{3}$/;
 const STOP = /^\/stop(?:@\w+)?\s*$/;
-const CALLBACK = /^([dl]):([A-Za-z0-9_-]{1,64})(?::(\d{4})(\d{2})(\d{2}))?$/;
+const COMMAND = /^\/(today|tasks|settings)(?:@\w+)?\s*$/;
+const ADD = /^\/add(?:@\w+)?(?:\s+([\s\S]*))?$/;
+const CALLBACK =
+  /^(?:([dl]):([A-Za-z0-9_-]{1,64})(?::(\d{4})(\d{2})(\d{2}))?|([DL]):([A-Za-z0-9_-]{1,64}))$/;
+const SETTING = /^s:(menu|mm|m:(\d{2})(\d{2})|e:([01])|p:([01])|ua|u)$/;
+
+const compactCode = (code: string) => code.replace(/\s/g, "");
 
 function eventOfText(text: string): IncomingEvent {
   const trimmed = text.trim();
   const start = START.exec(trimmed);
   if (start) {
-    return start[1] ? { kind: "link", code: start[1] } : { kind: "help" };
+    return start[1]
+      ? { kind: "link", code: compactCode(start[1]) }
+      : { kind: "help" };
+  }
+  const link = LINK.exec(trimmed);
+  if (link) return { kind: "link", code: link[1] ? compactCode(link[1]) : "" };
+  if (BARE_CODE.test(trimmed)) {
+    return { kind: "link", code: compactCode(trimmed), bare: true };
   }
   if (STOP.test(trimmed)) return { kind: "unlink" };
+  const command = COMMAND.exec(trimmed);
+  if (command) {
+    return {
+      kind: "command",
+      command: command[1] as "today" | "tasks" | "settings",
+    };
+  }
+  const add = ADD.exec(trimmed);
+  if (add) return { kind: "add", text: (add[1] ?? "").trim() };
   if (trimmed.startsWith("/")) return { kind: "help" };
   return { kind: "text", text };
+}
+
+function settingOfData(data: string): SettingCommand | null {
+  const match = SETTING.exec(data);
+  if (!match) return null;
+  const [, op, hh, mm, evening, pause] = match;
+  if (op === "menu") return { op: "menu" };
+  if (op === "mm") return { op: "morning-menu" };
+  if (op === "ua") return { op: "unlink-ask" };
+  if (op === "u") return { op: "unlink" };
+  if (hh !== undefined && mm !== undefined) {
+    if (Number(hh) > 23 || Number(mm) > 59) return null;
+    return { op: "morning", time: `${hh}:${mm}` };
+  }
+  if (evening !== undefined) return { op: "evening", on: evening === "1" };
+  if (pause !== undefined) return { op: "pause", on: pause === "1" };
+  return null;
+}
+
+function dataOfSetting(setting: SettingCommand): string {
+  switch (setting.op) {
+    case "menu":
+      return "s:menu";
+    case "morning-menu":
+      return "s:mm";
+    case "morning":
+      return `s:m:${setting.time.replace(":", "")}`;
+    case "evening":
+      return `s:e:${setting.on ? 1 : 0}`;
+    case "pause":
+      return `s:p:${setting.on ? 1 : 0}`;
+    case "unlink-ask":
+      return "s:ua";
+    case "unlink":
+      return "s:u";
+  }
 }
 
 /** The reference kept between the incoming update and the answer. */
@@ -98,10 +161,21 @@ function keyboardOf(message: OutgoingMessage): InlineButton[][] {
         action.action === "done"
           ? `Done: ${truncate(action.title, BUTTON_TITLE_MAX)}`
           : "Later",
-      callback_data: `${action.action === "done" ? "d" : "l"}:${action.taskId}${
-        action.dateKey ? `:${action.dateKey.replace(/-/g, "")}` : ""
-      }`,
+      callback_data:
+        action.scope === "task"
+          ? `${action.action === "done" ? "D" : "L"}:${action.taskId}`
+          : `${action.action === "done" ? "d" : "l"}:${action.taskId}${
+              action.dateKey ? `:${action.dateKey.replace(/-/g, "")}` : ""
+            }`,
     });
+  }
+  for (const controls of message.controls ?? []) {
+    rows.push(
+      controls.map((control) => ({
+        text: control.label,
+        callback_data: dataOfSetting(control.setting),
+      }))
+    );
   }
   return rows;
 }
@@ -145,10 +219,36 @@ export function createTelegramAdapter(options: {
 
       const callback = update.callback_query;
       if (callback) {
-        const match = callback.data ? CALLBACK.exec(callback.data) : null;
         const chat = callback.message?.chat;
-        if (!match || !chat || chat.type !== "private") return null;
-        const ref: Ref = { m: callback.message?.message_id, c: callback.id };
+        if (!callback.data || !chat || chat.type !== "private") return null;
+        const ref = JSON.stringify({
+          m: callback.message?.message_id,
+          c: callback.id,
+        } satisfies Ref);
+        const setting = settingOfData(callback.data);
+        if (setting) {
+          return {
+            externalUpdateId,
+            externalChatId: String(chat.id),
+            event: { kind: "setting", setting },
+            ref,
+          };
+        }
+        const match = CALLBACK.exec(callback.data);
+        if (!match) return null;
+        if (match[6]) {
+          return {
+            externalUpdateId,
+            externalChatId: String(chat.id),
+            event: {
+              kind: "action",
+              action: match[6] === "D" ? "done" : "later",
+              taskId: match[7],
+              scope: "task",
+            },
+            ref,
+          };
+        }
         return {
           externalUpdateId,
           externalChatId: String(chat.id),
@@ -160,7 +260,7 @@ export function createTelegramAdapter(options: {
               ? { dateKey: `${match[3]}-${match[4]}-${match[5]}` }
               : {}),
           },
-          ref: JSON.stringify(ref),
+          ref,
         };
       }
 

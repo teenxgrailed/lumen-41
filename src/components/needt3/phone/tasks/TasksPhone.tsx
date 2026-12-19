@@ -180,12 +180,7 @@ function TasksBody({
   const empty = !m.live.length ? EMPTY.all : EMPTY[tab];
   const starter = useStarterGameCard();
   return (
-    <PkScreen
-      screen="tasks"
-      title={copy.PtkTasks.tasks}
-      sub={sub}
-      head={head}
-    >
+    <PkScreen screen="tasks" title={copy.PtkTasks.tasks} sub={sub} head={head}>
       <div key={tab} ref={dz.ref} className="ptk-swap" data-ptk-view={tab}>
         {m.sections.map((s) => (
           <PkDropZone

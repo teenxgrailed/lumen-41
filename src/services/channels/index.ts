@@ -20,6 +20,8 @@ export {
 export {
   CHANNELS,
   channelConfigured,
+  channelEnabled,
+  enabledAdapters,
   configuredAdapters,
   isChannelName,
   type ChannelName,

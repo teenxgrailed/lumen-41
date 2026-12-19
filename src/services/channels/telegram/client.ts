@@ -37,6 +37,12 @@ export interface TelegramClient {
   ): Promise<void>;
   sendSticker(chatId: string, fileId: string): Promise<void>;
   answerCallbackQuery(callbackQueryId: string): Promise<void>;
+  /** Points the bot's webhook at `url`; Telegram sends `secret` back on every call. */
+  setWebhook(url: string, secret: string): Promise<void>;
+  /** The command list Telegram shows in the menu. */
+  setMyCommands(
+    commands: { command: string; description: string }[]
+  ): Promise<void>;
   /** Downloads a file by id, refusing anything over `maxBytes`. */
   downloadFile(
     fileId: string,
@@ -104,6 +110,16 @@ export function createTelegramClient(
     },
     async answerCallbackQuery(callbackQueryId) {
       await call("answerCallbackQuery", { callback_query_id: callbackQueryId });
+    },
+    async setWebhook(url, secret) {
+      await call("setWebhook", {
+        url,
+        secret_token: secret,
+        allowed_updates: ["message", "callback_query"],
+      });
+    },
+    async setMyCommands(commands) {
+      await call("setMyCommands", { commands });
     },
     async downloadFile(fileId, maxBytes) {
       const file = await call<{ file_path?: string; file_size?: number }>(

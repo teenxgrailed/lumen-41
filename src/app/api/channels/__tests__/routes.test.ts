@@ -6,10 +6,12 @@ import { GET as getChannels } from "@/app/api/channels/route";
 import { POST as postWebhook } from "@/app/api/channels/telegram/webhook/route";
 import { parseTasksForUser } from "@/services/ai/parse-tasks";
 import { sendChannelTouch } from "@/services/channels";
+import { registerTelegramBot } from "@/services/channels/telegram/register";
 import { createDayPlanDb } from "@/services/day-plan/__tests__/fake-db";
 import { NOW, USER } from "@/services/day-plan/__tests__/helpers";
 
 import { authenticateRequest } from "@/lib/auth/api-auth";
+import { telegramBotEnabled } from "@/lib/feature-flags";
 
 const mockState = { db: createDayPlanDb() };
 
@@ -32,6 +34,9 @@ jest.mock("@/lib/security/rate-limit", () => ({
   accountRule: jest.fn(),
   ipRule: jest.fn(),
 }));
+jest.mock("@/lib/feature-flags", () => ({
+  telegramBotEnabled: jest.fn().mockResolvedValue(true),
+}));
 jest.mock("@/lib/activation-events", () => ({ recordActivation: jest.fn() }));
 jest.mock("@/services/ai/parse-tasks", () => ({
   parseTasksForUser: jest.fn(),
@@ -41,6 +46,7 @@ jest.mock("@/lib/auth/personal-workspace", () => ({
 }));
 
 const auth = authenticateRequest as jest.Mock;
+const botOn = telegramBotEnabled as jest.Mock;
 const parse = parseTasksForUser as jest.Mock;
 
 const SECRET = "hook_secret_1";
@@ -176,7 +182,7 @@ describe("channel routes", () => {
     );
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.code).toMatch(/^[A-Za-z0-9_-]{16}$/);
+    expect(body.code).toMatch(/^\d{6}$/);
     expect(body.deepLink).toBe(
       `https://t.me/needt_test_bot?start=${body.code}`
     );
@@ -247,5 +253,110 @@ describe("channel routes", () => {
       params: Promise.resolve({ channel: "fax" }),
     });
     expect(unknown.status).toBe(404);
+  });
+});
+
+describe("telegram_bot kill switch", () => {
+  it("off: the webhook ignores updates and no code is handed out", async () => {
+    configure();
+    botOn.mockResolvedValue(false);
+    try {
+      const hookRes = await postWebhook(webhook(update("483920"), SECRET));
+      expect(hookRes.status).toBe(200);
+      expect(await hookRes.json()).toEqual({ ok: true, ignored: true });
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      const code = await postLinkCode(
+        api("/api/channels/link-code", "POST", { channel: "telegram" })
+      );
+      expect(code.status).toBe(503);
+      expect(mockState.db.tables.channelLinkCode).toHaveLength(0);
+
+      const status = await (await getChannels(api("/api/channels"))).json();
+      expect(status.channels[0].configured).toBe(false);
+
+      // A forged request is still refused, switch or not.
+      const forged = await postWebhook(webhook(update("hi"), "wrong"));
+      expect(forged.status).toBe(401);
+    } finally {
+      botOn.mockResolvedValue(true);
+    }
+  });
+});
+
+describe("webhook registration", () => {
+  const client = () => ({
+    setWebhook: jest.fn().mockResolvedValue(undefined),
+    setMyCommands: jest.fn().mockResolvedValue(undefined),
+  });
+
+  it("registers the webhook with the secret and the command menu", async () => {
+    const tg = client();
+    const result = await registerTelegramBot(
+      {
+        TELEGRAM_BOT_TOKEN: "bot-token",
+        TELEGRAM_WEBHOOK_SECRET: SECRET,
+        NEXTAUTH_URL: "https://use.needt.app",
+        NODE_ENV: "production",
+      } as unknown as NodeJS.ProcessEnv,
+      () => tg as never
+    );
+    expect(result).toBe("registered");
+    expect(tg.setWebhook).toHaveBeenCalledWith(
+      "https://use.needt.app/api/channels/telegram/webhook",
+      SECRET
+    );
+    expect(
+      (tg.setMyCommands.mock.calls[0][0] as { command: string }[]).map(
+        (c) => c.command
+      )
+    ).toEqual(["today", "tasks", "add", "settings", "link", "stop"]);
+  });
+
+  it("does nothing without the secrets or an https URL", async () => {
+    const tg = client();
+    const skip = (env: Record<string, string>) =>
+      registerTelegramBot(
+        env as unknown as NodeJS.ProcessEnv,
+        () => tg as never
+      );
+    expect(await skip({ NEXTAUTH_URL: "https://use.needt.app" })).toBe(
+      "skipped"
+    );
+    expect(
+      await skip({
+        TELEGRAM_BOT_TOKEN: "t",
+        TELEGRAM_WEBHOOK_SECRET: "s",
+        NEXTAUTH_URL: "http://localhost:3000",
+        NODE_ENV: "production",
+      })
+    ).toBe("skipped");
+    // A dev machine with a copied token never moves the bot to itself.
+    expect(
+      await skip({
+        TELEGRAM_BOT_TOKEN: "t",
+        TELEGRAM_WEBHOOK_SECRET: "s",
+        NEXTAUTH_URL: "https://dev.example.com",
+        NODE_ENV: "development",
+      })
+    ).toBe("skipped");
+    expect(tg.setWebhook).not.toHaveBeenCalled();
+  });
+
+  it("reports a failure without throwing", async () => {
+    const tg = client();
+    tg.setWebhook.mockRejectedValue(
+      new Error("Telegram setWebhook failed (401)")
+    );
+    const result = await registerTelegramBot(
+      {
+        TELEGRAM_BOT_TOKEN: "t",
+        TELEGRAM_WEBHOOK_SECRET: "s",
+        NEXTAUTH_URL: "https://use.needt.app",
+        NODE_ENV: "production",
+      } as unknown as NodeJS.ProcessEnv,
+      () => tg as never
+    );
+    expect(result).toBe("failed");
   });
 });

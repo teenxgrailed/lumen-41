@@ -40,6 +40,7 @@ import { CalDavForm } from "./CalDavForm";
 import { ConnectionsSetup } from "./ConnectionsSetup";
 import { GoogleTasksLists } from "./GoogleTasksLists";
 import { MoreMenu, type MoreMenuItem, refocus } from "./MoreMenu";
+import { TelegramCard } from "./TelegramCard";
 import {
   CATEGORY_LABEL,
   CHIP_LABEL,
@@ -55,7 +56,9 @@ import {
 import { aiSub } from "./mcp";
 import { mergeQueries } from "./query";
 import { strings } from "./strings";
+import { telegramShown } from "./telegram";
 import type { ConnectionsController } from "./useConnectionsController";
+import { useTelegramChannel } from "./useTelegramChannel";
 
 const P = priceStrings();
 
@@ -457,6 +460,11 @@ export function ConnectionsScreen({ c: ctl }: { c: ConnectionsController }) {
   } = ctl;
 
   const apps = tab === "apps";
+  // Telegram is linked with a code, not an OAuth screen, so it has its own
+  // card; it is left out when the server does not list it.
+  const telegram = useTelegramChannel();
+  const tg = telegram.data ?? null;
+  const tgShown = apps && telegramShown(tg, { q, chip, show });
   const setupOpen = !!ctl.onboarding.run;
   /** Cancel (button, Escape, scrim): back to the "…" that opened it. */
   const dismissConfirm = () => {
@@ -759,7 +767,7 @@ export function ConnectionsScreen({ c: ctl }: { c: ConnectionsController }) {
                       ) : (
                         <AiToolsPanel c={ctl} />
                       )
-                    ) : shown.length ? (
+                    ) : shown.length || tgShown ? (
                       <div
                         className="cn-grid"
                         key={tab + show + chip}
@@ -778,6 +786,14 @@ export function ConnectionsScreen({ c: ctl }: { c: ConnectionsController }) {
                             onLists={() => openTasksLists(item)}
                           />
                         ))}
+                        {tgShown && tg ? (
+                          <TelegramCard
+                            i={shown.length}
+                            configured={tg.configured}
+                            linked={tg.linked}
+                            onChanged={telegram.refetch}
+                          />
+                        ) : null}
                       </div>
                     ) : (
                       <GlassNote
