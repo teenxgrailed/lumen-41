@@ -11,13 +11,14 @@ import { notify } from "@/lib/notifications";
 import { GlassCard } from "../scenes";
 import { type DailyAgentState, useDailyAgent } from "./useDailyAgent";
 
-const HEALTH_LABEL: Record<DailyAgentState["health"]["status"], string> = {
-  green: "Ran on time",
-  yellow: "Missed a run",
-  red: "Not running",
-  waiting: "Waiting for first run",
-  off: "Off",
-};
+export const HEALTH_LABEL: Record<DailyAgentState["health"]["status"], string> =
+  {
+    green: "Ran on time",
+    yellow: "Missed a run",
+    red: "Not running",
+    waiting: "Waiting for first run",
+    off: "Off",
+  };
 
 const PLATFORMS: [DailyAgentPlatform, string][] = [
   ["claude", "Claude"],
@@ -30,7 +31,7 @@ function pad(n: number) {
   return String(n).padStart(2, "0");
 }
 
-async function copyPrompt(text: string) {
+export async function copyPrompt(text: string) {
   try {
     await navigator.clipboard.writeText(text);
     notify.success("Prompt copied");

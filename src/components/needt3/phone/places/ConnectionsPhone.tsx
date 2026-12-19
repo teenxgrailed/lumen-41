@@ -49,6 +49,7 @@ import {
   pkCx,
 } from "../kit";
 import { usePhoneOverlays } from "../overlays/store";
+import { DailyAgentPhone } from "./DailyAgentPhone";
 import { PhoneState, PplRow, PplTile } from "./Parts";
 import { TelegramPhoneRow } from "./TelegramPhoneRow";
 import {
@@ -349,6 +350,7 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
       <span className="ppl-row-meta">
         Needt MCP — use your tasks, calendar and notes in your favourite AI.
       </span>
+      <DailyAgentPhone />
       {visibleTools(c).map((id) => {
         const ready = toolAvailable(id, c.mcp.oauthUrl);
         const on = appsFor(id, c.mcp.apps ?? []).length > 0;

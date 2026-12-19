@@ -274,7 +274,10 @@ for (const scheme of ["dark", "light"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.goto("/connections");
     await openTab(page, /AI tools/);
-    const card = page.locator('[data-cn-card="daily-agent"]');
+    // Desktop and tablet show the card; the phone shows one row.
+    const card = page
+      .locator('[data-cn-card="daily-agent"], [data-ppl-da]')
+      .first();
     await expect(card).toBeVisible({ timeout: 20_000 });
     await settle(page);
     await card.scrollIntoViewIfNeeded();
