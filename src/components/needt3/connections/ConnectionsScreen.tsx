@@ -696,9 +696,13 @@ export function ConnectionsScreen({ c: ctl }: { c: ConnectionsController }) {
                                 key={id}
                                 type="button"
                                 className="px-chip-btn cn-chip"
-                                aria-pressed={chip === id}
+                                aria-pressed={
+                                  needle ? id === "all" : chip === id
+                                }
                                 data-cn-chip={id}
                                 onClick={() => {
+                                  // a chip is a browse: it ends the search
+                                  if (needle) setQ("");
                                   setChip(id);
                                   toTop();
                                 }}

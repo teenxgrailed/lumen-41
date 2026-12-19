@@ -147,6 +147,12 @@ describe("chips", () => {
     );
     expect(chipPressed("work", { chip: "work", show: "all" })).toBe(true);
   });
+  it("while a search is typed only All looks pressed: the search ignores the chips", () => {
+    const s = { chip: "cal", show: "connected" as const };
+    expect(chipPressed("all", s, true)).toBe(true);
+    expect(chipPressed("cal", s, true)).toBe(false);
+    expect(chipPressed("connected", s, true)).toBe(false);
+  });
   it("a chip toggles itself; All clears both", () => {
     expect(pickChip("work", { chip: "all", show: "all" })).toEqual({
       chip: "work",

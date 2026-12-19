@@ -1,0 +1,3 @@
+- Connections on the phone: the tabs, search and category chips now sit on one even rhythm, "Set up" moved up beside the title, and the search field no longer draws a blue box inside its pill.
+- Connections on the phone: searching now looks across everything (Apps & services and AI tools) whatever category was pressed, so "tele" finds Telegram.
+- The installed app's status bar no longer blurs the top of the page, which left a hazy ghost over large titles.

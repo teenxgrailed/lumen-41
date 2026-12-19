@@ -288,7 +288,7 @@ export function BrandIcon({ id, size = 40, title, date }: BrandIconProps) {
           height: size,
         }}
       >
-        <NeedtAppIcon size={size} />
+        <NeedtAppIcon size={size} eager />
       </span>
     );
 

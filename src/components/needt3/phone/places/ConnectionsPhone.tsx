@@ -28,7 +28,12 @@ import {
   disconnectTitle,
   syncLine,
 } from "../../connections/derive";
-import { AI_META, appsFor, toolAvailable } from "../../connections/mcp";
+import {
+  AI_META,
+  type AiToolId,
+  appsFor,
+  toolAvailable,
+} from "../../connections/mcp";
 import { mergeQueries } from "../../connections/query";
 import { strings } from "../../connections/strings";
 import { telegramShown } from "../../connections/telegram";
@@ -179,6 +184,38 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
     );
   };
 
+  const aiRow = (id: AiToolId) => {
+    const ready = toolAvailable(id, c.mcp.oauthUrl);
+    const on = appsFor(id, c.mcp.apps ?? []).length > 0;
+    return (
+      <PplRow
+        key={id}
+        lead={<PplTile slug={id} />}
+        title={AI_META[id].label}
+        meta={
+          on
+            ? "Connected"
+            : ready
+              ? AI_META[id].kind
+              : "Sign-in link opens soon"
+        }
+        tone={on ? "on" : null}
+        action={
+          <PkButton
+            kind="chip"
+            disabled={!ready}
+            // Free has no AI tools (the tab is its promo): a found tool opens it.
+            onClick={() => (c.locked ? c.pickTab("ai") : c.setSetup(id))}
+            data-ppl-ai-connect={id}
+          >
+            {c.locked ? "Open" : on ? "Steps" : "Connect"}
+          </PkButton>
+        }
+        data={{ "data-ppl-ai": id }}
+      />
+    );
+  };
+
   const tabs = (
     <div className="ppl-tabs" role="tablist" aria-label="Connection type">
       {(
@@ -208,24 +245,22 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
   );
 
   const chips = connectionChips(c.items);
+  const searching = c.q.trim().length > 0;
+  // A search looks across Apps & services and AI tools; the chip and the
+  // Connected / All split only narrow a browse (derive.filterItems).
+  const aiHits = searching
+    ? visibleTools({ q: c.q, show: "all", mcp: c.mcp })
+    : [];
   const appsTab = (
     <PhoneState query={query} screen="connections">
-      <PkButton
-        kind="chip"
-        className="ppl-setup-open"
-        onClick={c.onboarding.open}
-        data-ppl-setup-open=""
-      >
-        Set up
-      </PkButton>
       <label className="ppl-search pk-glass is-round">
         <LuSearch size={16} aria-hidden />
         <input
           type="search"
           value={c.q}
           onChange={(e) => c.setQ(e.target.value)}
-          placeholder="Search apps"
-          aria-label="Search apps and services"
+          placeholder="Search apps and AI tools"
+          aria-label="Search apps, services and AI tools"
           enterKeyHint="search"
           autoComplete="off"
           data-ppl-search=""
@@ -243,7 +278,7 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
       </label>
       <PkChips className="ppl-chips" label="Categories">
         {chips.map((chip) => {
-          const on = chipPressed(chip.id, c);
+          const on = chipPressed(chip.id, c, searching);
           return (
             <PkGlass
               key={chip.id}
@@ -253,6 +288,8 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
               aria-pressed={on}
               onClick={() => {
                 const next = pickChip(chip.id, c);
+                // a chip is a browse: it ends the search
+                if (searching) c.setQ("");
                 c.setChip(next.chip);
                 c.setShow(next.show);
               }}
@@ -283,6 +320,11 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
           {g.items.map(row)}
         </PkSection>
       ))}
+      {aiHits.length ? (
+        <PkSection title="AI tools" count={aiHits.length} className="ppl-sec">
+          {aiHits.map(aiRow)}
+        </PkSection>
+      ) : null}
       {tgShown && tg ? (
         <TelegramPhoneRow
           configured={tg.configured}
@@ -290,7 +332,7 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
           onChanged={telegram.refetch}
         />
       ) : null}
-      {!c.shown.length && !tgShown ? (
+      {!c.shown.length && !tgShown && !aiHits.length ? (
         <PkEmpty
           line={
             c.q.trim()
@@ -349,36 +391,7 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
       <span className="ppl-row-meta">
         Needt MCP — use your tasks, calendar and notes in your favourite AI.
       </span>
-      {visibleTools(c).map((id) => {
-        const ready = toolAvailable(id, c.mcp.oauthUrl);
-        const on = appsFor(id, c.mcp.apps ?? []).length > 0;
-        return (
-          <PplRow
-            key={id}
-            lead={<PplTile slug={id} />}
-            title={AI_META[id].label}
-            meta={
-              on
-                ? "Connected"
-                : ready
-                  ? AI_META[id].kind
-                  : "Sign-in link opens soon"
-            }
-            tone={on ? "on" : null}
-            action={
-              <PkButton
-                kind="chip"
-                disabled={!ready}
-                onClick={() => c.setSetup(id)}
-                data-ppl-ai-connect={id}
-              >
-                {on ? "Steps" : "Connect"}
-              </PkButton>
-            }
-            data={{ "data-ppl-ai": id }}
-          />
-        );
-      })}
+      {visibleTools(c).map(aiRow)}
       <PkSection
         title="Connected apps"
         count={c.mcp.apps?.length || undefined}
@@ -432,6 +445,20 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
     </div>
   );
 
+  // The first-visit guide, on the title row: it is not a form row, so it keeps
+  // out of the stack of tabs, search and chips.
+  const setUp =
+    c.tab === "apps" && loaded ? (
+      <PkButton
+        kind="chip"
+        className="ppl-setup-open"
+        onClick={c.onboarding.open}
+        data-ppl-setup-open=""
+      >
+        Set up
+      </PkButton>
+    ) : null;
+
   const closeAcct = () => setAcctKey(null);
   const aBusy = !!A && c.busy === A.key;
   const aMeta = A
@@ -451,7 +478,9 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
         screen="connections"
         title="Connections"
         sub={connectionsSub(c.items, c.tab, loaded, c.mcp.apps?.length ?? 0)}
+        right={setUp}
         head={tabs}
+        headClass={c.tab === "apps" ? "ppl-conn-head" : undefined}
       >
         {c.tab === "apps" ? appsTab : aiTab}
       </PkScreen>

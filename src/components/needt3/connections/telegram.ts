@@ -74,17 +74,15 @@ export function telegramShown(
   f: Filter
 ): boolean {
   if (!ch) return false;
+  const needle = f.q.trim().toLowerCase();
+  // A search ignores the chip and Connected / All, as the catalog's does.
+  if (needle)
+    return `${TELEGRAM_NAME} ${TELEGRAM_BLURB} telegram chat`
+      .toLowerCase()
+      .includes(needle);
   if (f.show === "connected" && !ch.linked) return false;
-  if (
+  return !(
     f.chip !== "all" &&
     chipOf({ slug: "telegram", category: "communication" }) !== f.chip
-  )
-    return false;
-  const needle = f.q.trim().toLowerCase();
-  return (
-    !needle ||
-    `${TELEGRAM_NAME} ${TELEGRAM_BLURB} telegram chat`
-      .toLowerCase()
-      .includes(needle)
   );
 }

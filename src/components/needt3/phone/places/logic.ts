@@ -101,9 +101,11 @@ export interface ChipState {
 /**
  * Which chips look pressed. The desktop keeps the category and the
  * Connected / All split apart; the phone shows both in one strip, so
- * "All" is pressed only when neither narrows the list.
+ * "All" is pressed only when neither narrows the list. While a search is
+ * typed it looks at everything, so "All" is the one pressed.
  */
-export function chipPressed(id: string, s: ChipState) {
+export function chipPressed(id: string, s: ChipState, searching = false) {
+  if (searching) return id === "all";
   if (id === "all") return s.chip === "all" && s.show === "all";
   if (id === "connected") return s.show === "connected";
   return s.chip === id;

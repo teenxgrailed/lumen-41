@@ -260,12 +260,19 @@ export interface Filter {
   show: Show;
 }
 
+/**
+ * A search looks across everything: the chip and the Connected / All split
+ * narrow a browse, not a search (typing "tele" must find Telegram even with
+ * Calendars pressed from last time).
+ */
 export function filterItems(items: readonly CnItem[], f: Filter): CnItem[] {
   const needle = f.q.trim().toLowerCase();
   return items.filter((i) => {
-    if (f.show === "connected" && i.state === "none") return false;
-    if (f.chip !== "all" && chipOf(i) !== f.chip) return false;
-    if (!needle) return true;
+    if (!needle) {
+      if (f.show === "connected" && i.state === "none") return false;
+      if (f.chip !== "all" && chipOf(i) !== f.chip) return false;
+      return true;
+    }
     // The prototype's haystack: name, one-liner, search words, chip name.
     return `${i.name} ${i.description} ${i.slug} ${CHIP_LABEL[chipOf(i)]}`
       .toLowerCase()
