@@ -64,6 +64,7 @@ import { OnboardingResumeBanner } from "../../home/OnboardingResumeBanner";
 import { ReviewCard } from "../../home/ReviewCard";
 import { SampleBanner } from "../../home/SampleBanner";
 import { StatsCard, StatsSheet } from "../../home/Stats";
+import { WeekByProject } from "../../home/WeekByProject";
 import { briefFactsOf, doneTodayCount } from "../../home/brief";
 import { firstEvent } from "../../home/day-line-model";
 import {
@@ -175,10 +176,13 @@ const sayOnPhone = (
 export function PhoneHome({
   ctl,
   v2 = false,
+  dayFocus = false,
 }: {
   ctl: HomeController;
   /** Home v2 (flag `home_v2`): Now, the day, one overdue row. */
   v2?: boolean;
+  /** Flag `day_focus`: "Week by project" under the Now card. */
+  dayFocus?: boolean;
 }) {
   const starter = useStarterGameCard();
   const { today, now, hour: nowHour } = usePhoneClock();
@@ -891,6 +895,11 @@ export function PhoneHome({
             />
           ) : null}
           {v2 ? aux : null}
+          {dayFocus && blocks.weekByProject ? (
+            <div className="hd-wp" data-hd-wp="">
+              <WeekByProject />
+            </div>
+          ) : null}
           <HaBrief
             lines={haBrief.lines}
             note={haBrief.note}

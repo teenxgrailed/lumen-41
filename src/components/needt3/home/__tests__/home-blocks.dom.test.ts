@@ -47,6 +47,32 @@ function mount(over: Partial<HomeBlocks> = {}) {
 const sw = (label: string) =>
   host.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement;
 
+describe("HomeBlocksForm: Week by project", () => {
+  const rows = () =>
+    Array.from(host.querySelectorAll("[data-hb-row]")).map(
+      (r) => (r as HTMLElement).dataset.hbRow
+    );
+  it("has no row while day_focus is off", () => {
+    mount();
+    expect(rows()).not.toContain("weekByProject");
+  });
+  it("has one switch after Weather while day_focus is on", () => {
+    const changes: Partial<HomeBlocks>[] = [];
+    act(() => {
+      root.render(
+        h(HomeBlocksForm, {
+          blocks: DEFAULT_HOME_BLOCKS,
+          dayFocus: true,
+          onChange: (p: Partial<HomeBlocks>) => changes.push(p),
+        })
+      );
+    });
+    expect(rows().slice(0, 3)).toEqual(["nextUp", "weather", "weekByProject"]);
+    act(() => sw("Show Week by project on Home").click());
+    expect(changes).toEqual([{ weekByProject: false }]);
+  });
+});
+
 describe("HomeBlocksForm", () => {
   it("has a switch for every block, all on by default", () => {
     mount();
