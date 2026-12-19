@@ -17,6 +17,8 @@ describe("daily agent prompt", () => {
       /Never send a message or email, pay for anything, publish, or delete/
     );
     expect(text).toContain("needt_agent_task_complete");
+    expect(text).toContain("Mark a task done only on evidence");
+    expect(text).toContain("toConfirm");
   });
 
   it("opens the run 30 minutes early and reads the time back", () => {
