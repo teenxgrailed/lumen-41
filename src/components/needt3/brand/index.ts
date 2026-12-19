@@ -1,3 +1,4 @@
+export { BrandMark } from "./BrandMark";
 export {
   BrandIcon,
   brandGlyph,

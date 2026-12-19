@@ -185,6 +185,8 @@ export function publishTasksUpdated(userId: string) {
 export function taskView(task: {
   id: string;
   title: string;
+  /** The icon at the start of the row: a brand ("tiktok") or a category key; null = automatic. */
+  icon?: string | null;
   /** The first small step; read next to the title. */
   entry?: string | null;
   description: string | null;
@@ -224,6 +226,7 @@ export function taskView(task: {
   return {
     id: task.id,
     title: task.title,
+    icon: task.icon ?? null,
     entry: task.entry ?? null,
     kind: task.kind === "IDEA" ? "idea" : "task",
     ...(task.kind === "IDEA"

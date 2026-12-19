@@ -723,6 +723,37 @@ Agents (MCP tools, Ask Needt) are told to break any non-trivial work this way;
 `needt_complete_subtask` ticks them. Needt does not close the task for the agent:
 when `allDone` is `true` the agent closes the task with `needt_complete_task`.
 
+### Task icon
+
+Every task row starts with one icon so a long list can be read at a glance. The
+`icon` field (`POST /api/tasks`, `PUT /api/tasks/:id`, `POST` and `PATCH
+/api/connect/tasks`, `needt_create_task`, `needt_update_task`, the `task.create`
+and `task.update` operations) is a short key, up to 32 characters, and every
+read returns it (`needt_get`, `needt_list`, `GET /api/tasks`, `task.get`; `null`
+is left out of the compact tool answers).
+
+- A **brand**: `tiktok`, `instagram`, `youtube`, `x`, `telegram`, `threads`,
+  `facebook`, `whatsapp`, `discord`, `reddit`, `pinterest`, `linkedin`,
+  `snapchat`, `twitch`, `bluesky`, `producthunt`, `claude`, `openai` (ChatGPT,
+  Codex), `grok`, `gemini`, `perplexity`, `github`, `figma`, `notion`, `vercel`,
+  `stripe`, `cloudflare`, `supabase`, `docker`, `slack`, `zoom`, `trello`,
+  `todoist`, `obsidian`, `airtable`, `zapier`, `n8n`, `canva`, `dropbox`,
+  `gmail`, `gcal`, `gdrive`, `gsheets`, `gdocs`, `gmeet`, `vinted`, `ebay`,
+  `shopify`, `etsy`, `amazon`, `paypal`, `revolut`, `stockx`, `spotify`,
+  `substack`. Drawn in the text colour, never in the brand's colours.
+- A **category** the phone's picker offers: `call`, `mail`, `meeting`, `shop`,
+  `money`, `workout`, `health`, `cook`, `clean`, `travel`, `read`, `write`,
+  `design`, `camera`, `code`, `study`, `plan`, `music`.
+
+You do not have to send it. When a task is created without one, Needt stores the
+brand its title names (the first one, whole word, any case, the common Russian
+spellings: a title with "TikTok" or "тикток" stores `tiktok`). A generic word
+("post", "call", "buy", "post office") names no brand. When the title is edited,
+an icon the old title put there follows the new title; an icon you set yourself
+stays. `icon: null` on an update clears it back to automatic. A task with no
+icon stored is still drawn with the brand its title names, and then with its
+project's mark, so a row never shows more than one icon.
+
 ### Done ends focus, and `fullTime`
 
 When a task is marked done by any path (the app, `PUT /api/tasks/:id`,
@@ -1514,8 +1545,8 @@ curl -X POST http://localhost:3000/api/connect/ops/task.create \
 | `task.list`              | read       | `status` (open, completed, all), `projectId`, `query`, `includeArchived`, `limit`                                                                      | —                                          |
 | `task.get`               | read       | `taskId`                                                                                                                                               | —                                          |
 | `schedule.get_day`       | read       | `date` (YYYY-MM-DD, user's time zone)                                                                                                                  | —                                          |
-| `task.create`            | reversible | `title`, `notes`, `dueDate`, `priority`, `projectId`, `tagIds`, `estimateMinutes`, `start`, `autoSchedule`                                             | archives the task                          |
-| `task.update`            | reversible | `taskId` plus any of `title`, `notes`, `dueDate`, `priority`, `projectId`, `tagIds`, `estimateMinutes`, `start`, `pinned`, `autoSchedule`              | writes the previous values back            |
+| `task.create`            | reversible | `title`, `icon`, `notes`, `dueDate`, `priority`, `projectId`, `tagIds`, `estimateMinutes`, `start`, `autoSchedule`                                     | archives the task                          |
+| `task.update`            | reversible | `taskId` plus any of `title`, `icon`, `notes`, `dueDate`, `priority`, `projectId`, `tagIds`, `estimateMinutes`, `start`, `pinned`, `autoSchedule`      | writes the previous values back            |
 | `task.complete`          | reversible | `taskId` (recurring series are refused for now)                                                                                                        | previous status                            |
 | `task.uncomplete`        | reversible | `taskId`, `status` (todo, in_progress)                                                                                                                 | completed with its original time           |
 | `task.archive`           | reversible | `taskId`                                                                                                                                               | unarchives with placement and blocks       |

@@ -18,9 +18,12 @@ import { useProjects } from "@/lib/needt3/hooks/projects";
 import { useTimeZone } from "@/lib/needt3/hooks/settings";
 import { useTaskView } from "@/lib/needt3/hooks/task-view";
 import { useToggleTask } from "@/lib/needt3/hooks/tasks";
+import { resolveTaskMark } from "@/lib/needt3/task-brand";
+import { isTaskIconKey } from "@/lib/needt3/task-icon";
 
 import { C2_H } from "../calendar/layout";
 import { TaskCheck } from "./TaskCheck";
+import { TaskMark } from "./TaskMark";
 import { StepsBlock, StepsCount, useTaskSteps } from "./TaskSteps";
 import { DeskMeta, LineMeta, PinMark, TaskValue } from "./chips";
 import { EsrText } from "./easy-start-row";
@@ -128,6 +131,24 @@ function TaskContent(props: TaskProps) {
   // parts, its length and its project
   const hideProject = props.hideProject || !details.project;
   const shown = taskView(task, props.projects ?? projectsQuery.data, today);
+  // The one icon at the start of a row: the task's own, a brand its title
+  // names, or its project's mark. //todo calendar blocks and Telegram carry no
+  // icon yet (a block is a tile of its project's hue already); a person's own
+  // word-to-icon rules are v2.
+  const mark = isTaskEvent(task)
+    ? null
+    : resolveTaskMark({
+        title: shown.title,
+        icon: task.icon,
+        project: shown.projectName
+          ? { color: shown.hue, icon: shown.projectIcon }
+          : null,
+        hideProject,
+        isCategory: isTaskIconKey,
+      });
+  // A mixed list keeps the square for a row with no mark, so titles line up; a
+  // project's own page (`props.hideProject`) does not, a gap on every row there.
+  const reserveMark = !props.hideProject && !isTaskEvent(task);
   const v = {
     ...shown,
     minutes: details.duration ? shown.minutes : null,
@@ -394,6 +415,7 @@ function TaskContent(props: TaskProps) {
         </span>
         <span className="tk-touch-body">
           <span className="tk-touch-line">
+            <TaskMark mark={mark} done={v.done} reserve={reserveMark} />
             {esrOn && esrApi ? (
               <EsrText
                 api={esrApi}
@@ -425,6 +447,7 @@ function TaskContent(props: TaskProps) {
         style={style}
       >
         {check}
+        <TaskMark mark={mark} done={v.done} size={14} reserve={reserveMark} />
         <span
           title={v.title}
           className={`tk-mini-title${v.done ? " is-done" : ""}`}
@@ -468,6 +491,7 @@ function TaskContent(props: TaskProps) {
             </span>
           ) : null}
           <span className={`tk-ag-title${v.done ? " is-done" : ""}`}>
+            <TaskMark mark={mark} done={v.done} reserve={reserveMark} />
             {v.title}
           </span>
           <PinMark view={v} />
@@ -516,6 +540,7 @@ function TaskContent(props: TaskProps) {
             onMouseLeave={() => setHot(false)}
           >
             {check}
+            <TaskMark mark={mark} done={v.done} reserve={reserveMark} />
             <span className="tk-desk-body">
               {esrOn && esrApi ? (
                 <EsrText

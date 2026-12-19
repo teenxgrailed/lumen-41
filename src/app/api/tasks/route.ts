@@ -28,6 +28,7 @@ import {
   withOriginPageId,
 } from "@/lib/needt3/origin-page";
 import { originPageRefusal } from "@/lib/needt3/origin-page-access";
+import { iconOnCreate } from "@/lib/needt3/task-brand";
 import { prisma } from "@/lib/prisma";
 import { activeProjectTaskWhere } from "@/lib/projects/archive";
 import { schedulePushTaskBlock } from "@/lib/task-block-push";
@@ -277,6 +278,8 @@ export async function POST(request: NextRequest) {
     const task = await prisma.task.create({
       data: {
         ...taskData,
+        // The icon the caller picked, else the brand the title names.
+        icon: iconOnCreate(taskData.title, taskData.icon),
         // Task.status has no database default; a caller that names none (the
         // v3 composer, the public API) gets an open task, not a 500.
         status:

@@ -13,6 +13,7 @@ import {
   resolveWorkspaceAccess,
 } from "@/lib/auth/workspace-auth";
 import { habitDayKey } from "@/lib/habit-completion-date";
+import { iconOnCreate } from "@/lib/needt3/task-brand";
 import { prisma } from "@/lib/prisma";
 import { publishRealtimeEventSafe } from "@/lib/realtime/publish";
 import { openTaskWhere } from "@/lib/tasks/open-task";
@@ -296,6 +297,8 @@ export async function addTask(
   await prisma.task.create({
     data: {
       title,
+      // //todo the Telegram card for a task shows no icon yet; the stored brand is what it will read.
+      icon: iconOnCreate(title),
       status: "todo",
       userId,
       assigneeId: userId,

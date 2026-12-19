@@ -27,6 +27,8 @@ export const blockSnapshot = z
 export const restorableFields = z
   .object({
     title: z.string(),
+    /** The icon at the start of the row (a brand or a category key); null = automatic. */
+    icon: z.string().nullable(),
     /** The task's first small step (Always easy start). */
     entry: z.string().nullable(),
     description: z.string().nullable(),

@@ -41,8 +41,11 @@ import {
 } from "@/lib/needt3/gesture";
 import { haptic } from "@/lib/needt3/haptics";
 import type { V3Task } from "@/lib/needt3/map";
+import { resolveTaskMark } from "@/lib/needt3/task-brand";
+import { isTaskIconKey } from "@/lib/needt3/task-icon";
 
 import { AgentIcon } from "../../agents/AgentIcon";
+import { TaskMark } from "../../task/TaskMark";
 import { type CloseWithStep, PhoneStepsSlot } from "../../task/TaskSteps";
 import { EsrText } from "../../task/easy-start-row";
 import { PkSweep } from "./Material";
@@ -116,6 +119,8 @@ export interface PkRowProps {
   below?: ReactNode;
   /** A mark between the check and the title (the day plan's task icon). */
   icon?: ReactNode;
+  /** A small one-colour mark before the title in a plain row (a brand's), no bubble. */
+  mark?: ReactNode;
   /** `big` is a larger row (a main task), `compact` a denser one. */
   size?: "big" | "compact";
   /** Replaces the title text (Always easy start). */
@@ -163,6 +168,7 @@ export function PkRow({
   check,
   below,
   icon,
+  mark,
   size,
   heading,
   checkEnd,
@@ -506,6 +512,11 @@ export function PkRow({
               {icon}
             </span>
           ) : null}
+          {mark && !icon ? (
+            <span className="pk-row-mark" aria-hidden="true">
+              {mark}
+            </span>
+          ) : null}
           {onOpen ? (
             <button
               type="button"
@@ -529,8 +540,8 @@ export function PkRow({
 
 export interface PkTaskRowProps {
   t: V3Task;
-  /** The task's project, resolved by the screen (name and colour). */
-  project?: { name: string; color: string | null } | null;
+  /** The task's project, resolved by the screen (name, colour and mark). */
+  project?: { name: string; color: string | null; icon?: string | null } | null;
   late?: boolean;
   phase?: PkRowProps["phase"];
   out?: boolean;
@@ -581,6 +592,20 @@ export function PkTaskRow({
   icon,
   size,
 }: PkTaskRowProps) {
+  // A plain row (no day-plan bubble) starts with one mark in the text colour:
+  // the icon the person picked, else the brand its title names, else the
+  // project's own mark (not on a project's page, where it would repeat).
+  const named = icon
+    ? null
+    : resolveTaskMark({
+        title: t.title,
+        icon: t.icon,
+        project: project
+          ? { color: project.color, icon: project.icon ?? null }
+          : null,
+        hideProject,
+        isCategory: isTaskIconKey,
+      });
   const esrAll = useEasyStartRow({ id: t.id, entry: t.entry, done: t.done });
   // A project flow draws the first step itself (`hideSteps`): the row stays as
   // it is, except for the Suggest button.
@@ -668,6 +693,13 @@ export function PkTaskRow({
       onOpen={onOpen ? () => onOpen(t) : undefined}
       onSwipe={onSwipe}
       actions={actions}
+      mark={
+        // mixed lists keep the slot even with no mark, so titles line up; a
+        // project's own page does not
+        named || (!icon && !hideProject) ? (
+          <TaskMark mark={named} done={t.done} size={16} reserve />
+        ) : undefined
+      }
       icon={
         icon ? (
           // the object's own colour (the project's), for the icon's bubble
