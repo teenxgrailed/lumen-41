@@ -66,7 +66,10 @@ describe("Ask and memories", () => {
       content: "No meetings before 10",
     });
     expect(rememberForUser).not.toHaveBeenCalled();
-    expect(result.text).toMatch(/Let Needt learn about me.*off/);
+    expect(result.text).toMatch(/Memory is off/);
+    expect(result.text).toContain(
+      '"Let Needt learn about me" in Settings, Memories'
+    );
   });
 
   it("does not save sensitive text even when on", async () => {

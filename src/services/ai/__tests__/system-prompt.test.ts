@@ -43,7 +43,21 @@ describe("agent prompt and the learning switch", () => {
     const off = assembleAgentSystemPrompt({ ...base, learning: false }).prompt;
     expect(off).toMatch(/memory is off/);
     expect(off).not.toMatch(/remember tool/);
+    expect(off).toMatch(/"Let Needt learn about me" in Settings, Memories/);
+    expect(on).toMatch(/stable fact.*decision/);
     expect(assembleAgentSystemPrompt(base).prompt).toMatch(/memory is off/);
+  });
+});
+
+describe("agent prompt and earlier actions", () => {
+  it("explains the Done earlier line", () => {
+    const { prompt } = assembleAgentSystemPrompt({
+      soulPreset: "business",
+      scheduleSummary: "",
+      memories: [],
+      agent: { now: "Monday", timeZone: "UTC" },
+    });
+    expect(prompt).toMatch(/\[Done earlier: \.\.\.\]/);
   });
 });
 

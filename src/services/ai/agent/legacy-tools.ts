@@ -836,7 +836,7 @@ export async function executeTool(
       const content = stringArg(call.arguments, "content") || "";
       if (!(await isLearningEnabled(userId))) {
         return {
-          text: 'I did not save that: "Let Needt learn about me" is off. Turn it on in Settings, Memories, and I will remember it.',
+          text: 'Memory is off, so I did not save that. Turn on "Let Needt learn about me" in Settings, Memories, then ask me again.',
           toolName: call.name,
           requiresConfirm: false,
         };
