@@ -50,12 +50,22 @@ async function seedUntimedDay() {
   await prisma.task.deleteMany({ where: { userId: user.id } });
   await prisma.task.createMany({
     data: [
+      // distinct creation times and a low-priority bot task: with equal
+      // timestamps the Next pick was a coin toss, and a bot task in the Next
+      // card wears no agent mark
       ...OWN.map((title, i) => ({
         ...base,
         id: `visual-untimed-${i}`,
         title,
+        createdAt: new Date(TODAY.getTime() - (OWN.length - i) * 60_000),
       })),
-      { ...base, id: "visual-untimed-bot", title: BOT_TITLE },
+      {
+        ...base,
+        id: "visual-untimed-bot",
+        title: BOT_TITLE,
+        priority: "low",
+        createdAt: TODAY,
+      },
     ],
   });
 }
