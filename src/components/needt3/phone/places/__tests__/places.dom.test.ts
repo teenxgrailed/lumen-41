@@ -287,6 +287,7 @@ beforeEach(() => {
     m.mockReset();
   usePhoneOverlays.setState({ paywall: false });
   window.localStorage.clear();
+  window.sessionStorage.clear();
   window.history.replaceState(null, "", "/");
   (globalThis as { ResizeObserver?: unknown }).ResizeObserver = RO;
   Object.defineProperty(window, "matchMedia", {
@@ -471,6 +472,31 @@ describe("Connections", () => {
     expect(text($(".pk-empty"))).toContain("Nothing matches “zzz”.");
     click($("[data-ppl-clear]"));
     expect(rowTitles().length).toBe(5);
+  });
+
+  it("a search ignores the pressed chip and also finds AI tools; a chip tap ends it", () => {
+    mount(ConnectionsFace);
+    click($('[data-ppl-chip="cal"]'));
+    expect(rowTitles()).toEqual(["Google Calendar"]);
+    // "notion" is a Work card: found with Calendars pressed, and All looks pressed
+    type($<HTMLInputElement>("[data-ppl-search]")!, "notion");
+    expect(rowTitles()).toEqual(["Notion"]);
+    expect($('[data-ppl-chip="all"]')!.getAttribute("aria-pressed")).toBe(
+      "true"
+    );
+    expect($('[data-ppl-chip="cal"]')!.getAttribute("aria-pressed")).toBe(
+      "false"
+    );
+    // an AI tool is found from the same field
+    type($<HTMLInputElement>("[data-ppl-search]")!, "claude");
+    expect(rowTitles()).toEqual(["Claude"]);
+    expect($("[data-ppl-ai='claude']")).not.toBeNull();
+    // a chip is a browse: it clears the search and applies
+    click($('[data-ppl-chip="work"]'));
+    expect($<HTMLInputElement>("[data-ppl-search]")!.value).toBe("");
+    expect($('[data-ppl-chip="work"]')!.getAttribute("aria-pressed")).toBe(
+      "true"
+    );
   });
 
   it("the Connected chip keeps what is connected; All clears it", () => {

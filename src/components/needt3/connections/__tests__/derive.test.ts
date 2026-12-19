@@ -221,6 +221,22 @@ describe("filterItems / counts", () => {
       []
     );
   });
+  it("a search looks at everything: the chip and Connected / All do not narrow it", () => {
+    // Calendars pressed from last time, then "linear" typed: Linear is a Work card.
+    expect(
+      filterItems(items, { q: "linear", chip: "cal", show: "all" }).map(
+        (i) => i.slug
+      )
+    ).toEqual(["linear"]);
+    // Connected is on, "needt api" is not connected: still found.
+    expect(
+      filterItems(items, {
+        q: "needt api",
+        chip: "all",
+        show: "connected",
+      }).map((i) => i.slug)
+    ).toEqual(["needt-api"]);
+  });
   it("categories once, in order; counts", () => {
     expect(categoriesOf(items)).toEqual([
       "calendar",

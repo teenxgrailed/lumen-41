@@ -60,6 +60,11 @@ describe("telegramShown", () => {
       false
     );
   });
+  it("a search for its name ignores the chip and Connected / All", () => {
+    const f = { q: "tele", chip: "cal", show: "connected" as const };
+    expect(telegramShown({ linked: false }, f)).toBe(true);
+    expect(telegramShown({ linked: false }, { ...f, q: "notion" })).toBe(false);
+  });
   it("answers a search for its name", () => {
     expect(telegramShown({ linked: false }, { ...all, q: "teleg" })).toBe(true);
     expect(telegramShown({ linked: false }, { ...all, q: "notion" })).toBe(

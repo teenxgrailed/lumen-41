@@ -22,21 +22,27 @@
  *   tall, FULLY TRANSPARENT (no background, no backdrop of its own: Safari 26
  *   tinted a bar from a fixed box's own opaque background) and parked at the
  *   INNER edge of the bar (`top: safe-area-inset-top`, nowhere near the display
- *   edge). The blur lives in `::before`, the colour in `::after`; pseudo-
- *   elements are not read. The blur paints no colour of its own; the wash,
- *   which does, stops `--v3-gap-top` (6 px on iOS) short of the display edge,
+ *   edge). The colour lives in `::after`; pseudo-elements are not read. The
+ *   wash stops `--v3-gap-top` (6 px on iOS) short of the display edge,
  *   where the static body ground (the same colour) shows. Nothing opaque
  *   touches an edge, and nothing is a fixed or sticky header at `top: 0`.
  *   (Superseded for the installed app, 07.12.26: the 6 px gap let scrolled
  *   content show through the top of the bar, so the wash runs to the edge
  *   there. Safari tabs never see this file. Real-iPhone check for bands
  *   pending.)
+ * - There is NO backdrop blur (19.12.26). It was a 14 px `backdrop-filter`
+ *   in `::before`, masked to fade with the wash. On a real iPhone (owner
+ *   screenshots, 19.12.26, Connections) Safari sized that layer well past its
+ *   box, so a blurred ghost of the large title showed over its top half and the
+ *   page ground lifted a shade around it. A masked backdrop-filter in a fixed,
+ *   zero-tall host is not something Safari paints reliably; the wash alone is
+ *   97 % solid under the clock and already dissolves scrolled content.
  *
  * - The colour is the ground at 97% (`--ps-fog`, the bottom fog's own token, so
  *   light and dark mirror it): nearly solid under the clock, so it stays
- *   readable over scrolled content. The wash and a 14 px backdrop blur fade out
- *   together across the lower edge of the bar: 10 px inside it and 6 px below
- *   it, so scrolled content dissolves into the bar with no hard line. The fade
+ *   readable over scrolled content. The wash fades out across the lower edge
+ *   of the bar: 10 px inside it and 6 px below it, so scrolled content
+ *   dissolves into the bar with no hard line. The fade
  *   reaches no further down on purpose: the large title starts 10 px under the
  *   bar (`.pk-head` padding), and at rest it must not be touched. No accent,
  *   no grey: it is the page colour and nothing else (PORT.md rules 1 and 3).
@@ -114,9 +120,6 @@ html[data-display-mode="standalone"] .needt-v3[data-ui="phone"] .pk-statusbg {
 }
 html[data-display-mode="standalone"]
   .needt-v3[data-ui="phone"]
-  .pk-statusbg::before,
-html[data-display-mode="standalone"]
-  .needt-v3[data-ui="phone"]
   .pk-statusbg::after {
   content: "";
   position: absolute;
@@ -125,28 +128,9 @@ html[data-display-mode="standalone"]
   top: calc(-1 * var(--v3-sat));
   height: calc(var(--v3-sat) + var(--sb-out));
 }
-/* Blur: it paints no colour of its own, so it may run to the display edge. */
-html[data-display-mode="standalone"]
-  .needt-v3[data-ui="phone"]
-  .pk-statusbg::before {
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  -webkit-mask: linear-gradient(
-    to bottom,
-    #000 var(--sb-solid),
-    color-mix(in srgb, #000 45%, transparent) var(--sb-half),
-    transparent 100%
-  );
-  mask: linear-gradient(
-    to bottom,
-    #000 var(--sb-solid),
-    color-mix(in srgb, #000 45%, transparent) var(--sb-half),
-    transparent 100%
-  );
-}
 /* Wash: the ground. In the installed app it runs to the display edge: with
  * the 6 px gap that Safari tabs need (phone-ground.css), scrolled content
- * showed, blurred, in the top 6 px of the bar (owner, 07.12.26). There is no
+ * showed in the top 6 px of the bar (owner, 07.12.26). There is no
  * Safari chrome to tint here, so the wash is the one layer that closes the
  * gap. Its stops are measured from its own top, the display edge. */
 html[data-display-mode="standalone"]
@@ -161,13 +145,3 @@ html[data-display-mode="standalone"]
 }
 /* A sheet or the open menu darkens the page with a scrim; the strip is under
  * it (10 < 50), so it dims with the page. */
-/* One live blur per moving thing (motion.css, rule 12): while a sheet, the
- * menu or a screen move, the mover's blur is the one. The strip is a sibling
- * of the page host, not under it, so the host's marks reach it through :has.
- * The wash alone keeps the bar's ground meanwhile. */
-html[data-display-mode="standalone"]
-  .needt-v3[data-ui="phone"]:has([data-pk-moving], [data-nva-moving])
-  .pk-statusbg::before {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}

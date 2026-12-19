@@ -45,22 +45,16 @@ describe("status bar ground", () => {
     expect(host).not.toMatch(/backdrop-filter/);
   });
 
-  it("in the installed app the wash runs to the display edge, like the blur", () => {
+  it("in the installed app the wash runs to the display edge", () => {
     const wash = rule(`${STANDALONE}::after`);
     expect(wash).not.toContain("--v3-gap-top");
     expect(wash).toContain("background: linear-gradient");
-    const blur = rule(`${STANDALONE}::before`);
-    expect(blur).toContain("backdrop-filter: blur(14px)");
-    expect(blur).toContain("-webkit-backdrop-filter: blur(14px)");
-    expect(blur).not.toContain("background");
   });
 
-  it("rests its blur while a sheet, the menu or a screen moves", () => {
-    const at = css.indexOf(":has([data-pk-moving], [data-nva-moving])");
-    expect(at).toBeGreaterThan(0);
-    expect(css.slice(at, css.indexOf("}", at))).toContain(
-      "backdrop-filter: none"
-    );
+  it("draws no backdrop blur: Safari painted it past its box over the title (19.12.26)", () => {
+    const rules = css.replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(rules).not.toMatch(/backdrop-filter/);
+    expect(rules).not.toContain(".pk-statusbg::before");
   });
 
   it("collapses to nothing where the web view starts below the bar (inset 0)", () => {
