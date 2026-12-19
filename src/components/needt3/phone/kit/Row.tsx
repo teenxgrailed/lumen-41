@@ -17,6 +17,7 @@ import {
   LuTrash2,
 } from "react-icons/lu";
 
+import { agentHubBot } from "@/lib/agent-hub-task";
 import { clock, durLabel } from "@/lib/needt3/day";
 import { dueLabel, endOf, at as hourAt } from "@/lib/needt3/derive";
 import { useEasyStartRow } from "@/lib/needt3/easy-start-row";
@@ -43,6 +44,7 @@ import type { V3Task } from "@/lib/needt3/map";
 import { resolveTaskMark } from "@/lib/needt3/task-brand";
 import { isTaskIconKey } from "@/lib/needt3/task-icon";
 
+import { AgentIcon } from "../../agents/AgentIcon";
 import { TaskMark } from "../../task/TaskMark";
 import { type CloseWithStep, PhoneStepsSlot } from "../../task/TaskSteps";
 import { EsrText } from "../../task/easy-start-row";
@@ -631,9 +633,22 @@ export function PkTaskRow({
         .filter(Boolean)
         .join(" · ");
   const proj = hideProject || planRow ? null : project;
+  // A task handed to a bot (`[grok:...] ...`) wears the bot's mark; it only
+  // reaches a list when "Show Agent Hub tasks and questions" is on.
+  const bot = agentHubBot(t.title);
   const meta =
-    line || proj ? (
+    line || proj || bot ? (
       <>
+        {bot ? (
+          <span
+            data-task-agent=""
+            role="img"
+            title={`Agent Hub task for ${bot}`}
+            aria-label={`Agent Hub task for ${bot}`}
+          >
+            <AgentIcon name={bot} size={12} />
+          </span>
+        ) : null}
         {late ? <span className="pk-alert-dot" /> : null}
         {line ? <span>{line}</span> : null}
         {proj ? (
@@ -679,7 +694,11 @@ export function PkTaskRow({
       onSwipe={onSwipe}
       actions={actions}
       mark={
-        named ? <TaskMark mark={named} done={t.done} size={16} /> : undefined
+        // mixed lists keep the slot even with no mark, so titles line up; a
+        // project's own page does not
+        named || (!icon && !hideProject) ? (
+          <TaskMark mark={named} done={t.done} size={16} reserve />
+        ) : undefined
       }
       icon={
         icon ? (

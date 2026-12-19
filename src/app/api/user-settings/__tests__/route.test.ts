@@ -186,6 +186,20 @@ describe("PATCH /api/user-settings prefs", () => {
   });
 });
 
+describe("PATCH /api/user-settings prefs.showAgentHubTasks", () => {
+  it.each([true, false, null])("accepts %s", async (value) => {
+    expect((await patch({ prefs: { showAgentHubTasks: value } })).status).toBe(
+      200
+    );
+  });
+
+  it.each(["yes", 1, {}])("rejects %p", async (value) => {
+    expect((await patch({ prefs: { showAgentHubTasks: value } })).status).toBe(
+      400
+    );
+  });
+});
+
 describe("PATCH /api/user-settings prefs.sheetStyle", () => {
   it.each(["popup", "classic", "white"])("stores %s", async (value) => {
     const res = await patch({ prefs: { sheetStyle: value } });

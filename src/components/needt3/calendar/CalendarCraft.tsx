@@ -32,7 +32,7 @@ import {
   useTimeZone,
 } from "@/lib/needt3/hooks/settings";
 import { useTaskView } from "@/lib/needt3/hooks/task-view";
-import { useCreateTask, useTasks } from "@/lib/needt3/hooks/tasks";
+import { useCreateTask, usePersonTasks } from "@/lib/needt3/hooks/tasks";
 import { showsTask } from "@/lib/needt3/task-view";
 import { notify } from "@/lib/notifications";
 import type { DayBand } from "@/lib/personal-time-days";
@@ -197,7 +197,7 @@ function CalendarScreen({ ctl }: { ctl: CalendarController }) {
   const stripN = narrow ? 3 : 7;
   const weekDays = daySpan(seen ?? weekOpen, stripN);
 
-  const tasksQuery = useTasks();
+  const tasksQuery = usePersonTasks();
   // `GET /api/events` has no range filter: the whole list is read once and
   // each day's blocks are cut from it in memory, so scrolling never refetches.
   const eventsQuery = useEvents();

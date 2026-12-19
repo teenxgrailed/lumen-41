@@ -662,6 +662,8 @@ export const PREF_DEFAULTS = {
   usage: true,
   /** Pro keeps Needt Budget in the sidebar (`BUDGET_SIDEBAR_PREF`). */
   budgetInSidebar: true,
+  /** Tasks handed to bots through Agent Hub (`[grok:...] ...`) stay out of the lists unless on. */
+  showAgentHubTasks: false,
   ...DESKTOP_PREF_DEFAULTS,
 } as const;
 

@@ -87,6 +87,20 @@ describe("TaskMark", () => {
     expect(host.querySelector(".tk-mark")).toBeNull();
   });
 
+  it("keeps an empty square for a row with no mark when asked to", () => {
+    const none = resolveTaskMark({ title: "Plan the week" });
+    act(() => {
+      root.render(h(TaskMark, { mark: none, reserve: true }));
+    });
+    const slot = host.querySelector(".tk-mark");
+    expect(slot?.getAttribute("data-mark")).toBe("none");
+    expect(slot?.childElementCount).toBe(0);
+    act(() => {
+      root.render(h(TaskMark, { mark: none }));
+    });
+    expect(host.querySelector(".tk-mark")).toBeNull();
+  });
+
   it("marks a finished row", () => {
     draw({ title: "Reply on Instagram" }, true);
     expect(host.querySelector(".tk-mark")?.getAttribute("data-done")).toBe(

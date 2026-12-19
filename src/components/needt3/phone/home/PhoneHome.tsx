@@ -40,7 +40,7 @@ import { useProjects } from "@/lib/needt3/hooks/projects";
 import { useSettings, useTimeZone } from "@/lib/needt3/hooks/settings";
 import { useStreak } from "@/lib/needt3/hooks/streak";
 import { useTaskView } from "@/lib/needt3/hooks/task-view";
-import { useTasks, useUpdateTask } from "@/lib/needt3/hooks/tasks";
+import { usePersonTasks, useUpdateTask } from "@/lib/needt3/hooks/tasks";
 import { useWeather } from "@/lib/needt3/hooks/weather";
 import { useWeekFocus } from "@/lib/needt3/hooks/week-focus";
 import type { V3Task } from "@/lib/needt3/map";
@@ -166,7 +166,7 @@ const sayOnPhone = (
  * done. A finished day is one line ("All done for today") and See tomorrow.
  * Pull down at the top: search the tasks, Enter adds one to today.
  *
- * The data is the desktop Home's (`useTasks`, `useHabits`, …); the day's rules
+ * The data is the desktop Home's (`usePersonTasks`, `useHabits`, …); the day's rules
  * are `lib/needt3/day.ts` through `homeView`.
  * "Notes for the day" is the desktop's line: it opens today's note, a
  * document in the person's pages (`useDailyNote`). The prototype keeps a plain
@@ -190,7 +190,7 @@ export function PhoneHome({
   const tz = useTimeZone();
   const blocks = useHomeBlocks();
   const weekStartDay = useSettings().data?.weekStartDay ?? "monday";
-  const tasksQuery = useTasks();
+  const tasksQuery = usePersonTasks();
   const projects = useProjects().data;
   const habitsQuery = useHabits();
   const checkinsQuery = useCheckins();
@@ -586,6 +586,11 @@ export function PhoneHome({
       : v.parts;
   const taskById = new Map(all.map((t) => [t.id, t] as const));
   const chrono = chronological(dayParts);
+  // Anytime is open when nothing on the day has a time (it is then the whole
+  // day), closed otherwise; the person's own toggle stores a boolean and wins.
+  const anytimeShown = fold.anytimeOpen ?? chrono.timed.length === 0;
+  const flipAnytime = () =>
+    setFold((f) => ({ ...f, anytimeOpen: !(f.anytimeOpen ?? anytimeShown) }));
   // The Now card is the live sky plate (no hue): the solid project plate is
   // left to the desktop.
   const nowNode = !nowPick ? null : nowPick.event ? (
@@ -709,8 +714,7 @@ export function PhoneHome({
     taskById.has(i.taskId)
   ).length;
   const dayRows = v2
-    ? chrono.timed.length +
-      (fold.anytimeOpen === true ? chrono.anytime.length : 0)
+    ? chrono.timed.length + (anytimeShown ? chrono.anytime.length : 0)
     : dayParts.reduce((n, [, l]) => n + l.length, 0);
   const ideas = useIdeaSlots({
     day: today,
@@ -985,13 +989,9 @@ export function PhoneHome({
               {chrono.anytime.length ? (
                 <PkSection
                   title="Anytime"
-                  count={
-                    fold.anytimeOpen !== true
-                      ? chrono.anytime.length
-                      : undefined
-                  }
-                  folded={fold.anytimeOpen !== true}
-                  onFold={flip("anytimeOpen")}
+                  count={!anytimeShown ? chrono.anytime.length : undefined}
+                  folded={!anytimeShown}
+                  onFold={flipAnytime}
                 >
                   <CappedRows
                     list={chrono.anytime}

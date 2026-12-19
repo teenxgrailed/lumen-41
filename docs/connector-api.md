@@ -2293,6 +2293,22 @@ and `prototype` are not allowed as keys (`400`).
 Missing keys take their default; an unknown key or value is a `400`. "Until the
 end of the day" counts from the task's `completedAt`.
 
+## Agent Hub tasks in your lists
+
+A task whose title starts with a bot tag, such as `[grok:Needt Social] Post: ...`,
+was handed to one of your bots through Agent Hub. Home, Tasks and Calendar leave
+those out of your own lists unless `prefs.showAgentHubTasks` is `true` (default
+`false`; the Settings switch is "Show Agent Hub tasks and questions"). Read and
+write it with `GET` / `PATCH /api/user-settings`; any other value than a boolean
+is a `400`. This only changes what the app lists: `GET /api/tasks`, MCP and the
+bots still see every task.
+
+```bash
+curl -X PATCH -H "Content-Type: application/json" \
+  -d '{ "prefs": { "showAgentHubTasks": true } }' \
+  https://needt.app/api/user-settings
+```
+
 ## Home blocks
 
 Which blocks Home shows (desktop and phone) lives in the same settings map,

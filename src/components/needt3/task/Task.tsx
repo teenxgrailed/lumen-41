@@ -146,6 +146,9 @@ function TaskContent(props: TaskProps) {
         hideProject,
         isCategory: isTaskIconKey,
       });
+  // A mixed list keeps the square for a row with no mark, so titles line up; a
+  // project's own page (`props.hideProject`) does not, a gap on every row there.
+  const reserveMark = !props.hideProject && !isTaskEvent(task);
   const v = {
     ...shown,
     minutes: details.duration ? shown.minutes : null,
@@ -412,7 +415,7 @@ function TaskContent(props: TaskProps) {
         </span>
         <span className="tk-touch-body">
           <span className="tk-touch-line">
-            <TaskMark mark={mark} done={v.done} />
+            <TaskMark mark={mark} done={v.done} reserve={reserveMark} />
             {esrOn && esrApi ? (
               <EsrText
                 api={esrApi}
@@ -444,7 +447,7 @@ function TaskContent(props: TaskProps) {
         style={style}
       >
         {check}
-        <TaskMark mark={mark} done={v.done} size={14} />
+        <TaskMark mark={mark} done={v.done} size={14} reserve={reserveMark} />
         <span
           title={v.title}
           className={`tk-mini-title${v.done ? " is-done" : ""}`}
@@ -488,7 +491,7 @@ function TaskContent(props: TaskProps) {
             </span>
           ) : null}
           <span className={`tk-ag-title${v.done ? " is-done" : ""}`}>
-            <TaskMark mark={mark} done={v.done} />
+            <TaskMark mark={mark} done={v.done} reserve={reserveMark} />
             {v.title}
           </span>
           <PinMark view={v} />
@@ -537,7 +540,7 @@ function TaskContent(props: TaskProps) {
             onMouseLeave={() => setHot(false)}
           >
             {check}
-            <TaskMark mark={mark} done={v.done} />
+            <TaskMark mark={mark} done={v.done} reserve={reserveMark} />
             <span className="tk-desk-body">
               {esrOn && esrApi ? (
                 <EsrText

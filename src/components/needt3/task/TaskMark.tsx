@@ -14,12 +14,24 @@ export function TaskMark({
   mark,
   done,
   size = 16,
+  reserve,
 }: {
   mark: TaskMarkValue | null;
   done?: boolean;
   size?: number;
+  /** Keep the empty square when there is no mark, so titles in a mixed list line up. */
+  reserve?: boolean;
 }) {
-  if (!mark) return null;
+  if (!mark) {
+    return reserve ? (
+      <span
+        className="tk-mark"
+        aria-hidden
+        data-mark="none"
+        style={{ width: size, height: size }}
+      />
+    ) : null;
+  }
   const common = {
     className: "tk-mark",
     "aria-hidden": true as const,
