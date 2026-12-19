@@ -10,7 +10,27 @@
  * filled dot with a text label beside it; colour is only ever that dot.
  * Phone: the panel is a size container, so the layout follows its own width,
  * not the window's. */
+/* The ds aliases (--ds-ink-*, --ds-fill-*) are computed once on the
+   .needt-v3 root, in the app theme. Inside the Agents night, which is dark in
+   the light theme too, they would keep the light theme's dark ink: declared
+   again here they read the night's --text-* and --fill-*. */
 .needt-v3 .dap {
+  --ds-ink-100: var(--text-primary);
+  --ds-ink-85: var(--text-secondary);
+  --ds-ink-70: var(--text-tertiary);
+  --ds-ink-55: var(--text-quaternary);
+  --ds-ink-40: var(--text-muted);
+  --ds-ink-25: var(--text-disabled);
+  --ds-fill-2: var(--fill-1);
+  --ds-fill-3: var(--fill-2);
+  --ds-fill-4: var(--fill-3);
+  --ds-fill-6: var(--fill-4);
+  --ds-fill-8: var(--fill-5);
+  --ds-fill-12: var(--fill-6);
+  --ds-mark-wash: var(--fill-accent);
+  --ds-mark-wash-strong: var(--fill-accent-strong);
+  --ds-raised-surface-bg: var(--surface-raised);
+  --ds-flat-ring: var(--shadow-ring);
   container-type: inline-size;
   container-name: dap;
   display: flex;
