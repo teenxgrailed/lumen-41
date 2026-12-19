@@ -1,0 +1,2 @@
+- Needt opens on the screen you left. Reopen the tab or the app within 8 hours and you land where you were (Home, Tasks, a page, a project, Mailbox); after that, on Home instead of Calendar. A link, a notification or a typed address always opens what it points to.
+- New setting, General > Open Needt on: Last screen (default), Home, Tasks or Calendar. It is saved with your account, so it follows you across devices and is readable and writable through `/api/user-settings` (`prefs.startScreen`, `prefs.lastScreen`).

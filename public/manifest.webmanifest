@@ -3,7 +3,7 @@
   "short_name": "Needt",
   "id": "/today",
   "description": "Needt is the place you keep everything you're working on: calendars, tasks, documents, mail, boards and habits, in one place.",
-  "start_url": "/today",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone"],

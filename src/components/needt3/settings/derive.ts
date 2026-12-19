@@ -654,6 +654,8 @@ export const PREF_DEFAULTS = {
   /** Stored inverted, as in the prototype: true = the logo stays still. */
   stopMark: false,
   links: "ask",
+  /** Where Needt opens: "last" | "home" | "tasks" | "calendar" (`start-screen.ts`). */
+  startScreen: "last",
   /** Home's weather line; empty = no line. */
   city: "",
   offline: true,
