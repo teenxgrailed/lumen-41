@@ -31,6 +31,9 @@ export const PAGE_COMMAND_IDS = [
   "TASK_REFERENCE",
   "PROJECT_REFERENCE",
   "DATE_MENTION",
+  "TODAY",
+  "TOMORROW",
+  "SUBPAGE",
   "FORM",
 ] as const;
 

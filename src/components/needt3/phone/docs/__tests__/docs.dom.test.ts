@@ -20,6 +20,10 @@ import { DocsFace } from "../Faces";
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 // StScreen reads the flag from V3Root, which pulls in the whole frame and its CSS.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const bulkDocs = jest.fn((..._args: unknown[]) =>
+  Promise.resolve({ result: { updated: [], failed: [] }, undo: jest.fn() })
+);
 jest.mock("../../../root/V3Root", () => ({ useDesignV3: () => true }));
 
 const push = jest.fn();
@@ -52,6 +56,14 @@ jest.mock("@/lib/needt3/hooks/docs", () => ({
     mutateAsync: (...a: unknown[]) => duplicateDoc(...a),
   }),
   useUpdateDoc: () => ({ mutateAsync: (...a: unknown[]) => updateDoc(...a) }),
+}));
+jest.mock("@/lib/needt3/hooks/docs-bulk", () => ({
+  useBulkDocs: () => ({ mutateAsync: (...a: unknown[]) => bulkDocs(...a) }),
+}));
+jest.mock("@/lib/needt3/hooks/places", () => ({
+  useTemplates: () => ({ data: [] }),
+  useCreateFromTemplate: () => ({ mutateAsync: jest.fn() }),
+  useCreateFromBuiltin: () => ({ mutateAsync: jest.fn() }),
 }));
 jest.mock("@/lib/needt3/hooks/projects", () => ({
   useProjects: () => ({

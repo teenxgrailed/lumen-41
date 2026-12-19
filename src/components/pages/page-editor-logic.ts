@@ -10,6 +10,7 @@ import { TextSelection } from "@tiptap/pm/state";
 
 import { blockFlashKey } from "@/components/documents/BlockFlash";
 
+import { newDate, toLocalDateKey } from "@/lib/date-utils";
 import { safeUrl } from "@/lib/pages/safe-url";
 
 /** What the slash menu is asked about: the word being typed after a "/". */
@@ -156,6 +157,17 @@ export function blockInsertRange(
     return { from, to, replace: true, atEnd: to >= doc.content.size };
   }
   return { from: to, to, replace: false, atEnd: to >= doc.content.size };
+}
+
+/**
+ * The person's local calendar date `offsetDays` from `now` as YYYY-MM-DD
+ * ("/today" is 0, "/tomorrow" is 1): the local day, not the UTC one, so it is
+ * still today's date late in the evening east or west of Greenwich.
+ */
+export function quickDate(offsetDays: number, now: Date = newDate()): string {
+  const day = newDate(now);
+  day.setDate(day.getDate() + offsetDays);
+  return toLocalDateKey(day);
 }
 
 /**

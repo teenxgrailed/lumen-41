@@ -12,6 +12,7 @@ import {
   blockIdFromHash,
   blockInsertRange,
   normalizeLinkInput,
+  quickDate,
   slashBefore,
 } from "@/components/pages/page-editor-logic";
 import {
@@ -241,5 +242,24 @@ describe("imageFilesFromTransfer", () => {
     expect(nameForPastedFile(file("photo.jpg", "image/jpeg"), 0).name).toBe(
       "photo.jpg"
     );
+  });
+});
+
+describe("quickDate", () => {
+  it("is the local day, offset by whole days", () => {
+    const evening = new Date(2026, 11, 19, 23, 30);
+    expect(quickDate(0, evening)).toBe("2026-12-19");
+    expect(quickDate(1, evening)).toBe("2026-12-20");
+  });
+  it("rolls over month and year ends", () => {
+    const newYearsEve = new Date(2026, 11, 31, 12, 0);
+    expect(quickDate(1, newYearsEve)).toBe("2027-01-01");
+    expect(quickDate(1, new Date(2028, 1, 28, 9, 0))).toBe("2028-02-29");
+  });
+  it("does not move across a daylight-saving change", () => {
+    expect(quickDate(1, new Date(2026, 2, 28, 12, 0))).toBe("2026-03-29");
+  });
+  it("defaults to now", () => {
+    expect(quickDate(0)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 });

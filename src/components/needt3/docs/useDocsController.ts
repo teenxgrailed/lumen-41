@@ -7,6 +7,13 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCreateDoc } from "@/lib/needt3/hooks/docs";
 
 import {
+  DEFAULT_LIST_PREFS,
+  type DocFilter,
+  type DocListPrefs,
+  LIST_PREFS_KEY,
+  parseListPrefs,
+} from "./list-model";
+import {
   DEFAULT_SORT,
   type DocSort,
   type DocSortKey,
@@ -57,6 +64,28 @@ export function useDocsController() {
     [pathname, router]
   );
   const making = useRef(false);
+  // Which documents show and whether pinned ones lead: per browser
+  // (`needt.docsList`), like the sort.
+  const [prefs, setPrefs] = useState<DocListPrefs>(DEFAULT_LIST_PREFS);
+  const savePrefs = useCallback((patch: Partial<DocListPrefs>) => {
+    setPrefs((cur) => {
+      const next = { ...cur, ...patch };
+      try {
+        window.localStorage.setItem(LIST_PREFS_KEY, JSON.stringify(next));
+      } catch {
+        // blocked storage: the choice lasts for this visit
+      }
+      return next;
+    });
+  }, []);
+  const setFilter = useCallback(
+    (filter: DocFilter) => savePrefs({ filter }),
+    [savePrefs]
+  );
+  const setPinnedTop = useCallback(
+    (pinnedTop: boolean) => savePrefs({ pinnedTop }),
+    [savePrefs]
+  );
 
   /** The stored sort is per browser (`needt.docsSort`): read it after mount
    * (no SSR mismatch) and whenever a face mounts. Nothing stored (or storage
@@ -69,6 +98,13 @@ export function useDocsController() {
       // blocked storage: keep what we have
     }
     if (raw !== null) setSortState(parseSort(raw));
+    let list: string | null = null;
+    try {
+      list = window.localStorage.getItem(LIST_PREFS_KEY);
+    } catch {
+      // blocked storage: keep what we have
+    }
+    if (list !== null) setPrefs(parseListPrefs(list));
   }, []);
 
   const setSort = useCallback((key: DocSortKey) => {
@@ -109,6 +145,10 @@ export function useDocsController() {
     setFolder,
     newDoc,
     creating: create.isPending,
+    filter: prefs.filter,
+    setFilter,
+    pinnedTop: prefs.pinnedTop,
+    setPinnedTop,
   };
 }
 

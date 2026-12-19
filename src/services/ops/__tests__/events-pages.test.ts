@@ -2,6 +2,7 @@ import {
   appendPageBlocks,
   createPage,
   getPage,
+  restorePage,
   updatePage,
 } from "@/services/pages/page-service";
 import { writePageBlocks } from "@/services/pages/page-write-path";
@@ -38,6 +39,7 @@ jest.mock("@/services/pages/page-service", () => ({
   appendPageBlocks: jest.fn(),
   createPage: jest.fn(),
   getPage: jest.fn(),
+  restorePage: jest.fn(),
   updatePage: jest.fn(),
 }));
 jest.mock("@/services/pages/page-write-path", () => ({
@@ -306,6 +308,143 @@ describe("page ops", () => {
       message: "Page not found, or you cannot edit it",
     });
     expect(jest.mocked(getPage).mock.calls[0][0]).toMatchObject({ ai: false });
+  });
+
+  it("page.update changes the fields and undo puts the old values back", async () => {
+    const page = await seedPage();
+    const before = {
+      ...page,
+      title: "Notes",
+      icon: "📝",
+      isFavorite: false,
+      projectId: null,
+      position: 1024,
+    };
+    jest.mocked(getPage).mockResolvedValue(before as never);
+    jest.mocked(updatePage).mockResolvedValue({
+      ...before,
+      title: "Trip",
+      isFavorite: true,
+    } as never);
+
+    const changed = await runOp<{ page: { title: string } }>(
+      "page.update",
+      { pageId: page.id, title: "Trip", pinned: true },
+      opts()
+    );
+    expect(changed.result.page.title).toBe("Trip");
+    expect(jest.mocked(updatePage).mock.calls[0]).toMatchObject([
+      { ai: true },
+      page.id,
+      { title: "Trip", isFavorite: true },
+    ]);
+    expect(publishRealtimeEvent).toHaveBeenCalledWith(OWNER_ID, "docs-updated");
+
+    jest.mocked(updatePage).mockClear();
+    jest.mocked(updatePage).mockResolvedValue(before as never);
+    expect((await undoAction(changed.actionId!, OWNER_ID)).status).toBe(
+      "undone"
+    );
+    expect(jest.mocked(updatePage)).toHaveBeenCalledWith(
+      expect.anything(),
+      page.id,
+      expect.objectContaining({ title: "Notes", isFavorite: false })
+    );
+  });
+
+  it("page.update clears the icon and the project with null", async () => {
+    const page = await seedPage();
+    jest.mocked(getPage).mockResolvedValue({ ...page, title: "N" } as never);
+    jest.mocked(updatePage).mockResolvedValue(page as never);
+    await runOp(
+      "page.update",
+      { pageId: page.id, icon: null, projectId: null },
+      opts()
+    );
+    expect(jest.mocked(updatePage).mock.calls[0][2]).toMatchObject({
+      icon: null,
+      projectId: null,
+    });
+  });
+
+  it("page.update needs a field, and refuses a page out of reach or a foreign project", async () => {
+    await expect(
+      runOp("page.update", { pageId: "p" }, opts())
+    ).rejects.toMatchObject({ code: "INVALID_INPUT" });
+
+    jest.mocked(getPage).mockResolvedValue(null as never);
+    await expect(
+      runOp("page.update", { pageId: "private-one", title: "x" }, opts())
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: expect.stringMatching(/private/),
+    });
+
+    jest.mocked(getPage).mockResolvedValue({ id: "p", title: "N" } as never);
+    jest.mocked(updatePage).mockRejectedValue(new Error("Project not found"));
+    await expect(
+      runOp("page.update", { pageId: "p", projectId: "other" }, opts())
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "Project not found",
+    });
+  });
+
+  it("page.restore brings a trashed page back and undo trashes it again", async () => {
+    const page = await seedPage();
+    db.tables.page.find((row) => row.id === page.id)!.trashedAt = new Date();
+    jest.mocked(restorePage).mockResolvedValue(page as never);
+    jest.mocked(updatePage).mockResolvedValue(page as never);
+
+    const restored = await runOp<{ changed: boolean }>(
+      "page.restore",
+      { pageId: page.id },
+      opts()
+    );
+    expect(restored.result.changed).toBe(true);
+    expect(jest.mocked(restorePage).mock.calls[0][0]).toMatchObject({
+      ai: true,
+    });
+    expect((await undoAction(restored.actionId!, OWNER_ID)).status).toBe(
+      "undone"
+    );
+    expect(jest.mocked(updatePage)).toHaveBeenCalledWith(
+      expect.anything(),
+      page.id,
+      { trashed: true }
+    );
+  });
+
+  it("page.restore reports a page it cannot restore", async () => {
+    jest.mocked(restorePage).mockResolvedValue(null as never);
+    await expect(
+      runOp("page.restore", { pageId: "nope" }, opts())
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("page.update and page.restore run inside needt_bulk (batch.run)", async () => {
+    const page = await seedPage();
+    jest.mocked(getPage).mockResolvedValue({ ...page, title: "N" } as never);
+    jest.mocked(updatePage).mockResolvedValue(page as never);
+    jest.mocked(restorePage).mockResolvedValue(page as never);
+    const out = await runOp<{ applied?: number; steps?: unknown[] }>(
+      "batch.run",
+      {
+        operations: [
+          { op: "page.update", input: { pageId: page.id, pinned: true } },
+          { op: "page.restore", input: { pageId: page.id } },
+        ],
+        onError: "abort",
+      },
+      opts()
+    );
+    expect(out.undoable).toBe(true);
+    expect(jest.mocked(updatePage)).toHaveBeenCalledWith(
+      expect.anything(),
+      page.id,
+      expect.objectContaining({ isFavorite: true })
+    );
+    expect(jest.mocked(restorePage)).toHaveBeenCalled();
   });
 
   it("page.create under a private page is refused for the agent", async () => {
