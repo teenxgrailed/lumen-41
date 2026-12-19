@@ -18,7 +18,10 @@ import {
   answerDailyAgent,
   dailyAgentEnabled,
 } from "@/services/daily-agent/service";
+import { runOp } from "@/services/ops";
 import { z } from "zod";
+
+import { resolveWorkspaceAccess } from "@/lib/auth/workspace-auth";
 
 /** The owner's daily agent for the Connections card (openspec add-schedule-agent). */
 export async function GET(request: NextRequest) {
@@ -52,7 +55,21 @@ export async function POST(request: NextRequest) {
     const body = await parseJsonBody(request, postBody);
     if ("response" in body) return body.response;
     if (body.data.action === "answer") {
-      await answerDailyAgent(auth.scope, body.data);
+      const { userId, workspaceId } = auth.scope;
+      await answerDailyAgent(auth.scope, body.data, undefined, async (taskId) =>
+        runOp(
+          "task.complete",
+          { taskId },
+          {
+            userId,
+            workspace: await resolveWorkspaceAccess({
+              userId,
+              requestedWorkspaceId: workspaceId,
+            }),
+            actor: "user",
+          }
+        )
+      );
     } else {
       await applyDailyAgentSetup(auth.scope, body.data);
     }

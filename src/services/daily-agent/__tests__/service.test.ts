@@ -30,10 +30,6 @@ jest.mock("@/services/agent-hub/recurrences", () => ({
   processDueRecurrence: jest.fn(),
 }));
 jest.mock("@/services/agent-hub/items", () => ({ claimItem: jest.fn() }));
-jest.mock("@/services/ops", () => ({ runOp: jest.fn() }));
-jest.mock("@/lib/auth/workspace-auth", () => ({
-  resolveWorkspaceAccess: jest.fn().mockResolvedValue({ workspaceId: "ws1" }),
-}));
 
 const db = prisma as unknown as {
   hubRecurrence: { findFirst: jest.Mock; update: jest.Mock };
@@ -461,23 +457,24 @@ describe("getDailyAgent report for the status screen", () => {
 
   it("completes a confirmed task as the person's own action", async () => {
     const { answerDailyAgent } = await import("../service");
-    const { runOp } = await import("@/services/ops");
+    const runOp = jest.fn();
     db.hubRecurrence.findFirst.mockResolvedValue(rec);
     db.hubItem.findFirst.mockResolvedValue(done);
     db.task.findMany.mockResolvedValue([
       { id: "t2", title: "Order hangtags", status: "todo", project: null },
     ]);
-    await answerDailyAgent(key, {
-      action: "answer",
-      itemId: "item1",
-      taskId: "t2",
-      answer: "done",
-    });
-    expect(runOp).toHaveBeenCalledWith(
-      "task.complete",
-      { taskId: "t2" },
-      expect.objectContaining({ userId: "u1", actor: "user" })
+    await answerDailyAgent(
+      key,
+      {
+        action: "answer",
+        itemId: "item1",
+        taskId: "t2",
+        answer: "done",
+      },
+      undefined,
+      runOp
     );
+    expect(runOp).toHaveBeenCalledWith("t2");
     expect(db.hubItem.update.mock.calls[0][0].data.result.ownerAnswers).toEqual(
       [
         expect.objectContaining({ question: "Plain question?" }),
@@ -488,15 +485,20 @@ describe("getDailyAgent report for the status screen", () => {
 
   it("does not complete on not_yet and refuses a task that is not the person's", async () => {
     const { answerDailyAgent } = await import("../service");
-    const { runOp } = await import("@/services/ops");
+    const runOp = jest.fn();
     db.hubRecurrence.findFirst.mockResolvedValue(rec);
     db.hubItem.findFirst.mockResolvedValue(done);
-    await answerDailyAgent(key, {
-      action: "answer",
-      itemId: "item1",
-      taskId: "t2",
-      answer: "not_yet",
-    });
+    await answerDailyAgent(
+      key,
+      {
+        action: "answer",
+        itemId: "item1",
+        taskId: "t2",
+        answer: "not_yet",
+      },
+      undefined,
+      runOp
+    );
     expect(runOp).not.toHaveBeenCalled();
     db.task.findMany.mockResolvedValue([]);
     await expect(

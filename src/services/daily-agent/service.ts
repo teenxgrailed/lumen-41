@@ -533,7 +533,13 @@ export type DailyAgentView = Awaited<ReturnType<typeof getDailyAgent>>;
 export async function answerDailyAgent(
   key: WorkspaceKey,
   input: DailyAgentAnswerInput,
-  now: Date = newDate()
+  now: Date = newDate(),
+  /**
+   * Completes a task as the person's own action. Passed in by the route: the
+   * ops registry pulls the HTML sanitizer, which must stay out of the worker
+   * bundle (the worker imports this module for health alerts).
+   */
+  completeTask?: (taskId: string) => Promise<unknown>
 ) {
   if (!input.question && !input.taskId) {
     throw new HubError("INVALID", "Answer a question or a task.", {
@@ -566,19 +572,8 @@ export async function answerDailyAgent(
     if (!owned.has(input.taskId)) {
       throw new HubError("NOT_FOUND", "No such task.");
     }
-    if (!owned.get(input.taskId)!.done) {
-      await runOp(
-        "task.complete",
-        { taskId: input.taskId },
-        {
-          userId: key.userId,
-          workspace: await resolveWorkspaceAccess({
-            userId: key.userId,
-            requestedWorkspaceId: key.workspaceId,
-          }),
-          actor: "user",
-        }
-      );
+    if (!owned.get(input.taskId)!.done && completeTask) {
+      await completeTask(input.taskId);
     }
   }
   await prisma.hubItem.update({
