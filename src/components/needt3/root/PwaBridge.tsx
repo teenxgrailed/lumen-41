@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { useAppleTransactionUpdates } from "@/lib/needt3/hooks/apple-iap";
 import { useNow } from "@/lib/needt3/hooks/clock";
 import { useTimeZone } from "@/lib/needt3/hooks/settings";
-import { useTasks } from "@/lib/needt3/hooks/tasks";
+import { usePersonTasks } from "@/lib/needt3/hooks/tasks";
 import { dayAt } from "@/lib/needt3/today";
 import { useMarkStoreDistribution } from "@/lib/use-store-distribution";
 
@@ -47,7 +47,7 @@ export function PwaBridge() {
 
   const tz = useTimeZone();
   const today = dayAt(useNow(), tz);
-  const tasks = useTasks().data;
+  const tasks = usePersonTasks().data;
   const count = tasks ? badgeCount(tasks, today) : null;
   useEffect(() => {
     if (count === null) return;
