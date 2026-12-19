@@ -1,8 +1,11 @@
 "use client";
 
-import { type QueryClient, useMutation, useQuery } from "@tanstack/react-query";
-// `useQueryClient` is imported lazily below so the helper reads top to bottom.
-import { useQueryClient as useQueryClient2 } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 import {
   type DayFocusResponse,
@@ -91,7 +94,7 @@ export interface SetFocusVars {
 
 /** Set the planned or worked list of one date (replace-set). */
 export function useSetDayFocus() {
-  const qc = useQueryClient2();
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ date, kind, projects }: SetFocusVars) =>
       sendJson<{ day: FocusDay }>("/api/day-focus", "PUT", {
@@ -125,7 +128,7 @@ export function useSetDayFocus() {
 
 /** The weekly rotation: weekday "1".."7" to ordered projects. */
 export function useSetRotation() {
-  const qc = useQueryClient2();
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ rules }: { rules: Record<string, FocusProject[]> }) =>
       sendJson<{ rotation: FocusRotation }>("/api/day-focus/rotation", "PUT", {
@@ -155,7 +158,7 @@ export function useSetRotation() {
 
 /** Accept an agent's proposal: it joins the day's planned list. */
 export function useAcceptProposal() {
-  const qc = useQueryClient2();
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id }: { id: string; date: string }) =>
       sendJson<{ day: FocusDay }>(
@@ -190,7 +193,7 @@ export function useAcceptProposal() {
 
 /** Dismiss a proposal: it leaves the day and stays quiet for a week. */
 export function useDismissProposal() {
-  const qc = useQueryClient2();
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id }: { id: string; date: string }) =>
       sendJson<{ day: FocusDay }>(`/api/day-focus/proposals/${id}`, "DELETE"),

@@ -200,9 +200,7 @@ export function WeekByProject() {
     rel === "future"
       ? "planned"
       : rel === "past"
-        ? day.worked.length || confirm
-          ? "worked"
-          : "worked"
+        ? "worked"
         : day.worked.length
           ? "worked"
           : "planned";
@@ -345,7 +343,10 @@ export function WeekByProject() {
             </div>
           ) : (
             <>
-              <div className="wp-ph">
+              <div
+                className="wp-ph"
+                data-back={(selected !== today && !expanded) || undefined}
+              >
                 <span className="wp-sum">
                   {loading
                     ? " "
@@ -447,21 +448,20 @@ export function WeekByProject() {
                       const hue = proj
                         ? projectColor(proj.id, proj.color)
                         : "var(--ds-ink-40)";
-                      const time =
-                        rel === "past"
-                          ? (t.completedAt ?? "").slice(11, 16)
-                          : (t.scheduledStart ?? "").slice(0, 10) === selected
-                            ? (t.scheduledStart ?? "").slice(11, 16)
-                            : "";
+                      const time = t.done
+                        ? (t.completedAt ?? "").slice(11, 16)
+                        : (t.scheduledStart ?? "").slice(0, 10) === selected
+                          ? (t.scheduledStart ?? "").slice(11, 16)
+                          : "";
                       return (
                         <li
                           className="wp-task"
-                          data-done={rel === "past" || undefined}
+                          data-done={t.done || undefined}
                           key={t.id}
                           style={{ ["--fm-hue" as string]: hue }}
                         >
                           <span className="wp-chk" aria-hidden="true">
-                            {rel === "past" ? <FiCheck size={10} /> : null}
+                            {t.done ? <FiCheck size={10} /> : null}
                           </span>
                           <span className="wp-tt">{t.title}</span>
                           {time ? <span className="wp-tm">{time}</span> : null}

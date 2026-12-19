@@ -246,6 +246,19 @@ describe("dayTasks and projectRows", () => {
     const ids = dayTasks(tasks, TODAY, TODAY, ["photo"]).map((t) => t.id);
     expect(ids).toEqual(["b", "c", "a"]);
   });
+  it("today also lists what was completed today", () => {
+    const done = task({
+      id: "z",
+      projectId: "de",
+      done: true,
+      completedAt: `${TODAY}T08:00`,
+    });
+    const ids = dayTasks([...tasks, done], TODAY, TODAY, ["de"]).map(
+      (t) => t.id
+    );
+    expect(ids[0]).toBe("z");
+    expect(ids).toHaveLength(4);
+  });
   it("leaves out overdue, unplaced and other days", () => {
     const ids = dayTasks(tasks, TODAY, TODAY, []).map((t) => t.id);
     expect(ids).not.toContain("e");

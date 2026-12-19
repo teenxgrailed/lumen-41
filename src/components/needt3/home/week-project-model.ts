@@ -280,9 +280,9 @@ const doneOn = (t: V3Task, date: string) =>
 
 /**
  * The tasks of a day: open ones placed on it (due or scheduled, the one rule
- * `taskDay`) for today and later; the ones completed that day for a past day.
- * Tasks of the day's main project first, then its other focus projects, then
- * the rest; within a group the order given.
+ * `taskDay`) for today and later, plus, for today and a past day, the ones
+ * completed on it. Tasks of the day's main project first, then its other
+ * focus projects, then the rest; within a group the order given.
  */
 export function dayTasks(
   tasks: readonly V3Task[],
@@ -290,18 +290,19 @@ export function dayTasks(
   today: string,
   focusIds: readonly string[]
 ): V3Task[] {
-  const list =
-    relOf(date, today) === "past"
-      ? tasks.filter((t) => !t.trashedAt && doneOn(t, date))
-      : tasks.filter(
-          (t) =>
-            !t.done &&
-            !t.noSlot &&
-            !t.trashedAt &&
-            taskDay(t, today) === date &&
-            // overdue tasks are Home's own row, not a day of this strip
-            (date !== today || !t.dueDate || t.dueDate >= today)
-        );
+  const rel = relOf(date, today);
+  const list = tasks.filter((t) => {
+    if (t.trashedAt) return false;
+    if (rel !== "future" && doneOn(t, date)) return true;
+    return (
+      rel !== "past" &&
+      !t.done &&
+      !t.noSlot &&
+      taskDay(t, today) === date &&
+      // overdue tasks are Home's own row, not a day of this strip
+      (date !== today || !t.dueDate || t.dueDate >= today)
+    );
+  });
   const rank = (t: V3Task) => {
     const i = t.projectId ? focusIds.indexOf(t.projectId) : -1;
     return i < 0 ? focusIds.length : i;
