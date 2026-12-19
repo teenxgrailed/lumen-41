@@ -1,5 +1,5 @@
 import { pushOwnerAlert } from "@/services/agent-hub/alerts";
-import { sendChannelTouch } from "@/services/channels";
+import { sendChannelTouch } from "@/services/channels/touch";
 
 import { prisma } from "@/lib/prisma";
 
@@ -10,7 +10,9 @@ jest.mock("@/lib/prisma", () => ({
   prisma: { hubRecurrence: { findMany: jest.fn(), updateMany: jest.fn() } },
 }));
 jest.mock("@/services/agent-hub/alerts", () => ({ pushOwnerAlert: jest.fn() }));
-jest.mock("@/services/channels", () => ({ sendChannelTouch: jest.fn() }));
+jest.mock("@/services/channels/touch", () => ({
+  sendChannelTouch: jest.fn(),
+}));
 jest.mock("../service", () => ({
   dailyAgentEnabled: jest.fn(),
   getDailyAgent: jest.fn(),
@@ -31,6 +33,7 @@ const row = {
 const view = (status: string, itemId = "item2") => ({
   health: {
     status,
+    key: status === "green" ? null : `${status}:${itemId}`,
     reason: "The last run was missed: it was not finished in time.",
   },
   runs: [{ itemId }],
@@ -39,6 +42,8 @@ const view = (status: string, itemId = "item2") => ({
 beforeEach(() => {
   jest.clearAllMocks();
   (dailyAgentEnabled as jest.Mock).mockResolvedValue(true);
+  (pushOwnerAlert as jest.Mock).mockResolvedValue({ sent: 1, skipped: false });
+  (sendChannelTouch as jest.Mock).mockResolvedValue(1);
 });
 
 describe("sweepDailyAgentHealth", () => {
@@ -94,5 +99,18 @@ describe("sweepDailyAgentHealth", () => {
     (dailyAgentEnabled as jest.Mock).mockResolvedValue(false);
     await sweepDailyAgentHealth();
     expect(getDailyAgent).not.toHaveBeenCalled();
+  });
+
+  it("gives the key back when quiet hours held the push and no chat got it", async () => {
+    db.hubRecurrence.findMany.mockResolvedValue([row]);
+    (getDailyAgent as jest.Mock).mockResolvedValue(view("yellow"));
+    db.hubRecurrence.updateMany.mockResolvedValue({ count: 1 });
+    (pushOwnerAlert as jest.Mock).mockResolvedValue({ sent: 0, skipped: true });
+    expect(await sweepDailyAgentHealth()).toEqual({ alerted: 0 });
+    expect(sendChannelTouch).not.toHaveBeenCalled();
+    expect(db.hubRecurrence.updateMany).toHaveBeenLastCalledWith({
+      where: { id: "rec1", healthAlertKey: "yellow:item2" },
+      data: { healthAlertKey: null },
+    });
   });
 });

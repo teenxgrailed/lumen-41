@@ -11,7 +11,8 @@ describe("daily agent prompt", () => {
   it("carries the version, the skill and the safety rules", () => {
     const text = dailyAgentPrompt();
     expect(text).toContain(DAILY_AGENT_PROMPT_VERSION);
-    expect(text).toContain("needt-daily");
+    expect(text).toContain("needt_daily_agent_start");
+    expect(text).not.toContain("needt_agent_register");
     expect(text).toMatch(
       /Never send a message or email, pay for anything, publish, or delete/
     );

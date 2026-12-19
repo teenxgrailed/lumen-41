@@ -14,6 +14,20 @@ The person SHALL be able to set up one daily agent per workspace, from Connectio
 - **WHEN** a daily agent exists and setup runs with 08:00
 - **THEN** the same recurrence moves to 07:30 and no second one is created
 
+### Requirement: Run start
+
+An agent SHALL start a run with one call, `needt_daily_agent_start` (REST `POST /api/connect/daily-agent/start`), that works from a connection already registered for other work.
+
+#### Scenario: Start claims the open run
+
+- **WHEN** a run is open and an agent with skills ["research"] calls start
+- **THEN** its skills become ["research", "needt-daily"], its name and kind stay, the run is claimed for it, and the queue is returned
+
+#### Scenario: Nothing to start
+
+- **WHEN** no run is open
+- **THEN** start answers no_run_open with the next run time and claims nothing
+
 ### Requirement: Health mark
 
 Needt SHALL show the daily agent's health from its own occurrences: green, yellow, red, waiting or off.

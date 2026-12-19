@@ -615,7 +615,9 @@ export async function processDueRecurrence(
     ? { kind: "agent", agent: creator }
     : { kind: "owner" };
   try {
-    await assertHubLimitFor(rec.userId, actor, "items");
+    if (!isPlanExempt(rec.purpose)) {
+      await assertHubLimitFor(rec.userId, actor, "items");
+    }
   } catch (error) {
     if (error instanceof HubError && error.code === "PLAN_LIMIT") {
       return skip("plan_limit");

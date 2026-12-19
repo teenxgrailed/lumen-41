@@ -1,5 +1,7 @@
 import { pushOwnerAlert } from "@/services/agent-hub/alerts";
-import { sendChannelTouch } from "@/services/channels";
+// The touch module alone: the channels index pulls the Telegram renderer and
+// its sanitizer, which must stay out of the worker bundle.
+import { sendChannelTouch } from "@/services/channels/touch";
 
 import { newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
@@ -10,6 +12,8 @@ import { dailyAgentEnabled, getDailyAgent } from "./service";
 
 const LOG_SOURCE = "daily-agent-alerts";
 const SWEEP_BATCH = 200;
+/** Where the next sweep continues, so every row is visited in turn. */
+let cursor: string | null = null;
 export const DAILY_AGENT_URL = "/connections?tab=ai#daily-agent";
 
 /**
@@ -30,8 +34,10 @@ export async function sweepDailyAgentHealth(now: Date = newDate()) {
         healthAlertKey: true,
       },
       take: SWEEP_BATCH,
-      orderBy: { updatedAt: "asc" },
+      orderBy: { id: "asc" },
+      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     });
+    cursor = rows.length === SWEEP_BATCH ? rows[rows.length - 1].id : null;
     for (const row of rows) {
       if (!(await dailyAgentEnabled(row.userId))) continue;
       const view = await getDailyAgent(row, now);
@@ -46,8 +52,7 @@ export async function sweepDailyAgentHealth(now: Date = newDate()) {
         continue;
       }
       if (status !== "yellow" && status !== "red") continue;
-      const anchor = view.runs[0]?.itemId ?? "none";
-      const key = `${status}:${anchor}`;
+      const key = view.health.key ?? `${status}:none`;
       if (row.healthAlertKey === key) continue;
       const claimed = await prisma.hubRecurrence.updateMany({
         where: { id: row.id, healthAlertKey: row.healthAlertKey },
@@ -59,12 +64,21 @@ export async function sweepDailyAgentHealth(now: Date = newDate()) {
           ? "Your daily agent has not run for 2 days"
           : "Your daily agent missed a run";
       const body = `${view.health.reason} Open Needt to check its setup.`;
-      await pushOwnerAlert(row.userId, {
+      const push = await pushOwnerAlert(row.userId, {
         title,
         body,
         url: DAILY_AGENT_URL,
         tag: `daily-agent-${row.id}`,
       });
+      if (push.skipped) {
+        // Quiet hours or digest hold the push, and Telegram follows the same
+        // hours: give the key back so a later sweep sends both.
+        await prisma.hubRecurrence.updateMany({
+          where: { id: row.id, healthAlertKey: key },
+          data: { healthAlertKey: row.healthAlertKey },
+        });
+        continue;
+      }
       await sendChannelTouch(row.userId, {
         kind: "reply",
         text: `${title}. ${body}`,

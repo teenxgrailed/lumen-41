@@ -41,22 +41,30 @@ export function useDailyAgent() {
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      const r = await fetch(`/api/daily-agent?model=${model}`);
-      if (r.status === 404) return setHidden(true);
-      if (r.ok) setState((await r.json()) as DailyAgentState);
-    } catch {
-      // The card stays as it was; the next visit reloads.
-    }
-  }, [model]);
+  const load = useCallback(
+    async (signal?: AbortSignal) => {
+      try {
+        const r = await fetch(`/api/daily-agent?model=${model}`, { signal });
+        if (r.status === 404) return setHidden(true);
+        if (r.ok) setState((await r.json()) as DailyAgentState);
+      } catch {
+        // Aborted by a newer model choice, or offline: the card stays as it was.
+      }
+    },
+    [model]
+  );
 
   useEffect(() => {
-    void load();
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
   }, [load]);
 
   const save = useCallback(
-    async (body: { action: "setup" | "pause"; time?: string }) => {
+    async (body: {
+      action: "setup" | "pause";
+      time?: string;
+    }): Promise<boolean> => {
       setBusy(true);
       try {
         const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -71,8 +79,10 @@ export function useDailyAgent() {
           body.action === "pause" ? "Daily agent paused" : "Daily agent set"
         );
         await load();
+        return true;
       } catch {
         notify.error("Could not save the daily agent");
+        return false;
       } finally {
         setBusy(false);
       }

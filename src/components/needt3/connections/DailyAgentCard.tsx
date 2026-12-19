@@ -116,8 +116,12 @@ export function DailyAgentCard() {
           type="button"
           className="nx-btn nx-btn-secondary nx-btn-sm"
           data-da-save=""
-          disabled={busy || (s.setUp && s.active && value === current)}
-          onClick={() => void save({ action: "setup", time: value })}
+          disabled={
+            busy || !value || (s.setUp && s.active && value === current)
+          }
+          onClick={async () => {
+            if (await save({ action: "setup", time: value })) setTime(null);
+          }}
         >
           {s.setUp ? (
             s.active ? (

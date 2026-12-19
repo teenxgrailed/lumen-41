@@ -688,15 +688,15 @@ model Project {
   isSample Boolean @default(false)
 
   // Metadata
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
   // Design v3: frame tint and manual order.
-  ground      String?
-  position    Float       @default(0)
+  ground     String?
+  position   Float       @default(0)
   // Folder look 1..6 (src/lib/needt3/folder-style.ts); null = Auto (random by id).
   folderStyle Int?
-  pages       Page[]
-  moodboards  Moodboard[]
+  pages      Page[]
+  moodboards Moodboard[]
 
   // Soft delete: a trashed project leaves every list and sits in Trash until
   // it is restored. Archive (status) is a different, quieter state.
@@ -2944,10 +2944,10 @@ model UserSettings {
   onboarding                  Json?
   // The occasional in-app feedback prompt (src/services/feedback). On unless the
   // person turns it off in Settings; the server reads it before it offers one.
-  feedbackPrompts             Boolean   @default(true)
+  feedbackPrompts   Boolean   @default(true)
   // "Product updates" (Settings): off hides announcements only. Plan moments
   // (a limit that blocked an action, a trial ending) still show.
-  productUpdates              Boolean   @default(true)
+  productUpdates    Boolean   @default(true)
 
   @@index([userId])
 }
@@ -4446,9 +4446,12 @@ model HubRecurrence {
   /// What the recurrence is for: null for an ordinary standing job,
   /// "daily_agent" for the person's own AI visiting daily (one per workspace).
   purpose           String?
-  /// `${status}:${occurrenceId}` of the last health alert sent (daily agent),
-  /// so one missed run alerts once. Cleared when health is green again.
+  /// Daily agent: the last health alert sent (`yellow:<occurrenceId>` or
+  /// `red:<since>`), so a missed run alerts once. Cleared when green again.
   healthAlertKey    String?
+  /// Daily agent: health is judged from here (set at setup, resume and time
+  /// change), so a long pause does not read as red the moment it resumes.
+  healthSince       DateTime?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
@@ -4970,7 +4973,7 @@ model AnnouncementView {
   shownAt        DateTime     @default(now())
   /// When the popup was drawn on screen. Null while it is claimed but not yet
   /// drawn; such a claim can be released (event "release").
-  seenAt         DateTime?
+  seenAt      DateTime?
   dismissedAt    DateTime?
   clickedAt      DateTime?
 

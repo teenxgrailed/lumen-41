@@ -32,6 +32,9 @@ export async function POST(request: NextRequest) {
   return hubRoute(async () => {
     const auth = await authenticateHubOwner(request, true);
     if ("response" in auth) return auth.response;
+    if (!(await dailyAgentEnabled(auth.scope.userId))) {
+      throw new HubError("NOT_FOUND", "The daily agent is switched off.");
+    }
     const body = await parseJsonBody(request, dailyAgentSetupInput);
     if ("response" in body) return body.response;
     await applyDailyAgentSetup(auth.scope, body.data);

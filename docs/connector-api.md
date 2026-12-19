@@ -602,17 +602,22 @@ one per workspace, open on every plan. Each day's run (a hub item titled
   overdue, undated and stuck (14 days without a change) open tasks, at most 15
   of each.
 - `needt_daily_agent_setup { action: "setup" | "pause", time?: "HH:MM", timezone? }`.
+- `needt_daily_agent_start {}`: the first call of a run. Adds `needt-daily` to
+  the calling agent's skills (merged; name, kind and other skills stay), claims
+  today's open run for 60 minutes and returns `itemId`, the done-criteria and
+  the queue. Answers `not_set_up` or `no_run_open` (with `nextRunAt`); a run
+  another agent holds is `ALREADY_CLAIMED`.
 
-A run: `needt_agent_register` with `skills: ["needt-daily"]`, then
-`needt_agent_inbox`, `needt_agent_task_claim`, the grooming itself, and
-`needt_agent_task_complete` with `result.summary` and `result.data`
+A run: `needt_daily_agent_start`, the grooming itself, and
+`needt_agent_task_complete` on `itemId` with `result.summary` and `result.data`
 (`promptVersion`, `tasksReviewed`, `tasksUpdated`, `tasksCreated`,
 `memoriesWritten`, `questions`). A run that is not completed is closed as
 missed by the hub. That run turns health yellow, and the owner gets one push
 (plus Telegram, when linked).
 
-REST: `GET /api/connect/daily-agent` (`?queue=true`) and `POST
-/api/connect/daily-agent` with the setup body (bearer). The owner's card uses
+REST: `GET /api/connect/daily-agent` (`?queue=true`), `POST
+/api/connect/daily-agent` with the setup body and `POST
+/api/connect/daily-agent/start` (bearer). The owner's card uses
 `GET` and `POST /api/daily-agent` (session). The `daily_agent` flag is the kill
 switch.
 

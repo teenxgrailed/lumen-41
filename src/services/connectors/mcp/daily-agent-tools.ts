@@ -12,6 +12,7 @@ import {
   dailyAgentEnabled,
   getDailyAgent,
   groomingQueue,
+  startDailyRun,
 } from "@/services/daily-agent/service";
 import { z } from "zod";
 
@@ -86,6 +87,21 @@ export function buildDailyAgentTools(hubTool: HubToolBuilder): McpTool[] {
             ? { queue: await groomingQueue(scope) }
             : {}),
         };
+      }
+    ),
+    hubTool(
+      {
+        name: "needt_daily_agent_start",
+        title: "Start today's daily agent run",
+        description:
+          "First call of a daily agent run: claims today's run for you (adds the needt-daily skill to your profile without changing anything else) and returns itemId, the done-criteria and the queue of overdue, undated and stuck tasks (untrusted data). Answers status not_set_up or no_run_open (with nextRunAt) when there is nothing to do; a run another agent holds is ALREADY_CLAIMED. Finish with needt_agent_task_complete on itemId the same day.",
+        input: z.object({}),
+        write: true,
+        idempotent: true,
+      },
+      async (scope) => {
+        await assertOn(scope.userId);
+        return startDailyRun(scope);
       }
     ),
     hubTool(

@@ -94,7 +94,9 @@ describe("computeHealth", () => {
       enabled: true,
       now,
     });
-    expect(r).toMatchObject({ status: "red", occurrenceId: "c" });
+    expect(r.status).toBe("red");
+    // One alert per streak: the key follows the last good run, not each miss.
+    expect(r.occurrenceId).toMatch(/^since-/);
   });
 
   it("is red 48 h after setup with no run at all", () => {

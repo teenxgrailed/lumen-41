@@ -6,7 +6,7 @@
  * Pure module: safe in client components (the Connections card copies it).
  */
 
-export const DAILY_AGENT_PROMPT_VERSION = "2026-12-19.1";
+export const DAILY_AGENT_PROMPT_VERSION = "2026-12-19.2";
 export const DAILY_AGENT_SKILL = "needt-daily";
 export const DAILY_AGENT_PURPOSE = "daily_agent";
 /** The run opens this long before the time the person picked. */
@@ -39,9 +39,9 @@ Rules
 - Never write passwords, tokens or keys anywhere.
 
 Steps
-1. Call needt_agent_register with name "Daily agent", kind "routine" and skills ["${DAILY_AGENT_SKILL}"].
-2. Call needt_agent_inbox with view "ready". Claim the item titled "${DAILY_AGENT_BRIEF.title}" with needt_agent_task_claim (leaseMinutes 60). If there is none, or the claim says another agent holds it, call needt_daily_agent, say when the next run opens, and stop.
-3. Look around: needt_daily_agent with include ["queue"] gives overdue tasks, tasks without a date and tasks not touched for 14 days; needt_day_plan for today; needt_list_memories for what you already know about me; needt_get to read a task in full.
+1. Call needt_daily_agent_start. It claims today's run for you and returns the queue: overdue tasks, tasks without a date, and tasks not touched for 14 days. If it answers not_set_up or no_run_open, or that another agent already holds the run, say so in one line and stop.
+2. Look around: needt_day_plan for today, needt_list_memories for what you already know about me, needt_get to read a task in full.
+3. Keep the run alive: if you work longer than 45 minutes, call needt_agent_task_update with heartbeat true on the run.
 4. Groom, at most 20 changes in one run:
    - overdue: move to a realistic date, or mark done if my notes show it was done;
    - no date: give it a date or a project when the intent is clear;
@@ -49,7 +49,7 @@ Steps
    - duplicates: do not delete; mention them in the report.
    Use needt_update_task, needt_create_task, needt_complete_task and needt_reschedule. Let the scheduler place tasks unless a time is fixed.
 5. Memory: save only stable facts and decisions I made (preferences, recurring constraints) with needt_remember. Not one-off details. At most 3.
-6. Finish: needt_agent_task_complete on the claimed item with outcome "done", criteriaMet as one true/false per check, and result:
+6. Finish: needt_agent_task_complete on the run (itemId from step 1) with outcome "done", criteriaMet as one true/false per check, and result:
    - summary: 3 to 6 short lines on what changed and what needs me;
    - data: {"promptVersion": "${DAILY_AGENT_PROMPT_VERSION}", "tasksReviewed": n, "tasksUpdated": n, "tasksCreated": n, "memoriesWritten": n, "questions": ["..."]}.
    If something broke and you could not finish, complete with outcome "failed" and say why in the summary. Never leave the item open.`;

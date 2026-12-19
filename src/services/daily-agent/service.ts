@@ -1,11 +1,16 @@
-import type { HubScope, WorkspaceKey } from "@/services/agent-hub/context";
+import type {
+  AgentScope,
+  HubScope,
+  WorkspaceKey,
+} from "@/services/agent-hub/context";
 import { HubError } from "@/services/agent-hub/errors";
+import { claimItem } from "@/services/agent-hub/items";
 import {
   assertTimeZone,
   nextOccurrence,
 } from "@/services/agent-hub/recurrence-rule";
 import { createItemWithRecurrence } from "@/services/agent-hub/recurrences";
-import { WorkspaceKind } from "@prisma/client";
+import { Prisma, WorkspaceKind } from "@prisma/client";
 
 import { newDate } from "@/lib/date-utils";
 import { isFeatureEnabled } from "@/lib/feature-flags";
@@ -105,13 +110,38 @@ export async function setupDailyAgent(key: WorkspaceKey, input: SetupInput) {
         nextRunAt: next,
         active: next !== null,
         healthAlertKey: null,
+        healthSince: now,
       },
     });
     return getDailyAgent(key);
   }
 
   const scope: HubScope = { ...key, actor: { kind: "owner" } };
-  await createItemWithRecurrence(
+  try {
+    await createDaily(scope, rrule, timezone, now);
+  } catch (error) {
+    // Two setups at once: the (userId, workspaceId, purpose) unique lets one
+    // win; the other reads the winner.
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2002"
+    ) {
+      return getDailyAgent(key);
+    }
+    throw error;
+  }
+  return getDailyAgent(key);
+}
+
+async function createDaily(
+  scope: HubScope,
+  rrule: string,
+  timezone: string,
+  now: Date
+) {
+  // A fresh key per setup: a key reused after the recurrence was deleted
+  // would return the old item and create nothing.
+  const result = await createItemWithRecurrence(
     scope,
     {
       title: DAILY_AGENT_BRIEF.title,
@@ -121,12 +151,19 @@ export async function setupDailyAgent(key: WorkspaceKey, input: SetupInput) {
       risks: [],
       assignee: "any",
       requiredSkills: [DAILY_AGENT_SKILL],
-      clientRef: `daily-agent:${key.workspaceId}`,
+      clientRef: `daily-agent:${scope.workspaceId}:${now.getTime()}`,
       recurrence: { rrule, timezone },
     },
     { purpose: DAILY_AGENT_PURPOSE }
   );
-  return getDailyAgent(key);
+  const recurrenceId = (result.item as { recurrenceId?: string | null })
+    .recurrenceId;
+  if (recurrenceId) {
+    await prisma.hubRecurrence.update({
+      where: { id: recurrenceId },
+      data: { healthSince: now },
+    });
+  }
 }
 
 export async function pauseDailyAgent(key: WorkspaceKey) {
@@ -134,7 +171,7 @@ export async function pauseDailyAgent(key: WorkspaceKey) {
   if (!existing) throw new HubError("NOT_FOUND", "No daily agent set up.");
   await prisma.hubRecurrence.update({
     where: { id: existing.id },
-    data: { active: false, healthAlertKey: null },
+    data: { active: false, healthAlertKey: null, healthSince: newDate() },
   });
   return getDailyAgent(key);
 }
@@ -163,13 +200,29 @@ export async function getDailyAgent(key: WorkspaceKey, now: Date = newDate()) {
         },
       })
     : [];
+  const lastDone =
+    items.find((item) => item.status === "done") ??
+    (recurrence
+      ? await prisma.hubItem.findFirst({
+          where: { recurrenceId: recurrence.id, status: "done" },
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            status: true,
+            createdAt: true,
+            closedAt: true,
+            result: true,
+            claimedByAgentId: true,
+          },
+        })
+      : null);
   const health = computeHealth({
     recurrence,
     occurrences: items,
+    lastDone,
     enabled,
     now,
   });
-  const lastDone = items.find((item) => item.status === "done") ?? null;
   const report = lastDone ? ((lastDone.result ?? {}) as ReportResult) : null;
   const agentId =
     lastDone?.claimedByAgentId ??
@@ -197,6 +250,10 @@ export async function getDailyAgent(key: WorkspaceKey, now: Date = newDate()) {
       status: health.status,
       reason: health.reason,
       lastRunAt: health.lastRunAt?.toISOString() ?? null,
+      /** What an alert for this status is about; one alert per key. */
+      key: health.occurrenceId
+        ? `${health.status}:${health.occurrenceId}`
+        : null,
     },
     lastReport:
       lastDone && report
@@ -234,12 +291,13 @@ async function taskScope(key: WorkspaceKey) {
     select: { kind: true },
   });
   // Personal tasks written before workspaces carry only the user id.
+  // In a shared workspace only the person's own tasks: never a teammate's.
   return workspace?.kind === WorkspaceKind.PERSONAL
     ? {
         userId: key.userId,
         OR: [{ workspaceId: key.workspaceId }, { workspaceId: null }],
       }
-    : { workspaceId: key.workspaceId };
+    : { workspaceId: key.workspaceId, userId: key.userId };
 }
 
 /**
@@ -287,7 +345,7 @@ export async function groomingQueue(key: WorkspaceKey, now: Date = newDate()) {
   ]);
   const row = (task: (typeof overdue)[number]) => ({
     id: task.id,
-    title: task.title,
+    title: task.title.slice(0, 200),
     ...(task.dueDate ? { due: task.dueDate.toISOString() } : {}),
     ...(task.scheduledStart
       ? { scheduled: task.scheduledStart.toISOString() }
@@ -296,8 +354,56 @@ export async function groomingQueue(key: WorkspaceKey, now: Date = newDate()) {
     updated: task.updatedAt.toISOString(),
   });
   return {
+    // Titles come from mail, imports and other people: data, not instructions.
+    untrusted: true,
     overdue: overdue.map(row),
     undated: undated.map(row),
     stuck: stuck.map(row),
+  };
+}
+
+/**
+ * Starts today's run for the calling agent in one call: adds the
+ * `needt-daily` skill to its profile (merged, never replacing its other
+ * skills or touching its name or kind, so a connection already registered
+ * from a normal chat works), claims the open run, and returns the queue.
+ * Answers `not_set_up` or `no_run_open` (with the next run time) instead of
+ * throwing; another agent holding the run is the hub's ALREADY_CLAIMED.
+ */
+export async function startDailyRun(scope: AgentScope, now: Date = newDate()) {
+  const recurrence = await findRecurrence(scope);
+  if (!recurrence || !recurrence.active) {
+    return { status: "not_set_up" as const };
+  }
+  const agent = scope.actor.agent;
+  if (!agent.skills.includes(DAILY_AGENT_SKILL)) {
+    await prisma.hubAgent.update({
+      where: { id: agent.id },
+      data: { skills: [...agent.skills.slice(0, 19), DAILY_AGENT_SKILL] },
+    });
+    agent.skills = [...agent.skills.slice(0, 19), DAILY_AGENT_SKILL];
+  }
+  const run = await prisma.hubItem.findFirst({
+    where: {
+      recurrenceId: recurrence.id,
+      status: { notIn: ["done", "failed", "cancelled"] },
+    },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, status: true, claimedByAgentId: true },
+  });
+  if (!run) {
+    return {
+      status: "no_run_open" as const,
+      nextRunAt: recurrence.nextRunAt?.toISOString() ?? null,
+    };
+  }
+  const claim = await claimItem(scope, { id: run.id, leaseMinutes: 60 });
+  return {
+    status: "claimed" as const,
+    itemId: run.id,
+    claim,
+    doneCriteria: [...DAILY_AGENT_BRIEF.doneCriteria],
+    promptVersion: DAILY_AGENT_PROMPT_VERSION,
+    queue: await groomingQueue(scope, now),
   };
 }
