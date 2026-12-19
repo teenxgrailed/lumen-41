@@ -10,7 +10,7 @@ import { useCheckins, useHabits } from "@/lib/needt3/hooks/habits";
 import { useMail } from "@/lib/needt3/hooks/mail";
 import { useProjects } from "@/lib/needt3/hooks/projects";
 import { useTimeZone } from "@/lib/needt3/hooks/settings";
-import { useTasks } from "@/lib/needt3/hooks/tasks";
+import { usePersonTasks } from "@/lib/needt3/hooks/tasks";
 
 import { useFocusRun } from "../../../focus/useFocusController";
 import { dayStreak } from "../../../home/derive";
@@ -34,7 +34,7 @@ import {
  */
 export function useTileFacts(counts: MenuCounts): TileFacts {
   const { run } = useFocusRun();
-  const tasks = useTasks().data;
+  const tasks = usePersonTasks().data;
   const habits = useHabits().data;
   const checkins = useCheckins().data;
   const projects = useProjects().data;

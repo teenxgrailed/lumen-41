@@ -36,7 +36,9 @@ jest.mock("@/lib/needt3/hooks/docs", () => ({
   useCreateDoc: () => ({ mutateAsync: jest.fn() }),
   useUpdateDoc: () => ({ mutateAsync: jest.fn() }),
 }));
-jest.mock("@/lib/needt3/hooks/tasks", () => ({ useTasks: () => none }));
+jest.mock("@/lib/needt3/hooks/tasks", () => ({
+  usePersonTasks: () => none,
+}));
 jest.mock("@/lib/needt3/hooks/projects", () => ({
   useProjects: () => none,
   useUpdateProject: () => ({ mutateAsync: jest.fn() }),
