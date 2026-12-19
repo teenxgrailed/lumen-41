@@ -1,0 +1,1 @@
+- Telegram: the Needt button in the bot opens the app already signed in to the account that chat is linked to.
