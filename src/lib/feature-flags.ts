@@ -8,6 +8,7 @@ import {
   ALWAYS_EASY_START,
   BUDGET_MODULE,
   CACHEABLE_FLAGS,
+  DAILY_AGENT_SCREEN,
   DAY_FOCUS,
   DAY_PLAN,
   DAY_PLAN_TOUCHES,
@@ -147,6 +148,21 @@ export async function foldersV1Enabled(userId: string | null | undefined) {
   if (!userId) return false;
   try {
     return await isFeatureEnabled(FOLDERS_V1, userId);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The Daily agent status screen on Agents (`DAILY_AGENT_SCREEN`). Fails
+ * closed: no user, or a flag read that throws, is off and Agents draws as before.
+ */
+export async function dailyAgentScreenEnabled(
+  userId: string | null | undefined
+) {
+  if (!userId) return false;
+  try {
+    return await isFeatureEnabled(DAILY_AGENT_SCREEN, userId);
   } catch {
     return false;
   }

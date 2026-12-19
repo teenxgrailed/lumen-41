@@ -1,11 +1,10 @@
-import { notFound } from "next/navigation";
-
 import { getServerSession } from "next-auth";
+import { notFound } from "next/navigation";
 
 import { AgentsScreen } from "@/components/needt3/agents/AgentsScreen";
 
 import { getAuthOptions } from "@/lib/auth/auth-options";
-import { agentHubEnabled } from "@/lib/feature-flags";
+import { agentHubEnabled, dailyAgentScreenEnabled } from "@/lib/feature-flags";
 import { sectionMetadata } from "@/lib/needt3/section-titles";
 
 export const metadata = sectionMetadata("agents");
@@ -17,5 +16,6 @@ export default async function AgentsRoute() {
   const session = await getServerSession(await getAuthOptions());
   const userId = session?.user?.id;
   if (!userId || !(await agentHubEnabled(userId))) notFound();
-  return <AgentsScreen />;
+  const dailyAgent = await dailyAgentScreenEnabled(userId);
+  return <AgentsScreen dailyAgentScreen={dailyAgent} />;
 }

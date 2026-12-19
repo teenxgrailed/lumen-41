@@ -27,6 +27,7 @@ import {
 import { AgentIcon } from "./AgentIcon";
 import { AgentLimits, type AgentLimitsValue, limitsLine } from "./AgentLimits";
 import { ConnectGuide } from "./ConnectGuide";
+import { DailyAgentPanel } from "./DailyAgentPanel";
 import { WebhooksSection } from "./WebhooksSection";
 
 export interface HubAgentRow {
@@ -375,7 +376,10 @@ export function AgentsTab({
   showGuide,
   onGuide,
   run,
+  dailyAgent = false,
 }: {
+  /** The Daily agent status screen on top (flag `daily_agent_screen`). */
+  dailyAgent?: boolean;
   agents: HubAgentRow[];
   reservations: HubReservationRow[];
   working: Set<string>;
@@ -416,6 +420,7 @@ export function AgentsTab({
 
   return (
     <div className="ag-col" data-ag-agents="">
+      {dailyAgent ? <DailyAgentPanel /> : null}
       <p className="ag-sky-hint">
         Each agent gets its own token. It is shown once and can be revoked.{" "}
         <ProLimit

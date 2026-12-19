@@ -153,6 +153,15 @@ export const FOLDERS_V1 = "folders_v1";
 export const HOME_V2 = "home_v2";
 
 /**
+ * The Daily agent status screen at the top of Agents → Agents: health, the
+ * latest report with its questions, and the run history. Read on the server
+ * (the Agents page) and passed down; off or unreadable means no panel, and the
+ * Connections card stays as it is. Off for everybody until a FeatureFlag row
+ * (or a per-account override) turns it on.
+ */
+export const DAILY_AGENT_SCREEN = "daily_agent_screen";
+
+/**
  * The day plan (openspec finish-today-daily-planner): a limited plan of the
  * day, the evening review and Someday. The kill switch of the whole system, on
  * at 100% for every account from the first deploy (migration
@@ -267,6 +276,7 @@ export const CACHEABLE_FLAGS: ReadonlySet<string> = new Set([
   HABITS_CARDS_V1,
   FOLDERS_V1,
   BUDGET_MODULE,
+  DAILY_AGENT_SCREEN,
 ]);
 
 /**
@@ -326,6 +336,8 @@ export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
   [BUDGET_PRO_ACCESS]:
     "Send needt_plan to Needt Budget, so Needt Pro opens Budget (owner's yes).",
   [FOLDERS_V1]: "Projects as folders with the next tasks sticking out.",
+  [DAILY_AGENT_SCREEN]:
+    "Daily agent status screen at the top of Agents: health, latest report, questions, run history.",
   [DAY_PLAN]:
     "Day plan kill switch: plan touches, Someday sweep and scheduler plan guard (on for everyone).",
   [ALWAYS_EASY_START]:
