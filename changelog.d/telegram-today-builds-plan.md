@@ -1,0 +1,1 @@
+- Telegram: /today builds the day plan before the morning push instead of saying nothing is planned.
