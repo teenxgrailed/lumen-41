@@ -529,13 +529,14 @@ Announcement drafts below).
   secret. Log metadata keys that look like credentials are dropped; long text
   is cut.
 
-| Tool                   | Reads (same service as the admin page)                                                                                                                                                               |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `needt_admin_overview` | Overview: total users, sign-ups today (UTC) and in 7 days, confirmed vs unconfirmed email, Pro, Lifetime, active trials, Free, waitlist, `signupsOpen`, flag states; `mrr` is `null`                 |
-| `needt_admin_users`    | Users: search by part of an email (empty = newest), `page`/`limit` ≤ 50: id, email, name, role, plan, created, verified, last sign-in. `userId` gives one account and its audit trail                |
-| `needt_admin_flags`    | Feature flags incl. `signups_open`: key, on/off, rollout %, description, override count, known, persisted                                                                                            |
-| `needt_admin_logs`     | `kind: app` (default) the log viewer, filter `level`, `source`, `search`, `from`/`to`; `kind: audit` the admin audit log; `kind: jobs` Operations (queues, cron, failed runs, services). Paged, ≤ 50 |
-| `needt_admin_reports`  | Bug reports, newest first, filter `status`; attachment names and sizes, never bytes. Paged, ≤ 50                                                                                                     |
+| Tool                   | Reads (same service as the admin page)                                                                                                                                                                                                                                                         |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `needt_admin_overview` | Overview: total users, sign-ups today (UTC) and in 7 days, confirmed vs unconfirmed email, Pro, Lifetime, active trials, Free, waitlist, `signupsOpen`, flag states; `mrr` is `null`                                                                                                           |
+| `needt_admin_users`    | Users: search by part of an email (empty = newest), `page`/`limit` ≤ 50: id, email, name, role, plan, created, verified, last sign-in. `userId` gives one account and its audit trail                                                                                                          |
+| `needt_admin_flags`    | Feature flags incl. `signups_open`: key, on/off, rollout %, description, override count, known, persisted                                                                                                                                                                                      |
+| `needt_admin_logs`     | `kind: app` (default) the log viewer, filter `level`, `source`, `search`, `from`/`to`; `kind: audit` the admin audit log; `kind: jobs` Operations (queues, cron, failed runs, services). Paged, ≤ 50                                                                                           |
+| `needt_admin_reports`  | Bug reports, newest first, filter `status`; attachment names and sizes, never bytes. Paged, ≤ 50                                                                                                                                                                                               |
+| `needt_ops_host`       | Host the app runs on: disk total/free GB/used % for `/` (and `/app` when it is its own mount), memory, load average, build SHA, and a verdict `ok` (10 GB or more free), `low` (5 to 10) or `critical` (under 5). Check it before a deploy. Also `GET /api/admin/ops/host` with the same token |
 
 #### Announcement drafts
 

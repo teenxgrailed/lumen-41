@@ -19,6 +19,7 @@ import { listMcpTools } from "@/services/connectors/mcp/tools";
 import { grantedScopes } from "@/services/oauth/consent";
 
 import { logger } from "@/lib/logger";
+import { getHostStatus } from "@/lib/ops/host-status";
 import { prisma } from "@/lib/prisma";
 import { accountRule, enforceRateLimits } from "@/lib/security/rate-limit";
 
@@ -164,6 +165,18 @@ jest.mock("@/services/admin/operations", () => ({
     services: [{ service: "redis", configured: true, healthy: true }],
   }),
 }));
+jest.mock("@/lib/ops/host-status", () => ({
+  getHostStatus: jest.fn().mockResolvedValue({
+    disk: { path: "/", totalGb: 200, freeGb: 80, usedPercent: 60 },
+    appDisk: null,
+    memory: { totalGb: 16, freeGb: 4, usedPercent: 75 },
+    loadavg: [0.1, 0.2, 0.3],
+    buildSha: "a".repeat(40),
+    verdict: "ok",
+    verdictFreeGb: 80,
+    checkedAt: "2026-12-19T10:00:00.000Z",
+  }),
+}));
 jest.mock("@/services/bug-reports/bug-report-service", () => ({
   listBugReports: jest.fn().mockResolvedValue([
     {
@@ -205,6 +218,7 @@ const ADMIN_NAMES = [
   "needt_admin_flags",
   "needt_admin_logs",
   "needt_admin_reports",
+  "needt_ops_host",
 ];
 
 const oauth = (scopes: BearerAuth["scopes"]): BearerAuth => ({
@@ -402,6 +416,46 @@ describe("admin tool listing", () => {
   });
 });
 
+describe("needt_ops_host", () => {
+  it("returns disk, memory, load, build and a verdict to an admin, and audits the read", async () => {
+    setCaller(oauth(["needt.read", "needt.admin.read"]), ADMIN);
+    const { status, payload } = await call("needt_ops_host");
+    expect(status).toBe(200);
+    expect(payload).toMatchObject({
+      verdict: "ok",
+      disk: { path: "/", freeGb: 80, usedPercent: 60 },
+      memory: { totalGb: 16 },
+      buildSha: "a".repeat(40),
+    });
+    expect(recordAdminAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        details: expect.objectContaining({ tool: "needt_ops_host" }),
+      })
+    );
+  });
+
+  it("refuses a non-admin who holds the scope, and reads nothing", async () => {
+    setCaller(oauth(["needt.read", "needt.admin.read"]), USER);
+    expect((await call("needt_ops_host")).status).toBe(403);
+    expect(getHostStatus).not.toHaveBeenCalled();
+  });
+
+  it("refuses a personal token, which never carries the admin scope", async () => {
+    setCaller(
+      {
+        userId: "admin-1",
+        kind: "personal",
+        scopes: [...PERSONAL_TOKEN_SCOPES],
+      },
+      ADMIN
+    );
+    const { status, body } = await call("needt_ops_host");
+    expect(status).toBe(403);
+    expect(body.error).toBe("insufficient_scope");
+    expect(getHostStatus).not.toHaveBeenCalled();
+  });
+});
+
 describe("admin tool output", () => {
   beforeEach(() => setCaller(oauth(["needt.admin.read"]), ADMIN));
 
@@ -414,6 +468,7 @@ describe("admin tool output", () => {
     ["needt_admin_logs", { kind: "jobs" }],
     ["needt_admin_logs", { kind: "audit" }],
     ["needt_admin_reports", {}],
+    ["needt_ops_host", {}],
   ])("%s %j carries no secret field", async (name, args) => {
     const { status, payload } = await call(name, args);
     expect(status).toBe(200);
