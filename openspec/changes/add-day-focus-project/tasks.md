@@ -19,24 +19,24 @@ Four PRs. A first; B, C, D after A. D is gated on the owner's ok on screenshots.
 - [x] 2.1 `SlotScorer` and, because the deterministic engine behind `TaskSchedulingService` is what runs in production and does not use `SlotScorer`, a bounded lean in `engine.ts` (see `src/services/scheduling/README.md`): `dayFocus` constructor arg (date key to ordered project ids) and the `dayFocus` factor, weight 1.5, values 1.0 / 0.9 / 0.8 / 0.2 / 0.5 (design decision 3); neutral guard for overdue, due within 2 local days, `hardDeadline`, `atRisk`.
 - [x] 2.2 `TimeSlotManager` and `SchedulingService`: load the horizon's planned focus once per run (stored rows else rotation), pass it down like `chronotype`; empty map when the flag is off. Never load worked, proposed or dismissed.
 - [x] 2.3 Check and list every other caller (`scoped-replan.ts`, `spread.ts`, `spread-capacity.ts`, `TaskSchedulingService`); inherit or document why not.
-- [ ] 2.4 Draft ranking tie-break in `src/lib/needt3/day-plan.ts`.
+- [ ] 2.4 (not done: the draft builder is not changed; the engine lean covers placement) Draft ranking tie-break in `src/lib/needt3/day-plan.ts`.
 - [x] 2.5 Tests: focus day prefers its projects' tasks; two projects ordered; off-day task still gets a slot when nothing else fits (never blocked); overdue and near-due task ignores the penalty; `hardDeadline` unchanged; frozen and locked tasks unchanged; unprojected task neutral; worked and proposed ignored; no focus gives identical totals to before; flag off gives identical totals; weight sensitivity fixture (one week, three projects) so the constant is chosen from numbers, not feel.
 - [x] 2.6 README note in `src/services/scheduling/README.md`; changelog fragment.
 
 ## 3. PR C: Daily agent
 
 - [x] 3.1 `prompt.ts`: steps 2, 4, 6 per design decision 4 (read week focus, place toward planned days, propose only, report `Focus:` line); bump `DAILY_AGENT_PROMPT_VERSION`.
-- [ ] 3.2 `needt_daily_agent_start` queue includes the week's focus when the feature is on, so the agent needs no second call; keep the explicit `needt_day_focus_get` step for agents that cannot see queue extras.
+- [ ] 3.2 (not done: the agent calls `needt_day_focus_get` itself, step 2) `needt_daily_agent_start` queue includes the week's focus when the feature is on, so the agent needs no second call; keep the explicit `needt_day_focus_get` step for agents that cannot see queue extras.
 - [x] 3.3 `prompt.test.ts`: names `needt_day_focus_get` and `needt_day_focus_propose`, never `needt_day_focus_set`, contains the `Focus:` line, the 7-proposal cap, the version bump.
 - [x] 3.4 Run report schema (`src/services/daily-agent/schemas.ts`) accepts `focus`, `weekFocus`, `focusProposals`; the Connections card shows the Focus line if present.
 - [ ] 3.5 Merge only after PR A is on prod; the needt-plugin copy of the prompt, if any, is a separate PR that needs the owner's ok.
 
 ## 4. PR D: Home widget (design gate)
 
-- [ ] 4.1 Before any code: design in Needt Design with the owner, in the existing design system, then his ok on screenshots (phone and desktop, light and dark, every state in the spec). "Week ahead" stays as is. No flag-on for everyone without that ok.
-- [ ] 4.2 `weekByProject` block in `home-blocks.ts`, `HomeBlocksForm` row, query hooks over `GET /api/day-focus`, mutations for set, rotation, accept, dismiss.
-- [ ] 4.3 Week strip, month expand, day selection, day task list, "Today · N events and M tasks" line, project picker (up to 3, reorder, "Repeat every <weekday>"), planned and worked rows, proposals.
-- [ ] 4.4 Project mark component: cover image with fallback to colour plus icon or first letter, no broken-image glyph.
-- [ ] 4.5 States: loading, no projects, no focus anywhere, mixed, archived project, past day (worked, not confirmed, nothing), proposals, error.
-- [ ] 4.6 Tests: model (pure) for cell labels, planned vs worked selection and counts; DOM tests for tap, expand, picker, proposals, keyboard; visual baselines via the `ci.yml` workflow_dispatch only after the screenshots are approved.
+- [x] 4.1 (owner's ok on the screenshots, 19.12.26, head chat: "все пиздато по скринам") Before any code: design in Needt Design with the owner, in the existing design system, then his ok on screenshots (phone and desktop, light and dark, every state in the spec). "Week ahead" stays as is. No flag-on for everyone without that ok.
+- [x] 4.2 `weekByProject` block in `home-blocks.ts`, `HomeBlocksForm` row, query hooks over `GET /api/day-focus`, mutations for set, rotation, accept, dismiss.
+- [x] 4.3 Week strip, month expand, day selection, day task list, "Today · N events and M tasks" line, project picker (up to 3, reorder, "Repeat every <weekday>"), planned and worked rows, proposals.
+- [x] 4.4 Project mark component: cover image with fallback to colour plus icon or first letter, no broken-image glyph.
+- [x] 4.5 States: loading, no projects, no focus anywhere, mixed, archived project, past day (worked, not confirmed, nothing), proposals, error.
+- [x] 4.6 Tests: model (pure) for cell labels, planned vs worked selection and counts; DOM tests for tap, expand, picker, proposals, keyboard; visual baselines via the `ci.yml` workflow_dispatch only after the screenshots are approved.
 - [ ] 4.7 Check `/api/health` `buildSha` after deploy before anyone writes "on prod".
