@@ -87,6 +87,11 @@ async function openHome(page: Page, theme: "dark" | "light", show: boolean) {
   });
   await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
   await signInVisualUser(page);
+  // the app theme is a user setting, not the media query
+  const res = await page.request.patch("/api/user-settings", {
+    data: { theme },
+  });
+  expect(res.ok()).toBeTruthy();
   await seedUntimedDay();
   await setShowAgentHub(page, show ? true : null);
   await page.goto("/today");
