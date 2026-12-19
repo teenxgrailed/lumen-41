@@ -162,3 +162,73 @@ test("Connections: AI tools on Free", async ({ page }) => {
   await settle(page);
   await expect(page).toHaveScreenshot("connections-ai-free.png");
 });
+
+for (const scheme of ["dark", "light"] as const) {
+  test(`Connections: Telegram code (${scheme})`, async ({ page }) => {
+    await prepare(page, "PRO");
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    // The app theme is a user setting, not the media query: set it, and put
+    // the old value back so the other shots keep theirs.
+    const before = await page.request.get("/api/user-settings");
+    expect(before.ok()).toBeTruthy();
+    const { theme: oldTheme } = (await before.json()) as { theme?: string };
+    const set = await page.request.patch("/api/user-settings", {
+      data: { theme: scheme },
+    });
+    expect(set.ok()).toBeTruthy();
+    await page.route("**/api/channels", (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          channels: [{ channel: "telegram", configured: true, linked: false }],
+        }),
+      })
+    );
+    await page.route("**/api/channels/link-code", (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          channel: "telegram",
+          code: "483920",
+          expiresAt: new Date(
+            new Date(VISUAL_TEST_NOW).getTime() + 10 * 60_000
+          ).toISOString(),
+          deepLink: "https://t.me/needtapp_bot?start=483920",
+        }),
+      })
+    );
+    await page.goto("/connections");
+    await openTab(page, /Apps & services/);
+    // The desktop card, or the phone row on narrow screens.
+    const desk = page.locator('[data-cn-card="telegram"]');
+    const phone = page.locator('[data-ppl-connect="telegram"]');
+    await expect(desk.or(phone).first()).toBeVisible({ timeout: 20_000 });
+    const onPhone = (await desk.count()) === 0;
+    if (onPhone) {
+      await phone.scrollIntoViewIfNeeded();
+      await phone.click();
+      await expect(page.locator("[data-ppl-tg-code]")).toBeVisible();
+      // Bring the whole panel above the floating tab bar.
+      await page
+        .locator("[data-ppl-tg-copy]")
+        .evaluate((el) => el.scrollIntoView({ block: "center" }));
+    } else {
+      await desk.scrollIntoViewIfNeeded();
+      await desk.getByRole("button", { name: /^Connect$/ }).click();
+      await expect(desk.locator("[data-cn-tg-code]")).toBeVisible();
+    }
+    await settle(page);
+    const card = onPhone ? page : desk;
+    try {
+      await expect(card).toHaveScreenshot(`connections-telegram-${scheme}.png`);
+    } finally {
+      if (oldTheme) {
+        await page.request.patch("/api/user-settings", {
+          data: { theme: oldTheme },
+        });
+      }
+    }
+  });
+}

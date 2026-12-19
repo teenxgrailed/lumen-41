@@ -6,6 +6,10 @@ import type { ChannelAdapter } from "./types";
 
 const LOG_SOURCE = "channels-webhook";
 
+/** Said when handling failed on our side (docs/channels/VOICE.md). */
+export const FAILED_TEXT =
+  "That didn't go through on my side. Try again in a minute.";
+
 /** A webhook body larger than this is refused before it is read. */
 export const WEBHOOK_MAX_BYTES = 64 * 1024;
 
@@ -122,6 +126,17 @@ export async function processWebhook(
       },
       LOG_SOURCE
     );
+    if (!answered) {
+      // Say so once, instead of leaving the person waiting on silence.
+      answered = await adapter
+        .send(
+          { channel: adapter.channel, externalChatId: update.externalChatId },
+          { kind: "reply", text: FAILED_TEXT, actions: [] },
+          update.ref
+        )
+        .then(() => true)
+        .catch(() => false);
+    }
   }
   // A pressed control is always answered, so its spinner never hangs.
   if (!answered && update.ref) {

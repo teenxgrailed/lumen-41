@@ -1,0 +1,1 @@
+- Step 1 (a task's first step) can now be ticked like any other step, in task rows, the project flow and through the API and MCP (`entryDone`). The step count includes it.

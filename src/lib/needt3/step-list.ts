@@ -3,9 +3,12 @@
  * two-minute step (`entry`) as Step 1 when the task has subtasks, then the
  * subtasks in order. Pure: a task in, the list out.
  *
- * `entry` is one line of text, not a row, so it has no tick of its own: it
- * counts as done once the task is closed or any subtask is ticked.
+ * `entry` is one line of text with a tick of its own (`entryDone`, stored as
+ * Task.entryDoneAt); it counts as done once ticked or once the task is closed.
+ * Ticking it never closes the task and ticking a subtask never ticks it.
  */
+import { displayEntry } from "@/lib/easy-start-entry";
+
 import type { V3Task, V3TaskPart } from "./map";
 
 export interface StepItem {
@@ -15,22 +18,23 @@ export interface StepItem {
   n: number;
   title: string;
   done: boolean;
-  /** The subtask behind it; null for the entry, which cannot be ticked. */
+  /** The subtask behind it; null for the entry (ticked through `entryDone`). */
   part: V3TaskPart | null;
 }
 
-type Stepped = Pick<V3Task, "done"> & Partial<Pick<V3Task, "entry" | "parts">>;
+type Stepped = Pick<V3Task, "done"> &
+  Partial<Pick<V3Task, "entry" | "entryDone" | "parts" | "title">>;
 
 export function stepList(t: Stepped): StepItem[] {
   const parts = t.parts ?? [];
   if (!parts.length) return [];
-  const entry = t.entry?.trim();
+  const entry = displayEntry(t.entry, t.title);
   const items: Omit<StepItem, "n">[] = [];
   if (entry)
     items.push({
       key: "entry",
       title: entry,
-      done: t.done || parts.some((p) => p.done),
+      done: t.done || !!t.entryDone,
       part: null,
     });
   for (const p of parts)

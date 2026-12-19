@@ -4,8 +4,9 @@ import {
 } from "@/services/ai/settings";
 import { releaseHostedAiAction } from "@/services/ai/usage";
 
+import { fallbackEntryFor } from "@/lib/easy-start-entry";
+
 import { generateEntryPlan } from "../generate";
-import { FALLBACK_ENTRY } from "../rules";
 
 jest.mock("@/lib/logger", () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
@@ -67,7 +68,10 @@ describe("generateEntryPlan", () => {
     } as never);
     const plan = await generateEntryPlan(request);
     expect(prepared).not.toHaveBeenCalled();
-    expect(plan).toMatchObject({ entry: FALLBACK_ENTRY, source: "fallback" });
+    expect(plan).toMatchObject({
+      entry: fallbackEntryFor(request.title),
+      source: "fallback",
+    });
     expect(release).not.toHaveBeenCalled();
   });
 
@@ -121,7 +125,7 @@ describe("generateEntryPlan", () => {
     const plan = await generateEntryPlan(request);
     expect(prepared).not.toHaveBeenCalled();
     expect(plan).toMatchObject({
-      entry: FALLBACK_ENTRY,
+      entry: fallbackEntryFor(request.title),
       subtasks: [],
       source: "fallback",
     });
@@ -205,7 +209,7 @@ describe("generateEntryPlan", () => {
 
     expect(prepared).not.toHaveBeenCalled();
     expect(plan).toMatchObject({
-      entry: FALLBACK_ENTRY,
+      entry: fallbackEntryFor(request.title),
       subtasks: [],
       source: "fallback",
     });

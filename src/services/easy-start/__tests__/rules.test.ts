@@ -1,12 +1,13 @@
 import {
   DAY_TASK_LIMIT,
-  FALLBACK_ENTRY,
+  LEGACY_FALLBACK_ENTRY,
   STUCK_RESCHEDULES,
   STUCK_START_DAYS,
   type StuckFacts,
   fallbackPlan,
   needsBackfill,
   needsEntryOnCreate,
+  needsRepair,
   overflowIds,
   parseEntryPlan,
   proposalLine,
@@ -247,13 +248,38 @@ describe("fallback and the line", () => {
     );
   });
 
-  it("the fallback is fixed and adds nothing else", () => {
-    expect(fallbackPlan()).toEqual({
-      entry: FALLBACK_ENTRY,
+  it("the fallback is a step made from the title and adds nothing else", () => {
+    expect(fallbackPlan("Fix the leaking tap")).toEqual({
+      entry: "List what is broken",
       subtasks: [],
       source: "fallback",
     });
-    expect(FALLBACK_ENTRY).toBe("Open it and do the first 10 minutes.");
+    expect(fallbackPlan("Plan the offsite").entry).toBe(
+      "Open Plan the offsite and do 10 minutes"
+    );
+    expect(LEGACY_FALLBACK_ENTRY).toBe("Open it and do the first 10 minutes.");
+  });
+
+  it("a task still holding the old generic entry needs a repair, others do not", () => {
+    const base = {
+      status: "todo",
+      isArchived: false,
+      trashedAt: null,
+      somedayAt: null,
+      isSample: false,
+      isRecurring: false,
+      recurrenceMasterId: null,
+      habitId: null,
+      externalTaskId: null,
+    };
+    expect(needsRepair({ ...base, entry: ` ${LEGACY_FALLBACK_ENTRY}` })).toBe(
+      true
+    );
+    expect(needsRepair({ ...base, entry: "Open the file" })).toBe(false);
+    expect(needsRepair({ ...base, entry: null })).toBe(false);
+    expect(
+      needsRepair({ ...base, entry: LEGACY_FALLBACK_ENTRY, status: "done" })
+    ).toBe(false);
   });
 
   it("the line starts with Simplified and stays on one line", () => {

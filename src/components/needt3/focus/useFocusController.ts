@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { newDate } from "@/lib/date-utils";
 import {
   BREAK_MINUTES,
+  FOCUS_VOLUME_PREF,
   type FocusRow,
   type FocusRun,
   type FocusSummary,
@@ -25,6 +26,7 @@ import {
   summaryOf,
   tabTitle,
   taskOf,
+  volumeOf,
 } from "@/lib/needt3/focus";
 import {
   FOCUS_DONE_PARAM,
@@ -166,6 +168,8 @@ export function useFocusController() {
   const sound: Sound = soundOf(rawSound);
   const hide = readPref(prefs, "focusHideOthers");
   const setSound = (v: Sound) => void setPref("focusAmbient", v);
+  const volume = volumeOf(prefs?.[FOCUS_VOLUME_PREF]);
+  const setVolume = (v: number) => void setPref(FOCUS_VOLUME_PREF, volumeOf(v));
   const setHide = (v: boolean) => void setPref("focusHideOthers", v);
 
   /* ---------- ending ---------- */
@@ -481,6 +485,8 @@ export function useFocusController() {
     setDraft,
     sound,
     setSound,
+    volume,
+    setVolume,
     hide,
     setHide,
     stats: stats.data ?? null,

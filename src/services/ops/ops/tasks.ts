@@ -42,6 +42,7 @@ import { z } from "zod";
 
 import { recordActivation } from "@/lib/activation-events";
 import { formatInTimeZone, newDate } from "@/lib/date-utils";
+import { LEGACY_FALLBACK_ENTRY } from "@/lib/easy-start-entry";
 import { getPlan } from "@/lib/entitlements";
 import { schedulePushTaskBlock } from "@/lib/task-block-push";
 import { defaultTaskReminderRows } from "@/lib/task-default-reminders";
@@ -1132,7 +1133,15 @@ export const taskSimplify = defineOp({
       entry: entrySchema,
       title: z.string().trim().min(1).max(160).optional(),
       subtasks: subtaskListSchema.max(3).optional(),
-      reason: z.enum(["create", "rescheduled", "not_started", "backfill"]),
+      reason: z.enum([
+        "create",
+        "rescheduled",
+        "not_started",
+        "backfill",
+        "repair",
+      ]),
+      /** Whether an AI wrote the entry or the title-based fallback did. */
+      source: z.enum(["ai", "fallback"]).optional(),
       /**
        * What the plan was made from. The task is read again inside the
        * transaction; if it no longer matches (the person edited it, or a
@@ -1158,6 +1167,15 @@ export const taskSimplify = defineOp({
       (task.entry ?? "").trim()
     ) {
       throw new OpError("CONFLICT", "The task already has a first step");
+    }
+    if (
+      input.reason === "repair" &&
+      (task.entry ?? "").trim() !== LEGACY_FALLBACK_ENTRY
+    ) {
+      throw new OpError(
+        "CONFLICT",
+        "The task no longer has the old first step"
+      );
     }
     if (input.expected) {
       const seen = input.expected;

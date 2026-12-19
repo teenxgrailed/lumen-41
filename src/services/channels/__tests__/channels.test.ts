@@ -331,7 +331,7 @@ describe("channel core", () => {
     expect(db().tables.dayPlan).toHaveLength(0);
     expect(parse).not.toHaveBeenCalled();
     expect(sentTexts(calls)).toHaveLength(1);
-    expect(sentTexts(calls)[0]).toMatch(/not linked/i);
+    expect(sentTexts(calls)[0]).toMatch(/isn't linked/i);
     expect(record).not.toHaveBeenCalled();
   });
 
@@ -346,7 +346,7 @@ describe("channel core", () => {
       },
       { now: () => late }
     );
-    expect(refused?.text).toMatch(/did not work/i);
+    expect(refused?.text).toMatch(/didn't work/i);
     expect(await findActiveLink("telegram", CHAT)).toBeNull();
 
     const fresh = await createLinkCode(USER, "telegram", NOW);
@@ -371,7 +371,7 @@ describe("channel core", () => {
       },
       { now: () => inTime }
     );
-    expect(reused?.text).toMatch(/did not work/i);
+    expect(reused?.text).toMatch(/didn't work/i);
     expect(await findActiveLink("telegram", OTHER_CHAT)).toBeNull();
   });
 
@@ -394,7 +394,7 @@ describe("channel core", () => {
     // After unlinking the chat is a stranger again.
     await processWebhook(adapter, hook(textUpdate(3, CHAT, "buy milk")), clock);
     expect(db().tables.task).toHaveLength(0);
-    expect(sentTexts(calls).at(-1)).toMatch(/not linked/i);
+    expect(sentTexts(calls).at(-1)).toMatch(/isn't linked/i);
   });
 
   it("refuses a chat that already belongs to another account", async () => {
@@ -743,7 +743,7 @@ describe("text and voice replies", () => {
     expect(
       replies.slice(0, 20).every((r) => /^(Added|Saved)/.test(r ?? ""))
     ).toBe(true);
-    expect(replies[20]).toMatch(/too fast/i);
+    expect(replies[20]).toMatch(/give me a minute/i);
     expect(replies.slice(21)).toEqual([null, null, null]);
     expect(taskTitles()).toHaveLength(20);
   });
@@ -1024,12 +1024,12 @@ describe("review fixes", () => {
       );
       limited.push(out?.text ?? null);
     }
-    expect(limited.slice(0, 5).every((t) => /did not work/.test(t ?? ""))).toBe(
+    expect(limited.slice(0, 5).every((t) => /didn't work/.test(t ?? ""))).toBe(
       true
     );
     expect(limited[5]).toMatch(/too many/i);
     expect(limited.slice(6)).toEqual([null, null]);
-    expect(outs.every((t) => /did not work/.test(t ?? ""))).toBe(true);
+    expect(outs.every((t) => /didn't work/.test(t ?? ""))).toBe(true);
   });
 
   it("redeems a code inside one transaction", async () => {

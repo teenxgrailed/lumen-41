@@ -1054,9 +1054,6 @@ export function Composer({ open, onClose }: ComposerProps) {
                     {p.repeat.label}&rdquo;
                   </span>
                 ) : null}
-                {!type && text.trim() && kind !== "habit" ? (
-                  <span className="shell-composer-text-2">inferred</span>
-                ) : null}
               </div>
 
               <div className="co-line">

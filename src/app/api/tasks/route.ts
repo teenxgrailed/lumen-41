@@ -17,7 +17,11 @@ import { newDate } from "@/lib/date-utils";
 import { getPlan } from "@/lib/entitlements";
 import { isTaskPlacementBlocked } from "@/lib/flexible-hours-guard-server";
 import { logger } from "@/lib/logger";
-import { parseV3Fields, taskV3FieldsSchema } from "@/lib/needt3/api-fields";
+import {
+  expandEntryDone,
+  parseV3Fields,
+  taskV3FieldsSchema,
+} from "@/lib/needt3/api-fields";
 import {
   DOC_ORIGIN,
   expandOriginPage,
@@ -162,7 +166,10 @@ export async function POST(request: NextRequest) {
       assigneeId: requestedAssigneeId,
       ...columns
     } = input.data;
-    const taskData = { ...columns, ...expandOriginPage(v3.data) };
+    const taskData = {
+      ...columns,
+      ...expandOriginPage(expandEntryDone(v3.data)),
+    };
     if (v3.data.originPageId) {
       const refusal = await originPageRefusal(auth, v3.data.originPageId);
       if (refusal) return refusal;

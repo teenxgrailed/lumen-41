@@ -53,6 +53,7 @@ import {
   connectionsLine,
   daySummary,
   escAction,
+  musicSummary,
   themeWord,
 } from "./model";
 import {
@@ -62,6 +63,7 @@ import {
   FocusPage,
   GeneralPage,
   KeysPage,
+  MusicPage,
   TasksPage,
 } from "./pages";
 import {
@@ -85,6 +87,7 @@ const PAGE_GLYPH: Record<PsPageId, GlyphName> = {
   day: "planday",
   tasks: "tasks",
   focus: "focus",
+  music: "music",
   alerts: "bell",
   menu: "more",
   data: "import",
@@ -108,6 +111,8 @@ function PageBody({ id }: { id: PsPageId }) {
       return <TasksPage />;
     case "focus":
       return <FocusPage />;
+    case "music":
+      return <MusicPage />;
     case "alerts":
       return <AlertsPage />;
     case "menu":
@@ -182,6 +187,8 @@ function MainList({ go }: { go: (id: PsPageId) => void }) {
         return `${readPref(prefs, "est")}-min estimate`;
       case "focus":
         return `${readPref(prefs, "len")}-min sessions`;
+      case "music":
+        return musicSummary(prefs);
       case "alerts":
         return alertsSummary(alerts.data);
       case "menu":

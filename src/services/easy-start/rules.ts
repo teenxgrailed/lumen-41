@@ -5,6 +5,10 @@ import {
 } from "@/services/tasks/subtasks";
 
 import { addCalendarDays, differenceInMinutes } from "@/lib/date-utils";
+import {
+  LEGACY_FALLBACK_ENTRY,
+  fallbackEntryFor,
+} from "@/lib/easy-start-entry";
 
 /**
  * Pure rules of Always easy start (openspec always-easy-start). No database,
@@ -28,8 +32,11 @@ export const SPREAD_PAUSE_HOURS = 24;
 /** Days ahead (today included) whose load is looked at. */
 export const BALANCE_DAYS = 4;
 
-/** What a task gets when no AI answers: no subtasks, no title change. */
-export const FALLBACK_ENTRY = "Open it and do the first 10 minutes.";
+/**
+ * What a task got, for every task alike, before the entry was made specific to
+ * the title. Rows that still carry it are rewritten by the repair job.
+ */
+export { LEGACY_FALLBACK_ENTRY };
 
 export interface EntryPlan {
   entry: string;
@@ -39,8 +46,9 @@ export interface EntryPlan {
   source: "ai" | "fallback";
 }
 
-export function fallbackPlan(): EntryPlan {
-  return { entry: FALLBACK_ENTRY, subtasks: [], source: "fallback" };
+/** What a task gets when no AI answers: a short step from its title, no subtasks, no title change. */
+export function fallbackPlan(title?: string | null): EntryPlan {
+  return { entry: fallbackEntryFor(title), subtasks: [], source: "fallback" };
 }
 
 /* ---------- eligibility ---------- */
@@ -93,6 +101,20 @@ export function needsEntryOnCreate(
 ): boolean {
   return (
     isPersonalOpenTask(task, excludedProjectIds) && !(task.entry ?? "").trim()
+  );
+}
+
+/**
+ * An open task still carrying the old generic sentence as its entry: the repair
+ * job rewrites it (AI when available, else the line made from its title).
+ */
+export function needsRepair(
+  task: EasyTaskFacts & { entry: string | null },
+  excludedProjectIds: readonly string[] = []
+): boolean {
+  return (
+    isPersonalOpenTask(task, excludedProjectIds) &&
+    (task.entry ?? "").trim() === LEGACY_FALLBACK_ENTRY
   );
 }
 

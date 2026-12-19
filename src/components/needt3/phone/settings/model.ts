@@ -7,11 +7,13 @@
  * desktop sheet uses (`@/lib/needt3/hooks/{settings,account,plan}`), and every
  * write goes through the guards those pages already have.
  */
+import { FOCUS_VOLUME_PREF, soundOf, volumeOf } from "@/lib/needt3/focus";
 import type { V3Alerts, V3Schedule } from "@/lib/needt3/hooks/account";
 import type { V3Connection } from "@/lib/needt3/hooks/connections";
 import { THEMES, type ThemeChoice } from "@/lib/needt3/theme";
 
 import { type BrandId, brandIdForConnection } from "../../brand";
+import { soundNames } from "../../focus/strings";
 import {
   type PhoneSectionId,
   SECTION_TITLES,
@@ -45,7 +47,7 @@ export const PS_LIST: readonly {
   { rows: ["account", "plan"] },
   {
     title: "Preferences",
-    rows: ["general", "appearance", "day", "tasks", "focus", "alerts"],
+    rows: ["general", "appearance", "day", "tasks", "focus", "music", "alerts"],
   },
   {
     hint: "The three places in the pill at the bottom of the phone.",
@@ -61,6 +63,15 @@ export function isPsPage(value: unknown): value is PsPageId {
 }
 
 /* ---------- row summaries ---------- */
+
+/** "Rain · 50%", or "Off" when nothing plays under a session. */
+export function musicSummary(
+  prefs: Record<string, unknown> | null | undefined
+) {
+  const sound = soundOf(prefs?.focusAmbient);
+  if (sound === "off") return soundNames.off;
+  return `${soundNames[sound]} · ${volumeOf(prefs?.[FOCUS_VOLUME_PREF])}%`;
+}
 
 export function themeWord(theme: ThemeChoice) {
   return THEMES.find(([id]) => id === theme)?.[1] ?? "System";

@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-import { playSound, stopSound } from "@/lib/needt3/focus-audio";
+import { playSound, setSoundVolume, stopSound } from "@/lib/needt3/focus-audio";
 
 import type { FocusController } from "./useFocusController";
 
@@ -17,6 +17,8 @@ export function useFocusSound(ctl: FocusController) {
   const run = ctl.run;
   const live = !!run && !run.isBreak && !run.paused;
   const want = live ? ctl.sound : "off";
+  // The volume first, so a sound that starts now starts at it.
+  useEffect(() => setSoundVolume(ctl.volume), [ctl.volume]);
   useEffect(() => {
     void playSound(want);
   }, [want]);

@@ -18,12 +18,23 @@ import { accountRule, enforceRateLimits } from "@/lib/security/rate-limit";
 import { TaskStatus } from "@/types/task";
 
 import {
+  ADD_EMPTY_TEXT,
+  LATER_TEXT,
+  UNLINKED_DONE_TEXT,
+  addTask,
+  handleSetting,
+  handleTaskAction,
+  linkedText,
+  renderSettings,
+  renderTaskList,
+} from "./commands";
+import {
   type ActiveLink,
   findActiveLink,
   redeemLinkCode,
   unlinkChat,
 } from "./links";
-import { renderPlan } from "./render";
+import { EMPTY_DAY_TEXT, dayTitle, openCount, renderPlan } from "./render";
 import { type Transcriber, defaultTranscriber } from "./transcribe";
 import type { AudioPayload, IncomingEvent, OutgoingMessage } from "./types";
 
@@ -78,14 +89,34 @@ const reply = (text: string): OutgoingMessage => ({
   actions: [],
 });
 
-const UNLINKED_TEXT =
-  "This chat is not linked to a Needt account yet. Open Needt, go to Settings, " +
-  "connect this messenger and send me the code you get there.";
+/* Every string follows docs/channels/VOICE.md. */
 
-const HELP_TEXT =
-  "I send your plan in the morning and a short review in the evening. Reply " +
-  "with tomorrow's tasks as text or a voice note, one per line or in one " +
-  "sentence. Send /stop to unlink this chat.";
+export const UNLINKED_TEXT =
+  "This chat isn't linked yet. In Needt open Settings → Connections and " +
+  "send me the 6 digits.";
+
+export const HELP_TEXT =
+  "I know /today, /tasks, /add, /settings and /stop.\n" +
+  "Or just send tomorrow's tasks, one per line, or a voice note.";
+
+export const BAD_CODE_TEXT =
+  "That code didn't work. Codes last 10 minutes and work once. Get a new one in Needt.";
+
+export const LINK_EMPTY_TEXT =
+  "Send /link and the 6 digits from Needt, like /link 483920.";
+
+export const TOO_MANY_TRIES_TEXT =
+  "Too many tries. Wait 10 minutes and send the code again.";
+
+/** Code tries per chat in the window, then one notice and silence. */
+const LINK_TRIES = 5;
+const LINK_WINDOW_SECONDS = 10 * 60;
+/**
+ * Code tries per channel in the window, across all chats. A 6-digit code is
+ * guessable from many chats at once; this caps the guesses so the chance of
+ * hitting a live code stays tiny. Real linking is far below it.
+ */
+const LINK_TRIES_PER_CHANNEL = 200;
 
 /** The default limiter: Redis counters, failing closed when Redis is down. */
 async function defaultAllow(
@@ -146,10 +177,18 @@ async function openPlanItem(userId: string, taskId: string, dateKey: string) {
 async function rerender(
   userId: string,
   dateKey: string,
-  now: Date
+  now: Date,
+  action: "done" | "later"
 ): Promise<OutgoingMessage> {
   const { plan } = await getDayPlan(userId, dateKey, now);
-  return { kind: "update", ...renderPlan("Plan", plan) };
+  const left = openCount(plan);
+  const lead =
+    action === "later"
+      ? LATER_TEXT
+      : left === 0
+        ? "Done. That's the day."
+        : `Done. ${left} left today.`;
+  return { kind: "update", ...renderPlan(lead, plan, null) };
 }
 
 async function handleAction(
@@ -216,7 +255,7 @@ async function handleAction(
       recordActivation("task_to_someday", userId, { reason: "button" });
     }
   }
-  const message = await rerender(userId, dateKey, now);
+  const message = await rerender(userId, dateKey, now, action);
   return {
     message: action === "done" ? { ...message, celebrate: true } : message,
   };
@@ -229,6 +268,19 @@ const STICKER_HELP_TEXT =
   "move it to later. For anything else, send text or a voice note.";
 
 const NOTHING_OPEN_TEXT = "Nothing is left open in today's plan.";
+
+/** /today: today's plan with Done/Later, or the empty-day line. */
+async function renderToday(
+  userId: string,
+  now: Date
+): Promise<OutgoingMessage> {
+  const dateKey = habitDayKey(now, await userTimeZone(userId));
+  const { plan } = await getDayPlan(userId, dateKey, now);
+  if (!plan || openCount(plan) + plan.items.length === 0) {
+    return reply(EMPTY_DAY_TEXT);
+  }
+  return { kind: "reply", ...renderPlan(dayTitle(plan.date), plan) };
+}
 
 const STICKER_INTENTS: Record<string, "done" | "later"> = {
   "✅": "done",
@@ -340,7 +392,7 @@ async function handleLinked(
   if (!(await allow(`msg:${userId}`, MESSAGES_PER_MINUTE, 60))) {
     // Slow down once per minute; the rest is dropped without being parsed.
     return (await allow(`slow:${userId}`, 1, 60))
-      ? reply("You are sending messages too fast. Give me a minute.")
+      ? reply("Give me a minute, that was a lot at once.")
       : null;
   }
 
@@ -348,10 +400,54 @@ async function handleLinked(
     case "help":
       return reply(HELP_TEXT);
     case "link":
-      return reply("This chat is already linked.");
+      return reply("This chat is already linked. /today shows your plan.");
     case "unlink":
       return null; // answered before the limiter
+    case "command": {
+      recordActivation("channel_reply", userId, {
+        channel: link.channel,
+        kind: event.command,
+        tasksCreated: 0,
+      });
+      if (event.command === "today") return renderToday(userId, now);
+      if (event.command === "tasks") {
+        return renderTaskList(userId, now, "reply");
+      }
+      return renderSettings(userId, "reply");
+    }
+    case "add": {
+      if (!event.text) return reply(ADD_EMPTY_TEXT);
+      const { message, created } = await addTask(userId, event.text, now);
+      recordActivation("channel_reply", userId, {
+        channel: link.channel,
+        kind: "add",
+        tasksCreated: created ? 1 : 0,
+      });
+      return message;
+    }
+    case "setting": {
+      const outcome = await handleSetting(userId, event.setting, now);
+      if (outcome === "unlink") {
+        await unlinkChat(link.channel, link.externalChatId, now);
+        return { kind: "update", text: UNLINKED_DONE_TEXT, actions: [] };
+      }
+      return outcome;
+    }
     case "action": {
+      if (event.scope === "task") {
+        const message = await handleTaskAction(
+          userId,
+          event.action,
+          event.taskId,
+          now
+        );
+        recordActivation("channel_reply", userId, {
+          channel: link.channel,
+          kind: "button",
+          tasksCreated: 0,
+        });
+        return message;
+      }
       const { message } = await handleAction(
         userId,
         event.action,
@@ -421,13 +517,46 @@ export async function handleIncoming(
   const now = deps.now?.() ?? newDate();
   const { channel, externalChatId, event } = context;
 
+  if (event.kind === "link" && event.bare) {
+    // Six digits from a linked chat are a message, not a link attempt.
+    const linked = await findActiveLink(channel, externalChatId);
+    if (linked) {
+      return handleLinked(
+        linked,
+        { kind: "text", text: event.code },
+        deps,
+        now
+      );
+    }
+  }
+
   if (event.kind === "link") {
+    if (!event.code) return reply(LINK_EMPTY_TEXT);
     const allow = deps.allow ?? defaultAllow;
-    // Guessing codes: a few tries a minute per chat, one notice, then silence.
-    if (!(await allow(`link:${channel}:${externalChatId}`, 5, 60))) {
-      return (await allow(`linkslow:${channel}:${externalChatId}`, 1, 60))
-        ? reply("Too many link attempts. Wait a minute and try again.")
+    // Guessing codes: five tries per chat in ten minutes, one notice, then silence.
+    if (
+      !(await allow(
+        `link:${channel}:${externalChatId}`,
+        LINK_TRIES,
+        LINK_WINDOW_SECONDS
+      ))
+    ) {
+      return (await allow(
+        `linkslow:${channel}:${externalChatId}`,
+        1,
+        LINK_WINDOW_SECONDS
+      ))
+        ? reply(TOO_MANY_TRIES_TEXT)
         : null;
+    }
+    if (
+      !(await allow(
+        `link-all:${channel}`,
+        LINK_TRIES_PER_CHANNEL,
+        LINK_WINDOW_SECONDS
+      ))
+    ) {
+      return reply(TOO_MANY_TRIES_TEXT);
     }
     const result = await redeemLinkCode(
       channel,
@@ -437,19 +566,15 @@ export async function handleIncoming(
     );
     switch (result.status) {
       case "linked":
-        return reply(
-          "Linked. You will get your plan here in the morning and a review in the evening. Send /stop to unlink."
-        );
+        return reply(await linkedText(result.userId));
       case "already":
-        return reply("This chat is already linked.");
+        return reply("This chat is already linked. /today shows your plan.");
       case "taken":
         return reply(
-          "This chat is linked to another Needt account. Send /stop there first."
+          "This chat is linked to another Needt account. Send /stop here first."
         );
       default:
-        return reply(
-          "That code did not work. Codes last 10 minutes and work once. Make a new one in Needt."
-        );
+        return reply(BAD_CODE_TEXT);
     }
   }
 
@@ -464,7 +589,7 @@ export async function handleIncoming(
 
   if (event.kind === "unlink") {
     await unlinkChat(channel, externalChatId, now);
-    return reply("Unlinked. You will not get messages here any more.");
+    return reply(UNLINKED_DONE_TEXT);
   }
   return handleLinked(link, event, deps, now);
 }

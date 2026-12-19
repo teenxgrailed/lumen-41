@@ -31,8 +31,10 @@ import {
 import { AI_META, appsFor, toolAvailable } from "../../connections/mcp";
 import { mergeQueries } from "../../connections/query";
 import { strings } from "../../connections/strings";
+import { telegramShown } from "../../connections/telegram";
 import type { ConnectionsController } from "../../connections/useConnectionsController";
 import type { ConnectedApp } from "../../connections/useMcpConnect";
+import { useTelegramChannel } from "../../connections/useTelegramChannel";
 import { PxSky } from "../../scenes";
 import {
   PkButton,
@@ -48,6 +50,7 @@ import {
 } from "../kit";
 import { usePhoneOverlays } from "../overlays/store";
 import { PhoneState, PplRow, PplTile } from "./Parts";
+import { TelegramPhoneRow } from "./TelegramPhoneRow";
 import {
   chipPressed,
   connectionChips,
@@ -120,6 +123,12 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
     : null;
   const A = useLast<CnItem>(acctNow);
   const C = useLast<CnItem>(c.confirm);
+
+  // Telegram links with a code, not OAuth: its own row, absent when the
+  // server does not list it.
+  const telegram = useTelegramChannel();
+  const tg = telegram.data ?? null;
+  const tgShown = telegramShown(tg, { q: c.q, chip: c.chip, show: c.show });
 
   const query = mergeQueries([c.catalog, c.accounts]);
   const loaded = query.data !== undefined;
@@ -274,7 +283,14 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
           {g.items.map(row)}
         </PkSection>
       ))}
-      {!c.shown.length ? (
+      {tgShown && tg ? (
+        <TelegramPhoneRow
+          configured={tg.configured}
+          linked={tg.linked}
+          onChanged={telegram.refetch}
+        />
+      ) : null}
+      {!c.shown.length && !tgShown ? (
         <PkEmpty
           line={
             c.q.trim()

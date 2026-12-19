@@ -7,13 +7,15 @@ import { prisma } from "@/lib/prisma";
 import { publishRealtimeEvent } from "@/lib/realtime/publish";
 import { openTaskWhere } from "@/lib/tasks/open-task";
 
-import { FALLBACK_ENTRY, simplifiedLine } from "./rules";
+import { LEGACY_FALLBACK_ENTRY, simplifiedLine } from "./rules";
 import { simplifyTask, stampLookedAt } from "./service";
 
 const LOG_SOURCE = "easy-start-backfill";
 
 /**
- * Existing open tasks with no entry get one, once. A small batch per person
+ * Existing open tasks with no entry get one, once; a task still holding the old
+ * generic first step gets a new one (AI when available, else a short step made
+ * from its title). A small batch per person
  * per run keeps the work (and the AI use, which is metered like any other)
  * gentle: the same rules as a new task apply, so Free without a key gets the
  * fixed entry, Free with its own key and Pro get the AI one.
@@ -39,7 +41,7 @@ const noEntry: Prisma.TaskWhereInput = {
   OR: [{ entry: null }, { entry: "" }],
 };
 
-const candidateTasks: Prisma.TaskWhereInput = {
+const openPersonalTasks: Prisma.TaskWhereInput = {
   ...openTaskWhere(),
   status: "todo",
   isArchived: false,
@@ -50,8 +52,27 @@ const candidateTasks: Prisma.TaskWhereInput = {
   recurrenceMasterId: null,
   habitId: null,
   externalTaskId: null,
+};
+
+/** No entry yet and not looked at: the backfill gives it one. */
+const noEntryTasks: Prisma.TaskWhereInput = {
+  ...openPersonalTasks,
   simplifiedAt: null,
   AND: [noEntry],
+};
+
+/**
+ * Still carrying the old generic sentence as the entry (written before the
+ * fallback was made specific to the title): the repair rewrites it. It leaves
+ * this set as soon as the entry is anything else.
+ */
+const legacyEntryTasks: Prisma.TaskWhereInput = {
+  ...openPersonalTasks,
+  entry: LEGACY_FALLBACK_ENTRY,
+};
+
+const candidateTasks: Prisma.TaskWhereInput = {
+  OR: [noEntryTasks, legacyEntryTasks],
 };
 
 /** Where the person scan resumes; rotates over runs, like the sweep's. */
@@ -134,8 +155,13 @@ async function aiBackfilledToday(userId: string, now: Date): Promise<number> {
       actor: "agent",
       createdAt: { gte: dayStart },
       AND: [
-        { input: { path: ["reason"], equals: "backfill" } },
-        { NOT: { input: { path: ["entry"], equals: FALLBACK_ENTRY } } },
+        {
+          OR: [
+            { input: { path: ["reason"], equals: "backfill" } },
+            { input: { path: ["reason"], equals: "repair" } },
+          ],
+        },
+        { input: { path: ["source"], equals: "ai" } },
       ],
     },
   });
@@ -145,16 +171,19 @@ async function backfillUser(userId: string, now: Date): Promise<number> {
   let aiToday = await aiBackfilledToday(userId, now);
   const batch = await prisma.task.findMany({
     where: { ...candidateTasks, ...openTaskWhere(), userId },
-    select: { id: true },
+    select: { id: true, entry: true },
     orderBy: { id: "asc" },
     take: BACKFILL_PER_USER,
   });
   let simplified = 0;
-  for (const { id } of batch) {
+  for (const { id, entry } of batch) {
     try {
       const outcome = await simplifyTask({
         taskId: id,
-        reason: "backfill",
+        reason:
+          (entry ?? "").trim() === LEGACY_FALLBACK_ENTRY
+            ? "repair"
+            : "backfill",
         now,
         quiet: true,
         holdHostedAi: aiToday >= BACKFILL_AI_PER_DAY,

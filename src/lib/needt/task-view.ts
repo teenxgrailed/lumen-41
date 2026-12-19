@@ -39,6 +39,7 @@ import {
   formatInTimeZone,
   startOfDay,
 } from "@/lib/date-utils";
+import { displayEntry } from "@/lib/easy-start-entry";
 
 import { dateLabel } from "./derive";
 import type {
@@ -154,7 +155,7 @@ export function toNeedtTask(
     parts: row.parts.map(
       (part): TaskPart => ({ title: part.title, done: part.done })
     ),
-    entry: row.entry ?? undefined,
+    entry: displayEntry(row.entry, row.title) ?? undefined,
     value: row.valueCents != null ? row.valueCents / 100 : undefined,
     earned: row.earnedCents != null ? row.earnedCents / 100 : undefined,
     heat: null,

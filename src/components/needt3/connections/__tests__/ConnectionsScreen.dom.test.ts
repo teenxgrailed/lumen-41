@@ -63,6 +63,11 @@ jest.mock("@/components/needt3/connections/CalDavForm", () => ({
 jest.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: jest.fn() }),
 }));
+// The Telegram card has its own suite (TelegramCard.dom.test.ts); here the
+// server lists no channel, so the grid is the catalogue alone.
+jest.mock("../useTelegramChannel", () => ({
+  useTelegramChannel: () => ({ data: null, refetch: jest.fn() }),
+}));
 jest.mock("@/store/needt3-ui", () => ({
   useNeedt3Ui: (sel: (s: unknown) => unknown) =>
     sel({ openSettings: jest.fn() }),

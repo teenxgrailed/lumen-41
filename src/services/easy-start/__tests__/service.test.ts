@@ -14,7 +14,7 @@ import {
   touchRow,
 } from "../../ops/__tests__/harness";
 import { generateEntryPlan } from "../generate";
-import { FALLBACK_ENTRY, fallbackPlan } from "../rules";
+import { LEGACY_FALLBACK_ENTRY, fallbackPlan } from "../rules";
 import { balanceOverloadedDays, simplifyTask } from "../service";
 
 const mockState = { db: createFakePrisma() };
@@ -157,16 +157,64 @@ describe("a new task gets an easy first step", () => {
     expect(partsOf(task.id)).toHaveLength(0);
   });
 
-  it("AI allowance spent: the fixed fallback entry, no subtasks", async () => {
-    const task = await seedTask(db, {});
-    generate.mockResolvedValue({ ...fallbackPlan(), release: jest.fn() });
+  it("AI allowance spent: the title-based fallback entry, no subtasks", async () => {
+    const task = await seedTask(db, { title: "Fix the leaking tap" });
+    generate.mockResolvedValue({
+      ...fallbackPlan("Fix the leaking tap"),
+      release: jest.fn(),
+    });
 
     const outcome = await simplifyTask({ taskId: task.id, reason: "create" });
 
     expect(outcome).toMatchObject({ status: "simplified", source: "fallback" });
-    expect(taskRow(db, task.id).entry).toBe(FALLBACK_ENTRY);
+    expect(taskRow(db, task.id).entry).toBe("List what is broken");
+    expect(actions()[0].input).toMatchObject({ source: "fallback" });
     expect(partsOf(task.id)).toHaveLength(0);
     expect(actions()[0].inverse).toBeTruthy();
+  });
+
+  it("repair: the old generic sentence is rewritten with the AI step", async () => {
+    const task = await seedTask(db, {
+      title: "Prepare tax return",
+      entry: LEGACY_FALLBACK_ENTRY,
+      simplifiedAt: new Date("2026-11-20T00:00:00Z"),
+    });
+    generate.mockResolvedValue({
+      entry: "Open the tax site",
+      subtasks: [],
+      source: "ai",
+      release: jest.fn(),
+    });
+
+    const outcome = await simplifyTask({ taskId: task.id, reason: "repair" });
+
+    expect(outcome).toMatchObject({ status: "simplified", source: "ai" });
+    expect(taskRow(db, task.id).entry).toBe("Open the tax site");
+    // Not a re-split: no old entry is handed to the model.
+    expect(generate.mock.calls[0][0]).not.toHaveProperty("previousEntry");
+  });
+
+  it("repair without an AI answer: the line made from the title", async () => {
+    const task = await seedTask(db, {
+      title: "Call the landlord",
+      entry: LEGACY_FALLBACK_ENTRY,
+    });
+    generate.mockResolvedValue({
+      ...fallbackPlan("Call the landlord"),
+      release: jest.fn(),
+    });
+
+    await simplifyTask({ taskId: task.id, reason: "repair" });
+
+    expect(taskRow(db, task.id).entry).toBe("Find the number and dial");
+  });
+
+  it("repair leaves a task whose entry is not the old sentence", async () => {
+    const task = await seedTask(db, { entry: "My own first step" });
+    const outcome = await simplifyTask({ taskId: task.id, reason: "repair" });
+    expect(outcome).toEqual({ status: "skipped", why: "not_eligible" });
+    expect(generate).not.toHaveBeenCalled();
+    expect(taskRow(db, task.id).entry).toBe("My own first step");
   });
 
   it("a task that already has an entry is left alone", async () => {

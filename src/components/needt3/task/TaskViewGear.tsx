@@ -33,9 +33,9 @@ const COMPLETED_HINT: Record<CompletedMode, string> = {
 };
 
 const SUBTASK_HINT: Record<SubtaskMode, string> = {
-  next: "Next step + expand: the next step under the title, a tap on 0/3 unfolds the rest.",
-  all: "All steps open: every step is listed under the title.",
-  count: "Count only: just 0/3.",
+  next: "The next step under the title; a tap on 0/3 unfolds the rest.",
+  all: "Every step is listed under the title.",
+  count: "Only the 0/3 count.",
 };
 
 function Row({
@@ -107,8 +107,8 @@ export function TaskViewForm({
           value={view.subtasks}
           onChange={(v) => onChange({ subtasks: v as SubtaskMode })}
           options={[
-            ["next", "Next step"],
-            ["all", "All steps"],
+            ["next", "Next"],
+            ["all", "All"],
             ["count", "Count"],
           ]}
         />
