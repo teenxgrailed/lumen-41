@@ -706,7 +706,9 @@ export function DailyAgentPanel() {
 
   return (
     <section
-      className="dap"
+      // The Agents night is dark in the light app theme too; `dark` gives the
+      // ds buttons, chips and switch inside the panel the dark tokens.
+      className="dap dark"
       data-ag-daily-agent=""
       data-dap-state={s.setUp ? s.health.status : "empty"}
     >
