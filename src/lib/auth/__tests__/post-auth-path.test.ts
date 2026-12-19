@@ -50,7 +50,7 @@ describe("post-auth path (deep link across sign-up detours)", () => {
   it("does not keep the default, auth pages or non-local URLs", () => {
     for (const value of [
       undefined,
-      "/calendar",
+      "/",
       "/auth/signin?callbackUrl=%2Ftoday",
       "/setup",
       "https://evil.example/settings",

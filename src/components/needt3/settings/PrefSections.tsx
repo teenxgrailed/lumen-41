@@ -17,6 +17,7 @@ import {
   useSettings,
 } from "@/lib/needt3/hooks/settings";
 import { isPro } from "@/lib/needt3/paywall";
+import { START_SCREEN_OPTIONS } from "@/lib/needt3/start-screen";
 
 import { ProBadge } from "../paywall";
 import { PLACES, placeById } from "../shell/places";
@@ -53,6 +54,20 @@ export function GeneralSection() {
     <>
       <PinnedGroup />
       <BudgetGroup p={p} />
+      <SGroup title="Start">
+        <SRow
+          title="Open Needt on"
+          desc="Last screen returns you to where you left off if that was in the last 8 hours, otherwise to Home."
+        >
+          <SSelect
+            label="Open Needt on"
+            value={p.get("startScreen")}
+            options={START_SCREEN_OPTIONS}
+            disabled={p.off}
+            onChange={(v) => p.set("startScreen", v)}
+          />
+        </SRow>
+      </SGroup>
       <SGroup title="Links">
         <SRow
           title="Open document links in"
