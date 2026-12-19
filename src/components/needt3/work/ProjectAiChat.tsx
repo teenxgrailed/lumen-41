@@ -59,8 +59,8 @@ export function aiChatActions(data: ApiProjectAiPrompt): AiChatAction[] {
     },
     {
       id: "code",
-      title: "Copy for Claude Code or Codex",
-      line: "Paste it as the first message of a session",
+      title: "Copy for coding agents",
+      line: "Paste it into Claude Code or Codex to start a session",
       icon: (size) => <LuTerminal size={size} aria-hidden />,
       run: () =>
         void copyText(
