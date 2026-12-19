@@ -1,0 +1,3 @@
+- Day focus: choose which projects each day is about (up to 3, with a weekly rotation), read and write it over the REST API and MCP (`needt_day_focus_get`, `needt_day_focus_set`, `needt_day_focus_propose`), and give a project a cover image. Off until the `day_focus` flag is on.
+- Day focus: your own AI can suggest a focus project for a day; it counts only after you accept it. The scheduler leans softly toward the projects you planned and never past a deadline.
+- The daily agent prompt (version 2026-12-19.7) reads the week's focus, only proposes changes, and reports a `Focus:` line.

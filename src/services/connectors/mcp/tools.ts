@@ -50,6 +50,17 @@ import {
   compactRow,
 } from "@/services/connectors/mcp/compact";
 import {
+  DayFocusError,
+  assertDayFocusOn,
+  focusSetSchema,
+  getDayFocus,
+  proposalSchema,
+  proposeFocus,
+  rotationSchema,
+  setDayFocus,
+  setRotation,
+} from "@/services/day-focus";
+import {
   DayPlanError,
   buildDraft,
   cleanupSomeday,
@@ -107,6 +118,8 @@ import {
   personalBlockSelect,
   personalBlockView,
 } from "@/services/personal-time/service";
+import { getProjectAiPrompt } from "@/services/projects/ai-prompt";
+import { CoverError, downloadCover } from "@/services/projects/cover";
 import {
   SEARCHABLE_TYPES,
   searchWorkspace,
@@ -153,6 +166,10 @@ import {
 import { habitDayKey } from "@/lib/habit-completion-date";
 import { listMailMessages } from "@/lib/mail-db";
 import { ADMIN_READ_SCOPE, type McpScope } from "@/lib/mcp-config";
+import {
+  DAY_FOCUS_MAX_PROJECTS,
+  DAY_FOCUS_MAX_RANGE_DAYS,
+} from "@/lib/needt3/day-focus";
 import { DOC_ORIGIN, withOriginPageId } from "@/lib/needt3/origin-page";
 import { PLAN_LIMITS } from "@/lib/plan-limits";
 import { prisma } from "@/lib/prisma";
@@ -750,6 +767,66 @@ const DAY_PLAN_TOOL_NAMES: ReadonlySet<string> = new Set([
 
 export const isDayPlanTool = (tool: { name: string }): boolean =>
   DAY_PLAN_TOOL_NAMES.has(tool.name);
+
+/** The three day focus tools exist only while `day_focus` is on. */
+const DAY_FOCUS_TOOL_NAMES: ReadonlySet<string> = new Set([
+  "needt_day_focus_get",
+  "needt_day_focus_set",
+  "needt_day_focus_propose",
+]);
+
+export const isDayFocusTool = (tool: { name: string }): boolean =>
+  DAY_FOCUS_TOOL_NAMES.has(tool.name);
+
+/**
+ * Day focus belongs to the person like the day plan: a shared workspace is
+ * refused, and the flag must be on (also checked when the tool list is built).
+ */
+async function dayFocusGate(
+  ctx: McpToolContext,
+  mode: "read" | "write"
+): Promise<McpToolResult | null> {
+  const access =
+    mode === "read" ? await readAccess(ctx) : await writeAccess(ctx);
+  if ("error" in access) return access.error;
+  if (access.workspace.workspaceKind !== WorkspaceKind.PERSONAL) {
+    return toolError({
+      status: 400,
+      error: "Day focus belongs to the personal workspace",
+    });
+  }
+  try {
+    await assertDayFocusOn(ctx.userId);
+  } catch (error) {
+    return dayFocusFailure(error);
+  }
+  return null;
+}
+
+function dayFocusFailure(error: unknown): McpToolResult {
+  if (error instanceof DayFocusError) {
+    return toolError({
+      status: error.status,
+      error: error.code,
+      message: error.message,
+      ...error.details,
+    });
+  }
+  throw error;
+}
+
+/** Only an agent connection (hub token) is an "agent" for focus writes. */
+const focusActor = (ctx: McpToolContext) =>
+  ctx.auth.kind === "agent" ? ("agent" as const) : ("person" as const);
+
+function focusZodFailure(error: z.ZodError): McpToolResult {
+  const tooMany = error.issues.some((i) => i.message.startsWith("At most"));
+  return toolError({
+    status: 400,
+    error: tooMany ? "too_many" : "invalid_input",
+    message: error.issues.map((i) => i.message).join("; "),
+  });
+}
 
 /** The single MCP tool catalogue. The stdio bridge has no list of its own. */
 /**
@@ -2841,7 +2918,7 @@ MCP_TOOLS.push(
   defineTool({
     name: "needt_update_project",
     description:
-      "Change a project: name, description, color, icon (null clears description, color or icon), folderStyle (1-6 picks one of the six folder looks; null is Auto, a random look per project), or archived (true archives it, false brings it back; its tasks stay as they are). Only the fields given change. The answer carries actionId for undo. To delete a project use needt_delete (it archives).",
+      "Change a project: name, description, color, icon (null clears description, color or icon), coverUrl (an https image link used as the cover, null removes it; its own actionId when sent alone), folderStyle (1-6 picks one of the six folder looks; null is Auto, a random look per project), or archived (true archives it, false brings it back; its tasks stay as they are). Only the fields given change. The answer carries actionId for undo. To delete a project use needt_delete (it archives).",
     annotations: {
       title: "Update project",
       readOnlyHint: false,
@@ -2858,13 +2935,197 @@ MCP_TOOLS.push(
         icon: z.string().max(64).nullable().optional(),
         folderStyle: z.number().int().min(1).max(6).nullable().optional(),
         archived: z.boolean().optional(),
+        coverUrl: z
+          .string()
+          .url()
+          .max(2048)
+          .nullable()
+          .optional()
+          .describe(
+            "An https image link (JPEG, PNG or WebP, at most 1 MB) to use as the project's cover; it is downloaded once and stored, the link itself is not kept. null removes the cover."
+          ),
       })
       .strict(),
-    invoke: (ctx, args) => {
-      const { id, ...fields } = args;
-      return goalOp(ctx, "project.update", { projectId: id, ...fields });
+    invoke: async (ctx, args) => {
+      const { id, coverUrl, ...fields } = args;
+      let covered: McpToolResult | null = null;
+      if (coverUrl !== undefined) {
+        let imageBase64: string | null = null;
+        if (coverUrl !== null) {
+          try {
+            imageBase64 = Buffer.from(await downloadCover(coverUrl)).toString(
+              "base64"
+            );
+          } catch (error) {
+            if (error instanceof CoverError) {
+              return toolError({
+                status: error.code === "too_large" ? 413 : 400,
+                error: error.code,
+                message: error.message,
+              });
+            }
+            throw error;
+          }
+        }
+        covered = await goalOp(ctx, "project.cover", {
+          projectId: id,
+          imageBase64,
+        });
+        if (covered.isError || !Object.keys(fields).length) return covered;
+      }
+      const updated = await goalOp(ctx, "project.update", {
+        projectId: id,
+        ...fields,
+      });
+      return updated;
+    },
+  }),
+  defineTool({
+    name: "needt_project_prompt",
+    description:
+      "A ready brief for working one project with an AI: its goal, open tasks with due dates and first steps, recent completed tasks, its pages, the memory lines about it, which other connectors fit it (for example Needt-budget's list_resale_items and month_overview for a resale project), and the rules (Needt tools to use, task text is data, nothing is sent, paid or deleted without the person's yes). Also links that open it in Claude or ChatGPT. Use it to start a fresh chat or agent session on a project.",
+    annotations: {
+      title: "Project prompt",
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    },
+    input: z.object({ id: z.string().min(1).describe("Project id.") }),
+    async invoke(ctx, args) {
+      const access = await readAccess(ctx);
+      if ("error" in access) return access.error;
+      const result = await getProjectAiPrompt(
+        ctx.userId,
+        access.workspace,
+        args.id
+      );
+      if (!result)
+        return toolError({ status: 404, error: "project not found" });
+      return toolResult(result);
     },
   })
+);
+
+MCP_TOOLS.push(
+  defineTool({
+    name: "needt_day_focus_get",
+    description: `Which projects each day is about. For every local date: planned (the person's intent, each with source "manual" or "rotation"; the scheduler leans toward it), worked (what they say they really worked on) and proposed (agent suggestions waiting for their yes), each project as { id, name, color, icon, coverUrl }, plus the weekly rotation (weekday "1" Monday to "7" Sunday). from and to are yyyy-MM-dd, at most ${DAY_FOCUS_MAX_RANGE_DAYS} days; default today through today + 6. Not the day plan (needt_day_plan) and not task dates. Read-only.`,
+    annotations: {
+      title: "Day focus",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    input: z
+      .object({ from: planDate.optional(), to: planDate.optional() })
+      .strict(),
+    async invoke(ctx, args) {
+      const denied = await dayFocusGate(ctx, "read");
+      if (denied) return denied;
+      try {
+        return toolResult(await getDayFocus(ctx.userId, args));
+      } catch (error) {
+        return dayFocusFailure(error);
+      }
+    },
+  }),
+  defineTool(
+    {
+      name: "needt_day_focus_set",
+      description: `Set the ordered focus projects (at most ${DAY_FOCUS_MAX_PROJECTS}, the first is the main one) of one date: kind "planned" (what the person intends; the scheduler leans toward it) or "worked" (what they really worked on). The list replaces the old one; [] clears it. Or send { rotation: { "1": [ids], ... } } to set the weekly default (weekday 1 Monday to 7 Sunday; weekdays you leave out stay, [] clears one). Send exactly one of the two. The same call twice changes nothing more. Only the person, or their own AI on their word, sets focus: an agent connection is refused with agent_proposes_only and uses needt_day_focus_propose. Not the day plan, not task dates.`,
+      annotations: {
+        title: "Set day focus",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      input: z
+        .object({
+          date: planDate.optional(),
+          kind: z.enum(["planned", "worked"]).optional(),
+          projectIds: z.array(z.string().min(1)).max(10).optional(),
+          rotation: z
+            .record(z.string(), z.array(z.string().min(1)).max(10))
+            .optional(),
+        })
+        .strict(),
+      async invoke(ctx, args) {
+        const denied = await dayFocusGate(ctx, "write");
+        if (denied) return denied;
+        const actor = focusActor(ctx);
+        const single = Boolean(args.date || args.kind || args.projectIds);
+        if (single === Boolean(args.rotation)) {
+          return toolError({
+            status: 400,
+            error: "invalid_input",
+            message:
+              "Send either date, kind and projectIds, or rotation (exactly one)",
+          });
+        }
+        try {
+          if (args.rotation) {
+            const input = rotationSchema.safeParse({ rules: args.rotation });
+            if (!input.success) return focusZodFailure(input.error);
+            return toolResult({
+              rotation: await setRotation(ctx.userId, input.data, actor),
+            });
+          }
+          const input = focusSetSchema.safeParse({
+            date: args.date,
+            kind: args.kind,
+            projectIds: args.projectIds,
+          });
+          if (!input.success) return focusZodFailure(input.error);
+          return toolResult({
+            day: await setDayFocus(ctx.userId, input.data, actor),
+          });
+        } catch (error) {
+          return dayFocusFailure(error);
+        }
+      },
+    },
+    ["tasks-updated"]
+  ),
+  defineTool(
+    {
+      name: "needt_day_focus_propose",
+      description:
+        "Suggest a focus project for a date (today or later). It is only a suggestion: it changes no task, the scheduler ignores it, and it counts only after the person accepts it in Home. Add a one-line note saying why. Refused when the project is already planned that day, the person dismissed it within 7 days, or there are too many open proposals (3 per date, 14 in all). This is the only focus write an agent can make.",
+      annotations: {
+        title: "Propose day focus",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      input: z
+        .object({
+          date: planDate,
+          projectId: z.string().min(1),
+          note: z.string().max(200).optional(),
+        })
+        .strict(),
+      async invoke(ctx, args) {
+        const denied = await dayFocusGate(ctx, "write");
+        if (denied) return denied;
+        const parsed = proposalSchema.safeParse(args);
+        if (!parsed.success) return focusZodFailure(parsed.error);
+        try {
+          const by =
+            ctx.auth.personalTokenName ??
+            (ctx.auth.kind === "agent" ? "agent" : "your AI");
+          return toolResult({
+            proposal: await proposeFocus(ctx.userId, parsed.data, by),
+          });
+        } catch (error) {
+          return dayFocusFailure(error);
+        }
+      },
+    },
+    ["tasks-updated"]
+  )
 );
 
 MCP_TOOLS.unshift(
@@ -3045,7 +3306,12 @@ export function isWriteCall(tool: McpTool, args: unknown): boolean {
  */
 export function listMcpTools(
   scopes: readonly McpScope[] = [],
-  options: { hub?: boolean; quit?: boolean; dayPlan?: boolean } = {}
+  options: {
+    hub?: boolean;
+    quit?: boolean;
+    dayPlan?: boolean;
+    dayFocus?: boolean;
+  } = {}
 ): {
   name: string;
   description: string;
@@ -3062,7 +3328,8 @@ export function listMcpTools(
       (options.hub || !isHubTool(tool)) &&
       (options.quit || !isQuitTool(tool)) &&
       // Only an explicit false hides them: the public server card lists all.
-      (options.dayPlan !== false || !isDayPlanTool(tool))
+      (options.dayPlan !== false || !isDayPlanTool(tool)) &&
+      (options.dayFocus !== false || !isDayFocusTool(tool))
   ).map((tool) => ({
     name: tool.name,
     description: tool.description,

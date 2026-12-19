@@ -13,11 +13,15 @@ export function lengthLabel(minutes: number) {
 /**
  * The one-tap presets as rows for a RichMenu (the Create menu, the
  * calendar's New menu): a rule, then Lunch, Break, Walk and the rest, each
- * with its emoji and its usual length.
+ * with its emoji and its usual length. Nothing at all (no lone rule) while
+ * the presets are hidden.
  */
 export function personalMenuItems(
-  pick: (preset: PersonalPreset) => void
+  pick: (preset: PersonalPreset) => void,
+  /** `usePersonalPresetsVisible()`: off, the rule and the rows are not drawn. */
+  visible: boolean
 ): RichMenuItem[] {
+  if (!visible) return [];
   return [
     { sep: true },
     ...PERSONAL_PRESETS.map(

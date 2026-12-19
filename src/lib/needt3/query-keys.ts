@@ -46,12 +46,16 @@ export const qk = {
   /** The first-replan demo on Today (`GET /api/onboarding/first-replan`). */
   firstReplan: () => [V3, "first-replan"] as const,
   project: (id: string) => [V3, "project", id] as const,
+  /** The project's brief for an outside AI (`GET /api/projects/[id]/ai-prompt`). */
+  projectAiPrompt: (id: string) => [V3, "project-ai-prompt", id] as const,
 
   events: (range?: DateRange) =>
     range ? ([V3, "events", range] as const) : ([V3, "events"] as const),
 
   /** Personal time blocks (`GET /api/personal-blocks`). */
   personal: () => [V3, "personal"] as const,
+  /** Whether the personal time presets are shown (`GET /api/personal-blocks/presets`). */
+  personalPresets: () => [V3, "personal-presets"] as const,
 
   docs: (sort?: DocsSort) =>
     sort ? ([V3, "docs", sort] as const) : ([V3, "docs"] as const),

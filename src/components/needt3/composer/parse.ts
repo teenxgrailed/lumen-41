@@ -590,7 +590,8 @@ export function composerDraft(
   p: ComposerParse,
   now: Date,
   kind: CoKind = p.kind,
-  note?: string | null
+  note?: string | null,
+  pickedDay?: string | null
 ): ComposerDraft {
   const today = toLocalDateKey(now);
   const projectId = p.project?.id ?? null;
@@ -601,7 +602,7 @@ export function composerDraft(
   //todo: monthly habits — the habit API counts per week only, so a monthly
   // cadence is a task, which repeats monthly.
   if (kind === "habit" && p.repeat?.cadence === "month")
-    return composerDraft(p, now, "task", note);
+    return composerDraft(p, now, "task", note, pickedDay);
 
   if (kind === "habit") {
     const c = p.repeat?.cadence;
@@ -624,7 +625,9 @@ export function composerDraft(
     p.duration?.minutes ??
     (kind === "event" ? EVENT_DEFAULT_LENGTH : DEFAULT_ESTIMATE);
   // "every friday" starts on the next Friday unless a day was said.
+  // A day picked on the month grid overrules the day the line said.
   const day =
+    pickedDay ??
     p.date?.day ??
     (kind === "task" && p.repeat?.weekday != null
       ? addDays(today, (p.repeat.weekday - weekday(today) + 7) % 7)

@@ -1,14 +1,30 @@
 import type { WorkspaceKey } from "@/services/agent-hub/context";
 
 import {
+  DAILY_AGENT_DEFAULT_TIMES,
   type DailyAgentModel,
   dailyAgentPrompt,
   platformGuides,
-  timeLabel,
+  timesLabel,
 } from "./prompt";
 import type { DailyAgentSetupInput } from "./schemas";
-import { parseRunTime } from "./schemas";
-import { getDailyAgent, pauseDailyAgent, setupDailyAgent } from "./service";
+import { parseRunTimes } from "./schemas";
+import {
+  getDailyAgent,
+  pauseDailyAgent,
+  resumeDailyAgent,
+  runDailyAgentNow,
+  setupDailyAgent,
+} from "./service";
+
+/** "07:00, 13:00 and 19:00" for the status, or the defaults before setup. */
+export function runTimesText(status: {
+  runTimes?: { hour: number; minute: number }[];
+}) {
+  return status.runTimes?.length
+    ? timesLabel(status.runTimes)
+    : timesLabel(parseRunTimes({ times: [...DAILY_AGENT_DEFAULT_TIMES] }));
+}
 
 /** The status with the prompt and the per-AI steps, for the card and REST. */
 export async function dailyAgentWithGuide(
@@ -16,13 +32,10 @@ export async function dailyAgentWithGuide(
   model: DailyAgentModel = "sonnet"
 ) {
   const status = await getDailyAgent(key);
-  const time = status.runTime
-    ? timeLabel(status.runTime.hour, status.runTime.minute)
-    : "07:00";
   return {
     ...status,
     prompt: dailyAgentPrompt(),
-    setup: platformGuides(time, model),
+    setup: platformGuides(runTimesText(status), model),
   };
 }
 
@@ -31,8 +44,10 @@ export async function applyDailyAgentSetup(
   input: DailyAgentSetupInput
 ) {
   if (input.action === "pause") return pauseDailyAgent(key);
+  if (input.action === "resume") return resumeDailyAgent(key);
+  if (input.action === "run_now") return runDailyAgentNow(key);
   return setupDailyAgent(key, {
-    ...parseRunTime(input.time),
+    times: parseRunTimes(input),
     timezone: input.timezone,
   });
 }

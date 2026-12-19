@@ -30,6 +30,7 @@ export const HOME_BLOCK_IDS = [
   "schedule",
   "inbox",
   "weather",
+  "weekByProject",
 ] as const;
 export type HomeBlockId = (typeof HOME_BLOCK_IDS)[number];
 
@@ -42,6 +43,11 @@ export interface HomeBlocks {
   schedule: boolean;
   inbox: boolean;
   weather: boolean;
+  /**
+   * "Week by project" (flag `day_focus`): drawn only while the flag is on for
+   * the person, whatever this says. Shown by default.
+   */
+  weekByProject: boolean;
   /** The rail's tiles, top to bottom (always all five, each once). */
   order: RailTile[];
 }
@@ -54,6 +60,7 @@ export const DEFAULT_HOME_BLOCKS: HomeBlocks = {
   schedule: true,
   inbox: true,
   weather: true,
+  weekByProject: true,
   order: [...RAIL_TILES],
 };
 
@@ -66,6 +73,7 @@ export const HOME_BLOCK_LABEL: Record<HomeBlockId, string> = {
   schedule: "Schedule",
   inbox: "Inbox",
   weather: "Weather",
+  weekByProject: "Week by project",
 };
 
 const isTile = (v: unknown): v is RailTile =>
@@ -96,6 +104,7 @@ export function readHomeBlocks(stored: unknown): HomeBlocks {
     schedule: flag("schedule"),
     inbox: flag("inbox"),
     weather: flag("weather"),
+    weekByProject: flag("weekByProject"),
     order: readOrder(o.order),
   };
 }

@@ -8,6 +8,7 @@ import {
   ALWAYS_EASY_START,
   BUDGET_MODULE,
   CACHEABLE_FLAGS,
+  DAY_FOCUS,
   DAY_PLAN,
   DAY_PLAN_TOUCHES,
   FOLDERS_V1,
@@ -16,6 +17,7 @@ import {
   HABIT_EVENING_PUSH,
   HOME_V2,
   IDEA_CARDS,
+  PERSONAL_PRESETS_VISIBLE,
   SOMEDAY_SWEEP,
   TELEGRAM_BOT,
 } from "@/lib/feature-flags-keys";
@@ -109,6 +111,22 @@ export async function homeV2Enabled(userId: string) {
 }
 
 /**
+ * The one-tap personal time presets are shown for this account
+ * (`PERSONAL_PRESETS_VISIBLE`). Fails closed: no user or a failed read is
+ * "hidden", which is also the normal state.
+ */
+export async function personalPresetsVisible(
+  userId: string | null | undefined
+) {
+  if (!userId) return false;
+  try {
+    return await isFeatureEnabled(PERSONAL_PRESETS_VISIBLE, userId);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The Habits and Goals card screens (`HABITS_CARDS_V1`). Fails closed: a
  * missing session or a failed read is "off", so the old screens draw.
  */
@@ -167,6 +185,19 @@ export async function quitHabitsEnabled(
   if (!plan.allowed)
     return { allowed: false, reason: "upgrade_required", plan: plan.plan };
   return { allowed: true };
+}
+
+/**
+ * Day focus (`DAY_FOCUS`). Fails closed: no user or a flag read that throws is
+ * "off", so focus is never read by the scheduler and no route answers.
+ */
+export async function dayFocusEnabled(userId: string | null | undefined) {
+  if (!userId) return false;
+  try {
+    return await isFeatureEnabled(DAY_FOCUS, userId);
+  } catch {
+    return false;
+  }
 }
 
 /**

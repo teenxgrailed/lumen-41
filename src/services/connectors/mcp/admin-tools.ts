@@ -15,6 +15,7 @@ import { z } from "zod";
 import { isAdminUserId } from "@/lib/auth/admin-role";
 import { logger } from "@/lib/logger";
 import { ADMIN_READ_SCOPE, type McpScope } from "@/lib/mcp-config";
+import { getHostStatus } from "@/lib/ops/host-status";
 import { announcementCreateSchema } from "@/lib/popups/schema";
 import { prisma } from "@/lib/prisma";
 
@@ -518,6 +519,21 @@ export const ADMIN_TOOLS: McpTool[] = [
         }
       );
     },
+  }),
+  defineAdminTool({
+    name: "needt_ops_host",
+    description:
+      "Admin only, read only. The production host this app runs on, seen from inside the container: disk total, free GB and used % for / (and for /app when it is its own mount), memory total/free/used %, load average (1, 5, 15 min), the running build SHA, and a verdict on free disk: ok (10 GB or more), low (5 to 10) or critical (under 5; also when the disk cannot be read). Check it before a deploy: the verdict must be ok. Needs needt.admin.read.",
+    annotations: {
+      title: "Host status",
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    },
+    scopes: adminScopes,
+    input: z.object({}).strict(),
+    invoke: (ctx) =>
+      audited(ctx, "needt_ops_host", {}, async () => getHostStatus()),
   }),
 ];
 

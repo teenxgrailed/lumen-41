@@ -19,6 +19,7 @@ import {
   useToggleHabitToday,
 } from "@/lib/needt3/hooks/habits";
 import { useHomeBlocks } from "@/lib/needt3/hooks/home-blocks";
+import { usePersonalPresetsVisible } from "@/lib/needt3/hooks/personal";
 import { usePlan } from "@/lib/needt3/hooks/plan";
 import { usePlanDay } from "@/lib/needt3/hooks/plan-day";
 import { useProjects } from "@/lib/needt3/hooks/projects";
@@ -113,6 +114,7 @@ export function PhoneCalendar({ ctl }: { ctl: CalendarController }) {
   /* Personal time: the day's rows, a tapped one's sheet, the presets. */
   const [band, setBand] = useState<DayBand | null>(null);
   const [keeping, setKeeping] = useState(false);
+  const presetsVisible = usePersonalPresetsVisible();
   /* The month name's ▾ menu: Today, Add event, Keep time for you. */
   const [menu, setMenu] = useState(false);
   const menuBtn = useRef<HTMLButtonElement>(null);
@@ -495,16 +497,18 @@ export function PhoneCalendar({ ctl }: { ctl: CalendarController }) {
       >
         Add event
       </button>
-      <button
-        type="button"
-        role="menuitemcheckbox"
-        className="v2p-calmenu-item"
-        aria-checked={keeping}
-        onClick={pick(() => setKeeping((on) => !on))}
-        data-p5-personal=""
-      >
-        {keeping ? "Stop keeping time" : "Keep time for you"}
-      </button>
+      {presetsVisible ? (
+        <button
+          type="button"
+          role="menuitemcheckbox"
+          className="v2p-calmenu-item"
+          aria-checked={keeping}
+          onClick={pick(() => setKeeping((on) => !on))}
+          data-p5-personal=""
+        >
+          {keeping ? "Stop keeping time" : "Keep time for you"}
+        </button>
+      ) : null}
     </div>
   ) : null;
 
@@ -519,7 +523,7 @@ export function PhoneCalendar({ ctl }: { ctl: CalendarController }) {
           </span>
         ) : null}
       </span>
-      {keeping ? (
+      {keeping && presetsVisible ? (
         <PersonalQuickAdd date={day} label="Kept for you. No task goes there" />
       ) : null}
       <PersonalDayBands date={day} onOpen={(b) => setBand(b)} />

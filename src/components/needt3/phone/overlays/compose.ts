@@ -17,6 +17,7 @@ import { createDraft } from "@/lib/needt3/day";
 import { toDate } from "@/lib/needt3/derive";
 import type { V3Project, V3TaskPatch } from "@/lib/needt3/map";
 import { projectColor } from "@/lib/needt3/project-color";
+import { MONTHS } from "@/lib/needt/fixture";
 
 /**
  * The words this person's projects are known by. Labels stay out of the
@@ -115,6 +116,25 @@ export function writeFacet(
       : line;
   const tidy = out.replace(/\s{2,}/g, " ").replace(/^\s+/, "");
   return words ? tidy : tidy.trimEnd();
+}
+
+/**
+ * A day from the native date field ("2026-12-24") as the words the line
+ * reads back ("dec 24"; the parser takes the next such day). "" for anything
+ * that is not a date.
+ */
+export function dateWords(day: string): string {
+  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(day);
+  if (!m) return "";
+  const month = MONTHS[Number(m[1]) - 1];
+  return month ? `${month.toLowerCase()} ${Number(m[2])}` : "";
+}
+
+/** The last day the line can say: the parser reads "dec 24" as the next one. */
+export function dateWordsMax(today: string): string {
+  const [y, mo, d] = today.split("-").map(Number);
+  const end = new Date(Date.UTC(y + 1, mo - 1, d - 1));
+  return end.toISOString().slice(0, 10);
 }
 
 /** The words each chip offers: [label shown, words written into the line]. */

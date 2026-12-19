@@ -39,6 +39,8 @@ import {
   type ChipKind,
   canCommit,
   composeFromParse,
+  dateWords,
+  dateWordsMax,
   settleCommit,
   vocabularyOf,
   writeFacet,
@@ -298,6 +300,22 @@ export function PkComposer({ open, onClose }: PkComposerProps) {
             {label}
           </PovOpt>
         ))}
+        {k === "date" || k === "deadline" ? (
+          <label className="pov-opt pov-date-pick" data-pk-date-pick={k}>
+            <span>Pick a date…</span>
+            <input
+              type="date"
+              aria-label={k === "date" ? "Pick a date" : "Pick a deadline"}
+              min={today}
+              max={dateWordsMax(today)}
+              onChange={(e) => {
+                const words = dateWords(e.target.value);
+                if (words)
+                  write(k, k === "deadline" ? `by ${words}` : words, keepOpen);
+              }}
+            />
+          </label>
+        ) : null}
         {f ? (
           <PovOpt onClick={() => write(k, "", keepOpen)}>
             No {k === "deadline" ? "deadline" : k}

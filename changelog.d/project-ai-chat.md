@@ -1,0 +1,1 @@
+- Every project has a Chat with AI button: it starts the project in Claude or ChatGPT, or copies it for Claude Code and Codex, with a brief Needt writes from the project's tasks, pages, memory and fitting connectors. The same brief is served by `GET /api/projects/{id}/ai-prompt` and the `needt_project_prompt` MCP tool.

@@ -27,6 +27,7 @@ jest.mock("@/lib/notifications", () => ({
 let host: HTMLDivElement;
 let root: Root;
 let client: QueryClient;
+let presetsOn = true;
 let posts: Array<{ url: string; body: Record<string, unknown> }>;
 
 const DAY = "2026-10-19";
@@ -50,6 +51,7 @@ beforeEach(() => {
   });
   notices.length = 0;
   posts = [];
+  presetsOn = true;
   (globalThis as { fetch?: unknown }).fetch = jest.fn(
     async (url: string, init?: RequestInit) => {
       if (init?.method === "POST") {
@@ -66,6 +68,13 @@ beforeEach(() => {
               actionId: "a1",
               undoable: true,
             }),
+        };
+      }
+      if (url === "/api/personal-blocks/presets") {
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ visible: presetsOn }),
         };
       }
       if (url.startsWith("/api/personal-blocks")) {
@@ -146,6 +155,27 @@ describe("PersonalDay", () => {
       host.querySelectorAll<HTMLElement>("[data-pb-preset]")
     ).map((el) => el.dataset.pbPreset);
     expect(kinds).toHaveLength(7);
+  });
+
+  it("draws no link, no presets and no empty section while they are hidden", async () => {
+    presetsOn = false;
+    await mount();
+    // the day's own rows stay: only the preset entry points go
+    expect(host.querySelector("[data-personal-band]")).not.toBeNull();
+    expect(host.querySelector("[data-pb-keep]")).toBeNull();
+    expect(host.querySelector("[data-pb-preset]")).toBeNull();
+    // a footer with no rows and no presets is not drawn at all
+    await act(async () => {
+      root.render(
+        h(
+          QueryClientProvider,
+          { client },
+          h(PersonalDay, { date: DAY, bands: false })
+        )
+      );
+    });
+    await settle();
+    expect(host.querySelector("[data-personal-section]")).toBeNull();
   });
 
   it("one tap writes the block for that day and says so with an Undo", async () => {

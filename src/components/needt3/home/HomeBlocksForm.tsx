@@ -15,6 +15,7 @@ import { V3Switch } from "../settings/kit";
 const HINT: Partial<Record<HomeBlockId, string>> = {
   nextUp: "The focus card at the top of the day.",
   weather: "Next to the date in the header.",
+  weekByProject: "Which project each day is about.",
 };
 
 /**
@@ -24,9 +25,12 @@ const HINT: Partial<Record<HomeBlockId, string>> = {
 export function HomeBlocksForm({
   blocks,
   onChange,
+  dayFocus = false,
 }: {
   blocks: HomeBlocks;
   onChange: (patch: Partial<HomeBlocks>) => void;
+  /** Flag `day_focus`: only then is "Week by project" a block to switch. */
+  dayFocus?: boolean;
 }) {
   const row = (id: HomeBlockId, tile?: RailTile) => {
     const i = tile ? blocks.order.indexOf(tile) : -1;
@@ -77,6 +81,7 @@ export function HomeBlocksForm({
       <span className="hb-title">Show on Home</span>
       {row("nextUp")}
       {row("weather")}
+      {dayFocus ? row("weekByProject") : null}
       {blocks.order.map((t) => row(t, t))}
     </div>
   );

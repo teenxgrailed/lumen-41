@@ -312,3 +312,17 @@ describe("composerParse: time ranges", () => {
     expect(pickEnd("standup", bare, 10 * 60)).toBe("standup 09:00-10:00");
   });
 });
+
+describe("a day picked on the month grid", () => {
+  const line = composerParse("call Anna fri 3pm", NOW);
+  it("overrules the day in the line for a task and keeps its clock", () => {
+    const d = composerDraft(line, NOW, "task", null, "2026-09-20");
+    expect(d.kind === "task" && d.task.dueDate).toBe("2026-09-20");
+    expect(d.kind === "task" && d.task.scheduledStart).toBe("2026-09-20T15:00");
+    expect(d.kind === "task" && d.task.scheduledEnd).toBe("2026-09-20T15:30");
+  });
+  it("is dropped when nothing is picked", () => {
+    const d = composerDraft(line, NOW, "task", null, null);
+    expect(d.kind === "task" && d.task.dueDate).toBe("2026-09-04");
+  });
+});

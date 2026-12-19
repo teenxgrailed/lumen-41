@@ -219,12 +219,34 @@ export const TELEGRAM_BOT = "telegram_bot";
 export const WORKSPACES = "workspaces";
 
 /**
+ * Day focus (openspec add-day-focus-project): planned and worked projects per
+ * day, the "Week by project" Home widget, the scheduler's soft lean toward the
+ * day's planned projects and the Daily agent's proposals. Off until the owner
+ * turns it on (migration 20261219200000_day_focus inserts the row disabled;
+ * per-account overrides turn it on by hand). Off: the REST routes answer 404,
+ * the three `needt_day_focus_*` tools do not exist, the scheduler ignores focus
+ * and the widget is not offered. No row is deleted.
+ */
+export const DAY_FOCUS = "day_focus";
+
+/**
  * What's new pop-ups v2: twelve feature pop-ups with their pictures, the
  * notification card and "Remind me" menu, and the What's new block in
  * Settings, Notifications. Off until the owner turns it on after the
  * screenshots; per-user override for testing.
  */
 export const WHATS_NEW_V2 = "whats_new_v2";
+
+/**
+ * The one-tap personal time presets (Lunch, Break, Walk, Dinner, Gym, Party,
+ * Rest): their rows in the Create and New menus, the chips under the calendar
+ * card, "Keep time for you" on Home and the phone's day. Hidden for everybody
+ * (owner decision, 19.12.26: nobody uses them), so it is OFF in normal
+ * operation. Turning it ON (admin feature-flags API, 100%, or a per-account
+ * override) shows them again with no deploy. Personal time itself, its API and
+ * the `needt_*_personal_time` MCP tools never depend on it.
+ */
+export const PERSONAL_PRESETS_VISIBLE = "personal_presets_visible";
 
 /**
  * Flags whose reads may be served from the 30 s in-process cache
@@ -273,7 +295,9 @@ export const UNCACHED_FLAGS: ReadonlySet<string> = new Set([
   SOMEDAY_SWEEP,
   DAY_PLAN_TOUCHES,
   AI_NOTES_VISIBLE,
+  DAY_FOCUS,
   WHATS_NEW_V2,
+  PERSONAL_PRESETS_VISIBLE,
 ]);
 
 export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
@@ -312,8 +336,12 @@ export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
     "Nightly Someday sweep (off until the launch migration; per-user override for testing).",
   [DAY_PLAN_TOUCHES]:
     "Morning and evening day-plan pushes, and the morning digest skip (off until the day plan screen ships).",
+  [DAY_FOCUS]:
+    "Day focus: planned and worked projects per day, Week by project widget, scheduler lean, agent proposals (off until the owner's ok; per-user override).",
   [WHATS_NEW_V2]:
     "What's new pop-ups v2: feature pop-ups, notification card, Remind me menu and the What's new settings block (off until the owner turns it on).",
+  [PERSONAL_PRESETS_VISIBLE]:
+    "Off normally: on shows the one-tap personal time presets (Lunch, Break, Walk, Dinner, Gym, Party, Rest) in menus, chips and Home again.",
   [AI_NOTES_VISIBLE]:
     "Kill switch, off normally: on shows AI-created pages in everybody's lists again (they are hidden unless the person turns on Show AI notes and memory).",
 };

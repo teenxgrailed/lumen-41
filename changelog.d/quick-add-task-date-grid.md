@@ -1,0 +1,1 @@
+- Quick add: the Date menu of a task has the month grid again, under Today / Tomorrow / This weekend, so any day can be picked. On the phone, the Date and Deadline chips have a "Pick a date…" row.

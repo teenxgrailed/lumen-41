@@ -8,6 +8,7 @@ import { newDate, toLocalDateKey } from "@/lib/date-utils";
 import { calendarLabel } from "@/lib/needt3/calendars";
 import { clockSteps, snapQuarter } from "@/lib/needt3/clock-input";
 import { type ProjectLike, dayLabel } from "@/lib/needt3/derive";
+import { usePersonalPresetsVisible } from "@/lib/needt3/hooks/personal";
 import { PERSONAL_PRESETS, type PersonalPreset } from "@/lib/personal-time";
 
 import { useNeedt3Ui } from "@/store/needt3-ui";
@@ -200,6 +201,8 @@ export function CreateCard({
     setPicked(null);
   }, [date]);
   const day = picked ?? date;
+  // Hidden for everybody unless the flag is on (owner, 19.12.26).
+  const chipsVisible = usePersonalPresetsVisible();
 
   // Beside the ghost, flipped near the window's edge; follows it on scroll.
   useEffect(() => {
@@ -233,7 +236,7 @@ export function CreateCard({
       window.removeEventListener("scroll", place, true);
       window.removeEventListener("resize", place);
     };
-  }, [anchor, at, end, kind, calOpen]);
+  }, [anchor, at, end, kind, calOpen, chipsVisible]);
 
   useEffect(() => {
     if (!pos) return;
@@ -500,24 +503,26 @@ export function CreateCard({
           Create
         </button>
       </div>
-      <div
-        className="c2-create-chips"
-        role="group"
-        aria-label="Keep this time for you"
-      >
-        {CREATE_CHIPS.map((preset) => (
-          <button
-            key={preset.kind}
-            type="button"
-            data-pb-preset={preset.kind}
-            className="c2-create-chip"
-            onClick={() => create(preset)}
-          >
-            <span aria-hidden="true">{preset.emoji}</span>
-            <span>{preset.title}</span>
-          </button>
-        ))}
-      </div>
+      {chipsVisible ? (
+        <div
+          className="c2-create-chips"
+          role="group"
+          aria-label="Keep this time for you"
+        >
+          {CREATE_CHIPS.map((preset) => (
+            <button
+              key={preset.kind}
+              type="button"
+              data-pb-preset={preset.kind}
+              className="c2-create-chip"
+              onClick={() => create(preset)}
+            >
+              <span aria-hidden="true">{preset.emoji}</span>
+              <span>{preset.title}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
     </div>,
     container
   );

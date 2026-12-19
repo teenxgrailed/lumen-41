@@ -22,6 +22,7 @@ import {
   useCreatePersonal,
   useMarkEventPersonal,
   usePersonalBands,
+  usePersonalPresetsVisible,
   useQuickPersonal,
 } from "@/lib/needt3/hooks/personal";
 import { useProjects } from "@/lib/needt3/hooks/projects";
@@ -273,6 +274,7 @@ function CalendarScreen({ ctl }: { ctl: CalendarController }) {
 
   const personal = usePersonalBands();
   const keepPersonal = useQuickPersonal();
+  const presetsVisible = usePersonalPresetsVisible();
   const createPersonal = useCreatePersonal();
   const createTask = useCreateTask();
   const markPersonal = useMarkEventPersonal();
@@ -518,7 +520,10 @@ function CalendarScreen({ ctl }: { ctl: CalendarController }) {
               kbd: "N",
               onClick: () => setComposerOpen(true),
             },
-            ...personalMenuItems((preset) => void keepPersonal(preset)),
+            ...personalMenuItems(
+              (preset) => void keepPersonal(preset),
+              presetsVisible
+            ),
           ]}
         />
         <h1 className="c2-title">Calendar</h1>

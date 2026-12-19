@@ -25,6 +25,7 @@ import { useExit } from "../ctx/useExit";
 import { ProjectGoals } from "../goals/ProjectGoals";
 import { Task } from "../task/Task";
 import { FlowItem, useFlowTick } from "./FlowItem";
+import { ProjectAiMenu } from "./ProjectAiChat";
 import { blockedIds, flowSteps } from "./flow";
 import {
   PROJECT_SWATCHES,
@@ -286,6 +287,7 @@ export function ProjectPage({
           >
             <LuRoute size={17} aria-hidden />
           </Link>
+          <ProjectAiMenu projectId={p.id} />
           <MoreMenu
             label="Project options"
             color={p.color}

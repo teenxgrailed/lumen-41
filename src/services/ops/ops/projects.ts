@@ -1,3 +1,10 @@
+import {
+  COVER_MAX_BYTES,
+  CoverError,
+  clearCover,
+  coverSnapshot,
+  writeCover,
+} from "@/services/projects/cover";
 import { z } from "zod";
 
 import { OpError } from "../errors";
@@ -21,6 +28,7 @@ function projectView(project: {
   icon: string | null;
   status: string;
   folderStyle?: number | null;
+  coverUrl?: string | null;
   updatedAt: Date;
 }) {
   return {
@@ -31,6 +39,7 @@ function projectView(project: {
     icon: project.icon,
     status: project.status,
     folderStyle: project.folderStyle ?? null,
+    coverUrl: project.coverUrl ?? null,
     updatedAt: iso(project.updatedAt),
     href: `/projects/${project.id}`,
   };
@@ -203,7 +212,60 @@ export const projectRestore = defineOp({
   },
 });
 
+/** Base64 length of a cover at the size cap, with room for padding. */
+const COVER_BASE64_MAX = Math.ceil((COVER_MAX_BYTES * 4) / 3) + 8;
+
+export const projectCover = defineOp({
+  name: "project.cover",
+  description:
+    "Set or clear a project's cover image (JPEG, PNG or WebP, at most 1 MB, checked by content). imageBase64 is the file; null clears the cover. Undo writes the previous cover back.",
+  risk: "reversible",
+  input: z
+    .object({
+      projectId,
+      imageBase64: z.string().max(COVER_BASE64_MAX).nullable(),
+    })
+    .strict(),
+  async run(ctx, input) {
+    const project = await findScopedProject(ctx, input.projectId);
+    const previous = await coverSnapshot(ctx.tx, project.id);
+    if (input.imageBase64 === null && !project.coverUrl && !previous) {
+      return { result: { project: projectView(project), changed: false } };
+    }
+    try {
+      if (input.imageBase64 === null) {
+        await clearCover(ctx.tx, project.id);
+      } else {
+        await writeCover(
+          ctx.tx,
+          project.id,
+          Buffer.from(input.imageBase64, "base64")
+        );
+      }
+    } catch (error) {
+      if (error instanceof CoverError) {
+        throw new OpError("INVALID_INPUT", error.message);
+      }
+      throw error;
+    }
+    const updated = await ctx.tx.project.findUniqueOrThrow({
+      where: { id: project.id },
+    });
+    return {
+      result: { project: projectView(updated), changed: true },
+      before: { cover: previous ? "set" : null },
+      inverse: {
+        op: "project.cover",
+        input: { projectId: project.id, imageBase64: previous },
+      },
+      touched: [touched("project", updated, project)],
+      afterCommit: [publishTasksUpdated(ctx.userId)],
+    };
+  },
+});
+
 export const projectOps = [
+  projectCover,
   projectCreate,
   projectUpdate,
   projectArchive,

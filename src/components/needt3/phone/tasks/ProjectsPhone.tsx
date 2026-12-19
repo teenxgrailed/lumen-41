@@ -10,11 +10,13 @@ import {
   LuPencil,
   LuPlus,
   LuRoute,
+  LuSparkles,
   LuTrash2,
 } from "react-icons/lu";
 
 import { durLabel } from "@/lib/needt3/day";
 import { useNow } from "@/lib/needt3/hooks/clock";
+import { useProjectAiPrompt } from "@/lib/needt3/hooks/project-ai-prompt";
 import {
   useArchiveProject,
   useProjects,
@@ -26,6 +28,7 @@ import type { V3Project, V3Task } from "@/lib/needt3/map";
 
 import { StScreen } from "../../states/StScreen";
 import { FlowItem, useFlowTick } from "../../work/FlowItem";
+import { AI_CHAT_LABEL, aiChatActions } from "../../work/ProjectAiChat";
 import { ProjectFolder } from "../../work/ProjectFolder";
 import { blockedIds } from "../../work/flow";
 import { projectHue, projectStats } from "../../work/model";
@@ -282,6 +285,9 @@ function ProjectPageView({
   const flip = state.flipPage;
   const { draft, setDraft } = state;
   const [menu, setMenu] = useState(false);
+  const [aiSheet, setAiSheet] = useState(false);
+  // The brief loads with the ⋯ sheet, so its actions run inside the tap.
+  const brief = useProjectAiPrompt(p.id, menu || aiSheet);
   const editing = state.editId === p.id;
 
   const stats = projectStats(p.id, tasks, today);
@@ -497,6 +503,16 @@ function ProjectPageView({
         title={p.name}
         items={[
           {
+            id: "ai",
+            icon: <LuSparkles size={18} aria-hidden />,
+            title: AI_CHAT_LABEL,
+            line: "Start this project in Claude, ChatGPT or Codex",
+            onClick: () => {
+              setMenu(false);
+              setAiSheet(true);
+            },
+          },
+          {
             id: "edit",
             icon: <LuPencil size={18} aria-hidden />,
             title: c.edit_project,
@@ -515,6 +531,34 @@ function ProjectPageView({
             onClick: del,
           },
         ]}
+      />
+      <PtkActions
+        open={aiSheet}
+        onClose={() => setAiSheet(false)}
+        title={AI_CHAT_LABEL}
+        items={
+          brief.data
+            ? aiChatActions(brief.data).map((action) => ({
+                id: `ai-${action.id}`,
+                icon: action.icon(18),
+                title: action.title,
+                line: action.line,
+                onClick: () => {
+                  setAiSheet(false);
+                  action.run();
+                },
+              }))
+            : [
+                {
+                  id: "ai-wait",
+                  icon: <LuSparkles size={18} aria-hidden />,
+                  title: brief.isError
+                    ? "Could not prepare the brief"
+                    : "Preparing the brief…",
+                  onClick: () => void brief.refetch(),
+                },
+              ]
+        }
       />
       <PtkEditSheet
         open={editing}
