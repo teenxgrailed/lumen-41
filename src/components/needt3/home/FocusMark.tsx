@@ -38,7 +38,7 @@ export function FocusMark({
   const name = project.name.trim();
   return (
     <span
-      className="fm"
+      className="wkm"
       data-kind={kind}
       style={{ ...style, ["--fm-hue" as string]: hue }}
       {...(decorative ? { "aria-hidden": true } : { role: "img" })}
@@ -46,7 +46,7 @@ export function FocusMark({
       {showImg ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          className="fm-ph"
+          className="wkm-ph"
           src={project.coverUrl ?? undefined}
           alt=""
           draggable={false}
@@ -54,10 +54,10 @@ export function FocusMark({
           onError={() => setBroken(project.coverUrl)}
         />
       ) : (
-        <span className="fm-in">{(name[0] ?? "?").toUpperCase()}</span>
+        <span className="wkm-in">{(name[0] ?? "?").toUpperCase()}</span>
       )}
       {kind === "suggest" && by && hasBrandIcon(by) ? (
-        <span className="fm-ag">
+        <span className="wkm-ag">
           <BrandIcon id={by} size={14} />
         </span>
       ) : null}
@@ -68,8 +68,8 @@ export function FocusMark({
 /** The "+N" disc: the projects that did not fit. */
 export function MoreMark({ n }: { n: number }) {
   return (
-    <span className="fm fm-more" data-kind="more" aria-hidden="true">
-      <span className="fm-n">+{n}</span>
+    <span className="wkm wkm-more" data-kind="more" aria-hidden="true">
+      <span className="wkm-n">+{n}</span>
     </span>
   );
 }
@@ -91,8 +91,8 @@ export function FocusCluster({
 }) {
   if (!marks.length)
     return empty ? (
-      <span className="fc fc-n1" data-small={small || undefined}>
-        <span className="fm fm-empty" aria-hidden="true">
+      <span className="wkc wkc-n1" data-small={small || undefined}>
+        <span className="wkm wkm-empty" aria-hidden="true">
           <FiPlus size={14} />
         </span>
       </span>
@@ -101,7 +101,7 @@ export function FocusCluster({
   const n = shown.length + (more ? 1 : 0);
   return (
     <span
-      className={`fc fc-n${n}`}
+      className={`wkc wkc-n${n}`}
       data-small={small || undefined}
       aria-hidden="true"
     >

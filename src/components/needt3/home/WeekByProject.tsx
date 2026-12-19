@@ -534,8 +534,8 @@ function DayCell({
       <span className="wp-date">{Number(date.slice(8, 10))}</span>
       <span className="wp-marks">
         {loading ? (
-          <span className="fc fc-n1">
-            <span className="fm fm-skel" />
+          <span className="wkc wkc-n1">
+            <span className="wkm wkm-skel" />
           </span>
         ) : (
           <FocusCluster marks={marks} empty />

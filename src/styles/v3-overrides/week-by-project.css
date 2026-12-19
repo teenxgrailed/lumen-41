@@ -4,7 +4,7 @@
  * agent's suggestion. Every grey is a ladder token, the chrome type is 13px
  * and 12px, the accent is only ever a ring or a letter (never a fill), motion
  * is transform and opacity only and stops under reduced motion. Nothing here
- * applies without `.wp`, `.fm`, `.fc` or `.fp`.
+ * applies without `.wp`, `.wkm`, `.wkc` or `.wkp`.
  */
 
 .needt-v3 .wp {
@@ -53,63 +53,63 @@
 }
 
 /* ---- the marks ---- */
-.needt-v3 .fc {
+.needt-v3 .wkc {
   --fm: 36px;
   display: inline-flex;
   flex-direction: column;
   align-items: center;
   padding: 3px 0;
 }
-.needt-v3 .fc-n1 {
+.needt-v3 .wkc-n1 {
   --fm: 36px;
 }
-.needt-v3 .fc-n2 {
+.needt-v3 .wkc-n2 {
   --fm: 32px;
 }
-.needt-v3 .fc-n3 {
+.needt-v3 .wkc-n3 {
   --fm: 30px;
 }
-.needt-v3 .fc .fm + .fm {
+.needt-v3 .wkc .wkm + .wkm {
   margin-top: calc(var(--fm) * -0.16);
 }
-.needt-v3 .wp:not([data-phone]) .fc {
+.needt-v3 .wp:not([data-phone]) .wkc {
   flex-direction: row;
 }
-.needt-v3 .wp:not([data-phone]) .fc-n1 {
+.needt-v3 .wp:not([data-phone]) .wkc-n1 {
   --fm: 44px;
 }
-.needt-v3 .wp:not([data-phone]) .fc-n2 {
+.needt-v3 .wp:not([data-phone]) .wkc-n2 {
   --fm: 40px;
 }
-.needt-v3 .wp:not([data-phone]) .fc-n3 {
+.needt-v3 .wp:not([data-phone]) .wkc-n3 {
   --fm: 34px;
 }
-.needt-v3 .wp:not([data-phone]) .fc .fm + .fm {
+.needt-v3 .wp:not([data-phone]) .wkc .wkm + .wkm {
   margin-top: 0;
   margin-left: calc(var(--fm) * -0.16);
 }
-.needt-v3 .fc[data-small] {
+.needt-v3 .wkc[data-small] {
   flex-direction: row;
   padding: 0;
 }
-.needt-v3 .fc[data-small].fc-n1 {
+.needt-v3 .wkc[data-small].wkc-n1 {
   --fm: 26px;
 }
-.needt-v3 .fc[data-small].fc-n2 {
+.needt-v3 .wkc[data-small].wkc-n2 {
   --fm: 22px;
 }
-.needt-v3 .wp:not([data-phone]) .fc[data-small].fc-n1 {
+.needt-v3 .wp:not([data-phone]) .wkc[data-small].wkc-n1 {
   --fm: 32px;
 }
-.needt-v3 .wp:not([data-phone]) .fc[data-small].fc-n2 {
+.needt-v3 .wp:not([data-phone]) .wkc[data-small].wkc-n2 {
   --fm: 28px;
 }
-.needt-v3 .fc[data-small] .fm + .fm {
+.needt-v3 .wkc[data-small] .wkm + .wkm {
   margin-top: 0;
   margin-left: calc(var(--fm) * -0.12);
 }
 
-.needt-v3 .fm {
+.needt-v3 .wkm {
   --fm-hue: var(--ds-ink-40);
   position: relative;
   display: block;
@@ -119,7 +119,7 @@
   border-radius: 50%;
   box-shadow: 0 0 0 4.5px var(--wp-plate, var(--ds-raised-surface-bg));
 }
-.needt-v3 .fm::after {
+.needt-v3 .wkm::after {
   content: "";
   position: absolute;
   inset: -3px;
@@ -127,21 +127,21 @@
   border: 1.5px solid var(--fm-hue);
   pointer-events: none;
 }
-.needt-v3 .fc[data-small] .fm {
+.needt-v3 .wkc[data-small] .wkm {
   box-shadow: 0 0 0 3px var(--wp-plate, var(--ds-raised-surface-bg));
 }
-.needt-v3 .fc[data-small] .fm::after {
+.needt-v3 .wkc[data-small] .wkm::after {
   inset: -2px;
   border-width: 1.2px;
 }
-.needt-v3 .fm-ph {
+.needt-v3 .wkm-ph {
   display: block;
   width: 100%;
   height: 100%;
   border-radius: 50%;
   object-fit: cover;
 }
-.needt-v3 .fm-in {
+.needt-v3 .wkm-in {
   display: grid;
   place-items: center;
   width: 100%;
@@ -151,33 +151,33 @@
   color: var(--fm-hue);
   font: 600 13px/16px var(--font-sans);
 }
-.needt-v3 .fm[data-kind="worked"] .fm-ph {
+.needt-v3 .wkm[data-kind="worked"] .wkm-ph {
   box-shadow: 0 1px 2px var(--black-a20, rgba(18, 16, 40, 0.28));
 }
-.needt-v3 .fm[data-kind="planned"]::after,
-.needt-v3 .fm[data-kind="unconfirmed"]::after {
+.needt-v3 .wkm[data-kind="planned"]::after,
+.needt-v3 .wkm[data-kind="unconfirmed"]::after {
   border-style: dashed;
 }
-.needt-v3 .fm[data-kind="planned"] .fm-ph,
-.needt-v3 .fm[data-kind="unconfirmed"] .fm-ph {
+.needt-v3 .wkm[data-kind="planned"] .wkm-ph,
+.needt-v3 .wkm[data-kind="unconfirmed"] .wkm-ph {
   opacity: 0.5;
   filter: saturate(0.85);
 }
-.needt-v3 .fm[data-kind="planned"] .fm-in,
-.needt-v3 .fm[data-kind="unconfirmed"] .fm-in {
+.needt-v3 .wkm[data-kind="planned"] .wkm-in,
+.needt-v3 .wkm[data-kind="unconfirmed"] .wkm-in {
   opacity: 0.55;
 }
-.needt-v3 .fm[data-kind="suggest"]::after {
+.needt-v3 .wkm[data-kind="suggest"]::after {
   border: 1.5px dotted var(--ds-ink-40);
 }
-.needt-v3 .fm[data-kind="suggest"] .fm-ph {
+.needt-v3 .wkm[data-kind="suggest"] .wkm-ph {
   opacity: 0.24;
   filter: grayscale(0.8);
 }
-.needt-v3 .fm[data-kind="suggest"] .fm-in {
+.needt-v3 .wkm[data-kind="suggest"] .wkm-in {
   opacity: 0.3;
 }
-.needt-v3 .fm-ag {
+.needt-v3 .wkm-ag {
   position: absolute;
   right: calc(var(--fm, 28px) * -0.14);
   bottom: calc(var(--fm, 28px) * -0.14);
@@ -187,13 +187,13 @@
   border-radius: 4px;
   box-shadow: 0 0 0 1.5px var(--wp-plate);
 }
-.needt-v3 .fc[data-small] .fm-ag {
+.needt-v3 .wkc[data-small] .wkm-ag {
   display: none;
 }
-.needt-v3 .fm-more::after {
+.needt-v3 .wkm-more::after {
   border-color: var(--ds-ink-25);
 }
-.needt-v3 .fm-n {
+.needt-v3 .wkm-n {
   display: grid;
   place-items: center;
   width: 100%;
@@ -205,21 +205,21 @@
   color: var(--ds-ink-85);
   font-variant-numeric: tabular-nums;
 }
-.needt-v3 .fm-empty {
+.needt-v3 .wkm-empty {
   display: grid;
   place-items: center;
   box-shadow: none;
   color: var(--ds-ink-25);
 }
-.needt-v3 .fm-empty::after {
+.needt-v3 .wkm-empty::after {
   inset: 0;
   border: 1.5px dashed var(--ds-ink-25);
 }
-.needt-v3 .fm-skel {
+.needt-v3 .wkm-skel {
   box-shadow: none;
   background: var(--ds-fill-6);
 }
-.needt-v3 .fm-skel::after {
+.needt-v3 .wkm-skel::after {
   border-color: transparent;
 }
 
@@ -275,7 +275,7 @@
 .needt-v3 .wp:not([data-phone]) .wp-marks {
   min-height: 56px;
 }
-.needt-v3 .wp-marks .fc {
+.needt-v3 .wp-marks .wkc {
   transition: transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .needt-v3 .wp-day[data-sel] .wp-dow,
@@ -288,7 +288,7 @@
   box-shadow: var(--ds-raised-control-shadow);
   color: var(--ds-ink-100);
 }
-.needt-v3 .wp-day[data-sel] .wp-marks .fc {
+.needt-v3 .wp-day[data-sel] .wp-marks .wkc {
   transform: translateY(-2px);
 }
 .needt-v3 .wp-day[data-rel="today"] .wp-date,
@@ -302,8 +302,8 @@
 .needt-v3 .wp-mday[data-rel="past"] .wp-date {
   color: var(--ds-ink-40);
 }
-.needt-v3 .wp-day[data-rel="past"] .fc,
-.needt-v3 .wp-mday[data-rel="past"] .fc {
+.needt-v3 .wp-day[data-rel="past"] .wkc,
+.needt-v3 .wp-mday[data-rel="past"] .wkc {
   opacity: 0.74;
 }
 .needt-v3 .wp-name {
@@ -384,20 +384,20 @@
   align-items: center;
   gap: 8px;
 }
-.needt-v3 .wp-key .fm {
+.needt-v3 .wp-key .wkm {
   --fm: 16px;
   box-shadow: 0 0 0 3px var(--wp-plate);
   margin: 0 4px 0 3px;
 }
-.needt-v3 .wp-key .fm::after {
+.needt-v3 .wp-key .wkm::after {
   inset: -2px;
   border-width: 1.2px;
 }
-.needt-v3 .wp-key .fm-in {
+.needt-v3 .wp-key .wkm-in {
   font-size: 12px;
   line-height: 16px;
 }
-.needt-v3 .wp-key .fm-ag {
+.needt-v3 .wp-key .wkm-ag {
   display: none;
 }
 .needt-v3 .wp-key .wp-today {
@@ -481,8 +481,8 @@
   gap: var(--ds-space-12);
   min-height: 40px;
 }
-.needt-v3 .wp-row .fm,
-.needt-v3 .wp-sug .fm {
+.needt-v3 .wp-row .wkm,
+.needt-v3 .wp-sug .wkm {
   margin: 0 5px;
 }
 .needt-v3 .wp-sug {
@@ -580,24 +580,24 @@
 }
 
 /* ---- the picker and the rotation ---- */
-.needt-v3 .fp {
+.needt-v3 .wkp {
   --wp-plate: var(--ds-raised-surface-bg);
   display: grid;
   gap: var(--ds-space-8);
 }
-.needt-v3 .fp-line {
+.needt-v3 .wkp-line {
   margin: 0;
   font: var(--ds-type-meta);
   color: var(--ds-ink-70);
 }
-.needt-v3 .fp-rows {
+.needt-v3 .wkp-rows {
   display: grid;
 }
-.needt-v3 .fp-row {
+.needt-v3 .wkp-row {
   display: flex;
   align-items: center;
 }
-.needt-v3 .fp-pick {
+.needt-v3 .wkp-pick {
   --fm: 22px;
   flex: 1;
   display: flex;
@@ -611,20 +611,20 @@
   text-align: left;
   cursor: pointer;
 }
-.needt-v3 .fp[data-phone] .fp-pick {
+.needt-v3 .wkp[data-phone] .wkp-pick {
   --fm: 28px;
   min-height: 48px;
 }
-.needt-v3 .fp-pick .fm {
+.needt-v3 .wkp-pick .wkm {
   margin: 0 4px;
 }
-.needt-v3 .fp-name {
+.needt-v3 .wkp-name {
   flex: 1;
   min-width: 0;
   font: var(--ds-type-ui-medium);
   color: var(--ds-ink-100);
 }
-.needt-v3 .fp-cbx {
+.needt-v3 .wkp-cbx {
   display: grid;
   place-items: center;
   flex: none;
@@ -633,16 +633,16 @@
   border-radius: 6px;
   box-shadow: inset 0 0 0 1.5px var(--ds-ink-25);
 }
-.needt-v3 .fp-cbx[data-on] {
+.needt-v3 .wkp-cbx[data-on] {
   background: var(--ds-raised-ink-bg);
   color: var(--ds-raised-ink-on);
   box-shadow: var(--ds-raised-ink-shadow);
 }
-.needt-v3 .fp-order {
+.needt-v3 .wkp-order {
   display: flex;
   flex: none;
 }
-.needt-v3 .fp-repeat {
+.needt-v3 .wkp-repeat {
   display: flex;
   align-items: center;
   gap: var(--ds-space-12);
@@ -655,17 +655,17 @@
   font: var(--ds-type-ui);
   cursor: pointer;
 }
-.needt-v3 .fp-foot {
+.needt-v3 .wkp-foot {
   display: flex;
   justify-content: flex-end;
 }
-.needt-v3 .fp-empty,
-.needt-v3 .fp-rot-none {
+.needt-v3 .wkp-empty,
+.needt-v3 .wkp-rot-none {
   margin: 0;
   font: var(--ds-type-meta);
   color: var(--ds-ink-55);
 }
-.needt-v3 .fp-rot-head {
+.needt-v3 .wkp-rot-head {
   display: flex;
   align-items: center;
   gap: var(--ds-space-12);
@@ -678,16 +678,16 @@
   text-align: left;
   cursor: pointer;
 }
-.needt-v3 .fp-rot-marks {
+.needt-v3 .wkp-rot-marks {
   display: inline-flex;
   align-items: center;
   min-width: 56px;
   justify-content: flex-end;
 }
-.needt-v3 .fp-sub {
+.needt-v3 .wkp-sub {
   padding-left: var(--ds-space-12);
 }
-.needt-v3 .fp-sheet[data-variant="anchored"] {
+.needt-v3 .wkp-sheet[data-variant="anchored"] {
   width: 300px;
   /* Radix copies this onto its positioning wrapper; with "auto" the popover
    * sat under the widget's own surface. Same level as the DS scrim. */
@@ -695,7 +695,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .needt-v3 .wp-marks .fc {
+  .needt-v3 .wp-marks .wkc {
     transition: none;
   }
 }

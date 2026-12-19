@@ -70,7 +70,7 @@ export function RotationSheet({
         label="Weekly rotation"
         title="Weekly rotation"
         anchor={phone ? undefined : trigger}
-        className="fp-sheet"
+        className="wkp-sheet"
         footer={
           phone ? (
             <Button variant="primary" size="lg" block onClick={onClose}>
@@ -79,24 +79,24 @@ export function RotationSheet({
           ) : undefined
         }
       >
-        <div className="fp" data-phone={phone || undefined}>
-          <p className="fp-line">
+        <div className="wkp" data-phone={phone || undefined}>
+          <p className="wkp-line">
             A weekday can repeat its projects. Days you set by hand win.
           </p>
-          <div className="fp-rows">
+          <div className="wkp-rows">
             {WEEKDAYS.map(([key, name]) => {
               const cur = rotation?.[key] ?? [];
               const isOpen = openKey === key;
               return (
-                <div className="fp-rot" key={key}>
+                <div className="wkp-rot" key={key}>
                   <button
                     type="button"
-                    className="fp-rot-head"
+                    className="wkp-rot-head"
                     aria-expanded={isOpen}
                     onClick={() => setOpenKey(isOpen ? null : key)}
                   >
-                    <span className="fp-name">{name}</span>
-                    <span className="fp-rot-marks">
+                    <span className="wkp-name">{name}</span>
+                    <span className="wkp-rot-marks">
                       <FocusCluster
                         small
                         marks={cur.map((project) => ({
@@ -105,7 +105,7 @@ export function RotationSheet({
                         }))}
                       />
                       {cur.length ? null : (
-                        <span className="fp-rot-none">Not repeated</span>
+                        <span className="wkp-rot-none">Not repeated</span>
                       )}
                     </span>
                   </button>
@@ -116,14 +116,14 @@ export function RotationSheet({
                           <button
                             key={p.id}
                             type="button"
-                            className="fp-pick fp-sub"
+                            className="wkp-pick wkp-sub"
                             role="checkbox"
                             aria-checked={on}
                             onClick={() => toggle(key, p)}
                           >
                             <FocusMark project={p} kind="planned" />
-                            <span className="fp-name">{p.name}</span>
-                            <span className="fp-cbx" data-on={on || undefined}>
+                            <span className="wkp-name">{p.name}</span>
+                            <span className="wkp-cbx" data-on={on || undefined}>
                               {on ? <FiCheck size={12} aria-hidden /> : null}
                             </span>
                           </button>

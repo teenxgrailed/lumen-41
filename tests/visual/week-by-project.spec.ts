@@ -38,7 +38,7 @@ const PROJECTS: P[] = [
   { id: "p-admin", name: "Admin", color: "#5b8def", cover: null },
 ];
 const byId = (id: string) => PROJECTS.find((p) => p.id === id)!;
-const fp = (id: string) => {
+const wkp = (id: string) => {
   const p = byId(id);
   return {
     id: p.id,
@@ -49,7 +49,7 @@ const fp = (id: string) => {
   };
 };
 const planned = (...ids: string[]) =>
-  ids.map((id) => ({ project: fp(id), source: "manual" as const }));
+  ids.map((id) => ({ project: wkp(id), source: "manual" as const }));
 
 interface DaySpec {
   worked?: string[];
@@ -103,12 +103,12 @@ function dayFor(date: string, spec: Record<string, DaySpec>) {
   return {
     date,
     planned: planned(...(x.planned ?? [])),
-    worked: (x.worked ?? []).map(fp),
+    worked: (x.worked ?? []).map(wkp),
     proposed: x.suggest
       ? [
           {
             id: `sg-${date}`,
-            project: fp(x.suggest),
+            project: wkp(x.suggest),
             note: "4 open Resale tasks, none planned yet. Nothing changes until you accept.",
             by: "claude",
           },
@@ -209,7 +209,7 @@ async function mock(page: Page, spec: Record<string, DaySpec>) {
           from: q.get("from"),
           to: q.get("to"),
           days,
-          rotation: { "6": [fp("p-photo")] },
+          rotation: { "6": [wkp("p-photo")] },
         },
       });
     }
@@ -298,7 +298,7 @@ async function openHome(
   });
   const widget = page.locator(".wp");
   await expect(widget).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator(".wp .fm-skel")).toHaveCount(0);
+  await expect(page.locator(".wp .wkm-skel")).toHaveCount(0);
   // Off-screen covers are lazy: load them all so no shot catches a gap.
   await page.evaluate(() =>
     document
@@ -392,7 +392,7 @@ for (const scheme of ["light", "dark"] as const) {
 
     test("overflow (+N)", async ({ page }) => {
       await openHome(page, scheme, OVERFLOW);
-      await expect(page.locator(".wp .fm-more").first()).toBeVisible();
+      await expect(page.locator(".wp .wkm-more").first()).toBeVisible();
       await shot(page, `overflow-${scheme}`);
     });
 
@@ -404,7 +404,7 @@ for (const scheme of ["light", "dark"] as const) {
         .getByRole("button", { name: "Edit", exact: true })
         .click();
       // The weekly rotation sheet is mounted too, closed: pick the day's picker.
-      const pick = page.locator(".fp:has(.fp-pick)");
+      const pick = page.locator(".wkp:has(.wkp-pick)");
       await expect(pick.first()).toBeVisible();
       await page.waitForTimeout(300);
       await shot(page, `picker-${scheme}`, page, false);

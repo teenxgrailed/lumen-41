@@ -126,9 +126,9 @@ export function FocusPicker({
   };
 
   const body = (
-    <div className="fp" data-phone={phone || undefined}>
+    <div className="wkp" data-phone={phone || undefined}>
       {phone ? (
-        <p className="fp-line">
+        <p className="wkp-line">
           {kind === "worked"
             ? "What you actually worked on. Pick as many projects as you like."
             : "What you plan to work on. Up to three projects."}
@@ -147,18 +147,18 @@ export function FocusPicker({
           fill
         />
       ) : null}
-      <div className="fp-rows" role="group" aria-label="Projects">
+      <div className="wkp-rows" role="group" aria-label="Projects">
         {pool.length === 0 ? (
-          <p className="fp-empty">No projects yet.</p>
+          <p className="wkp-empty">No projects yet.</p>
         ) : (
           pool.map((p) => {
             const at = draftIds.indexOf(p.id);
             const on = at >= 0;
             return (
-              <div className="fp-row" key={p.id} data-on={on || undefined}>
+              <div className="wkp-row" key={p.id} data-on={on || undefined}>
                 <button
                   type="button"
-                  className="fp-pick"
+                  className="wkp-pick"
                   role="checkbox"
                   aria-checked={on}
                   onClick={() => toggle(p)}
@@ -167,13 +167,13 @@ export function FocusPicker({
                     project={p}
                     kind={kind === "planned" ? "planned" : "worked"}
                   />
-                  <span className="fp-name">{p.name}</span>
-                  <span className="fp-cbx" data-on={on || undefined}>
+                  <span className="wkp-name">{p.name}</span>
+                  <span className="wkp-cbx" data-on={on || undefined}>
                     {on ? <FiCheck size={12} aria-hidden /> : null}
                   </span>
                 </button>
                 {on && draft.length > 1 ? (
-                  <span className="fp-order">
+                  <span className="wkp-order">
                     <IconButton
                       label={`Move ${p.name} earlier`}
                       icon={<FiArrowUp size={14} />}
@@ -208,19 +208,19 @@ export function FocusPicker({
       {kind === "planned" ? (
         <button
           type="button"
-          className="fp-repeat"
+          className="wkp-repeat"
           role="checkbox"
           aria-checked={repeat}
           onClick={() => setRepeat((v) => !v)}
         >
-          <span className="fp-cbx" data-on={repeat || undefined}>
+          <span className="wkp-cbx" data-on={repeat || undefined}>
             {repeat ? <FiCheck size={12} aria-hidden /> : null}
           </span>
           <span>Repeat every {weekdayName(day.date)}</span>
         </button>
       ) : null}
       {!phone ? (
-        <div className="fp-foot">
+        <div className="wkp-foot">
           <Button variant="secondary" onClick={finish}>
             Done
           </Button>
@@ -244,7 +244,7 @@ export function FocusPicker({
           </Button>
         ) : undefined
       }
-      className="fp-sheet"
+      className="wkp-sheet"
     >
       {body}
     </Sheet>

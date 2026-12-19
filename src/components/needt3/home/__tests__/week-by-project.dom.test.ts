@@ -256,7 +256,7 @@ describe("WeekByProject", () => {
     press(byText("Edit", host));
     const boxes = () =>
       Array.from(
-        document.querySelectorAll<HTMLElement>(".fp-pick[role=checkbox]")
+        document.querySelectorAll<HTMLElement>(".wkp-pick[role=checkbox]")
       );
     expect(boxes()).toHaveLength(4);
     press(boxes()[0]); // + Needt
@@ -293,10 +293,10 @@ describe("WeekByProject", () => {
     press(byText("Edit", host));
     press(byText("Planned", document));
     const boxes = Array.from(
-      document.querySelectorAll<HTMLElement>(".fp-pick[role=checkbox]")
+      document.querySelectorAll<HTMLElement>(".wkp-pick[role=checkbox]")
     );
     press(boxes[3]); // German B1
-    press(document.querySelector<HTMLElement>(".fp-repeat"));
+    press(document.querySelector<HTMLElement>(".wkp-repeat"));
     press(byText("Done", document));
     expect(mutations.setFocus).toHaveBeenCalledTimes(1);
     expect(mutations.setRotation).toHaveBeenCalledWith({
@@ -312,7 +312,7 @@ describe("WeekByProject", () => {
       isSuccess: false,
     };
     mount();
-    expect(host.querySelector(".fm-skel")).not.toBeNull();
+    expect(host.querySelector(".wkm-skel")).not.toBeNull();
     expect(host.querySelector("img")).toBeNull();
   });
 
