@@ -1,0 +1,1 @@
+- Telegram: compact ✓ 1…5 buttons with a Later… switch instead of cut-off titles, and a Needt button beside the message box that opens the app inside Telegram.

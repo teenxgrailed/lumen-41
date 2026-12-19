@@ -4,8 +4,8 @@ import {
   NOW,
   OTHER,
   TODAY,
-  dayDate,
   USER,
+  dayDate,
   seedPlan,
   seedTask,
 } from "@/services/day-plan/__tests__/helpers";
@@ -338,14 +338,35 @@ describe("/today", () => {
     const { calls } = await send("/today");
     const text = sentTexts(calls)[0];
     expect(text).toBe(
-      "Today, Thursday\n1. Call Anna\n2. Gym\n\nTap Done as you go. /tasks for the rest."
+      "Today, Thursday\n1. Call Anna\n2. Gym\n\nTap ✓ as you go. /tasks for the rest."
     );
-    const data = buttonsOf(lastSend(calls)).map((b) => b.callback_data);
-    expect(data).toEqual([
+    const buttons = buttonsOf(lastSend(calls));
+    expect(buttons.map((b) => b.text)).toEqual(["✓ 1", "✓ 2", "Later…"]);
+    expect(buttons.map((b) => b.callback_data)).toEqual([
       `d:${anna.id}:20261119`,
-      `l:${anna.id}:20261119`,
       `d:${gym.id}:20261119`,
-      `l:${gym.id}:20261119`,
+      "v:l:p:20261119",
+    ]);
+  });
+
+  it("swaps the numbers to Later on the same message, and back", async () => {
+    linkChat(USER, CHAT);
+    const anna = seedTask(db(), { title: "Call Anna" });
+    const gym = seedTask(db(), { title: "Gym" });
+    seedPlan(db(), TODAY, [anna.id, gym.id], { status: "active" });
+    const later = await press("v:l:p:20261119");
+    const shown = lastSend(later.calls);
+    expect(shown?.url).toMatch(/editMessageText$/);
+    expect(buttonsOf(shown).map((b) => [b.text, b.callback_data])).toEqual([
+      ["→ 1", `l:${anna.id}:20261119`],
+      ["→ 2", `l:${gym.id}:20261119`],
+      ["‹ Back", "v:d:p:20261119"],
+    ]);
+    const back = await press("v:d:p:20261119");
+    expect(buttonsOf(lastSend(back.calls)).map((b) => b.text)).toEqual([
+      "✓ 1",
+      "✓ 2",
+      "Later…",
     ]);
   });
 
@@ -354,8 +375,25 @@ describe("/today", () => {
     seedTask(db(), { title: "Order dyson", dueDate: dayDate(TODAY) });
     const { calls } = await send("/today");
     expect(sentTexts(calls)[0]).toBe(
-      "Today, Thursday\n1. Order dyson\n\nTap Done as you go. /tasks for the rest."
+      "Today, Thursday\n1. Order dyson\n\nTap ✓ as you go. /tasks for the rest."
     );
+  });
+
+  it("leaves out tasks handed to bots, in /today and /tasks", async () => {
+    linkChat(USER, CHAT);
+    const bot = seedTask(db(), { title: "[grok:Needt Social] Post: IG, X" });
+    const gym = seedTask(db(), { title: "Gym" });
+    seedPlan(db(), TODAY, [bot.id, gym.id], { status: "active" });
+    const today = await send("/today");
+    expect(sentTexts(today.calls)[0]).toBe(
+      "Today, Thursday\n1. Gym\n\nTap ✓ as you go. /tasks for the rest."
+    );
+    expect(buttonsOf(lastSend(today.calls)).map((b) => b.text)).toEqual([
+      "✓ 1",
+      "Later…",
+    ]);
+    const tasks = await send("/tasks");
+    expect(sentTexts(tasks.calls)[0]).not.toContain("grok");
   });
 
   it("says the day is empty when nothing is planned", async () => {
@@ -407,8 +445,8 @@ describe("/tasks", () => {
       ].join("\n")
     );
     const data = buttonsOf(lastSend(calls)).map((b) => b.callback_data);
-    expect(data.every((d) => /^[DL]:/.test(d))).toBe(true);
-    expect(data).toHaveLength(6);
+    expect(data.slice(0, 3).every((d) => /^D:/.test(d))).toBe(true);
+    expect(data.slice(3)).toEqual(["v:l:t"]);
   });
 
   it("says how many more there are past 8", async () => {

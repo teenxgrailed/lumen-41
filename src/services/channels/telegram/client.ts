@@ -43,6 +43,8 @@ export interface TelegramClient {
   setMyCommands(
     commands: { command: string; description: string }[]
   ): Promise<void>;
+  /** The menu button beside the input: opens `url` inside Telegram. */
+  setMenuWebApp(text: string, url: string): Promise<void>;
   /** Downloads a file by id, refusing anything over `maxBytes`. */
   downloadFile(
     fileId: string,
@@ -120,6 +122,11 @@ export function createTelegramClient(
     },
     async setMyCommands(commands) {
       await call("setMyCommands", { commands });
+    },
+    async setMenuWebApp(text, url) {
+      await call("setChatMenuButton", {
+        menu_button: { type: "web_app", text, web_app: { url } },
+      });
     },
     async downloadFile(fileId, maxBytes) {
       const file = await call<{ file_path?: string; file_size?: number }>(

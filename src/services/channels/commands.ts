@@ -19,6 +19,7 @@ import { openTaskWhere } from "@/lib/tasks/open-task";
 
 import { TaskStatus } from "@/types/task";
 
+import { isBotTask } from "./render";
 import type {
   ChannelControl,
   OutgoingMessage,
@@ -100,9 +101,10 @@ async function openTasks(userId: string): Promise<OpenTask[]> {
     ],
     take: POOL_MAX,
   })) as OpenTask[];
+  const own = rows.filter((row) => !isBotTask(row.title));
   const time = (value: Date | null) =>
     value ? new Date(value).getTime() : Number.POSITIVE_INFINITY;
-  return rows.sort(
+  return own.sort(
     (a, b) =>
       time(a.dueDate) - time(b.dueDate) ||
       time(a.scheduledStart) - time(b.scheduledStart) ||

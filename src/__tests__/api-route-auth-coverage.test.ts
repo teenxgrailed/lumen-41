@@ -57,6 +57,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
     "student-email confirm link: GET only draws a button, POST needs the signed token in the mail, which can only confirm that address for that account, rate limited",
   "auth/desktop/exchange/route.ts":
     "desktop sign-in handoff: single-use 60 s code bound to a PKCE verifier, same-origin JSON with a header, rate limited",
+  "auth/telegram-webapp/route.ts":
+    "Telegram Mini App sign-in: initData signed with the bot token (HMAC, at most a day old) is the proof, only for the account that Telegram user already linked; same-origin JSON with a header, rate limited",
   "auth/public-signup/route.ts": "signup availability probe",
   "auth/google-client/route.ts":
     "Google One Tap bootstrap: the public OAuth client id (it is in every Google redirect URL) and a random nonce bound to this browser by a signed cookie; no secret, no account data",
