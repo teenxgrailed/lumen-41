@@ -20,7 +20,6 @@ test.use({ serviceWorkers: "block" });
 const NOW = "2026-07-16T10:30:00+02:00";
 const TODAY = new Date("2026-07-16T00:00:00+02:00");
 const BOT_TITLE = "[grok:Needt Social] Post: IG, X, Threads";
-// three own tasks and the bot stay under the phone list cap (3 + 1 slack)
 const OWN = [
   "Write the onboarding email",
   "Review the pricing page copy",
@@ -127,6 +126,18 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByText(OWN[2]).first()).toBeVisible();
       if (show) {
         await expect(page.getByText(BOT_TITLE).first()).toBeVisible();
+        //todo remove: diagnosis of the missing phone mark (2026-12-19)
+        console.log(
+          "BOTDIAG",
+          await page
+            .getByText(BOT_TITLE)
+            .first()
+            .evaluate((e) => {
+              let n: Element = e;
+              for (let i = 0; i < 4 && n.parentElement; i++) n = n.parentElement;
+              return n.outerHTML.slice(0, 2000);
+            })
+        );
         await expect(page.locator("[data-task-agent]").first()).toBeVisible();
       } else {
         await expect(page.getByText(BOT_TITLE)).toHaveCount(0);
