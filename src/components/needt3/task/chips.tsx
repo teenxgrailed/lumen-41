@@ -3,6 +3,9 @@ import Link from "next/link";
 import { FiFileText, FiMail, FiMessageSquare } from "react-icons/fi";
 import { LuClockAlert, LuPin } from "react-icons/lu";
 
+import { agentHubBot } from "@/lib/agent-hub-task";
+
+import { AgentIcon } from "../agents/AgentIcon";
 import type { TaskView } from "./view";
 
 export function SourceChip({
@@ -60,9 +63,24 @@ export function SourceChip({
  * after its due date.
  */
 export function PinMark({ view }: { view: TaskView }) {
-  if (!view.pinned && !view.atRisk) return null;
+  // A task handed to a bot through Agent Hub (`[grok:...] ...`) wears the
+  // bot's mark. It only reaches a list when "Show Agent Hub tasks and
+  // questions" is on, so the mark is what tells it from the person's own.
+  const bot = agentHubBot(view.title);
+  if (!view.pinned && !view.atRisk && !bot) return null;
   return (
     <>
+      {bot ? (
+        <span
+          className="tk-pin"
+          data-task-agent=""
+          role="img"
+          title={`Agent Hub task for ${bot}`}
+          aria-label={`Agent Hub task for ${bot}`}
+        >
+          <AgentIcon name={bot} size={14} />
+        </span>
+      ) : null}
       {view.atRisk ? (
         <span
           className="tk-pin tk-risk"

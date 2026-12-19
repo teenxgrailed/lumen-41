@@ -22,7 +22,7 @@ import { useNow } from "@/lib/needt3/hooks/clock";
 import { useCreateDoc } from "@/lib/needt3/hooks/docs";
 import { useFocusActions, useFocusSession } from "@/lib/needt3/hooks/focus";
 import { useSettings, useTimeZone } from "@/lib/needt3/hooks/settings";
-import { useTasks } from "@/lib/needt3/hooks/tasks";
+import { usePersonTasks } from "@/lib/needt3/hooks/tasks";
 import { qk } from "@/lib/needt3/query-keys";
 import { dayAt } from "@/lib/needt3/today";
 
@@ -107,7 +107,7 @@ function DesktopBridgeInApp() {
   const tz = useTimeZone();
   const settings = useSettings();
   const now = useNow();
-  const tasks = useTasks().data;
+  const tasks = usePersonTasks().data;
   const focus = useFocusSession().data;
   const focusActions = useFocusActions();
   const sidebarOpen = useNeedt3Ui((s) => s.sidebarOpen);

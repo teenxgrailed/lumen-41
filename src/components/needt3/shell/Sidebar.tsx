@@ -47,7 +47,7 @@ import {
   useUpdateProject,
 } from "@/lib/needt3/hooks/projects";
 import { useSettings, useTimeZone } from "@/lib/needt3/hooks/settings";
-import { useTasks } from "@/lib/needt3/hooks/tasks";
+import { usePersonTasks } from "@/lib/needt3/hooks/tasks";
 import { isLearnPath, learnNavItem } from "@/lib/needt3/learn";
 import { isPro } from "@/lib/needt3/paywall";
 import { projectColor } from "@/lib/needt3/project-color";
@@ -633,7 +633,7 @@ export function Sidebar() {
   const now = useMinute(timeZone);
   const today = now.slice(0, 10);
 
-  const tasks = useTasks();
+  const tasks = usePersonTasks();
   const docs = useDocs();
   const createDoc = useCreateDoc();
   const keepPersonal = useQuickPersonal();

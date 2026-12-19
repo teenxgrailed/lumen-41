@@ -25,7 +25,7 @@ import { usePlanDay } from "@/lib/needt3/hooks/plan-day";
 import { useProjects } from "@/lib/needt3/hooks/projects";
 import { useSettings } from "@/lib/needt3/hooks/settings";
 import { useTaskView } from "@/lib/needt3/hooks/task-view";
-import { useTasks, useToggleTask } from "@/lib/needt3/hooks/tasks";
+import { usePersonTasks, useToggleTask } from "@/lib/needt3/hooks/tasks";
 import type { V3Event, V3Task } from "@/lib/needt3/map";
 import { projectColor } from "@/lib/needt3/project-color";
 import { showsTask } from "@/lib/needt3/task-view";
@@ -150,7 +150,7 @@ export function PhoneCalendar({ ctl }: { ctl: CalendarController }) {
   const checkinsQuery = useCheckins();
   const blocks = useHomeBlocks();
 
-  const tasksQuery = useTasks();
+  const tasksQuery = usePersonTasks();
   const range = visibleRange(day, startDay);
   const eventsQuery = useEvents(range);
   // Paging into another month asks for another range. The last list stays

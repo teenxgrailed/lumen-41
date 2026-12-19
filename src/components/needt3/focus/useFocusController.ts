@@ -46,7 +46,7 @@ import {
   useSettings,
   useTimeZone,
 } from "@/lib/needt3/hooks/settings";
-import { useTasks, useUpdateTask } from "@/lib/needt3/hooks/tasks";
+import { usePersonTasks, useUpdateTask } from "@/lib/needt3/hooks/tasks";
 import type { V3Task } from "@/lib/needt3/map";
 import { visibleInterval } from "@/lib/needt3/page-activity";
 import { qk } from "@/lib/needt3/query-keys";
@@ -135,7 +135,7 @@ export function useFocusController() {
   const tz = useTimeZone();
   const open = useNeedt3Ui((s) => s.focusOpen);
   const setOpen = useNeedt3Ui((s) => s.setFocusOpen);
-  const tasksQuery = useTasks();
+  const tasksQuery = usePersonTasks();
   const tasks = tasksQuery.data;
   const settings = useSettings();
   const setPref = useSetPref();

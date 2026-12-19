@@ -1,0 +1,1 @@
+- Agents now has a Daily agent screen at the top of the Agents tab (behind the `daily_agent_screen` flag, off for now): whether the agent ran, when it runs next, its latest report with the questions it left (tap an answer, or Done / Not yet), the run history, and Run now, Copy prompt and Pause / Resume.
