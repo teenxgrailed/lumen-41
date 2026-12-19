@@ -119,6 +119,7 @@ interface DragProps {
   onDragStart: (e: ReactDragEvent) => void;
   onDragOver: (e: ReactDragEvent) => void;
   onDrop: (e: ReactDragEvent) => void;
+  onDragEnd: () => void;
 }
 
 /** A click on a card or row: what it means is the screen's to decide. */
@@ -656,55 +657,60 @@ export function DocsScreen({ ctl }: { ctl: DocsController }) {
   const picked = shown.filter((d) => selected.has(d.id));
 
   /** Run bulk ops with one notice and one Undo. */
-  const runBulk = (ops: BulkDocOp[], text: string) =>
+  const runBulk = (ops: BulkDocOp[], text: (changed: number) => string) =>
     void bulk
       .mutateAsync({ ops })
       .then(({ result, undo }) => {
         if (result.failed.length) {
           notify.error(`${W.docs(result.failed.length)} could not be changed.`);
         }
-        say(text, undo);
+        if (result.updated.length) say(text(result.updated.length), undo);
       })
       .catch(() => undefined);
   const bulkPin = (docs: V3Doc[]) => {
     const allPinned = docs.every((d) => d.isFavorite);
     runBulk(
       [{ action: allPinned ? "unpin" : "pin", ids: docs.map((d) => d.id) }],
-      `${allPinned ? "Unpinned" : "Pinned"} ${W.docs(docs.length)}`
+      (n) => `${allPinned ? "Unpinned" : "Pinned"} ${W.docs(n)}`
     );
   };
   const bulkMove = (docs: V3Doc[], projectId: string | null, name?: string) =>
-    runBulk(
-      [{ action: "move", ids: docs.map((d) => d.id), projectId }],
+    runBulk([{ action: "move", ids: docs.map((d) => d.id), projectId }], (n) =>
       projectId
-        ? `Moved ${W.docs(docs.length)} to ${name ?? "the project"}`
-        : `Took ${W.docs(docs.length)} out of their project`
+        ? `Moved ${W.docs(n)} to ${name ?? "the project"}`
+        : `Took ${W.docs(n)} out of their project`
     );
   const bulkTrash = (docs: V3Doc[]) => {
     runBulk(
       [{ action: "trash", ids: docs.map((d) => d.id) }],
-      `${W.docs(docs.length)} moved to Trash`
+      (n) => `${W.docs(n)} moved to Trash`
     );
     clearSelection();
   };
+  // One copy at a time: parallel creates would race for the same position
+  // and each failure would raise its own notice.
   const bulkDuplicate = (docs: V3Doc[]) =>
-    void Promise.allSettled(
-      docs.map((d) => dup.mutateAsync({ id: d.id }))
-    ).then((all) => {
-      const undos = all.flatMap((r) =>
-        r.status === "fulfilled" ? [r.value.undo] : []
-      );
+    void (async () => {
+      const undos: (() => Promise<unknown>)[] = [];
+      for (const d of docs) {
+        try {
+          undos.push((await dup.mutateAsync({ id: d.id })).undo);
+        } catch {
+          // the hook has said so; the rest still copy
+        }
+      }
       if (undos.length)
         say(`Duplicated ${W.docs(undos.length)}`, () =>
           Promise.all(undos.map((u) => u()))
         );
-    });
+    })();
 
   // ── Manual order: drag, or Alt+arrows ──
   const reorder = (id: string, to: number) => {
     const positions = reorderPositions(shown, id, to);
     const ids = Object.keys(positions);
-    if (ids.length) runBulk([{ action: "reorder", ids, positions }], "Moved");
+    if (ids.length)
+      runBulk([{ action: "reorder", ids, positions }], () => "Moved");
   };
   const dragId = useRef<string | null>(null);
   const dragFor = (id: string): DragProps | undefined =>
@@ -714,6 +720,8 @@ export function DocsScreen({ ctl }: { ctl: DocsController }) {
           onDragStart: (e) => {
             dragId.current = id;
             e.dataTransfer.effectAllowed = "move";
+            // Firefox starts a drag only with data set.
+            e.dataTransfer.setData("text/plain", id);
           },
           onDragOver: (e) => {
             if (dragId.current) e.preventDefault();
@@ -723,6 +731,10 @@ export function DocsScreen({ ctl }: { ctl: DocsController }) {
             const from = dragId.current;
             dragId.current = null;
             if (from && from !== id) reorder(from, shownIds.indexOf(id));
+          },
+          // A drag cancelled with Esc or dropped outside leaves no stale id.
+          onDragEnd: () => {
+            dragId.current = null;
           },
         }
       : undefined;
@@ -756,6 +768,8 @@ export function DocsScreen({ ctl }: { ctl: DocsController }) {
     // A few work without a focused document; the rest need one.
     if (a.kind === "new") newDoc();
     else if (a.kind === "select-all") {
+      // At the folders the documents are not on screen: nothing to select.
+      if (atFolders) return;
       setSelected(new Set(shownIds));
       setSelectMode(true);
     } else if (a.kind === "clear") {
@@ -1060,7 +1074,10 @@ export function DocsScreen({ ctl }: { ctl: DocsController }) {
       <StScreen query={query} kind="grid" screen="docs">
         <div
           ref={gridRef}
-          className="scroll-inner docs-docs-screen-6 min-h-0 flex-1"
+          className={
+            "scroll-inner docs-docs-screen-6 min-h-0 flex-1" +
+            (selecting ? " is-selecting" : "")
+          }
           onKeyDown={onGridKey}
         >
           {group ? (

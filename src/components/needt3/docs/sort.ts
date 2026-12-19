@@ -111,7 +111,9 @@ export function parseSort(raw: string | null | undefined): DocSort {
       DOC_SORTS.some(([k]) => k === v.key) &&
       (v.dir === "asc" || v.dir === "desc")
     ) {
-      return { key: v.key as DocSortKey, dir: v.dir };
+      // Manual has one direction: the person's own order.
+      const key = v.key as DocSortKey;
+      return { key, dir: key === "manual" ? "asc" : v.dir };
     }
   } catch {
     // fall through to the default

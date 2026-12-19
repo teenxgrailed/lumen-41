@@ -261,6 +261,22 @@ describe("duplicatePage", () => {
     });
   });
 
+  it("keeps a Private page's copy Private", async () => {
+    const plain = source;
+    jest.mocked(prisma.page.findFirst).mockImplementation((async (args: {
+      where: { id?: string };
+    }) => {
+      if (args.where.id === "src") return { ...plain, isPrivate: true };
+      if (args.where.id === "copy-1") return created;
+      if (args.where.id === "parent-1") return { id: "parent-1" };
+      return null;
+    }) as never);
+    await duplicatePage("user-1", "src");
+    expect(jest.mocked(prisma.page.create).mock.calls[0][0].data).toMatchObject(
+      { isPrivate: true }
+    );
+  });
+
   it("drops the style when the Pro gate refuses it", async () => {
     mockRefusal.mockResolvedValue({ status: 403 });
     await duplicatePage("user-1", "src");

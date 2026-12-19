@@ -715,3 +715,5 @@
 .needt-v3 .docs-bulk-btn.is-danger:hover:not(:disabled) { color: var(--ds-danger, var(--destructive)); }
 .needt-v3 .docs-bulk-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .needt-v3 .docs-bulk-bar .docs-drop-pop { top: auto; bottom: calc(100% + 8px); left: 0; right: auto; }
+/* room under the last row for the floating bar while selecting */
+.needt-v3 .docs-docs-screen-6.is-selecting { padding-bottom: 132px; }

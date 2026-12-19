@@ -542,10 +542,20 @@ export async function duplicatePage(actor: PageActor, pageId: string) {
   const refused = style
     ? await proStyleRefusal(actorUserId(actor), null, style as never)
     : null;
+  // The copy sits next to the original only where the actor may add pages:
+  // a share on the page alone does not reach its parent, so the copy is
+  // then made at the top level instead of failing.
+  const parentId =
+    source.parentId &&
+    (await actorCanAccess(actor, source.parentId, PageAccessRole.EDITOR))
+      ? source.parentId
+      : null;
   const created = await createPage(actor, {
     title: copyTitle(source.title),
     icon: source.icon,
-    parentId: source.parentId,
+    parentId,
+    // A Private page's copy stays Private.
+    isPrivate: source.isPrivate === true,
     projectId: source.projectId,
     style: refused ? null : style,
     createdBy: actorIsAi(actor) ? PageAuthor.AI : PageAuthor.HUMAN,

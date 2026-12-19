@@ -31,8 +31,12 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
     const page = await getPage(auth, id);
     if (!page)
       return NextResponse.json({ error: "Page not found" }, { status: 404 });
-    // "Last viewed" for the Docs sort; never fails the read.
-    await markPageViewed(auth.userId, id);
+    // "Last viewed" for the Docs sort: a person opening the page in the app
+    // (a session), not an API key or connector reading it. Not awaited and
+    // never fails the read.
+    if (!request.headers.get("authorization")) {
+      void markPageViewed(auth.userId, id);
+    }
     return NextResponse.json({ page: { ...page, accessRole: access.role } });
   } catch (error) {
     return routeErrorResponse(

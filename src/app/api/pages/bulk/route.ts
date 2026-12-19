@@ -7,6 +7,8 @@ import { z } from "zod";
 import { routeErrorResponse } from "@/lib/api/route-error";
 import { authenticateRequest } from "@/lib/auth/api-auth";
 import { logger } from "@/lib/logger";
+import { parentsFirst } from "@/lib/pages/parents-first";
+import { prisma } from "@/lib/prisma";
 
 const LOG_SOURCE = "PagesBulkAPI";
 
@@ -85,7 +87,19 @@ export async function POST(request: NextRequest) {
     const body: BulkBody = parsed.data;
     const updated: string[] = [];
     const failed: { id: string; error: string }[] = [];
-    for (const id of body.ids) {
+    // Restoring a page whose parent is still in Trash detaches it, so a
+    // batch is restored parents first (an Undo of a trashed tree keeps it).
+    const ids =
+      body.action === "restore"
+        ? parentsFirst(
+            await prisma.page.findMany({
+              where: { id: { in: body.ids } },
+              select: { id: true, parentId: true },
+            }),
+            body.ids
+          )
+        : body.ids;
+    for (const id of ids) {
       try {
         const result = await applyOne(auth, id, body);
         if (result) updated.push(id);

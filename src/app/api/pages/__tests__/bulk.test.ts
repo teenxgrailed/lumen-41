@@ -11,6 +11,16 @@ jest.mock("@/services/pages/page-service", () => ({
   updatePage: jest.fn(),
   restorePage: jest.fn(),
 }));
+jest.mock("@/lib/prisma", () => ({
+  prisma: {
+    page: {
+      findMany: jest.fn(async () => [
+        { id: "child", parentId: "parent" },
+        { id: "parent", parentId: null },
+      ]),
+    },
+  },
+}));
 jest.mock("@/lib/logger", () => ({
   logger: {
     debug: jest.fn(),
@@ -77,6 +87,14 @@ describe("POST /api/pages/bulk", () => {
       expect(updatePage).toHaveBeenCalledWith(expect.anything(), "b", change);
     }
   );
+
+  it("restores a trashed tree parents first", async () => {
+    await post({ ids: ["child", "parent"], action: "restore" });
+    expect(jest.mocked(restorePage).mock.calls.map((c) => c[1])).toEqual([
+      "parent",
+      "child",
+    ]);
+  });
 
   it("restore goes through restorePage", async () => {
     const response = await post({ ids: ["a"], action: "restore" });
