@@ -61,7 +61,7 @@
 .needt-v3 .docs-mini-block-1 { font: 600 15px/20px var(--font-sans); color: var(--dt-head, var(--text-primary)); margin-top: 6px; }
 .needt-v3 .docs-mini-block-2 { padding: 9px 11px; border-radius: 6px; background: color-mix(in oklab, var(--dt-accent, var(--accent)) 12%, transparent); font: 600 13px/19px var(--font-sans); color: var(--text-primary); }
 .needt-v3 .docs-mini-block-3 { width: 12px; height: 12px; flex: none; border-radius: 4px; }
-.needt-v3 .docs-mini-block-4 { height: 0; border-top: 1.5px dashed var(--border-strong, var(--border)); margin: 4px 0; }
+.needt-v3 .docs-mini-block-4 { height: 0; border-top: 1.5px dashed var(--border); margin: 4px 0; }
 .needt-v3 .docs-mini-block-5 { height: 120px; border-radius: 8px; background: var(--fill-3); padding: 14px 18px 0; overflow: hidden; }
 .needt-v3 .docs-mini-block-6 { height: 100%; border-radius: 6px 6px 0 0; background: var(--surface-raised); box-shadow: var(--shadow-ring); display: grid; grid-template-columns: 60px 1fr; gap: 8px; padding: 8px; }
 .needt-v3 .docs-mini-block-7 { display: flex; flex-direction: column; gap: 5px; }
@@ -689,3 +689,29 @@
 .needt-v3 .docs-rename-title { flex: 1; font: var(--type-meta); color: var(--text-disabled); }
 .needt-v3 .docs-rename-body { display: flex; gap: 8px; padding: 4px 16px 16px; }
 .needt-v3 .docs-rename-input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 0; border-radius: var(--radius-md); background: var(--fill-2); box-shadow: var(--shadow-inset-ring); outline: none; font: var(--type-ui); color: var(--text-primary); }
+/* Multi-select (Docs grid): a check mark on each card and a floating bar
+   under the grid, the twin of the editor's selection bar. The accent is
+   only the mark: the selected card gets a ring, never a fill. */
+.needt-v3 .docs-card { position: relative; }
+.needt-v3 .docs-select-mark { position: absolute; top: 10px; left: 10px; z-index: 2; width: 20px; height: 20px; border-radius: var(--radius-pill); display: grid; place-items: center; background: var(--surface-raised); box-shadow: inset 0 0 0 1.5px var(--border); color: var(--accent); pointer-events: none; }
+.needt-v3 .docs-select-mark.is-on { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.needt-v3 .docs-select-mark.is-inline { position: static; flex: none; margin-right: 2px; }
+.needt-v3 .docs-card.is-selected { box-shadow: 0 0 0 2px var(--accent); }
+.needt-v3 .docs-doc-list-2.is-selected { background: var(--fill-3); }
+.needt-v3 .docs-card:focus-visible,
+.needt-v3 .docs-doc-list-2:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.needt-v3 .docs-card[draggable="true"],
+.needt-v3 .docs-doc-list-2[draggable="true"] { cursor: grab; }
+.needt-v3 .docs-bulk-bar { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: var(--z-dropdown); display: flex; align-items: center; gap: 1px; padding: 3px; border-radius: var(--radius-pill); background: var(--surface-raised); box-shadow: var(--shadow-floating); animation: docs-bulk-in 0.18s ease-out both; }
+/* above the bottom-centre notice pill (24px), so an Undo never hides it */
+@keyframes docs-bulk-in { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { .needt-v3 .docs-bulk-bar { animation: none; } }
+.needt-v3[data-theme="dark"] .docs-bulk-bar { background: var(--surface-floating); }
+.needt-v3 .docs-bulk-count { padding: 0 10px 0 12px; font: 500 13px/1 var(--font-sans); color: var(--text-primary); white-space: nowrap; }
+.needt-v3 .docs-bulk-sep { width: 1px; height: 18px; margin: 0 4px; background: var(--border); }
+.needt-v3 .docs-bulk-btn { height: 30px; padding: 0 10px; border: 0; border-radius: var(--radius-pill); background: none; display: inline-flex; align-items: center; gap: 6px; font: 500 13px/1 var(--font-sans); color: var(--text-secondary); cursor: pointer; white-space: nowrap; }
+.needt-v3 .docs-bulk-btn:hover:not(:disabled) { background: var(--fill-3); color: var(--text-primary); }
+.needt-v3 .docs-bulk-btn:disabled { opacity: 0.5; cursor: default; }
+.needt-v3 .docs-bulk-btn.is-danger:hover:not(:disabled) { color: var(--ds-danger, var(--destructive)); }
+.needt-v3 .docs-bulk-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.needt-v3 .docs-bulk-bar .docs-drop-pop { top: auto; bottom: calc(100% + 8px); left: 0; right: auto; }
