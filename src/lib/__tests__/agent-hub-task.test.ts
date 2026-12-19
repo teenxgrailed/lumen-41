@@ -42,3 +42,30 @@ describe("agent hub task tag", () => {
     expect(withoutAgentHubTasks(mixed).map((t) => t.title)).toEqual(["a", "c"]);
   });
 });
+
+describe("Next up never picks an Agent Hub task", () => {
+  const own = {
+    id: "own",
+    title: "Write the onboarding email",
+    done: false,
+    noSlot: true,
+    dueDate: "2026-07-16",
+    scheduledStart: null,
+    isFixed: false,
+  };
+  const bot = { ...own, id: "bot", title: "[grok:Needt Social] Post" };
+
+  it("phone: nextUp skips the bot's task", () => {
+    const { nextUp } = jest.requireActual("@/lib/needt3/day");
+    expect(nextUp({ late: [], day: [bot, own] }).nu?.id).toBe("own");
+    expect(nextUp({ late: [], day: [bot] }).nu).toBeNull();
+  });
+
+  it("desktop: pickNextUp skips the bot's task", () => {
+    const { pickNextUp } = jest.requireActual(
+      "@/components/needt3/home/derive"
+    );
+    expect(pickNextUp([], [bot, own])?.task.id).toBe("own");
+    expect(pickNextUp([], [bot])).toBeNull();
+  });
+});

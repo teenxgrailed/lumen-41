@@ -9,6 +9,8 @@
  * hooks' job. `today` is always an argument ("YYYY-MM-DD", the person's day);
  * nothing here reads the clock.
  */
+import { isAgentHubTask } from "@/lib/agent-hub-task";
+
 import {
   addDays,
   dueLabel,
@@ -122,7 +124,11 @@ export function nextUp<T extends DayTask>(
   const busy = opts.busy ?? {};
   const lateOpen = sec.late.filter((t) => !t.done && !busy[t.id]);
   const open = sec.day.filter((t) => !t.done && !busy[t.id]);
-  const cands = [...lateOpen, ...open];
+  // A task handed to a bot through Agent Hub is never the person's next
+  // thing: it stays in the lists (when shown) but is never picked.
+  const cands = [...lateOpen, ...open].filter(
+    (t) => !isAgentHubTask(t as { title?: string | null })
+  );
   const fresh = cands.filter((t) => !skipped.includes(t.id));
   const nu = (fresh.length ? fresh : cands)[0] ?? null;
   const nuAt = nu ? hourAt(nu) : null;

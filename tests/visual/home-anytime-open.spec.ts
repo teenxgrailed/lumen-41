@@ -49,9 +49,6 @@ async function seedUntimedDay() {
   await prisma.task.deleteMany({ where: { userId: user.id } });
   await prisma.task.createMany({
     data: [
-      // distinct creation times and a low-priority bot task: with equal
-      // timestamps the Next pick was a coin toss, and a bot task in the Next
-      // card wears no agent mark
       ...OWN.map((title, i) => ({
         ...base,
         id: `visual-untimed-${i}`,
@@ -126,18 +123,6 @@ for (const theme of ["light", "dark"] as const) {
       await expect(page.getByText(OWN[2]).first()).toBeVisible();
       if (show) {
         await expect(page.getByText(BOT_TITLE).first()).toBeVisible();
-        //todo remove: diagnosis of the missing phone mark (2026-12-19)
-        console.log(
-          "BOTDIAG",
-          await page
-            .getByText(BOT_TITLE)
-            .first()
-            .evaluate((e) => {
-              let n: Element = e;
-              for (let i = 0; i < 4 && n.parentElement; i++) n = n.parentElement;
-              return n.outerHTML.slice(0, 2000);
-            })
-        );
         await expect(page.locator("[data-task-agent]").first()).toBeVisible();
       } else {
         await expect(page.getByText(BOT_TITLE)).toHaveCount(0);
