@@ -638,15 +638,15 @@ without stored `planned` rows takes the weekly **rotation** of its weekday
 (`source: "rotation"`); `worked` is never derived. At most 3 projects a day,
 the first is the main one.
 
-| Route | What |
-| --- | --- |
-| `GET /api/day-focus?from=&to=&include=counts` | `{ from, to, days: FocusDay[], rotation }`. `from`/`to` are `yyyy-MM-dd`, at most 62 days, default today through today + 6. `include=counts` adds `{ events, tasks }` per day. |
-| `PUT /api/day-focus` | `{ date, kind: "planned" \| "worked", projectIds }` replaces the ordered list (`[]` clears). Same call twice changes nothing more. Answers `{ day }`. |
-| `GET /api/day-focus/rotation` | `{ rotation }`: weekday `"1"` (Monday) to `"7"` to projects. |
-| `PUT /api/day-focus/rotation` | `{ rules: { "1": [ids], ... } }`; weekdays left out stay, `[]` clears one. |
-| `POST /api/day-focus/proposals` | `{ date, projectId, note? }` (today or later, note up to 200 characters) answers 201 `{ proposal }`. Refused: project already planned that day, dismissed within 7 days, more than 3 open for the date or 14 in all (the same agent's oldest is replaced instead). |
-| `POST /api/day-focus/proposals/:id/accept` | Appends the project to the day's planned list; refused with `day_full` (`max: 3`) when the day has 3. |
-| `DELETE /api/day-focus/proposals/:id` | Dismiss. |
+| Route                                         | What                                                                                                                                                                                                                                                               |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/day-focus?from=&to=&include=counts` | `{ from, to, days: FocusDay[], rotation }`. `from`/`to` are `yyyy-MM-dd`, at most 62 days, default today through today + 6. `include=counts` adds `{ events, tasks }` per day.                                                                                     |
+| `PUT /api/day-focus`                          | `{ date, kind: "planned" \| "worked", projectIds }` replaces the ordered list (`[]` clears). Same call twice changes nothing more. Answers `{ day }`.                                                                                                              |
+| `GET /api/day-focus/rotation`                 | `{ rotation }`: weekday `"1"` (Monday) to `"7"` to projects.                                                                                                                                                                                                       |
+| `PUT /api/day-focus/rotation`                 | `{ rules: { "1": [ids], ... } }`; weekdays left out stay, `[]` clears one.                                                                                                                                                                                         |
+| `POST /api/day-focus/proposals`               | `{ date, projectId, note? }` (today or later, note up to 200 characters) answers 201 `{ proposal }`. Refused: project already planned that day, dismissed within 7 days, more than 3 open for the date or 14 in all (the same agent's oldest is replaced instead). |
+| `POST /api/day-focus/proposals/:id/accept`    | Appends the project to the day's planned list; refused with `day_full` (`max: 3`) when the day has 3.                                                                                                                                                              |
+| `DELETE /api/day-focus/proposals/:id`         | Dismiss.                                                                                                                                                                                                                                                           |
 
 `FocusDay` is `{ date, planned: [{ project, source: "manual" \| "rotation" }], worked: [project], proposed: [{ id, project, note, by }], counts? }` and a project is `{ id, name, color, icon, coverUrl }`.
 Errors are `{ error, message }` with `invalid_date`, `invalid_input`, `too_many`
@@ -720,6 +720,37 @@ Agents (MCP tools, Ask Needt) are told to break any non-trivial work this way;
 `needt_get` with `type: task` returns the subtasks with their ids, and
 `needt_complete_subtask` ticks them. Needt does not close the task for the agent:
 when `allDone` is `true` the agent closes the task with `needt_complete_task`.
+
+### Task icon
+
+Every task row starts with one icon so a long list can be read at a glance. The
+`icon` field (`POST /api/tasks`, `PUT /api/tasks/:id`, `POST` and `PATCH
+/api/connect/tasks`, `needt_create_task`, `needt_update_task`, the `task.create`
+and `task.update` operations) is a short key, up to 32 characters, and every
+read returns it (`needt_get`, `needt_list`, `GET /api/tasks`, `task.get`; `null`
+is left out of the compact tool answers).
+
+- A **brand**: `tiktok`, `instagram`, `youtube`, `x`, `telegram`, `threads`,
+  `facebook`, `whatsapp`, `discord`, `reddit`, `pinterest`, `linkedin`,
+  `snapchat`, `twitch`, `bluesky`, `producthunt`, `claude`, `openai` (ChatGPT,
+  Codex), `grok`, `gemini`, `perplexity`, `github`, `figma`, `notion`, `vercel`,
+  `stripe`, `cloudflare`, `supabase`, `docker`, `slack`, `zoom`, `trello`,
+  `todoist`, `obsidian`, `airtable`, `zapier`, `n8n`, `canva`, `dropbox`,
+  `gmail`, `gcal`, `gdrive`, `gsheets`, `gdocs`, `gmeet`, `vinted`, `ebay`,
+  `shopify`, `etsy`, `amazon`, `paypal`, `revolut`, `stockx`, `spotify`,
+  `substack`. Drawn in the text colour, never in the brand's colours.
+- A **category** the phone's picker offers: `call`, `mail`, `meeting`, `shop`,
+  `money`, `workout`, `health`, `cook`, `clean`, `travel`, `read`, `write`,
+  `design`, `camera`, `code`, `study`, `plan`, `music`.
+
+You do not have to send it. When a task is created without one, Needt stores the
+brand its title names (the first one, whole word, any case, the common Russian
+spellings: a title with "TikTok" or "тикток" stores `tiktok`). A generic word
+("post", "call", "buy", "post office") names no brand. When the title is edited,
+an icon the old title put there follows the new title; an icon you set yourself
+stays. `icon: null` on an update clears it back to automatic. A task with no
+icon stored is still drawn with the brand its title names, and then with its
+project's mark, so a row never shows more than one icon.
 
 ### Done ends focus, and `fullTime`
 
@@ -1512,8 +1543,8 @@ curl -X POST http://localhost:3000/api/connect/ops/task.create \
 | `task.list`              | read       | `status` (open, completed, all), `projectId`, `query`, `includeArchived`, `limit`                                                                      | —                                          |
 | `task.get`               | read       | `taskId`                                                                                                                                               | —                                          |
 | `schedule.get_day`       | read       | `date` (YYYY-MM-DD, user's time zone)                                                                                                                  | —                                          |
-| `task.create`            | reversible | `title`, `notes`, `dueDate`, `priority`, `projectId`, `tagIds`, `estimateMinutes`, `start`, `autoSchedule`                                             | archives the task                          |
-| `task.update`            | reversible | `taskId` plus any of `title`, `notes`, `dueDate`, `priority`, `projectId`, `tagIds`, `estimateMinutes`, `start`, `pinned`, `autoSchedule`              | writes the previous values back            |
+| `task.create`            | reversible | `title`, `icon`, `notes`, `dueDate`, `priority`, `projectId`, `tagIds`, `estimateMinutes`, `start`, `autoSchedule`                                     | archives the task                          |
+| `task.update`            | reversible | `taskId` plus any of `title`, `icon`, `notes`, `dueDate`, `priority`, `projectId`, `tagIds`, `estimateMinutes`, `start`, `pinned`, `autoSchedule`      | writes the previous values back            |
 | `task.complete`          | reversible | `taskId` (recurring series are refused for now)                                                                                                        | previous status                            |
 | `task.uncomplete`        | reversible | `taskId`, `status` (todo, in_progress)                                                                                                                 | completed with its original time           |
 | `task.archive`           | reversible | `taskId`                                                                                                                                               | unarchives with placement and blocks       |

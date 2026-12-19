@@ -99,6 +99,8 @@ export function taskView(
     overdue,
     lateTitle: due ? `Overdue — was due ${due}` : undefined,
     projectName: p?.name ?? null,
+    /** The project's own icon (an emoji, or a glyph name we draw no mark for). */
+    projectIcon: p?.icon ?? null,
     /** The project's colour, or null — each layout picks its own neutral. */
     hue: p ? projectColor(p.id, p.color) : null,
     parts: parts?.length

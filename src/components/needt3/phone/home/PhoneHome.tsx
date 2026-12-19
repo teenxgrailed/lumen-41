@@ -447,7 +447,14 @@ export function PhoneHome({
 
   const projOf = (t: V3Task) => {
     const p = project(t.projectId, projects ?? []);
-    return p ? { name: p.name, color: projectColor(p.id, p.color) } : null;
+    return p
+      ? { name: p.name, color: projectColor(p.id, p.color), icon: p.icon }
+      : null;
+  };
+  /** The project's mark for a row whose title names no brand. */
+  const projectMarkOf = (t: V3Task) => {
+    const p = project(t.projectId, projects ?? []);
+    return p ? { color: projectColor(p.id, p.color), icon: p.icon } : null;
   };
   const actionsOf = useTaskActions(X.exit);
   /** A task's own colour and icon for the textured Next plate. */
@@ -714,7 +721,13 @@ export function PhoneHome({
       return t
         ? row(t, {
             size: "compact",
-            icon: <TaskGlyph title={t.title} icon={t.icon} />,
+            icon: (
+              <TaskGlyph
+                title={t.title}
+                icon={t.icon}
+                project={projectMarkOf(t)}
+              />
+            ),
           })
         : null;
     },

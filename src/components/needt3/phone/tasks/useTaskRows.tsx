@@ -114,7 +114,9 @@ export function useTaskRows({
         key={t.id}
         t={t}
         project={
-          p ? { name: p.name, color: projectColor(p.id, p.color) } : null
+          p
+            ? { name: p.name, color: projectColor(p.id, p.color), icon: p.icon }
+            : null
         }
         hideProject={hideProject}
         hideSteps={flow && !t.done && !!flowSteps(t)}

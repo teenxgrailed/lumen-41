@@ -38,6 +38,7 @@ import {
 import { newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
 import { DOC_ORIGIN } from "@/lib/needt3/origin-page";
+import { iconOnTitleEdit } from "@/lib/needt3/task-brand";
 import { prisma } from "@/lib/prisma";
 import { schedulePushTaskBlock } from "@/lib/task-block-push";
 import { sanitizeTaskDescriptionForStorage } from "@/lib/task-description-format";
@@ -57,6 +58,8 @@ const LOG_SOURCE = "task-update-service";
  */
 export interface TaskFieldPatch extends PlacementInput {
   title?: string;
+  /** The icon at the start of the row (a brand or a category key); null = automatic. */
+  icon?: string | null;
   description?: string | null;
   dueDate?: Date | null;
   /**
@@ -193,7 +196,13 @@ export async function updateTaskFields(input: {
     const title = patch.title.trim();
     if (!title) return { ok: false, status: 400, error: "title is empty" };
     updates.title = title;
+    // An icon the old title put there follows the new one; the person's own stays.
+    const icon = iconOnTitleEdit(task, title, patch.icon);
+    if (icon !== undefined) updates.icon = icon;
   }
+  // A caller that echoes the stored icon back is not choosing one.
+  if (patch.icon !== undefined && (patch.icon || null) !== task.icon)
+    updates.icon = patch.icon || null;
   if (patch.description !== undefined) {
     updates.description =
       sanitizeTaskDescriptionForStorage(patch.description) ?? null;

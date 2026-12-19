@@ -144,6 +144,7 @@ import {
   priorityOrNone,
   repeatRule,
   taskFieldPatchFrom,
+  taskIconField,
   taskUpdateFields,
 } from "@/services/tasks/task-update-input";
 import { PageAuthor, WorkspaceKind, WorkspaceRole } from "@prisma/client";
@@ -1022,6 +1023,7 @@ export const MCP_TOOLS: McpTool[] = [
         .min(1)
         .describe("The closing step: what is true once everything is done."),
       description: z.string().optional(),
+      icon: taskIconField.optional(),
       estimatedMinutes: z.number().int().min(1).optional(),
       deadline: z
         .string()

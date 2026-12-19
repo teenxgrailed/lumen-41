@@ -39,6 +39,7 @@ import {
 } from "@/lib/needt3/api-fields";
 import { expandOriginPage, withOriginPageId } from "@/lib/needt3/origin-page";
 import { originPageRefusal } from "@/lib/needt3/origin-page-access";
+import { iconOnTitleEdit } from "@/lib/needt3/task-brand";
 import { prisma } from "@/lib/prisma";
 import {
   claimOfflineMutation,
@@ -211,6 +212,12 @@ export async function PUT(
     };
     // The archive time is the server's: set below when `isArchived` changes.
     const updates: typeof fields & { archivedAt?: Date | null } = fields;
+    // An icon the old title put there follows the new title; one the person
+    // set stays. A client echoing the stored icon back is not choosing one.
+    if (typeof updates.title === "string") {
+      const icon = iconOnTitleEdit(task, updates.title, updates.icon);
+      if (icon !== undefined) updates.icon = icon;
+    }
     if (v3.data.originPageId) {
       const refusal = await originPageRefusal(auth, v3.data.originPageId);
       if (refusal) return refusal;
