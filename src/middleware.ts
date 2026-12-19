@@ -35,6 +35,10 @@ const publicRoutes = [
   // trades it for a session, so it cannot require one. (/auth/desktop, the
   // confirmation page, is not public: a stranger signs in first.)
   "/auth/desktop-complete",
+  // Opened by the Telegram bot's menu button; signed initData in the fragment
+  // is traded for a session, so neither can require one.
+  "/auth/telegram",
+  "/api/auth/telegram-webapp",
   "/auth/reset-password",
   "/auth/error",
   "/api/auth/register",

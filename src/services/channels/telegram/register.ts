@@ -1,3 +1,4 @@
+import { TELEGRAM_WEBAPP_PATH } from "@/lib/auth/telegram-webapp-shape";
 import { logger } from "@/lib/logger";
 
 import { type TelegramClient, createTelegramClient } from "./client";
@@ -60,7 +61,7 @@ export async function registerTelegramBot(
     // The app itself, one tap away in every chat with the bot.
     await client.setMenuWebApp(
       TELEGRAM_MENU_TEXT,
-      new URL("/", url).toString()
+      new URL(TELEGRAM_WEBAPP_PATH, url).toString()
     );
     logger.info("Telegram webhook registered", { url }, LOG_SOURCE);
     return "registered";

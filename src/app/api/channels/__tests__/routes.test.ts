@@ -314,7 +314,7 @@ describe("webhook registration", () => {
     ).toEqual(["today", "tasks", "add", "settings", "link", "stop"]);
     expect(tg.setMenuWebApp).toHaveBeenCalledWith(
       "Needt",
-      "https://use.needt.app/"
+      "https://use.needt.app/auth/telegram"
     );
   });
 
