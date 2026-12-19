@@ -3,10 +3,7 @@ import { WorkspaceRole } from "@prisma/client";
 
 import type { WorkspaceAccess } from "@/lib/auth/workspace-auth";
 
-import {
-  aiNotesHiddenFor,
-  withoutAiCreated,
-} from "../ai-notes-visibility";
+import { aiNotesHiddenFor, withoutAiCreated } from "../ai-notes-visibility";
 
 const findMany = jest.fn();
 const settingsFind = jest.fn();

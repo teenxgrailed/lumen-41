@@ -40,8 +40,12 @@ function row(id: string, parentId: string | null, isPrivate = false): Row {
   };
 }
 
+jest.mock("@/lib/feature-flags", () => ({
+  isFeatureEnabled: jest.fn().mockResolvedValue(false),
+}));
 jest.mock("@/lib/prisma", () => ({
   prisma: {
+    userSettings: { findUnique: jest.fn().mockResolvedValue(null) },
     page: {
       findMany: jest.fn(
         async (args: { where?: { id?: { in?: string[] } } }) => {

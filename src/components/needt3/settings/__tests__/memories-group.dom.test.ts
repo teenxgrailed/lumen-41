@@ -112,6 +112,7 @@ it("lists every line with its source and date", () => {
 it("labels a line an assistant saved, and never prints undefined", () => {
   state = {
     enabled: true,
+    showAi: true,
     memories: [
       {
         ...LINES[0],
