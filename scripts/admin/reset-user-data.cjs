@@ -128,6 +128,7 @@ function buildPlan(userId, workspaceId) {
     // The Announcement rows themselves are admin content, not the user's.
     ["AnnouncementView", "announcementView", uid],
     ["PopupMomentView", "popupMomentView", uid],
+    ["FeatureNudge", "featureNudge", uid],
     ["StarterGameState", "starterGameState", uid],
     ["AiPageChangeProposal", "aiPageChangeProposal", any(uid, { page: G })],
     ["AISettings", "aISettings", uid],
@@ -153,6 +154,8 @@ function buildPlan(userId, workspaceId) {
     ["DailyAgenda", "dailyAgenda", uid],
     ["DayPlan", "dayPlan", uid],
     ["PlanSettings", "planSettings", uid],
+    ["UserDayFocus", "userDayFocus", uid],
+    ["UserDayFocusRule", "userDayFocusRule", uid],
     ["SomedayMigrationMove", "somedayMigrationMove", uid],
     ["ChannelLinkCode", "channelLinkCode", uid],
     ["ChannelLink", "channelLink", uid],

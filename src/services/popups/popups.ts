@@ -7,6 +7,8 @@ import {
 
 import { newDate } from "@/lib/date-utils";
 import { effectiveSubscriptionPlan } from "@/lib/entitlements";
+import { isFeatureEnabled } from "@/lib/feature-flags";
+import { WHATS_NEW_V2 } from "@/lib/feature-flags-keys";
 import { matchesAudience } from "@/lib/popups/audience";
 import { limitMoment, trialMoments } from "@/lib/popups/moments";
 import { isPopupLimit } from "@/lib/popups/moments";
@@ -32,6 +34,20 @@ import {
   parseMomentId,
 } from "@/lib/popups/types";
 import { prisma } from "@/lib/prisma";
+import {
+  FEATURE_POPUPS,
+  type FeaturePopupDef,
+  type RemindChoice,
+  WEEKLY_PACE_MS,
+  type WhatsNewPrefs,
+  featureBySlug,
+  whatsNewPrefsFrom,
+} from "@/lib/whats-new/features";
+import {
+  type NudgeState,
+  featureOffers,
+  snoozeUntil,
+} from "@/lib/whats-new/nudges";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -88,6 +104,8 @@ export interface PopupFacts {
   activeDays: number;
   /** Onboarding finished. Until then only a trial moment may show. */
   onboardingDone: boolean;
+  /** How the person wants feature news ("What's new" in Settings). */
+  whatsNew: WhatsNewPrefs;
 }
 
 /** The tables the shared popup history lives in: the client, or a transaction. */
@@ -116,10 +134,20 @@ export async function loadPopupFacts(
         },
       },
       trialGrant: { select: { endsAt: true } },
-      userSettings: { select: { productUpdates: true } },
+      userSettings: {
+        select: {
+          productUpdates: true,
+          whatsNewFeatures: true,
+          whatsNewTips: true,
+          whatsNewIntegrations: true,
+          whatsNewFrequency: true,
+          whatsNewRemindSkipped: true,
+        },
+      },
     },
   });
   if (!row) return null;
+  const whatsNew = whatsNewPrefsFrom(row.userSettings);
   // Accounts from before createdAt was recorded count as long-standing.
   const signedUpAt = row.createdAt ?? newDate(0);
   const lastActive = row.lastActiveAt ?? signedUpAt;
@@ -129,7 +157,11 @@ export async function loadPopupFacts(
       plan: popupPlanOf(row.subscription, row.trialGrant, now),
       signedUpAt,
       productUpdates: row.userSettings?.productUpdates ?? true,
+      ...(whatsNew.whatsNewFrequency === "weekly"
+        ? { featureCapMs: WEEKLY_PACE_MS }
+        : null),
     },
+    whatsNew,
     trialEndsAt: row.trialGrant?.endsAt ?? null,
     onboardingDone: row.onboardingCompletedAt !== null,
     activeDays: Math.max(
@@ -251,6 +283,72 @@ async function announcementCandidates(
     }));
 }
 
+/** What the host draws for one feature pop-up, as a dialog or a corner card. */
+export function featureView(
+  feature: FeaturePopupDef,
+  delivery: "popup" | "notification"
+): PopupView {
+  return {
+    id: momentId("feature", feature.slug),
+    source: "feature",
+    key: feature.slug,
+    kind: "update",
+    badge: "New feature",
+    title: feature.title,
+    body: feature.line,
+    bullets: [],
+    imageUrl: null,
+    primary: {
+      label: feature.primary.label,
+      ...(feature.primary.href ? { href: feature.primary.href } : null),
+      ...(feature.primary.action ? { action: feature.primary.action } : null),
+    },
+    secondary: feature.secondary,
+    cards: [],
+    feature: null,
+    delivery,
+  };
+}
+
+/**
+ * The feature pop-ups that may be offered now (behind `whats_new_v2`): the
+ * person's per-kind choice, their snoozes and skips, and the registry's
+ * order. The shared coordinator applies the cap and the quiet rules after.
+ */
+async function featureCandidates(
+  facts: PopupFacts,
+  now: Date
+): Promise<PopupCandidate[]> {
+  // A flag that cannot be read is a flag that is off: the other popups go on.
+  const on = await isFeatureEnabled(WHATS_NEW_V2, facts.user.id).catch(
+    () => false
+  );
+  if (!on) return [];
+  if (facts.whatsNew.whatsNewFrequency === "never") return [];
+  const [nudges, shows] = await Promise.all([
+    prisma.featureNudge.findMany({ where: { userId: facts.user.id } }),
+    prisma.popupMomentView.findMany({
+      where: { userId: facts.user.id, source: "feature", ...countedShow(now) },
+      select: { key: true },
+    }),
+  ]);
+  const states = new Map<string, NudgeState>(nudges.map((n) => [n.slug, n]));
+  const offers = featureOffers({
+    prefs: facts.whatsNew,
+    states,
+    shown: new Set(shows.map((s) => s.key)),
+    now,
+  });
+  return offers.map(({ feature, delivery, reason }) => ({
+    source: "feature" as const,
+    key: feature.slug,
+    // Registry order, earliest first.
+    priority: FEATURE_POPUPS.length - FEATURE_POPUPS.indexOf(feature),
+    view: featureView(feature, delivery),
+    explicit: reason === "snoozed",
+  }));
+}
+
 export interface NextPopupParams {
   platform: PopupPlatform;
   appVersion: string | null;
@@ -299,8 +397,58 @@ async function writeShow(
     });
     return true;
   }
+  if (winner.source === "feature")
+    return writeFeatureShow(tx, userId, winner.key, now);
   return (await recordPopupShown(userId, winner.source, winner.key, now, tx))
     .created;
+}
+
+/**
+ * A feature may be shown more than once (a snooze comes due, a skipped one is
+ * reminded), so unlike a moment it always gets a new row, except for a second
+ * request inside the claim window (another tab). The snooze is spent and the
+ * one reminder is counted here, in the same transaction as the claim.
+ */
+async function writeFeatureShow(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  slug: string,
+  now: Date
+): Promise<boolean> {
+  const recent = await tx.popupMomentView.findFirst({
+    where: {
+      userId,
+      source: "feature",
+      key: slug,
+      shownAt: { gt: newDate(now.getTime() - RELEASE_WINDOW_MS) },
+    },
+    select: { id: true },
+  });
+  if (recent) return false;
+  const [state, before] = await Promise.all([
+    tx.featureNudge.findUnique({
+      where: { userId_slug: { userId, slug } },
+      select: { snoozedUntil: true, skippedAt: true, remindedAt: true },
+    }),
+    tx.popupMomentView.count({
+      where: { userId, source: "feature", key: slug, ...countedShow(now) },
+    }),
+  ]);
+  await tx.popupMomentView.create({
+    data: { userId, source: "feature", key: slug, shownAt: now },
+  });
+  if (state?.snoozedUntil) {
+    await tx.featureNudge.update({
+      where: { userId_slug: { userId, slug } },
+      data: { snoozedUntil: null },
+    });
+  } else if (state?.skippedAt && !state.remindedAt && before > 0) {
+    await tx.featureNudge.update({
+      where: { userId_slug: { userId, slug } },
+      data: { remindedAt: now },
+    });
+  }
+  return true;
 }
 
 /**
@@ -327,6 +475,7 @@ export async function getNextPopup(
       if (moment) candidates.push(moment);
     }
     if (facts.user.productUpdates) {
+      candidates.push(...(await featureCandidates(facts, now)));
       candidates.push(
         ...(await announcementCandidates(
           facts,
@@ -363,6 +512,7 @@ function momentKeyValid(source: PopupSource, key: string): boolean {
   if (source === "trial") {
     return key === "trial:3d" || key === "trial:1d" || key === "trial:ended";
   }
+  if (source === "feature") return featureBySlug(key) !== null;
   return /^[a-z0-9:_-]{1,64}$/.test(key);
 }
 
@@ -428,11 +578,15 @@ export async function recordPopupEvent(
   userId: string,
   id: string,
   event: PopupEventName,
-  now: Date = newDate()
+  now: Date = newDate(),
+  remind?: RemindChoice
 ): Promise<RecordEventResult> {
   const moment = parseMomentId(id);
   if (moment) {
     if (!momentKeyValid(moment.source, moment.key)) return "not_found";
+    // "Remind me" and "Don't remind me" belong to feature pop-ups only.
+    if ((event === "snooze" || event === "mute") && moment.source !== "feature")
+      return "not_found";
     if (event === "release") {
       await releaseMoment(userId, moment.source, moment.key, now);
       return "ok";
@@ -449,6 +603,10 @@ export async function recordPopupEvent(
         where: { id: rowId },
         data: { seenAt: now },
       });
+      return "ok";
+    }
+    if (moment.source === "feature") {
+      await recordFeatureEvent(userId, moment.key, event, now, remind);
       return "ok";
     }
     const latest = await prisma.popupMomentView.findFirst({
@@ -494,6 +652,49 @@ export async function recordPopupEvent(
     update: stamp,
   });
   return "ok";
+}
+
+/**
+ * A feature pop-up's answer: the light dismiss (skipped), the primary button
+ * (acted), "Remind me" (snoozed) or "Don't remind me" (muted). The show row
+ * gets its stamp too, so the history says what happened.
+ */
+async function recordFeatureEvent(
+  userId: string,
+  slug: string,
+  event: PopupEventName,
+  now: Date,
+  remind: RemindChoice | undefined
+): Promise<void> {
+  const latest = await prisma.popupMomentView.findFirst({
+    where: { userId, source: "feature", key: slug },
+    orderBy: { shownAt: "desc" },
+    select: { id: true },
+  });
+  const stamp = event === "click" ? { clickedAt: now } : { dismissedAt: now };
+  if (latest) {
+    await prisma.popupMomentView.update({
+      where: { id: latest.id },
+      data: stamp,
+    });
+  } else {
+    await prisma.popupMomentView.create({
+      data: { userId, source: "feature", key: slug, ...stamp },
+    });
+  }
+  const state =
+    event === "click"
+      ? { actedAt: now }
+      : event === "snooze" && remind
+        ? { snoozedUntil: snoozeUntil(remind, now) }
+        : event === "mute"
+          ? { muted: true }
+          : { skippedAt: now };
+  await prisma.featureNudge.upsert({
+    where: { userId_slug: { userId, slug } },
+    create: { userId, slug, ...state },
+    update: state,
+  });
 }
 
 /** Claimed in the last 10 minutes and never drawn: the only rows a release removes. */

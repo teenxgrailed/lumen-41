@@ -2,9 +2,12 @@ import {
   DAILY_AGENT_PROMPT_VERSION,
   dailyAgentPrompt,
   dailyAgentRule,
+  longestGapMs,
   openTime,
   platformGuides,
   runTimeFromRule,
+  runTimesFromRule,
+  timesLabel,
 } from "../prompt";
 import { parseFocusReport } from "../schemas";
 
@@ -24,7 +27,7 @@ describe("daily agent prompt", () => {
 
   it("test_prompt_reads_focus_and_only_proposes", () => {
     const text = dailyAgentPrompt();
-    expect(DAILY_AGENT_PROMPT_VERSION).toBe("2026-12-19.5");
+    expect(DAILY_AGENT_PROMPT_VERSION).toBe("2026-12-19.7");
     expect(text).toContain("needt_day_focus_get");
     expect(text).toContain("needt_day_focus_propose");
     expect(text).toContain("at most 7 per run");
@@ -65,13 +68,50 @@ describe("daily agent prompt", () => {
   it("opens the run 30 minutes early and reads the time back", () => {
     expect(openTime(7, 0)).toEqual({ hour: 6, minute: 30 });
     expect(openTime(0, 10)).toEqual({ hour: 23, minute: 40 });
-    const rule = dailyAgentRule(7, 0);
+    const rule = dailyAgentRule([{ hour: 7, minute: 0 }]);
     expect(rule).toBe("FREQ=DAILY;BYHOUR=6;BYMINUTE=30;BYSECOND=0");
     expect(runTimeFromRule(rule)).toEqual({ hour: 7, minute: 0 });
-    expect(runTimeFromRule(dailyAgentRule(0, 10))).toEqual({
+    expect(runTimeFromRule(dailyAgentRule([{ hour: 0, minute: 10 }]))).toEqual({
       hour: 0,
       minute: 10,
     });
+  });
+
+  it("holds several run times in one rule, earliest first", () => {
+    const times = [
+      { hour: 19, minute: 0 },
+      { hour: 7, minute: 0 },
+      { hour: 13, minute: 0 },
+    ];
+    const rule = dailyAgentRule(times);
+    expect(rule).toBe("FREQ=DAILY;BYHOUR=6,12,18;BYMINUTE=30;BYSECOND=0");
+    expect(runTimesFromRule(rule)).toEqual([
+      { hour: 7, minute: 0 },
+      { hour: 13, minute: 0 },
+      { hour: 19, minute: 0 },
+    ]);
+    expect(timesLabel(runTimesFromRule(rule))).toBe("07:00, 13:00 and 19:00");
+  });
+
+  it("measures the longest wait between runs across midnight", () => {
+    const h = 60 * 60 * 1000;
+    expect(longestGapMs([{ hour: 7, minute: 0 }])).toBe(24 * h);
+    expect(
+      longestGapMs([
+        { hour: 7, minute: 0 },
+        { hour: 13, minute: 0 },
+        { hour: 19, minute: 0 },
+      ])
+    ).toBe(12 * h);
+  });
+
+  it("tells light runs apart and asks before new work", () => {
+    const text = dailyAgentPrompt();
+    expect(text).toContain('mode "light"');
+    expect(text).toContain("stopMoving");
+    expect(text).toContain("list_resale_items");
+    expect(text).toContain("recentlyDone");
+    expect(text).toContain("Never delete");
   });
 
   it("marks only Claude as documented for connectors in scheduled runs", () => {

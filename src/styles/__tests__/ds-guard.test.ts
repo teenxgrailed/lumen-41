@@ -46,6 +46,9 @@ const EXEMPT: ReadonlyArray<{ name: string; pattern: RegExp }> = [
   { name: "onboarding sky", pattern: /^src\/styles\/onboarding\// },
   { name: "auth sky", pattern: /\/auth-sky\.css$/ },
   { name: "agents night", pattern: /\/agents-night\.css$/ },
+  // The pictures of the feature pop-ups: small drawn scenes (brand marks,
+  // chips, charts) generated from the approved design; not product chrome.
+  { name: "what's new pictures", pattern: /\/whatsnew-art\.css$/ },
 ];
 
 /**

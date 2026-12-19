@@ -8,14 +8,18 @@ import { Sheet } from "../ctx/Sheet";
 import { PkSheet } from "../phone/kit";
 import { usePhoneUi } from "../root/phone-ui-context";
 
-export type PopupSize = "split" | "wide" | "narrow";
+export type PopupSize = "split" | "wide" | "narrow" | "stack";
 
 export interface PopupShellProps {
   open: boolean;
   onClose: () => void;
   /** The accessible name of the dialog. */
   title: string;
-  /** split: copy and an image side by side. wide: two cards. narrow: one column. */
+  /**
+   * split: copy and an image side by side. wide: two cards. narrow: one
+   * column. stack: the picture on top, then the words (feature pop-ups); no
+   * close mark, the light button is the way out.
+   */
   size: PopupSize;
   /** The picture. Desktop: the right half. Phone: a band above the copy. */
   art?: ReactNode;
@@ -61,8 +65,15 @@ export function PopupShell({
           data-pp-size={size}
           data-assistant-avoid
         >
-          {art ? <div className="pp-art-band">{art}</div> : null}
-          {children}
+          {art && size === "stack" ? art : null}
+          {art && size !== "stack" ? (
+            <div className="pp-art-band">{art}</div>
+          ) : null}
+          {size === "stack" ? (
+            <div className="pp-copy">{children}</div>
+          ) : (
+            children
+          )}
         </div>
       </PkSheet>
     );
@@ -83,20 +94,25 @@ export function PopupShell({
         data-pp-size={size}
         data-assistant-avoid
       >
+        {art && size === "stack" ? art : null}
         <div className="pp-copy">
           {children}
           {actions ? <div className="pp-actions">{actions}</div> : null}
         </div>
-        {art ? <div className="pp-art-col">{art}</div> : null}
+        {art && size !== "stack" ? (
+          <div className="pp-art-col">{art}</div>
+        ) : null}
       </div>
-      <button
-        type="button"
-        className="pp-x nx-press"
-        aria-label="Close"
-        onClick={onClose}
-      >
-        <LuX size={14} />
-      </button>
+      {size === "stack" ? null : (
+        <button
+          type="button"
+          className="pp-x nx-press"
+          aria-label="Close"
+          onClick={onClose}
+        >
+          <LuX size={14} />
+        </button>
+      )}
     </Sheet>
   );
 }

@@ -4,6 +4,7 @@ import {
   NOW,
   OTHER,
   TODAY,
+  dayDate,
   USER,
   seedPlan,
   seedTask,
@@ -346,6 +347,15 @@ describe("/today", () => {
       `d:${gym.id}:20261119`,
       `l:${gym.id}:20261119`,
     ]);
+  });
+
+  it("builds today's plan when the morning push has not run yet", async () => {
+    linkChat(USER, CHAT);
+    seedTask(db(), { title: "Order dyson", dueDate: dayDate(TODAY) });
+    const { calls } = await send("/today");
+    expect(sentTexts(calls)[0]).toBe(
+      "Today, Thursday\n1. Order dyson\n\nTap Done as you go. /tasks for the rest."
+    );
   });
 
   it("says the day is empty when nothing is planned", async () => {

@@ -3,7 +3,10 @@
 import { useState } from "react";
 
 import { formatInTimeZone, fromZonedTime, newDate } from "@/lib/date-utils";
-import { useQuickPersonal } from "@/lib/needt3/hooks/personal";
+import {
+  usePersonalPresetsVisible,
+  useQuickPersonal,
+} from "@/lib/needt3/hooks/personal";
 import { useTimeZone } from "@/lib/needt3/hooks/settings";
 import { PERSONAL_PRESETS, type PersonalPreset } from "@/lib/personal-time";
 
@@ -27,6 +30,7 @@ export function PersonalQuickAdd({
 }) {
   const tz = useTimeZone();
   const keep = useQuickPersonal();
+  const visible = usePersonalPresetsVisible();
   const pick = (preset: PersonalPreset) => {
     const today = formatInTimeZone(newDate(), tz, "yyyy-MM-dd");
     void keep(
@@ -36,6 +40,9 @@ export function PersonalQuickAdd({
         : fromZonedTime(`${date}T${preset.at}:00`, tz).toISOString()
     );
   };
+  // The presets are hidden for everybody unless the flag is on: draw nothing
+  // (no label, no empty row) rather than a heading over nothing.
+  if (!visible) return null;
   return (
     <div
       className={`pb-quick${className ? ` ${className}` : ""}`}
@@ -80,6 +87,9 @@ export function PersonalDay({
   bands?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const visible = usePersonalPresetsVisible();
+  // Nothing to draw (bands off and the presets hidden): no empty section.
+  if (!bands && !(quick && visible)) return null;
   return (
     <section
       className={`pb-section${className ? ` ${className}` : ""}`}
@@ -87,7 +97,7 @@ export function PersonalDay({
       data-personal-section={date}
     >
       {bands ? <PersonalDayBands date={date} /> : null}
-      {quick ? (
+      {quick && visible ? (
         <>
           <button
             type="button"

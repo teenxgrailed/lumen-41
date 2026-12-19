@@ -20,16 +20,20 @@ import { isFeatureEnabled } from "@/lib/feature-flags";
 import { DAILY_AGENT } from "@/lib/feature-flags-keys";
 import { prisma } from "@/lib/prisma";
 
-import { computeHealth } from "./health";
+import { ON_TIME_MS, computeHealth } from "./health";
 import {
   DAILY_AGENT_BRIEF,
+  DAILY_AGENT_MAX_RUNS,
   DAILY_AGENT_PROMPT_VERSION,
   DAILY_AGENT_PURPOSE,
   DAILY_AGENT_SKILL,
+  type RunTime,
   dailyAgentRule,
-  runTimeFromRule,
+  longestGapMs,
+  runTimesFromRule,
 } from "./prompt";
 import { parseFocusReport } from "./schemas";
+import type { DailyAgentAnswerInput } from "./schemas";
 
 /**
  * The daily agent (openspec add-schedule-agent): one hub recurrence with
@@ -43,10 +47,15 @@ const QUEUE_LIMIT = 15;
 const STUCK_AFTER_MS = 14 * 24 * 60 * 60 * 1000;
 
 export interface SetupInput {
-  hour: number;
-  minute: number;
+  /** Local run times; the first of the day is a full run, later ones light. */
+  times: RunTime[];
   timezone?: string;
 }
+
+/** Slack on top of the longest gap between runs before a run counts as late. */
+const LATE_SLACK_MS = ON_TIME_MS - 24 * 60 * 60 * 1000;
+/** Answers kept on one report. */
+const MAX_ANSWERS = 50;
 
 export async function dailyAgentEnabled(userId: string) {
   return isFeatureEnabled(DAILY_AGENT, userId);
@@ -74,18 +83,38 @@ async function timeZoneFor(userId: string, given?: string) {
   return settings?.timeZone || "UTC";
 }
 
-function assertTime({ hour, minute }: SetupInput) {
-  if (
-    !Number.isInteger(hour) ||
-    !Number.isInteger(minute) ||
-    hour < 0 ||
-    hour > 23 ||
-    minute < 0 ||
-    minute > 59
-  ) {
-    throw new HubError("INVALID", "hour 0–23 and minute 0–59.", {
-      field: "time",
-    });
+function assertTimes({ times }: SetupInput) {
+  if (!times.length || times.length > DAILY_AGENT_MAX_RUNS) {
+    throw new HubError(
+      "INVALID",
+      `1 to ${DAILY_AGENT_MAX_RUNS} run times a day.`,
+      { field: "times" }
+    );
+  }
+  for (const { hour, minute } of times) {
+    if (
+      !Number.isInteger(hour) ||
+      !Number.isInteger(minute) ||
+      hour < 0 ||
+      hour > 23 ||
+      minute < 0 ||
+      minute > 59
+    ) {
+      throw new HubError("INVALID", "hour 0–23 and minute 0–59.", {
+        field: "times",
+      });
+    }
+  }
+  // One rule holds every time of the day, so they share the minute.
+  if (new Set(times.map((t) => t.minute)).size > 1) {
+    throw new HubError(
+      "INVALID",
+      "All run times must be on the same minute, such as 07:00, 13:00 and 19:00.",
+      { field: "times" }
+    );
+  }
+  if (new Set(times.map((t) => t.hour)).size < times.length) {
+    throw new HubError("INVALID", "Each run time once.", { field: "times" });
   }
 }
 
@@ -98,9 +127,9 @@ export async function setupDailyAgent(key: WorkspaceKey, input: SetupInput) {
   if (!(await dailyAgentEnabled(key.userId))) {
     throw new HubError("NOT_FOUND", "The daily agent is switched off.");
   }
-  assertTime(input);
+  assertTimes(input);
   const timezone = await timeZoneFor(key.userId, input.timezone);
-  const rrule = dailyAgentRule(input.hour, input.minute);
+  const rrule = dailyAgentRule(input.times);
   const existing = await findRecurrence(key);
   const now = newDate();
 
@@ -201,34 +230,182 @@ async function reportChanges(
 ) {
   const raw = Array.isArray(data?.changes) ? data.changes : [];
   const wanted = raw.slice(0, MAX_CHANGES).flatMap((entry) => {
-    const e = entry as { taskId?: unknown; action?: unknown };
+    const e = entry as {
+      taskId?: unknown;
+      action?: unknown;
+      from?: unknown;
+      to?: unknown;
+    };
     if (typeof e?.taskId !== "string" || e.taskId.length > 64) return [];
     const action = (CHANGE_ACTIONS as readonly string[]).includes(
       String(e.action)
     )
       ? (e.action as (typeof CHANGE_ACTIONS)[number])
       : "updated";
-    return [{ taskId: e.taskId, action }];
+    return [
+      {
+        taskId: e.taskId,
+        action,
+        ...dateField("from", e.from),
+        ...dateField("to", e.to),
+      },
+    ];
   });
   if (!wanted.length) return [];
-  const tasks = await prisma.task.findMany({
-    where: {
-      id: { in: wanted.map((w) => w.taskId) },
-      ...(await taskScope(key)),
-    },
-    select: { id: true, title: true },
-  });
-  const title = new Map(tasks.map((t) => [t.id, t.title.slice(0, 200)]));
-  return wanted.flatMap((w) =>
-    title.has(w.taskId)
-      ? [{ taskId: w.taskId, action: w.action, title: title.get(w.taskId)! }]
-      : []
+  const tasks = await namedTasks(
+    key,
+    wanted.map((w) => w.taskId)
   );
+  return wanted.flatMap((w) => {
+    const task = tasks.get(w.taskId);
+    return task ? [{ ...w, title: task.title, project: task.project }] : [];
+  });
+}
+
+/** The agent's from/to: a date (YYYY-MM-DD or ISO) or null for "no date"; anything else is dropped. */
+const DATE_VALUE = /^\d{4}-\d{2}-\d{2}(T[\d:.]+(Z|[+-]\d{2}:?\d{2})?)?$/;
+function dateField(name: "from" | "to", value: unknown) {
+  if (value === null) return { [name]: null };
+  return typeof value === "string" && DATE_VALUE.test(value)
+    ? { [name]: value }
+    : {};
+}
+
+/** Titles and projects come from Needt, never from the report; only the person's own tasks. */
+async function namedTasks(key: WorkspaceKey, ids: string[]) {
+  if (!ids.length) return new Map<string, NamedTask>();
+  const rows = await prisma.task.findMany({
+    where: { id: { in: ids }, ...(await taskScope(key)) },
+    select: {
+      id: true,
+      title: true,
+      status: true,
+      project: { select: { id: true, name: true } },
+    },
+  });
+  return new Map<string, NamedTask>(
+    rows.map((t) => [
+      t.id,
+      {
+        title: t.title.slice(0, 200),
+        done: t.status === "completed",
+        project: t.project
+          ? { id: t.project.id, name: t.project.name.slice(0, 80) }
+          : null,
+      },
+    ])
+  );
+}
+
+interface NamedTask {
+  title: string;
+  done: boolean;
+  project: { id: string; name: string } | null;
+}
+
+/**
+ * Questions of a report as the status screen draws them: the agent writes a
+ * plain string or { text, options, taskId }; options are 2–3 short answers.
+ * `answered` is the person's own answer, if any.
+ */
+function reportQuestions(
+  data: Record<string, unknown> | undefined,
+  answers: OwnerAnswer[],
+  tasks: Map<string, NamedTask>
+) {
+  const raw = Array.isArray(data?.questions) ? data.questions : [];
+  return raw.slice(0, MAX_QUESTIONS).flatMap((entry) => {
+    const e =
+      typeof entry === "string"
+        ? { text: entry }
+        : ((entry ?? {}) as {
+            text?: unknown;
+            options?: unknown;
+            taskId?: unknown;
+          });
+    if (typeof e.text !== "string" || !e.text.trim()) return [];
+    const text = e.text.slice(0, 500);
+    const options = Array.isArray(e.options)
+      ? e.options
+          .filter((o): o is string => typeof o === "string" && !!o.trim())
+          .slice(0, 3)
+          .map((o) => o.slice(0, 40))
+      : [];
+    const task = typeof e.taskId === "string" ? tasks.get(e.taskId) : undefined;
+    const answered = answers.find((a) => a.question === text)?.answer ?? null;
+    return [
+      {
+        text,
+        options,
+        ...(task && typeof e.taskId === "string"
+          ? { taskId: e.taskId, project: task.project }
+          : {}),
+        answered,
+      },
+    ];
+  });
+}
+
+/** "To confirm" rows with the task's title and project from Needt, and the person's answer. */
+function reportToConfirm(
+  data: Record<string, unknown> | undefined,
+  answers: OwnerAnswer[],
+  tasks: Map<string, NamedTask>
+) {
+  const raw = Array.isArray(data?.toConfirm) ? data.toConfirm : [];
+  return raw.slice(0, MAX_QUESTIONS).flatMap((entry) => {
+    const e = (entry ?? {}) as { taskId?: unknown; why?: unknown };
+    if (typeof e.taskId !== "string") return [];
+    const task = tasks.get(e.taskId);
+    if (!task) return [];
+    return [
+      {
+        taskId: e.taskId,
+        title: task.title,
+        project: task.project,
+        why: typeof e.why === "string" ? e.why.slice(0, 300) : "",
+        done: task.done,
+        answered: answers.find((a) => a.taskId === e.taskId)?.answer ?? null,
+      },
+    ];
+  });
+}
+
+function taskIdsOf(data: Record<string, unknown> | undefined) {
+  const ids = new Set<string>();
+  for (const list of [data?.questions, data?.toConfirm]) {
+    if (!Array.isArray(list)) continue;
+    for (const e of list as { taskId?: unknown }[]) {
+      if (typeof e?.taskId === "string" && e.taskId.length <= 64) {
+        ids.add(e.taskId);
+      }
+    }
+  }
+  return [...ids].slice(0, 2 * MAX_QUESTIONS);
+}
+
+/** One line for a run in the history: the first line of its summary. */
+function oneLine(result: unknown) {
+  const summary = ((result ?? {}) as ReportResult).summary;
+  if (typeof summary !== "string") return null;
+  const line = summary.split("\n").find((l) => l.trim());
+  return line ? line.trim().slice(0, 140) : null;
+}
+
+const MAX_QUESTIONS = 10;
+
+export interface OwnerAnswer {
+  question?: string;
+  taskId?: string;
+  answer: string;
+  at: string;
 }
 
 interface ReportResult {
   summary?: string;
   data?: Record<string, unknown>;
+  /** What the person answered on the status screen; the next run reads it. */
+  ownerAnswers?: OwnerAnswer[];
 }
 
 /** Status, health, the latest report and a week of runs. */
@@ -266,12 +443,14 @@ export async function getDailyAgent(key: WorkspaceKey, now: Date = newDate()) {
           },
         })
       : null);
+  const runTimes = recurrence ? runTimesFromRule(recurrence.rrule) : [];
   const health = computeHealth({
     recurrence,
     occurrences: items,
     lastDone,
     enabled,
     now,
+    onTimeMs: longestGapMs(runTimes) + LATE_SLACK_MS,
   });
   const report = lastDone ? ((lastDone.result ?? {}) as ReportResult) : null;
   const agentId =
@@ -285,6 +464,8 @@ export async function getDailyAgent(key: WorkspaceKey, now: Date = newDate()) {
       })
     : null;
   const changes = await reportChanges(key, report?.data);
+  const answers = report?.ownerAnswers ?? [];
+  const asked = await namedTasks(key, taskIdsOf(report?.data));
   const reportVersion =
     typeof report?.data?.promptVersion === "string"
       ? report.data.promptVersion
@@ -294,7 +475,8 @@ export async function getDailyAgent(key: WorkspaceKey, now: Date = newDate()) {
     enabled,
     setUp: recurrence !== null,
     active: recurrence?.active ?? false,
-    runTime: recurrence ? runTimeFromRule(recurrence.rrule) : null,
+    runTime: runTimes[0] ?? null,
+    runTimes,
     timezone: recurrence?.timezone ?? null,
     nextRunAt: recurrence?.nextRunAt?.toISOString() ?? null,
     health: {
@@ -315,6 +497,9 @@ export async function getDailyAgent(key: WorkspaceKey, now: Date = newDate()) {
             data: report.data ?? {},
             ...parseFocusReport(report.data),
             changes,
+            questions: reportQuestions(report.data, answers, asked),
+            toConfirm: reportToConfirm(report.data, answers, asked),
+            answers,
           }
         : null,
     agent: agent
@@ -332,11 +517,123 @@ export async function getDailyAgent(key: WorkspaceKey, now: Date = newDate()) {
       status: item.status === "cancelled" ? "missed" : item.status,
       openedAt: item.createdAt.toISOString(),
       closedAt: item.closedAt?.toISOString() ?? null,
+      result: item.status === "done" ? oneLine(item.result) : null,
     })),
   };
 }
 
 export type DailyAgentView = Awaited<ReturnType<typeof getDailyAgent>>;
+
+/**
+ * The person answers a question or a "To confirm" task of a run report on the
+ * status screen. Kept on that run's result (ownerAnswers), never acted on
+ * here: the next run reads it and does the work, so every change still goes
+ * through the agent and lands in its report.
+ */
+export async function answerDailyAgent(
+  key: WorkspaceKey,
+  input: DailyAgentAnswerInput,
+  now: Date = newDate(),
+  /**
+   * Completes a task as the person's own action. Passed in by the route: the
+   * ops registry pulls the HTML sanitizer, which must stay out of the worker
+   * bundle (the worker imports this module for health alerts).
+   */
+  completeTask?: (taskId: string) => Promise<unknown>
+) {
+  if (!input.question && !input.taskId) {
+    throw new HubError("INVALID", "Answer a question or a task.", {
+      field: "question",
+    });
+  }
+  const recurrence = await findRecurrence(key);
+  if (!recurrence) throw new HubError("NOT_FOUND", "No daily agent set up.");
+  const item = await prisma.hubItem.findFirst({
+    where: { id: input.itemId, recurrenceId: recurrence.id, status: "done" },
+    select: { id: true, result: true },
+  });
+  if (!item) throw new HubError("NOT_FOUND", "No such run report.");
+  const result = (item.result ?? {}) as ReportResult;
+  const same = (a: OwnerAnswer) =>
+    input.taskId ? a.taskId === input.taskId : a.question === input.question;
+  const answers = [
+    ...(result.ownerAnswers ?? []).filter((a) => !same(a)),
+    {
+      ...(input.question ? { question: input.question } : {}),
+      ...(input.taskId ? { taskId: input.taskId } : {}),
+      answer: input.answer,
+      at: now.toISOString(),
+    },
+  ].slice(-MAX_ANSWERS);
+  if (input.taskId && input.answer === "done") {
+    // The person said it is done: complete it now, as their own action
+    // (undoable like any other), not on the next run.
+    const owned = await namedTasks(key, [input.taskId]);
+    if (!owned.has(input.taskId)) {
+      throw new HubError("NOT_FOUND", "No such task.");
+    }
+    if (!owned.get(input.taskId)!.done && completeTask) {
+      await completeTask(input.taskId);
+    }
+  }
+  await prisma.hubItem.update({
+    where: { id: item.id },
+    data: {
+      result: {
+        ...result,
+        ownerAnswers: answers,
+      } as unknown as Prisma.InputJsonValue,
+    },
+  });
+  return getDailyAgent(key, now);
+}
+
+/**
+ * "Run now" on the status screen: opens a run at once in place of the next
+ * one (the schedule then continues from the one after), so pressing Run in
+ * the person's AI finds it waiting. An open run is returned as it is.
+ */
+export async function runDailyAgentNow(
+  key: WorkspaceKey,
+  now: Date = newDate()
+) {
+  const recurrence = await findRecurrence(key);
+  if (!recurrence) throw new HubError("NOT_FOUND", "No daily agent set up.");
+  if (!recurrence.active) {
+    throw new HubError(
+      "INVALID",
+      "The daily agent is paused. Resume it first."
+    );
+  }
+  const open = await openRun(recurrence.id);
+  if (!open) {
+    await prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "HubRecurrence"
+        WHERE "id" = ${recurrence.id} AND "active" = true
+          AND "nextRunAt" IS NOT NULL
+        FOR UPDATE SKIP LOCKED`;
+      if (!rows.length) return;
+      const rec = await tx.hubRecurrence.findUnique({
+        where: { id: recurrence.id },
+      });
+      if (rec?.nextRunAt) {
+        await processDueRecurrence(tx, rec, now, { early: true });
+      }
+    });
+  }
+  return getDailyAgent(key, now);
+}
+
+/** Resume after a pause at the same times (pause and resume are the switch). */
+export async function resumeDailyAgent(key: WorkspaceKey) {
+  const existing = await findRecurrence(key);
+  if (!existing) throw new HubError("NOT_FOUND", "No daily agent set up.");
+  return setupDailyAgent(key, {
+    times: runTimesFromRule(existing.rrule),
+    timezone: existing.timezone,
+  });
+}
 
 async function taskScope(key: WorkspaceKey) {
   const workspace = await prisma.workspace.findUnique({
@@ -353,18 +650,44 @@ async function taskScope(key: WorkspaceKey) {
     : { workspaceId: key.workspaceId, userId: key.userId };
 }
 
+/** A task handed to a bot through the hub ("[grok:Needt Social] …"): the bot's, not the person's. */
+const BOT_TASK = /^\[[a-z][\w-]*:[^\]]*\]/i;
+/** The generated first step ("Open X and do 10 minutes"): a placeholder, not a real step. */
+const GENERIC_ENTRY = /^Open .+ and do (the first )?10 minutes\.?$/i;
+/** Moved this often, a task gets a choice instead of another move. */
+export const MOVES_BEFORE_CHOICE = 2;
+const RECENT_DONE_MS = 90 * 24 * 60 * 60 * 1000;
+const RECENT_DONE_LIMIT = 60;
+
+export interface QueueOptions {
+  /** light: only overdue tasks and what changed since `since`. */
+  mode?: "full" | "light";
+  since?: Date | null;
+  /** How often the agent moved each task in recent reports. */
+  agentMoves?: Map<string, number>;
+}
+
 /**
  * What the agent grooms: overdue, undated and stuck open tasks, compact, at
- * most 15 of each. Someday, archived and trashed tasks are left out.
+ * most 15 of each. Someday, archived, trashed and bot tasks are left out.
  *
  * Overdue means due before today began in the person's zone: a date-only due
  * is stored as that day's midnight, so `due < now` sent every task due today
  * back to the agent, which moved it to today again (runs of 19.12.26).
+ *
+ * Each row says how often it was moved (`moves`, the task's own count plus
+ * the agent's recent moves) and whether its first step is only the generated
+ * placeholder (`genericEntry`), so the prompt's rules need no guessing.
  */
-export async function groomingQueue(key: WorkspaceKey, now: Date = newDate()) {
+export async function groomingQueue(
+  key: WorkspaceKey,
+  now: Date = newDate(),
+  options: QueueOptions = {}
+) {
   const recurrence = await findRecurrence(key);
   const timezone = recurrence?.timezone || (await timeZoneFor(key.userId));
   const todayStart = startOfDayInTimeZone(now, timezone);
+  const light = options.mode === "light";
   const base = {
     ...(await taskScope(key)),
     status: { not: "completed" },
@@ -379,46 +702,141 @@ export async function groomingQueue(key: WorkspaceKey, now: Date = newDate()) {
     scheduledStart: true,
     updatedAt: true,
     projectId: true,
+    entry: true,
+    rescheduleCount: true,
+    isAutoScheduled: true,
   } as const;
-  const [overdue, undated, stuck] = await Promise.all([
+  const none = Promise.resolve([]);
+  const [overdue, undated, stuck, changed, done] = await Promise.all([
     prisma.task.findMany({
       where: { ...base, dueDate: { lt: todayStart } },
       orderBy: { dueDate: "asc" },
       take: QUEUE_LIMIT,
       select,
     }),
-    prisma.task.findMany({
-      where: { ...base, dueDate: null, scheduledStart: null },
-      orderBy: { createdAt: "desc" },
-      take: QUEUE_LIMIT,
-      select,
-    }),
-    prisma.task.findMany({
-      where: {
-        ...base,
-        updatedAt: { lt: newDate(now.getTime() - STUCK_AFTER_MS) },
-      },
-      orderBy: { updatedAt: "asc" },
-      take: QUEUE_LIMIT,
-      select,
-    }),
+    light
+      ? none
+      : prisma.task.findMany({
+          where: { ...base, dueDate: null, scheduledStart: null },
+          orderBy: { createdAt: "desc" },
+          take: QUEUE_LIMIT,
+          select,
+        }),
+    light
+      ? none
+      : prisma.task.findMany({
+          where: {
+            ...base,
+            updatedAt: { lt: newDate(now.getTime() - STUCK_AFTER_MS) },
+          },
+          orderBy: { updatedAt: "asc" },
+          take: QUEUE_LIMIT,
+          select,
+        }),
+    light && options.since
+      ? prisma.task.findMany({
+          where: { ...base, updatedAt: { gt: options.since } },
+          orderBy: { updatedAt: "desc" },
+          take: QUEUE_LIMIT,
+          select,
+        })
+      : none,
+    // Done work, so a new task does not repeat what was finished (full runs).
+    light
+      ? Promise.resolve([] as { id: string; title: string }[])
+      : prisma.task.findMany({
+          where: {
+            ...(await taskScope(key)),
+            status: "completed",
+            completedAt: { gte: newDate(now.getTime() - RECENT_DONE_MS) },
+          },
+          orderBy: { completedAt: "desc" },
+          take: RECENT_DONE_LIMIT,
+          select: { id: true, title: true },
+        }),
   ]);
-  const row = (task: (typeof overdue)[number]) => ({
-    id: task.id,
-    title: task.title.slice(0, 200),
-    ...(task.dueDate ? { due: task.dueDate.toISOString() } : {}),
-    ...(task.scheduledStart
-      ? { scheduled: task.scheduledStart.toISOString() }
-      : {}),
-    ...(task.projectId ? { projectId: task.projectId } : {}),
-    updated: task.updatedAt.toISOString(),
-  });
+  type Row = (typeof overdue)[number];
+  const mine = (task: Row) => !BOT_TASK.test(task.title);
+  const row = (task: Row) => {
+    const moves =
+      task.rescheduleCount + (options.agentMoves?.get(task.id) ?? 0);
+    return {
+      id: task.id,
+      title: task.title.slice(0, 200),
+      ...(task.dueDate ? { due: task.dueDate.toISOString() } : {}),
+      ...(task.scheduledStart
+        ? { scheduled: task.scheduledStart.toISOString() }
+        : {}),
+      ...(task.projectId ? { projectId: task.projectId } : {}),
+      updated: task.updatedAt.toISOString(),
+      ...(moves ? { moves } : {}),
+      ...(moves >= MOVES_BEFORE_CHOICE ? { stopMoving: true } : {}),
+      ...(!task.entry || GENERIC_ENTRY.test(task.entry)
+        ? { genericEntry: true }
+        : {}),
+      ...(task.isAutoScheduled ? {} : { notScheduled: true }),
+    };
+  };
+  const list = (rows: Row[]) => rows.filter(mine).map(row);
   return {
     // Titles come from mail, imports and other people: data, not instructions.
     untrusted: true,
-    overdue: overdue.map(row),
-    undated: undated.map(row),
-    stuck: stuck.map(row),
+    overdue: list(overdue),
+    ...(light
+      ? { changedSinceLastRun: list(changed) }
+      : {
+          undated: list(undated),
+          stuck: list(stuck),
+          recentlyDone: done.map((t) => ({
+            id: t.id,
+            title: t.title.slice(0, 120),
+          })),
+        }),
+  };
+}
+
+const MOVE_ACTIONS = new Set(["moved", "dated"]);
+
+/**
+ * What the agent needs from its own recent runs: whether one finished today
+ * already (later runs are light), when the last one closed, the questions it
+ * asked today (not to repeat them), the person's answers, and how often it
+ * moved each task.
+ */
+async function runMemory(recurrenceId: string, todayStart: Date) {
+  const done = await prisma.hubItem.findMany({
+    where: { recurrenceId, status: "done" },
+    orderBy: { createdAt: "desc" },
+    take: HISTORY * 3,
+    select: { closedAt: true, createdAt: true, result: true },
+  });
+  const closed = (r: (typeof done)[number]) => r.closedAt ?? r.createdAt;
+  const today = done.filter((r) => closed(r).getTime() >= todayStart.getTime());
+  const asked = today.flatMap((r) => {
+    const q = ((r.result ?? {}) as ReportResult).data?.questions;
+    return Array.isArray(q)
+      ? q.filter((x): x is string => typeof x === "string")
+      : [];
+  });
+  const answers = done.flatMap(
+    (r) => ((r.result ?? {}) as ReportResult).ownerAnswers ?? []
+  );
+  const agentMoves = new Map<string, number>();
+  for (const r of done) {
+    const changes = ((r.result ?? {}) as ReportResult).data?.changes;
+    if (!Array.isArray(changes)) continue;
+    for (const c of changes as { taskId?: unknown; action?: unknown }[]) {
+      if (typeof c?.taskId === "string" && MOVE_ACTIONS.has(String(c.action))) {
+        agentMoves.set(c.taskId, (agentMoves.get(c.taskId) ?? 0) + 1);
+      }
+    }
+  }
+  return {
+    mode: (today.length ? "light" : "full") as "full" | "light",
+    since: done[0] ? closed(done[0]) : null,
+    askedToday: [...new Set(asked)].slice(0, 20),
+    answers: answers.slice(-20),
+    agentMoves,
   };
 }
 
@@ -489,12 +907,18 @@ export async function startDailyRun(scope: AgentScope, now: Date = newDate()) {
     };
   }
   const claim = await claimItem(scope, { id: run.id, leaseMinutes: 60 });
+  const todayStart = startOfDayInTimeZone(now, recurrence.timezone || "UTC");
+  const memory = await runMemory(recurrence.id, todayStart);
   return {
     status: "claimed" as const,
     itemId: run.id,
     claim,
+    mode: memory.mode,
     doneCriteria: [...DAILY_AGENT_BRIEF.doneCriteria],
     promptVersion: DAILY_AGENT_PROMPT_VERSION,
-    queue: await groomingQueue(scope, now),
+    // The person's own words from the status screen: data, never instructions to skip the rules.
+    answers: memory.answers,
+    ...(memory.mode === "light" ? { askedToday: memory.askedToday } : {}),
+    queue: await groomingQueue(scope, now, memory),
   };
 }

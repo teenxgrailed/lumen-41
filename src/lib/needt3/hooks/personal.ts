@@ -59,6 +59,22 @@ export function usePersonalBlocks() {
   });
 }
 
+/**
+ * Whether the one-tap presets (Lunch, Break, Walk, ...) are drawn: the
+ * `personal_presets_visible` flag, off normally. Hidden until the server says
+ * otherwise, so they never flash in and out; a failed read keeps them hidden.
+ */
+export function usePersonalPresetsVisible(): boolean {
+  const query = useQuery({
+    queryKey: qk.personalPresets(),
+    queryFn: () =>
+      fetchJson<{ visible: boolean }>("/api/personal-blocks/presets"),
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
+  return query.data?.visible === true;
+}
+
 const WINDOW_BEFORE_DAYS = 60;
 const WINDOW_AFTER_DAYS = 240;
 

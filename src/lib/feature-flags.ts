@@ -17,6 +17,7 @@ import {
   HABIT_EVENING_PUSH,
   HOME_V2,
   IDEA_CARDS,
+  PERSONAL_PRESETS_VISIBLE,
   SOMEDAY_SWEEP,
   TELEGRAM_BOT,
 } from "@/lib/feature-flags-keys";
@@ -107,6 +108,22 @@ export async function budgetModuleEnabled(userId: string) {
 /** Home in three blocks (`HOME_V2`) is on for this account. */
 export async function homeV2Enabled(userId: string) {
   return isFeatureEnabled(HOME_V2, userId);
+}
+
+/**
+ * The one-tap personal time presets are shown for this account
+ * (`PERSONAL_PRESETS_VISIBLE`). Fails closed: no user or a failed read is
+ * "hidden", which is also the normal state.
+ */
+export async function personalPresetsVisible(
+  userId: string | null | undefined
+) {
+  if (!userId) return false;
+  try {
+    return await isFeatureEnabled(PERSONAL_PRESETS_VISIBLE, userId);
+  } catch {
+    return false;
+  }
 }
 
 /**
