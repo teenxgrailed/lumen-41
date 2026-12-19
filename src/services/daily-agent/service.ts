@@ -15,7 +15,7 @@ import {
 } from "@/services/agent-hub/recurrences";
 import { Prisma, WorkspaceKind } from "@prisma/client";
 
-import { newDate } from "@/lib/date-utils";
+import { newDate, startOfDayInTimeZone } from "@/lib/date-utils";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { DAILY_AGENT } from "@/lib/feature-flags-keys";
 import { prisma } from "@/lib/prisma";
@@ -354,8 +354,15 @@ async function taskScope(key: WorkspaceKey) {
 /**
  * What the agent grooms: overdue, undated and stuck open tasks, compact, at
  * most 15 of each. Someday, archived and trashed tasks are left out.
+ *
+ * Overdue means due before today began in the person's zone: a date-only due
+ * is stored as that day's midnight, so `due < now` sent every task due today
+ * back to the agent, which moved it to today again (runs of 19.12.26).
  */
 export async function groomingQueue(key: WorkspaceKey, now: Date = newDate()) {
+  const recurrence = await findRecurrence(key);
+  const timezone = recurrence?.timezone || (await timeZoneFor(key.userId));
+  const todayStart = startOfDayInTimeZone(now, timezone);
   const base = {
     ...(await taskScope(key)),
     status: { not: "completed" },
@@ -373,7 +380,7 @@ export async function groomingQueue(key: WorkspaceKey, now: Date = newDate()) {
   } as const;
   const [overdue, undated, stuck] = await Promise.all([
     prisma.task.findMany({
-      where: { ...base, dueDate: { lt: now } },
+      where: { ...base, dueDate: { lt: todayStart } },
       orderBy: { dueDate: "asc" },
       take: QUEUE_LIMIT,
       select,
