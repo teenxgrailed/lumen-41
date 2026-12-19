@@ -69,3 +69,20 @@ describe("Next up never picks an Agent Hub task", () => {
     expect(pickNextUp([], [bot])).toBeNull();
   });
 });
+
+it("Home v2: pickNow skips the bot's task", () => {
+  const { pickNow } = jest.requireActual("@/components/needt3/home/now");
+  const base = {
+    done: false,
+    noSlot: true,
+    dueDate: "2026-07-16",
+    scheduledStart: null,
+    isFixed: false,
+  };
+  const own = { ...base, id: "own", title: "Write the onboarding email" };
+  const bot = { ...base, id: "bot", title: "[grok:Needt Social] Post" };
+  const pick = (dayOpen: unknown[]) =>
+    pickNow({ schedule: [], dayOpen, nowHour: 10, today: "2026-07-16" });
+  expect(pick([bot, own])?.task?.id).toBe("own");
+  expect(pick([bot])).toBeNull();
+});

@@ -1,3 +1,4 @@
+import { isAgentHubTask } from "@/lib/agent-hub-task";
 import type { V3Task } from "@/lib/needt3/map";
 
 import { type ScheduleItem, hourAt } from "./derive";
@@ -53,7 +54,13 @@ interface Slot {
   event: ScheduleItem | null;
 }
 
-export function pickNow(o: PickNowInput): NowPick | null {
+export function pickNow(input: PickNowInput): NowPick | null {
+  // An Agent Hub task (a bot's) is never the person's Now card; a timed task
+  // counts only while it is in dayOpen, so this drops it from the schedule too.
+  const o = {
+    ...input,
+    dayOpen: input.dayOpen.filter((t) => !isAgentHubTask(t)),
+  };
   // Skip walks the candidates; when every one has been passed over the card
   // starts again from the first (a skipped list never leaves it empty).
   const first = pickOnce(o);
