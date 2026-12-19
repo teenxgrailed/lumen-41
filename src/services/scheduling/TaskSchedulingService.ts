@@ -1,4 +1,5 @@
 import { getLearnedDurationRatio } from "@/services/ai/memory";
+import { loadPlannedFocusHorizon } from "@/services/day-focus";
 import { guardActiveDayPlans } from "@/services/day-plan/scheduler-guard";
 import { placedLater } from "@/services/easy-start/moves";
 import { personalBusyBlocks } from "@/services/personal-time/service";
@@ -232,6 +233,7 @@ function toSchedulableTask(task: DbTaskWithRelations): SchedulableTask {
     priority: task.priorityLevel,
     energyRequired: task.energyRequired,
     contextTag: task.contextTag,
+    projectId: task.projectId,
     isFrozen: task.isFrozen || task.scheduleLocked,
     dependsOnId: task.dependsOnId,
     dependencyIds: [
@@ -564,6 +566,12 @@ async function scheduleAllTasksForUserLocked(
         timeZone,
         calibrationFactors: calibration.factors,
         learnedDurationRatio: learnedRatio ?? undefined,
+        dayFocus: await loadPlannedFocusHorizon(
+          userId,
+          timeZone,
+          now,
+          DEFAULT_HORIZON_DAYS
+        ),
         defaultScheduleId:
           workSchedules.find((schedule) => schedule.isDefault)?.id ??
           workSchedules[0]?.id ??

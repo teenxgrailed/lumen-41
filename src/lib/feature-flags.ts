@@ -8,6 +8,7 @@ import {
   ALWAYS_EASY_START,
   BUDGET_MODULE,
   CACHEABLE_FLAGS,
+  DAY_FOCUS,
   DAY_PLAN,
   DAY_PLAN_TOUCHES,
   FOLDERS_V1,
@@ -184,6 +185,19 @@ export async function quitHabitsEnabled(
   if (!plan.allowed)
     return { allowed: false, reason: "upgrade_required", plan: plan.plan };
   return { allowed: true };
+}
+
+/**
+ * Day focus (`DAY_FOCUS`). Fails closed: no user or a flag read that throws is
+ * "off", so focus is never read by the scheduler and no route answers.
+ */
+export async function dayFocusEnabled(userId: string | null | undefined) {
+  if (!userId) return false;
+  try {
+    return await isFeatureEnabled(DAY_FOCUS, userId);
+  } catch {
+    return false;
+  }
 }
 
 /**

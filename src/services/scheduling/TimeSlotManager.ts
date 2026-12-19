@@ -28,6 +28,7 @@ import { Conflict, TimeSlot } from "@/types/scheduling";
 import { loadPersonalOccurrences } from "../personal-time/service";
 import { CalendarService } from "./CalendarService";
 import { SlotScorer } from "./SlotScorer";
+import type { DayFocusMap } from "./day-focus-lean";
 
 // Import the global Prisma instance
 
@@ -68,7 +69,8 @@ export class TimeSlotManagerImpl implements TimeSlotManager {
     private settings: AutoScheduleSettings,
     private calendarService: CalendarService,
     timeZone?: string,
-    chronotype: Chronotype | null = null
+    chronotype: Chronotype | null = null,
+    dayFocus: DayFocusMap = new Map()
   ) {
     // On the server the settings store holds no user state, so callers
     // should pass the user's timezone explicitly (e.g. from UserSettings).
@@ -77,7 +79,8 @@ export class TimeSlotManagerImpl implements TimeSlotManager {
       settings,
       new Map(),
       this.timeZone,
-      chronotype
+      chronotype,
+      dayFocus
     );
   }
 

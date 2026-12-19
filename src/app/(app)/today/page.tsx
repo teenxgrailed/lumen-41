@@ -6,7 +6,7 @@ import { HomeScreen } from "@/components/needt3/home/HomeScreen";
 import { OnboardingResumeProvider } from "@/components/needt3/home/OnboardingResumeBanner";
 
 import { getAuthOptions } from "@/lib/auth/auth-options";
-import { homeV2Enabled } from "@/lib/feature-flags";
+import { dayFocusEnabled, homeV2Enabled } from "@/lib/feature-flags";
 import { logger } from "@/lib/logger";
 import { sectionMetadata } from "@/lib/needt3/section-titles";
 import {
@@ -56,11 +56,27 @@ async function homeV2For(userId: string | undefined): Promise<boolean> {
   }
 }
 
+/** "Week by project" (`day_focus`); a failed read hides it. */
+async function dayFocusFor(userId: string | undefined): Promise<boolean> {
+  if (!userId) return false;
+  try {
+    return await dayFocusEnabled(userId);
+  } catch (error) {
+    logger.warn(
+      "day_focus flag read failed, hiding Week by project",
+      { error: error instanceof Error ? error.message : String(error) },
+      LOG_SOURCE
+    );
+    return false;
+  }
+}
+
 export default async function TodayPage() {
   const session = await getServerSession(await getAuthOptions());
-  const [guard, v2] = await Promise.all([
+  const [guard, v2, dayFocus] = await Promise.all([
     guardFor(session?.user?.id),
     homeV2For(session?.user?.id),
+    dayFocusFor(session?.user?.id),
   ]);
   // Once: the resolver leaves a cookie, and the next visit gets the banner.
   if (guard.kind === "redirect") redirect(guard.to);
@@ -68,7 +84,7 @@ export default async function TodayPage() {
     <OnboardingResumeProvider
       href={guard.kind === "banner" ? guard.href : null}
     >
-      <HomeScreen v2={v2} />
+      <HomeScreen v2={v2} dayFocus={dayFocus} />
     </OnboardingResumeProvider>
   );
 }

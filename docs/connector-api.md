@@ -623,6 +623,60 @@ REST: `GET /api/connect/daily-agent` (`?queue=true`), `POST
 `GET` and `POST /api/daily-agent` (session). The `daily_agent` flag is the kill
 switch.
 
+## Day focus (behind the `day_focus` flag)
+
+Which projects a day is about. The person's own intent, not the day plan
+(`needt_day_plan`) and not task dates: it is personal (other members of a shared
+workspace never see it) and the scheduler leans toward the **planned** projects
+softly, so a deadline always wins and nothing is ever blocked. With the flag off
+every route below answers 404 and the three tools do not exist.
+
+Kinds per date: `planned` (what the person intends), `worked` (what they say they
+really worked on), `proposed` (an agent's suggestion waiting for them),
+`dismissed` (a declined suggestion, remembered 7 days, never shown). A date
+without stored `planned` rows takes the weekly **rotation** of its weekday
+(`source: "rotation"`); `worked` is never derived. At most 3 projects a day,
+the first is the main one.
+
+| Route | What |
+| --- | --- |
+| `GET /api/day-focus?from=&to=&include=counts` | `{ from, to, days: FocusDay[], rotation }`. `from`/`to` are `yyyy-MM-dd`, at most 62 days, default today through today + 6. `include=counts` adds `{ events, tasks }` per day. |
+| `PUT /api/day-focus` | `{ date, kind: "planned" \| "worked", projectIds }` replaces the ordered list (`[]` clears). Same call twice changes nothing more. Answers `{ day }`. |
+| `GET /api/day-focus/rotation` | `{ rotation }`: weekday `"1"` (Monday) to `"7"` to projects. |
+| `PUT /api/day-focus/rotation` | `{ rules: { "1": [ids], ... } }`; weekdays left out stay, `[]` clears one. |
+| `POST /api/day-focus/proposals` | `{ date, projectId, note? }` (today or later, note up to 200 characters) answers 201 `{ proposal }`. Refused: project already planned that day, dismissed within 7 days, more than 3 open for the date or 14 in all (the same agent's oldest is replaced instead). |
+| `POST /api/day-focus/proposals/:id/accept` | Appends the project to the day's planned list; refused with `day_full` (`max: 3`) when the day has 3. |
+| `DELETE /api/day-focus/proposals/:id` | Dismiss. |
+
+`FocusDay` is `{ date, planned: [{ project, source: "manual" \| "rotation" }], worked: [project], proposed: [{ id, project, note, by }], counts? }` and a project is `{ id, name, color, icon, coverUrl }`.
+Errors are `{ error, message }` with `invalid_date`, `invalid_input`, `too_many`
+(more than 3 projects), `range_too_large`, `not_found`, `already_planned`,
+`day_full` and `agent_proposes_only`.
+
+An agent connection (an agent hub token) cannot set focus (`agent_proposes_only`):
+it proposes, and only the person accepts. A project must be one the person can
+see and must not be archived; an archived project drops out of reads and the
+scheduler but its rows stay, so un-archiving brings it back.
+
+MCP: `needt_day_focus_get { from?, to? }`, `needt_day_focus_set { date, kind, projectIds }`
+or `{ rotation: { "1": [ids] } }` (exactly one), and `needt_day_focus_propose { date, projectId, note? }`.
+They work in the personal workspace only.
+
+### Project cover
+
+`GET`, `PUT` and `DELETE /api/projects/:id/cover`. `PUT` takes multipart `file`
+(JPEG, PNG or WebP up to 1 MB, checked by content, not by name or declared type)
+and answers the `project.cover` operation with the new `coverUrl`, a same-origin
+path that carries a version (`/api/projects/:id/cover?v=3`), so a replaced image
+busts every cache. `GET` answers the bytes with `Cache-Control: private,
+max-age=31536000, immutable`. `DELETE` removes the image and its bytes. Both
+writes return an `actionId` and can be undone with `needt_undo` for seven days.
+Project objects from `needt_get`, `needt_list` and the project routes carry
+`coverUrl`. `needt_update_project` takes `coverUrl`: an https image link that is
+downloaded once through the guarded fetch (public hosts only, redirects
+re-checked, 1 MB, 10 s) and stored; the link itself is not kept. `null` removes
+the cover.
+
 ## Create Task
 
 ```bash

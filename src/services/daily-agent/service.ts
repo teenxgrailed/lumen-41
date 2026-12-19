@@ -32,6 +32,7 @@ import {
   longestGapMs,
   runTimesFromRule,
 } from "./prompt";
+import { parseFocusReport } from "./schemas";
 import type { DailyAgentAnswerInput } from "./schemas";
 
 /**
@@ -494,6 +495,7 @@ export async function getDailyAgent(key: WorkspaceKey, now: Date = newDate()) {
             at: (lastDone.closedAt ?? lastDone.createdAt).toISOString(),
             summary: report.summary ?? "",
             data: report.data ?? {},
+            ...parseFocusReport(report.data),
             changes,
             questions: reportQuestions(report.data, answers, asked),
             toConfirm: reportToConfirm(report.data, answers, asked),
