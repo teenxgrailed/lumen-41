@@ -347,9 +347,8 @@ describe("production root redirect", () => {
   });
 
   it("leaves the auth-aware root redirect to the server page", () => {
-    expect(homePage).toContain(
-      'redirect(session ? "/today" : "/auth/signin")'
-    );
+    expect(homePage).toContain('redirect("/auth/signin")');
+    expect(homePage).toContain("redirect(await requestStartPath(");
     expect(middleware).toContain('if (pathname === "/")');
   });
 });
