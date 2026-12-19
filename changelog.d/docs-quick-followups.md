@@ -1,0 +1,5 @@
+- Docs: fast Alt+arrow moves in Manual order no longer undo each other.
+- Docs: with nothing focused, arrows step into the documents and ⌘A, Esc and Delete reach the selection.
+- Docs: the selection bar centres on the documents, not the window.
+- Docs: a bulk change that partly fails keeps what was written and shows the real list.
+- Undo of a page restored from Trash puts it back under its parent.

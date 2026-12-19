@@ -415,6 +415,33 @@ describe("page ops", () => {
     );
   });
 
+  it("undo of a restore files the page under its trashed parent again", async () => {
+    const parent = await seedPage();
+    const page = await seedPage();
+    const parentRow = db.tables.page.find((row) => row.id === parent.id)!;
+    const row = db.tables.page.find((r) => r.id === page.id)!;
+    parentRow.trashedAt = new Date();
+    row.trashedAt = new Date();
+    row.parentId = parent.id;
+    // The service brings it back at the top level: its parent is in Trash.
+    jest.mocked(restorePage).mockImplementation(async () => {
+      row.trashedAt = null;
+      row.parentId = null;
+      return { ...row } as never;
+    });
+    jest.mocked(updatePage).mockImplementation(async () => {
+      row.trashedAt = new Date();
+      return { ...row } as never;
+    });
+
+    const restored = await runOp("page.restore", { pageId: page.id }, opts());
+    expect((await undoAction(restored.actionId!, OWNER_ID)).status).toBe(
+      "undone"
+    );
+    expect(row.trashedAt).not.toBeNull();
+    expect(row.parentId).toBe(parent.id);
+  });
+
   it("page.restore reports a page it cannot restore", async () => {
     jest.mocked(restorePage).mockResolvedValue(null as never);
     await expect(

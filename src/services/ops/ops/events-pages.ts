@@ -463,7 +463,15 @@ export const pageSetTrashed = defineOp({
   risk: "reversible",
   internal: true,
   transactional: false,
-  input: z.object({ pageId: z.string().min(1), trashed: z.boolean() }).strict(),
+  input: z
+    .object({
+      pageId: z.string().min(1),
+      trashed: z.boolean(),
+      // Undo of a restore that took the page off a trashed parent: put it
+      // back under that parent as it goes back to Trash.
+      parentId: z.string().min(1).optional(),
+    })
+    .strict(),
   async run(ctx, input) {
     const actor = pageActor(ctx);
     const before = await prisma.page.findFirst({
@@ -474,6 +482,20 @@ export const pageSetTrashed = defineOp({
       trashed: input.trashed,
     });
     if (!page) throw new OpError("NOT_FOUND", "Page not found");
+    if (input.trashed && input.parentId) {
+      // updatePage refuses a trashed parent, so this goes straight to the
+      // row; the actor could just edit the page, and the parent must exist.
+      const parent = await prisma.page.findFirst({
+        where: { id: input.parentId },
+        select: { id: true },
+      });
+      if (parent) {
+        await prisma.page.updateMany({
+          where: { id: input.pageId, trashedAt: { not: null } },
+          data: { parentId: input.parentId },
+        });
+      }
+    }
     return {
       afterCommit: [publishRealtimeAfterCommit(ctx.userId, "docs-updated")],
       result: { page: pageView(page) },
@@ -649,7 +671,7 @@ export const pageRestore = defineOp({
     const actor = pageActor(ctx);
     const before = await prisma.page.findFirst({
       where: { id: input.pageId },
-      select: { updatedAt: true, trashedAt: true },
+      select: { updatedAt: true, trashedAt: true, parentId: true },
     });
     const page = await restorePage(actor, input.pageId);
     if (!page) {
@@ -661,6 +683,12 @@ export const pageRestore = defineOp({
       );
     }
     const wasTrashed = Boolean(before?.trashedAt);
+    // A page whose parent is still in Trash comes back at the top level;
+    // Undo files it under that parent again.
+    const detachedFrom =
+      wasTrashed && before?.parentId && page.parentId !== before.parentId
+        ? before.parentId
+        : undefined;
     return {
       afterCommit: [publishRealtimeAfterCommit(ctx.userId, "docs-updated")],
       result: { page: pageView(page), changed: wasTrashed },
@@ -668,7 +696,11 @@ export const pageRestore = defineOp({
       inverse: wasTrashed
         ? {
             op: "page.set_trashed",
-            input: { pageId: input.pageId, trashed: true },
+            input: {
+              pageId: input.pageId,
+              trashed: true,
+              ...(detachedFrom ? { parentId: detachedFrom } : {}),
+            },
           }
         : null,
       touched: [touched("page", page, before)],

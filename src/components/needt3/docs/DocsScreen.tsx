@@ -659,8 +659,8 @@ export function DocsScreen({ ctl }: { ctl: DocsController }) {
   const picked = shown.filter((d) => selected.has(d.id));
 
   /** Run bulk ops with one notice and one Undo. */
-  const runBulk = (ops: BulkDocOp[], text: (changed: number) => string) =>
-    void bulk
+  const runBulkAsync = (ops: BulkDocOp[], text: (changed: number) => string) =>
+    bulk
       .mutateAsync({ ops })
       .then(({ result, undo }) => {
         if (result.failed.length) {
@@ -669,6 +669,8 @@ export function DocsScreen({ ctl }: { ctl: DocsController }) {
         if (result.updated.length) say(text(result.updated.length), undo);
       })
       .catch(() => undefined);
+  const runBulk = (ops: BulkDocOp[], text: (changed: number) => string) =>
+    void runBulkAsync(ops, text);
   const bulkPin = (docs: V3Doc[]) => {
     const allPinned = docs.every((d) => d.isFavorite);
     runBulk(
@@ -708,11 +710,38 @@ export function DocsScreen({ ctl }: { ctl: DocsController }) {
     })();
 
   // ── Manual order: drag, or Alt+arrows ──
-  const reorder = (id: string, to: number) => {
-    const positions = reorderPositions(shown, id, to);
+  // Fast Alt+arrows outrun the cache: each move starts from the order the
+  // last one left (localPos), and the writes go out one at a time, in order,
+  // so a later move never lands before an earlier one.
+  const localPos = useRef<Record<string, number>>({});
+  const reorderQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const reorderPending = useRef(0);
+  const liveOrder = () =>
+    shown
+      .map((d) => ({
+        id: d.id,
+        position: localPos.current[d.id] ?? d.position,
+      }))
+      .sort((x, y) => (x.position ?? 0) - (y.position ?? 0));
+  /** `to` is an index in the live order, or a step from where `id` is now. */
+  const reorder = (id: string, to: { index: number } | { by: number }) => {
+    const list = liveOrder();
+    const from = list.findIndex((d) => d.id === id);
+    if (from < 0) return;
+    const target = "index" in to ? to.index : from + to.by;
+    const positions = reorderPositions(list, id, target);
     const ids = Object.keys(positions);
-    if (ids.length)
-      runBulk([{ action: "reorder", ids, positions }], () => "Moved");
+    if (!ids.length) return;
+    Object.assign(localPos.current, positions);
+    reorderPending.current += 1;
+    reorderQueue.current = reorderQueue.current
+      .then(() =>
+        runBulkAsync([{ action: "reorder", ids, positions }], () => "Moved")
+      )
+      .finally(() => {
+        reorderPending.current -= 1;
+        if (!reorderPending.current) localPos.current = {};
+      });
   };
   const dragId = useRef<string | null>(null);
   const dragFor = (id: string): DragProps | undefined =>
@@ -732,7 +761,10 @@ export function DocsScreen({ ctl }: { ctl: DocsController }) {
             e.preventDefault();
             const from = dragId.current;
             dragId.current = null;
-            if (from && from !== id) reorder(from, shownIds.indexOf(id));
+            if (from && from !== id)
+              reorder(from, {
+                index: liveOrder().findIndex((d) => d.id === id),
+              });
           },
           // A drag cancelled with Esc or dropped outside leaves no stale id.
           onDragEnd: () => {
@@ -780,7 +812,7 @@ export function DocsScreen({ ctl }: { ctl: DocsController }) {
     } else if (!d) return;
     else if (a.kind === "move") focusDoc(shownIds[a.to]);
     else if (a.kind === "reorder") {
-      reorder(d.id, a.to);
+      reorder(d.id, { by: a.to - index });
       requestAnimationFrame(() => focusDoc(d.id));
     } else if (a.kind === "open") {
       if (a.newTab) window.open(docHref(d.id), "_blank", "noopener");
@@ -818,6 +850,69 @@ export function DocsScreen({ ctl }: { ctl: DocsController }) {
     }
     e.preventDefault();
   };
+
+  // Keys with nothing focused (after a click on the empty grid, or on
+  // arrival): arrows step into the documents, Esc, ⌘A and Delete reach the
+  // selection. N stays with the grid: "n t" is the app's New task.
+  const pageKeys = useRef<(e: KeyboardEvent) => void>(() => undefined);
+  pageKeys.current = (e) => {
+    if (e.defaultPrevented || atFolders) return;
+    const t = e.target;
+    if (t && t !== document.body && t !== document.documentElement) return;
+    // An open sheet or menu owns the keys, even with its focus lost.
+    if (document.querySelector('[role="dialog"], [role="menu"]')) return;
+    const mod = e.metaKey || e.ctrlKey;
+    if (
+      [
+        "ArrowDown",
+        "ArrowUp",
+        "ArrowLeft",
+        "ArrowRight",
+        "Home",
+        "End",
+      ].includes(e.key) &&
+      !mod &&
+      !e.altKey
+    ) {
+      const first =
+        e.key === "End" ? shown[shown.length - 1] : (picked[0] ?? shown[0]);
+      if (!first) return;
+      e.preventDefault();
+      focusDoc(first.id);
+    } else if (e.key === "Escape" && selecting) {
+      e.preventDefault();
+      clearSelection();
+    } else if (mod && !e.altKey && e.key.toLowerCase() === "a") {
+      e.preventDefault();
+      setSelected(new Set(shownIds));
+      setSelectMode(true);
+    } else if (
+      picked.length &&
+      (e.key === "Delete" || (mod && e.key === "Backspace"))
+    ) {
+      e.preventDefault();
+      bulkTrash(picked);
+    }
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => pageKeys.current(e);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  // The bar centres on the documents, not on the window (the sidebar takes
+  // the left of it). One measure when it opens and one per window resize.
+  const [barX, setBarX] = useState<number | null>(null);
+  useEffect(() => {
+    if (!selecting) return;
+    const measure = () => {
+      const r = gridRef.current?.getBoundingClientRect();
+      setBarX(r && r.width ? Math.round(r.left + r.width / 2) : null);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [selecting]);
 
   // Right-click on a card or a list row.
   const live = useRef({
@@ -1191,6 +1286,7 @@ export function DocsScreen({ ctl }: { ctl: DocsController }) {
       {selecting ? (
         <div
           className="docs-bulk-bar"
+          style={barX == null ? undefined : { left: barX }}
           role="toolbar"
           aria-label="Selected documents"
           data-docs-bulk=""
