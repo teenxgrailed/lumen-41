@@ -191,7 +191,7 @@ async function handle(request: NextRequest): Promise<NextResponse> {
     }
   }
 
-  // The root server page owns the auth-aware Calendar / Sign In redirect.
+  // The root server page owns the auth-aware start screen / Sign In redirect.
   // Keeping that decision in-process avoids a fragile middleware request back
   // into this same container (which fails behind some reverse proxies).
   if (pathname === "/") {

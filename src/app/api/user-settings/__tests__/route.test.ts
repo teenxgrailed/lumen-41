@@ -204,3 +204,77 @@ describe("PATCH /api/user-settings prefs.sheetStyle", () => {
     expect(res.status).toBe(200);
   });
 });
+
+describe("PATCH /api/user-settings prefs.startScreen", () => {
+  it.each(["last", "home", "tasks", "calendar"])("stores %s", async (value) => {
+    const res = await patch({ prefs: { startScreen: value } });
+    expect(res.status).toBe(200);
+    expect(raw).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(raw.mock.calls[0])).toContain(value);
+  });
+  it("refuses anything else, writing nothing", async () => {
+    for (const value of ["Last", "settings", "", 3, true, {}]) {
+      expect((await patch({ prefs: { startScreen: value } })).status).toBe(400);
+    }
+    expect(raw).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
+  });
+  it("lets the key be removed (back to Last screen)", async () => {
+    expect((await patch({ prefs: { startScreen: null } })).status).toBe(200);
+  });
+});
+
+describe("PATCH /api/user-settings prefs.lastScreen", () => {
+  const NOW = Date.UTC(2026, 11, 19, 12, 0, 0);
+  beforeEach(() => {
+    jest.useFakeTimers().setSystemTime(NOW);
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it("stores the screen stamped with the server's clock, not the sender's", async () => {
+    const res = await patch({
+      prefs: { lastScreen: { path: "/pages/abc?tab=x", at: 1 } },
+    });
+    expect(res.status).toBe(200);
+    expect(raw).toHaveBeenCalledTimes(1);
+    const values = raw.mock.calls[0].slice(1);
+    expect(values[0]).toBe(
+      JSON.stringify({ lastScreen: { path: "/pages/abc?tab=x", at: NOW } })
+    );
+  });
+
+  it("stores a path with only a path sent", async () => {
+    expect(
+      (await patch({ prefs: { lastScreen: { path: "/mail" } } })).status
+    ).toBe(200);
+  });
+
+  it("drops the parameters of one-off flows from the stored path", async () => {
+    await patch({ prefs: { lastScreen: { path: "/today?launch=new-task" } } });
+    expect(raw.mock.calls[0][1]).toBe(
+      JSON.stringify({ lastScreen: { path: "/today", at: NOW } })
+    );
+  });
+
+  it("refuses screens that are never remembered or are not local, writing nothing", async () => {
+    for (const lastScreen of [
+      { path: "/settings" },
+      { path: "/auth/signin" },
+      { path: "/setup" },
+      { path: "https://evil.example/tasks" },
+      { path: "//evil.example" },
+      { path: 5 },
+      {},
+      "/tasks",
+      5,
+    ]) {
+      expect((await patch({ prefs: { lastScreen } })).status).toBe(400);
+    }
+    expect(raw).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
+  });
+
+  it("lets the key be removed", async () => {
+    expect((await patch({ prefs: { lastScreen: null } })).status).toBe(200);
+  });
+});

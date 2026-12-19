@@ -1,4 +1,6 @@
-const DEFAULT_CALLBACK_PATH = "/calendar";
+// The bare address: src/app/page.tsx picks the screen (the person's "Open Needt
+// on" choice), so a sign-in with no link of its own never forces Calendar.
+const DEFAULT_CALLBACK_PATH = "/";
 
 /**
  * Returns a local path suitable for a post-auth redirect. Authentication entry
