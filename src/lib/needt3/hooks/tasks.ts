@@ -1,11 +1,17 @@
 "use client";
 
+import { useCallback } from "react";
+
 import {
   type QueryClient,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 
+import {
+  SHOW_AGENT_HUB_TASKS_PREF,
+  withoutAgentHubTasks,
+} from "@/lib/agent-hub-task";
 import { newDate } from "@/lib/date-utils";
 import { liveTasks, trashedTasks } from "@/lib/needt3/derive";
 import {
@@ -36,7 +42,7 @@ import {
   sendJson,
   useUndoableMutation,
 } from "./core";
-import { useTimeZone } from "./settings";
+import { useSettings, useTimeZone } from "./settings";
 
 const TASKS = qk.tasks();
 
@@ -45,9 +51,8 @@ const TASKS = qk.tasks();
  * here: `scope: "live"` (default) hides trashed tasks, `"trash"` shows only
  * them.
  */
-export function useTasks(filter: TaskFilter = {}) {
-  const tz = useTimeZone();
-  return useQuery({
+function tasksOptions(tz: string, filter: TaskFilter) {
+  return {
     queryKey: qk.tasks(filter),
     queryFn: async () => {
       const rows = await fetchJson<ApiTask[]>("/api/tasks");
@@ -62,7 +67,29 @@ export function useTasks(filter: TaskFilter = {}) {
           ? trashedTasks(list)
           : list;
     },
-  });
+  };
+}
+
+export function useTasks(filter: TaskFilter = {}) {
+  const tz = useTimeZone();
+  return useQuery(tasksOptions(tz, filter));
+}
+
+/**
+ * The person's own tasks: `useTasks` without the ones handed to bots through
+ * Agent Hub (a title starting `[grok:...]`), unless "Show Agent Hub tasks and
+ * questions" is on (`prefs.showAgentHubTasks`, off by default). Same query,
+ * same cache entry; only the list this screen reads is cut. Home, Tasks and
+ * Calendar read this one.
+ */
+export function usePersonTasks(filter: TaskFilter = {}) {
+  const tz = useTimeZone();
+  const show = useSettings().data?.prefs?.[SHOW_AGENT_HUB_TASKS_PREF] === true;
+  const select = useCallback(
+    (list: V3Task[]) => (show ? list : withoutAgentHubTasks(list)),
+    [show]
+  );
+  return useQuery({ ...tasksOptions(tz, filter), select });
 }
 
 export function useTask(id: string | null | undefined) {

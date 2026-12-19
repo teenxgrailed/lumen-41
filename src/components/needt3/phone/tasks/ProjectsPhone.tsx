@@ -21,7 +21,7 @@ import {
   useUpdateProject,
 } from "@/lib/needt3/hooks/projects";
 import { useTaskView } from "@/lib/needt3/hooks/task-view";
-import { useCreateTask, useTasks } from "@/lib/needt3/hooks/tasks";
+import { useCreateTask, usePersonTasks } from "@/lib/needt3/hooks/tasks";
 import type { V3Project, V3Task } from "@/lib/needt3/map";
 
 import { StScreen } from "../../states/StScreen";
@@ -76,7 +76,7 @@ export function PhoneProjects({
   folders?: boolean;
 }) {
   const projectsQ = useProjects();
-  const tasksQ = useTasks();
+  const tasksQ = usePersonTasks();
   // Both feed the numbers: the first one without data decides the state.
   const query = projectsQ.data === undefined ? projectsQ : tasksQ;
   return (

@@ -55,7 +55,7 @@ import { usePlanDay } from "@/lib/needt3/hooks/plan-day";
 import { useProjects } from "@/lib/needt3/hooks/projects";
 import { useSettings, useTimeZone } from "@/lib/needt3/hooks/settings";
 import { useTaskView } from "@/lib/needt3/hooks/task-view";
-import { useTasks, useUpdateTask } from "@/lib/needt3/hooks/tasks";
+import { usePersonTasks, useUpdateTask } from "@/lib/needt3/hooks/tasks";
 import { useWeather } from "@/lib/needt3/hooks/weather";
 import { useWeekFocus } from "@/lib/needt3/hooks/week-focus";
 import type { V3Task } from "@/lib/needt3/map";
@@ -177,7 +177,7 @@ function DesktopHome({ ctl, v2 }: { ctl: HomeController; v2: boolean }) {
   // zone (the saved one, else the browser's), the same function the phone uses.
   const { today, hour: nowHour } = clockAt(now, tz);
 
-  const tasksQuery = useTasks();
+  const tasksQuery = usePersonTasks();
   const events = useEvents({ from: today, to: addDays(today, 8) });
   const habitsQuery = useHabits();
   const checkinsQuery = useCheckins();
@@ -606,6 +606,11 @@ function DesktopHome({ ctl, v2 }: { ctl: HomeController; v2: boolean }) {
     />
   );
   const flip = (k: string) => () => setFold((f) => ({ ...f, [k]: !f[k] }));
+  // v2 Anytime: open when nothing on the day has a time (it is then the whole
+  // day), closed otherwise. The person's own toggle wins: it stores a boolean.
+  const anytimeShown = fold.anytimeOpen ?? chrono.timed.length === 0;
+  const flipAnytime = () =>
+    setFold((f) => ({ ...f, anytimeOpen: !(f.anytimeOpen ?? anytimeShown) }));
 
   const planButton = (small?: boolean, primary?: boolean) => (
     <PlanButton
@@ -1183,8 +1188,8 @@ function DesktopHome({ ctl, v2 }: { ctl: HomeController; v2: boolean }) {
                             <Fold
                               title="Anytime"
                               count={chrono.anytime.length}
-                              open={fold.anytimeOpen === true}
-                              onToggle={flip("anytimeOpen")}
+                              open={anytimeShown}
+                              onToggle={flipAnytime}
                             >
                               <Capped
                                 list={chrono.anytime}

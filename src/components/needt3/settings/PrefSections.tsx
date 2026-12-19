@@ -294,6 +294,17 @@ export function TasksSection() {
             onChange={(v) => p.set("money", v)}
           />
         </SRow>
+        <SRow
+          title="Show Agent Hub tasks and questions"
+          desc="Tasks handed to your bots, like [grok:Needt Social] Post, stay out of Home, Tasks and Calendar. On, they show with the bot's mark."
+        >
+          <V3Switch
+            label="Show Agent Hub tasks and questions"
+            checked={p.get("showAgentHubTasks")}
+            disabled={p.off}
+            onChange={(v) => p.set("showAgentHubTasks", v)}
+          />
+        </SRow>
         {/* //todo: Project activity (the flame) has no rule behind it yet
             (01-data-map §4 "heat"), so the row is not shown. */}
       </SGroup>

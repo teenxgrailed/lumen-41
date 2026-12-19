@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { SHOW_AGENT_HUB_TASKS_PREF } from "@/lib/agent-hub-task";
 import { newDate } from "@/lib/date-utils";
 import { whatsNewFieldsSchema } from "@/lib/whats-new/features";
 
@@ -129,6 +130,15 @@ export const userSettingsV3FieldsSchema = z.object({
       // the app icon is one of the thirteen; the one-time popup flag a boolean
       const iconError = appIconPrefsError(value);
       if (iconError) ctx.addIssue({ code: "custom", message: iconError });
+      // "Show Agent Hub tasks and questions": a boolean, off when absent
+      if (
+        SHOW_AGENT_HUB_TASKS_PREF in value &&
+        typeof value[SHOW_AGENT_HUB_TASKS_PREF] !== "boolean"
+      )
+        ctx.addIssue({
+          code: "custom",
+          message: `${SHOW_AGENT_HUB_TASKS_PREF} must be true or false`,
+        });
       if (HOME_BLOCKS_PREF in value) {
         const blocks = homeBlocksError(value[HOME_BLOCKS_PREF]);
         if (blocks) ctx.addIssue({ code: "custom", message: blocks });

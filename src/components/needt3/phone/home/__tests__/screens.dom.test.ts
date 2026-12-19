@@ -402,6 +402,29 @@ describe("Home v2 on the phone", () => {
     expect(q("[data-hv2-count]").getAttribute("data-hv2-count")).toBe("0/3");
   });
 
+  it("Anytime is open when nothing on the day has a time", () => {
+    seedHomeEvents([]);
+    client.setQueryData(qk.tasks({}), [
+      task("any1", { title: "Whenever" }),
+      task("any2", { title: "Sometime" }),
+    ]);
+    mount(PhoneHomeV2);
+    expect(host.textContent).toContain("Anytime");
+    expect(rows()).toEqual(expect.arrayContaining(["any1", "any2"]));
+  });
+
+  it("a task handed to a bot stays out of Home until the setting is on", () => {
+    seedHomeEvents([]);
+    client.setQueryData(qk.tasks({}), [
+      task("own", { title: "Whenever" }),
+      task("bot", { title: "[grok:Needt Social] Post: IG, X, Threads" }),
+    ]);
+    mount(PhoneHomeV2);
+    expect(rows()).toContain("own");
+    expect(rows()).not.toContain("bot");
+    expect(host.textContent).not.toContain("Needt Social");
+  });
+
   it("morning tasks that passed become one line with Reschedule", () => {
     seedHomeEvents([]);
     client.setQueryData(qk.tasks({}), [

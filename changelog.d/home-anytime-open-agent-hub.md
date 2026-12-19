@@ -1,0 +1,2 @@
+- Home's Anytime row is open when nothing on your day has a time, so the day is not an empty screen with a count. Closing it still sticks.
+- Tasks handed to your bots through Agent Hub (titles like `[grok:Needt Social] Post`) no longer fill Home, Tasks or Calendar, and never become Next. Settings, Tasks has a new "Show Agent Hub tasks and questions" switch (off); on, they show with the bot's mark. The API and the bots still see every task.

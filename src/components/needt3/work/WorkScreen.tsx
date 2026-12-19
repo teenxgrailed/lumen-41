@@ -26,7 +26,7 @@ import {
   useTimeZone,
 } from "@/lib/needt3/hooks/settings";
 import { useTaskView } from "@/lib/needt3/hooks/task-view";
-import { useTasks, useUpdateTask } from "@/lib/needt3/hooks/tasks";
+import { usePersonTasks, useUpdateTask } from "@/lib/needt3/hooks/tasks";
 import type { V3Project, V3Task } from "@/lib/needt3/map";
 import { notify } from "@/lib/notifications";
 
@@ -158,7 +158,7 @@ function WorkScreenContent({
   const router = useRouter();
   const tz = useTimeZone();
   const today = formatInTimeZone(newDate(), tz, "yyyy-MM-dd");
-  const tasksQ = useTasks();
+  const tasksQ = usePersonTasks();
   const updateTask = useUpdateTask();
   const projectsQ = useProjects();
   const settings = useSettings();
