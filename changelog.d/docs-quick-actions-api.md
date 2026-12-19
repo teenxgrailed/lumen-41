@@ -1,0 +1,3 @@
+- Docs remember when you last opened each document, so "Last viewed" now sorts by your own opens instead of the last edit.
+- Duplicating a document is now a single step on the server, and several documents can be pinned, moved to a project, reordered, trashed or restored in one go.
+- Connected AI tools can rename, pin, move or copy a page (`needt_update_page`, `needt_duplicate_page`) and use the same changes inside bulk edits.

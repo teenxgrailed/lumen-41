@@ -20,7 +20,14 @@ import {
   quitGate,
   recordHabitEvent,
 } from "@/services/habits/quit-service";
-import { appendPageBlocks, createPage } from "@/services/pages/page-service";
+import {
+  appendPageBlocks,
+  createPage,
+  duplicatePage,
+  getPage,
+  listPages,
+  updatePage,
+} from "@/services/pages/page-service";
 import {
   PageCollaborationActiveError,
   writePageBlocks,
@@ -96,6 +103,10 @@ jest.mock("@/services/pages/page-service", () => ({
   ...jest.requireActual("@/services/pages/page-service"),
   createPage: jest.fn(),
   appendPageBlocks: jest.fn(),
+  getPage: jest.fn(),
+  updatePage: jest.fn(),
+  duplicatePage: jest.fn(),
+  listPages: jest.fn(),
 }));
 jest.mock("@/services/pages/page-write-path", () => ({
   ...jest.requireActual("@/services/pages/page-write-path"),
@@ -542,6 +553,136 @@ describe("MCP write tools", () => {
         text: "hi",
       });
       expect(live.payload.status).toBe(409);
+    });
+  });
+
+  describe("needt_update_page", () => {
+    beforeEach(() => {
+      jest.mocked(getPage).mockResolvedValue({ id: "page-1" } as never);
+      jest.mocked(updatePage).mockResolvedValue({
+        id: "page-1",
+        title: "Renamed",
+        icon: null,
+        isFavorite: true,
+        projectId: "project-1",
+        position: 512,
+        parentId: null,
+      } as never);
+    });
+
+    it("changes the fields through updatePage as an AI actor", async () => {
+      const result = await call("needt_update_page", {
+        id: "page-1",
+        title: "Renamed",
+        icon: null,
+        pinned: true,
+        projectId: "project-1",
+        position: 512,
+      });
+      expect(result.isError).toBe(false);
+      expect(result.payload).toMatchObject({
+        id: "page-1",
+        title: "Renamed",
+        pinned: true,
+        projectId: "project-1",
+        position: 512,
+      });
+      const [actor, pageId, input] = jest.mocked(updatePage).mock.calls[0];
+      expect(actor).toMatchObject({
+        ai: true,
+        workspace: { workspaceId: "workspace-1" },
+      });
+      expect(pageId).toBe("page-1");
+      expect(input).toEqual({
+        title: "Renamed",
+        icon: null,
+        isFavorite: true,
+        projectId: "project-1",
+        position: 512,
+      });
+    });
+
+    it("passes null for projectId so the page leaves its project", async () => {
+      await call("needt_update_page", { id: "page-1", projectId: null });
+      expect(jest.mocked(updatePage).mock.calls[0][2]).toMatchObject({
+        projectId: null,
+      });
+    });
+
+    it("needs at least one field", async () => {
+      const result = await call("needt_update_page", { id: "page-1" });
+      expect(result.isError).toBe(true);
+      expect(updatePage).not.toHaveBeenCalled();
+    });
+
+    it("refuses a page the AI cannot reach (private tree or no access)", async () => {
+      jest.mocked(getPage).mockResolvedValue(null);
+      const result = await call("needt_update_page", {
+        id: "page-x",
+        title: "Nope",
+      });
+      expect(result.payload.status).toBe(404);
+      expect(updatePage).not.toHaveBeenCalled();
+    });
+
+    it("answers 404 for a project outside the workspace", async () => {
+      jest
+        .mocked(updatePage)
+        .mockRejectedValueOnce(new Error("Project not found"));
+      const result = await call("needt_update_page", {
+        id: "page-1",
+        projectId: "other",
+      });
+      expect(result.payload).toMatchObject({
+        status: 404,
+        error: "Project not found",
+      });
+    });
+  });
+
+  describe("needt_duplicate_page", () => {
+    it("copies the page and answers with the new id", async () => {
+      jest.mocked(duplicatePage).mockResolvedValue({
+        id: "copy-1",
+        title: "Copy of Plan",
+        parentId: null,
+        projectId: "project-1",
+        blocks: [{}, {}],
+      } as never);
+      const result = await call("needt_duplicate_page", { id: "page-1" });
+      expect(result.payload).toEqual({
+        id: "copy-1",
+        title: "Copy of Plan",
+        parentId: null,
+        projectId: "project-1",
+        blockCount: 2,
+        copiedFrom: "page-1",
+      });
+      const [actor, pageId] = jest.mocked(duplicatePage).mock.calls[0];
+      expect(actor).toMatchObject({ ai: true });
+      expect(pageId).toBe("page-1");
+    });
+
+    it("refuses a page the AI cannot reach", async () => {
+      jest.mocked(duplicatePage).mockResolvedValue(null);
+      const result = await call("needt_duplicate_page", { id: "page-x" });
+      expect(result.payload.status).toBe(404);
+    });
+  });
+
+  describe("needt_list pages", () => {
+    it("passes sort and dir to the page list", async () => {
+      jest.mocked(listPages).mockResolvedValue([] as never);
+      await call("needt_list", { type: "page", sort: "viewed", dir: "asc" });
+      expect(jest.mocked(listPages).mock.calls[0][1]).toEqual({
+        sort: "viewed",
+        dir: "asc",
+      });
+    });
+
+    it("rejects an unknown sort", async () => {
+      const result = await call("needt_list", { type: "page", sort: "size" });
+      expect(result.isError).toBe(true);
     });
   });
 
