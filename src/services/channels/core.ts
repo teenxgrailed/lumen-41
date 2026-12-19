@@ -275,10 +275,15 @@ async function renderToday(
   now: Date
 ): Promise<OutgoingMessage> {
   const dateKey = habitDayKey(now, await userTimeZone(userId));
-  const { plan } = await getDayPlan(userId, dateKey, now);
-  if (!plan || openCount(plan) + plan.items.length === 0) {
-    return reply(EMPTY_DAY_TEXT);
+  let { plan } = await getDayPlan(userId, dateKey, now);
+  // Before the morning push there is no plan yet: build it the same way.
+  if (!plan || plan.items.length === 0) {
+    const built = await buildDraft(userId, dateKey, { now });
+    if (built.plan.items.length > 0) {
+      ({ plan } = await getDayPlan(userId, dateKey, now));
+    }
   }
+  if (!plan || plan.items.length === 0) return reply(EMPTY_DAY_TEXT);
   return { kind: "reply", ...renderPlan(dayTitle(plan.date), plan) };
 }
 
