@@ -18,6 +18,9 @@ export const TELEGRAM_COMMANDS = [
   { command: "stop", description: "Unlink this chat" },
 ];
 
+/** The label of the menu button that opens Needt inside Telegram. */
+export const TELEGRAM_MENU_TEXT = "Needt";
+
 /** The webhook URL for a public app URL, or null when it is not https. */
 export function telegramWebhookUrl(appUrl: string | undefined): string | null {
   if (!appUrl) return null;
@@ -30,7 +33,8 @@ export function telegramWebhookUrl(appUrl: string | undefined): string | null {
 }
 
 /**
- * Registers the webhook (with the secret token) and the command menu. Runs at
+ * Registers the webhook (with the secret token), the command menu and the
+ * menu button that opens the app. Runs at
  * worker start; both calls are idempotent on Telegram's side, so every deploy
  * repeats them. A no-op without the bot secrets or an https URL. The URL is
  * `TELEGRAM_WEBHOOK_URL` when set, else derived from NEXTAUTH_URL only when
@@ -53,6 +57,11 @@ export async function registerTelegramBot(
   try {
     await client.setWebhook(url, config.secret);
     await client.setMyCommands(TELEGRAM_COMMANDS);
+    // The app itself, one tap away in every chat with the bot.
+    await client.setMenuWebApp(
+      TELEGRAM_MENU_TEXT,
+      new URL("/", url).toString()
+    );
     logger.info("Telegram webhook registered", { url }, LOG_SOURCE);
     return "registered";
   } catch (error) {
