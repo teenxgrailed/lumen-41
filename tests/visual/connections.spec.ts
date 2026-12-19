@@ -167,6 +167,15 @@ for (const scheme of ["dark", "light"] as const) {
   test(`Connections: Telegram code (${scheme})`, async ({ page }) => {
     await prepare(page, "PRO");
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    // The app theme is a user setting, not the media query: set it, and put
+    // the old value back so the other shots keep theirs.
+    const before = await page.request.get("/api/user-settings");
+    expect(before.ok()).toBeTruthy();
+    const { theme: oldTheme } = (await before.json()) as { theme?: string };
+    const set = await page.request.patch("/api/user-settings", {
+      data: { theme: scheme },
+    });
+    expect(set.ok()).toBeTruthy();
     await page.route("**/api/channels", (r) =>
       r.fulfill({
         status: 200,
@@ -201,6 +210,10 @@ for (const scheme of ["dark", "light"] as const) {
       await phone.scrollIntoViewIfNeeded();
       await phone.click();
       await expect(page.locator("[data-ppl-tg-code]")).toBeVisible();
+      // Bring the whole panel above the floating tab bar.
+      await page
+        .locator("[data-ppl-tg-copy]")
+        .evaluate((el) => el.scrollIntoView({ block: "center" }));
     } else {
       await desk.scrollIntoViewIfNeeded();
       await desk.getByRole("button", { name: /^Connect$/ }).click();
@@ -208,6 +221,14 @@ for (const scheme of ["dark", "light"] as const) {
     }
     await settle(page);
     const card = onPhone ? page : desk;
-    await expect(card).toHaveScreenshot(`connections-telegram-${scheme}.png`);
+    try {
+      await expect(card).toHaveScreenshot(`connections-telegram-${scheme}.png`);
+    } finally {
+      if (oldTheme) {
+        await page.request.patch("/api/user-settings", {
+          data: { theme: oldTheme },
+        });
+      }
+    }
   });
 }
