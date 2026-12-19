@@ -20,8 +20,10 @@ import {
   planStats,
 } from "@/lib/needt3/day-plan-view";
 import type { DaySummary } from "@/lib/needt3/day-set";
-import { at as hourAt } from "@/lib/needt3/derive";
+import { at as hourAt, project as projectOf } from "@/lib/needt3/derive";
+import { useProjects } from "@/lib/needt3/hooks/projects";
 import type { V3Task } from "@/lib/needt3/map";
+import { projectColor } from "@/lib/needt3/project-color";
 
 import type { IdeaSlots } from "../../idea-cards/useIdeaSlots";
 import { TaskGlyph } from "./TaskGlyph";
@@ -216,8 +218,17 @@ export function PlanToday({
   // an idea card sits right after the row its `after` names.
   const total = mainTasks.length + restTasks.length;
   let seen = 0;
+  const projects = useProjects().data;
+  /** The project's own mark, for a row whose title names no brand. */
+  const markOf = (t: V3Task) => {
+    const p = projectOf(t.projectId, projects ?? []);
+    return p ? { color: projectColor(p.id, p.color), icon: p.icon } : null;
+  };
   const plain = (t: V3Task, size: "big" | "compact") =>
-    row(t, { size, icon: <TaskGlyph title={t.title} icon={t.icon} /> });
+    row(t, {
+      size,
+      icon: <TaskGlyph title={t.title} icon={t.icon} project={markOf(t)} />,
+    });
   const one = (t: V3Task, size: "big" | "compact") => {
     seen += 1;
     return (

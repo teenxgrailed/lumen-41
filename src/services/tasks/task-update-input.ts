@@ -4,6 +4,8 @@ import type { TaskFieldPatch } from "@/services/tasks/task-update";
 import { z } from "zod";
 
 import { newDate } from "@/lib/date-utils";
+import { TASK_BRAND_IDS } from "@/lib/needt3/task-brand";
+import { TASK_ICON_KEYS } from "@/lib/needt3/task-icon";
 
 import { TaskStatus } from "@/types/task";
 
@@ -33,6 +35,15 @@ export const labelIds = z
   .max(50)
   .describe("Label ids (your own tags); the task ends up with exactly these.");
 
+/** The icon at the start of a task's row; shared by task create and update. */
+export const taskIconField = z
+  .string()
+  .min(1)
+  .max(32)
+  .describe(
+    `The icon at the start of the task's row: a brand (${TASK_BRAND_IDS.join(", ")}) or a category (${TASK_ICON_KEYS.join(", ")}). Left unset, Needt stores the brand the title names (TikTok in the title gives "tiktok") and a title edit keeps it in step; a rowless task shows its project's mark. Update with null clears it back to automatic.`
+  );
+
 const taskStatus = z.enum([
   TaskStatus.TODO,
   TaskStatus.IN_PROGRESS,
@@ -42,6 +53,7 @@ const isoDate = z.string().min(1);
 
 export const taskUpdateFields = {
   title: z.string().min(1).max(500).optional(),
+  icon: taskIconField.nullable().optional(),
   description: z.string().max(20_000).nullable().optional(),
   dueDate: isoDate
     .nullable()
@@ -141,6 +153,7 @@ export function taskFieldPatchFrom(
     ok: true,
     patch: {
       title: args.title,
+      icon: args.icon,
       description: args.description,
       dueDate,
       deadline,

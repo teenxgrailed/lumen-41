@@ -1,0 +1,68 @@
+/* Design v3 - the one icon at the start of a task row. HAND-WRITTEN.
+ *
+ * A brand's mark is one colour: the row's text colour at a ladder alpha
+ * (--text-tertiary, 70%; --text-muted, 40% once the task is done). No brand
+ * colour, no tile, no accent. A project's mark is its emoji, or a dot in its
+ * own colour: a mark, never a fill behind the row (PORT.md section 0).
+ * Every mark sits in the same fixed square, so a list lines up whatever each
+ * row carries and nothing shifts when a title is edited.
+ */
+.needt-v3 .tk-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  align-self: center;
+  width: 16px;
+  height: 16px;
+  color: var(--text-tertiary);
+  line-height: 1;
+  transition: color 240ms ease;
+}
+.needt-v3 .tk-mark[data-done="true"] {
+  color: var(--text-muted);
+}
+.needt-v3 .tk-mark[data-mark="project"][data-done="true"] {
+  opacity: 0.5;
+}
+.needt-v3 .tk-mark-dot {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+}
+.needt-v3 .tk-mark-emoji {
+  display: block;
+  line-height: 1;
+}
+
+/* Agenda: the mark rides inside the title so a wrapped or stacked title keeps it. */
+.needt-v3 .tk-ag-title .tk-mark {
+  display: inline-grid;
+  vertical-align: -3px;
+  margin-right: 6px;
+}
+
+/* Phone: the day plan's glyph bubble. A brand is the text colour, not the
+   project's hue; the bubble keeps its tint. */
+.needt-v3 .dp-glyph[data-task-brand] {
+  color: var(--text-secondary);
+}
+.needt-v3 .dp-glyph[data-task-project] {
+  color: var(--hue, var(--text-tertiary));
+}
+.needt-v3 .dp-glyph .tk-mark-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+}
+.needt-v3 .dp-glyph .tk-mark-emoji {
+  font-size: 17px;
+}
+
+/* Phone: a plain row's mark, between the check and the title. */
+.needt-v3 .pk-row-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  margin-right: -2px;
+}

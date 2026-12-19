@@ -35,6 +35,7 @@ import {
   planPlacement,
   writeFrozenPlacement,
 } from "@/services/tasks/task-placement";
+import { taskIconField } from "@/services/tasks/task-update-input";
 import { recomputeTaskActuals } from "@/services/time-tracking/timeEntries";
 import type { Prisma } from "@prisma/client";
 import { RRule } from "rrule";
@@ -44,6 +45,7 @@ import { recordActivation } from "@/lib/activation-events";
 import { formatInTimeZone, newDate } from "@/lib/date-utils";
 import { LEGACY_FALLBACK_ENTRY } from "@/lib/easy-start-entry";
 import { getPlan } from "@/lib/entitlements";
+import { iconOnCreate, iconOnTitleEdit } from "@/lib/needt3/task-brand";
 import { schedulePushTaskBlock } from "@/lib/task-block-push";
 import { defaultTaskReminderRows } from "@/lib/task-default-reminders";
 import { kindWhere, openTaskWhere } from "@/lib/tasks/open-task";
@@ -205,6 +207,8 @@ export const taskCreate = defineOp({
   input: z
     .object({
       title: z.string().trim().min(1).max(160),
+      /** A brand or category key; unset, the brand the title names is stored. */
+      icon: taskIconField.optional(),
       notes: z.string().max(20000).optional(),
       dueDate: dateInputSchema.optional(),
       priority: priority.optional(),
@@ -286,6 +290,7 @@ export const taskCreate = defineOp({
         workspaceId: ctx.workspaceId,
         assigneeId: ctx.userId,
         title: input.title,
+        icon: iconOnCreate(input.title, input.icon),
         description: sanitizeTaskDescriptionForStorage(input.notes),
         status: "todo",
         priorityLevel:
@@ -372,6 +377,8 @@ export const taskUpdate = defineOp({
     .object({
       taskId,
       title: z.string().trim().min(1).max(160).optional(),
+      /** A brand or category key; null clears it back to automatic. */
+      icon: taskIconField.nullable().optional(),
       notes: z.string().max(20000).nullable().optional(),
       dueDate: dateInputSchema.nullable().optional(),
       deadline: dateInputSchema.nullable().optional(),
@@ -414,11 +421,26 @@ export const taskUpdate = defineOp({
     if (input.title !== undefined) {
       data.title = input.title;
       keys.push("title");
+      // An icon the old title put there follows the new one; the person's own stays.
+      const icon = iconOnTitleEdit(task, input.title, input.icon);
+      if (icon !== undefined) {
+        data.icon = icon;
+        keys.push("icon");
+      }
       // A new title is a new thing for the idea sweep to look at.
       if (task.ideaCheckedAt) {
         data.ideaCheckedAt = null;
         keys.push("ideaCheckedAt");
       }
+    }
+    // A caller that echoes the stored icon back is not choosing one.
+    if (
+      input.icon !== undefined &&
+      (input.icon || null) !== task.icon &&
+      !keys.includes("icon")
+    ) {
+      data.icon = input.icon || null;
+      keys.push("icon");
     }
     if (input.notes !== undefined) {
       data.description =

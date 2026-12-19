@@ -25,6 +25,7 @@ import { WorkspaceRole } from "@prisma/client";
 import { recordActivation } from "@/lib/activation-events";
 import { workspaceDataScopeWhere } from "@/lib/auth/workspace-auth";
 import { DOC_ORIGIN, withOriginPageId } from "@/lib/needt3/origin-page";
+import { iconOnCreate } from "@/lib/needt3/task-brand";
 import { prisma } from "@/lib/prisma";
 import { publishRealtimeEventSafe } from "@/lib/realtime/publish";
 import { kindWhere } from "@/lib/tasks/open-task";
@@ -259,6 +260,11 @@ export async function POST(request: NextRequest) {
       workspaceId: workspace.workspaceId,
       assigneeId: userId,
       title: body.title.trim(),
+      // The icon the caller picked, else the brand the title names.
+      icon: iconOnCreate(
+        body.title.trim(),
+        typeof body.icon === "string" ? body.icon.trim().slice(0, 32) : null
+      ),
       description:
         typeof body.description === "string" ? body.description.trim() : null,
       status: TaskStatus.TODO,
