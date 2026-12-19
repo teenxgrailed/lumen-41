@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { REMIND_CHOICES } from "@/lib/whats-new/features";
+
 import {
   ANNOUNCEMENT_KINDS,
   BULLET_ICONS,
@@ -122,7 +124,15 @@ export type AnnouncementCreateInput = z.infer<typeof announcementCreateSchema>;
 export type AnnouncementUpdateInput = z.infer<typeof announcementUpdateSchema>;
 
 export const popupEventSchema = z
-  .object({ event: z.enum(["shown", "dismiss", "click", "release"]) })
-  .strict();
+  .object({
+    event: z.enum(["shown", "dismiss", "click", "release", "snooze", "mute"]),
+    /** `snooze` only: when to remind (the "Remind me" menu). */
+    in: z.enum(REMIND_CHOICES).optional(),
+  })
+  .strict()
+  .refine((v) => (v.event === "snooze") === (v.in !== undefined), {
+    message: "Give `in` with snooze, and only then",
+    path: ["in"],
+  });
 
 export type PopupEventName = z.infer<typeof popupEventSchema>["event"];

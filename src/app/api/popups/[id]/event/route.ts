@@ -13,9 +13,11 @@ export const runtime = "nodejs";
 type RouteContext = { params: Promise<{ id: string }> };
 
 /**
- * POST /api/popups/:id/event  `{ event: "shown" | "dismiss" | "click" | "release" }`
+ * POST /api/popups/:id/event  `{ event: "shown" | "dismiss" | "click" | "release" | "snooze" | "mute" }`
  *
- * `:id` is an announcement id, or `moment:<source>:<key>` for a plan moment.
+ * `:id` is an announcement id, or `moment:<source>:<key>` for a plan moment
+ * or a feature pop-up (`moment:feature:<slug>`). Feature pop-ups also take
+ * `{ event: "snooze", in: "tomorrow" | "3d" | "week" }` and `{ event: "mute" }`.
  * `release` gives back a slot that /next claimed but the browser never drew
  * (under 10 minutes old, never seen); anything else about it is unchanged.
  * `shown` is what makes a popup count against the frequency cap and, for an
@@ -37,7 +39,9 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     const result = await recordPopupEvent(
       auth.userId,
       decodeURIComponent(id),
-      parsed.data.event
+      parsed.data.event,
+      undefined,
+      parsed.data.in
     );
     if (result === "not_found") {
       return NextResponse.json({ error: "Not found" }, { status: 404 });

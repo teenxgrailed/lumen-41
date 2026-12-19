@@ -29,9 +29,9 @@ describe("trial timeline", () => {
 
   it("is the ended moment after the trial lapses into Free, for a week", () => {
     expect(trialMomentKey("FREE", inFuture(-1000), NOW)).toBe("trial:ended");
-    expect(
-      trialMomentKey("FREE", inFuture(-TRIAL_ENDED_WINDOW_MS), NOW)
-    ).toBe("trial:ended");
+    expect(trialMomentKey("FREE", inFuture(-TRIAL_ENDED_WINDOW_MS), NOW)).toBe(
+      "trial:ended"
+    );
     expect(
       trialMomentKey("FREE", inFuture(-TRIAL_ENDED_WINDOW_MS - 1000), NOW)
     ).toBeNull();

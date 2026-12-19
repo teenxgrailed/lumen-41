@@ -129,9 +129,7 @@ describe("pickPopup", () => {
         cand("limit", "limit:habits"),
       ];
       expect(pickPopup(user(), all, [], NOW)?.source).toBe("limit");
-      expect(pickPopup(user(), all.slice(0, 2), [], NOW)?.source).toBe(
-        "trial"
-      );
+      expect(pickPopup(user(), all.slice(0, 2), [], NOW)?.source).toBe("trial");
     });
 
     it("orders announcements by priority, higher first", () => {
@@ -173,8 +171,12 @@ describe("pickPopup", () => {
     const fresh = user({ signedUpAt: ago(DAY) });
 
     it("holds back announcements and limit popups", () => {
-      expect(pickPopup(fresh, [cand("announcement", "a1")], [], NOW)).toBeNull();
-      expect(pickPopup(fresh, [cand("limit", "limit:habits")], [], NOW)).toBeNull();
+      expect(
+        pickPopup(fresh, [cand("announcement", "a1")], [], NOW)
+      ).toBeNull();
+      expect(
+        pickPopup(fresh, [cand("limit", "limit:habits")], [], NOW)
+      ).toBeNull();
     });
 
     it("lets a trial-ending moment through", () => {
@@ -202,9 +204,9 @@ describe("pickPopup", () => {
     it("hides announcements, but not plan moments, when product updates are off", () => {
       const off = user({ productUpdates: false });
       expect(pickPopup(off, [cand("announcement", "a1")], [], NOW)).toBeNull();
-      expect(pickPopup(off, [cand("limit", "limit:habits")], [], NOW)?.key).toBe(
-        "limit:habits"
-      );
+      expect(
+        pickPopup(off, [cand("limit", "limit:habits")], [], NOW)?.key
+      ).toBe("limit:habits");
       expect(pickPopup(off, [cand("trial", "trial:1d")], [], NOW)?.key).toBe(
         "trial:1d"
       );

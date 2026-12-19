@@ -46,7 +46,9 @@ describe("matchesAudience", () => {
 
   it("filters by platform", () => {
     expect(match({ platforms: ["ios", "mac"] })).toBe(false);
-    expect(match({ platforms: ["ios", "mac"] }, { platform: "mac" })).toBe(true);
+    expect(match({ platforms: ["ios", "mac"] }, { platform: "mac" })).toBe(
+      true
+    );
   });
 
   it("requires the minimum app version", () => {
@@ -75,11 +77,11 @@ describe("matchesAudience", () => {
   });
 
   it("needs every rule to hold", () => {
-    expect(match({ plans: ["FREE"], platforms: ["web"], minActiveDays: 5 })).toBe(
-      true
-    );
-    expect(match({ plans: ["FREE"], platforms: ["web"], minActiveDays: 50 })).toBe(
-      false
-    );
+    expect(
+      match({ plans: ["FREE"], platforms: ["web"], minActiveDays: 5 })
+    ).toBe(true);
+    expect(
+      match({ plans: ["FREE"], platforms: ["web"], minActiveDays: 50 })
+    ).toBe(false);
   });
 });
