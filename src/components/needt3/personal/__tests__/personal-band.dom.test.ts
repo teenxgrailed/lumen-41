@@ -10,6 +10,7 @@ import { act, createRef, createElement as h } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type Root, createRoot } from "react-dom/client";
 
+import { qk } from "@/lib/needt3/query-keys";
 import type { DayBand } from "@/lib/personal-time-days";
 
 import { type WeekHandle, WeekView } from "../../calendar/WeekView";
@@ -224,7 +225,16 @@ describe("Week grid with personal time", () => {
     expect(onSlot).not.toHaveBeenCalled();
   });
 
+  it("draws no chips and no divider on the draft's card while the presets are hidden", () => {
+    mount({ draft: { date: "2026-09-10", at: 10, key: 1 } });
+    const card = document.body.querySelector("[data-c2-create]") as HTMLElement;
+    expect(card).not.toBeNull();
+    expect(card.querySelector("[data-pb-preset]")).toBeNull();
+    expect(card.querySelector(".c2-create-chips")).toBeNull();
+  });
+
   it("lists the presets as chips on the draft's card; a chip keeps that time", () => {
+    client.setQueryData(qk.personalPresets(), { visible: true });
     const onCreate = jest.fn();
     mount({
       draft: { date: "2026-09-10", at: 10, key: 1 },
