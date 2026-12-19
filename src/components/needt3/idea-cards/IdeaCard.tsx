@@ -65,7 +65,7 @@ export function IdeaCard({
       <div className="ic-acts">
         <button
           type="button"
-          className="ic-btn is-take"
+          className="ic-act is-take"
           data-idea-take=""
           disabled={busy}
           onClick={onTake}
@@ -74,7 +74,7 @@ export function IdeaCard({
         </button>
         <button
           type="button"
-          className="ic-btn is-skip"
+          className="ic-act is-skip"
           data-idea-skip=""
           disabled={busy}
           onClick={onSkip}
