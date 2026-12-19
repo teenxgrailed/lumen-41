@@ -2,6 +2,9 @@ import { listAiReadablePages } from "@/services/pages/page-service";
 
 const findMany = jest.fn();
 
+jest.mock("@/lib/feature-flags", () => ({
+  isFeatureEnabled: jest.fn().mockResolvedValue(false),
+}));
 jest.mock("@/lib/prisma", () => ({
   prisma: { page: { findMany } },
 }));
