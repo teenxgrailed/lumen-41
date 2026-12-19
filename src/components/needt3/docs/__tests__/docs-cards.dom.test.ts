@@ -24,7 +24,13 @@ import { PhoneUiProvider } from "../../root/phone-ui-context";
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 const bulkDocs = jest.fn((..._args: unknown[]) =>
-  Promise.resolve({ result: { updated: [], failed: [] }, undo: jest.fn() })
+  Promise.resolve({
+    result: {
+      updated: [] as string[],
+      failed: [] as { id: string; error: string }[],
+    },
+    undo: jest.fn(),
+  })
 );
 jest.mock("../../root/V3Root", () => ({ useDesignV3: () => true }));
 
