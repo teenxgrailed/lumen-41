@@ -24,6 +24,7 @@ import {
   LuFolder,
   LuGraduationCap,
   LuPlus,
+  LuRoute,
   LuTarget,
 } from "react-icons/lu";
 
@@ -32,6 +33,7 @@ import { budgetNavItem, isBudgetPath } from "@/lib/needt3/budget";
 import { clockOf } from "@/lib/needt3/focus";
 import { useAgentHubNav } from "@/lib/needt3/hooks/agent-hub";
 import { useBudgetNav } from "@/lib/needt3/hooks/budget";
+import { useRoadmapNav } from "@/lib/needt3/hooks/roadmap";
 import { useConnections } from "@/lib/needt3/hooks/connections";
 import { useCreateDoc, useDocs, useUpdateDoc } from "@/lib/needt3/hooks/docs";
 import { useEvents } from "@/lib/needt3/hooks/events";
@@ -645,6 +647,7 @@ export function Sidebar() {
   const connections = useConnections();
   const agentsItem = agentsNavItem(useAgentHubNav());
   const budgetNav = useBudgetNav();
+  const roadmapNav = useRoadmapNav();
   const plan = usePlan();
   const settings = useSettings();
   const budgetItem = budgetNavItem({
@@ -1016,6 +1019,18 @@ export function Sidebar() {
                 trailing={
                   budgetItem.locked ? <ProBadge size="sm" title="Pro" /> : null
                 }
+              />
+            </div>
+          ) : null}
+
+          {/* Roadmap: a place of its own while the project_roadmap flag is on. */}
+          {roadmapNav.enabled ? (
+            <div className="sb-tile shell-sidebar-sb-roadmap" data-sb-roadmap="">
+              <SbRow
+                href="/roadmap"
+                label="Roadmap"
+                current={pathname.startsWith("/roadmap")}
+                icon={<LuRoute size={16} />}
               />
             </div>
           ) : null}

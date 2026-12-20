@@ -130,6 +130,22 @@ export const taskUpdateFields = {
     .describe(
       "The goal this task moves forward (from needt_list type goal); null unlinks it. The goal's progress counts it."
     ),
+  milestone: z
+    .boolean()
+    .optional()
+    .describe(
+      "Mark the task as a milestone: a stage of its project's roadmap (needt_roadmap_get); false takes it off."
+    ),
+  roadmapOrder: z
+    .number()
+    .int()
+    .min(0)
+    .max(10_000)
+    .nullable()
+    .optional()
+    .describe(
+      "Its place among the project's milestones (0 first); null puts it after the ordered ones."
+    ),
   ...placementFields,
 };
 
@@ -173,6 +189,8 @@ export function taskFieldPatchFrom(
       dependsOnId: args.dependsOnId,
       originPageId: args.originPageId,
       goalId: args.goalId,
+      isMilestone: args.milestone,
+      roadmapOrder: args.roadmapOrder,
       start: args.start,
       pinned: args.pinned,
       autoSchedule: args.autoSchedule,

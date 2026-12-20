@@ -1,0 +1,410 @@
+import type { Prisma } from "@prisma/client";
+
+import {
+  type WorkspaceAccess,
+  workspaceDataScopeWhere,
+} from "@/lib/auth/workspace-auth";
+import { logger } from "@/lib/logger";
+import { isFolderStyle } from "@/lib/needt3/folder-style";
+import {
+  EMPTY_PREF,
+  type RoadmapPrefData,
+  type RoadmapSource,
+  type RoadmapStage,
+  type StageInput,
+  type StagePill,
+  buildStages,
+  roadmapScope,
+} from "@/lib/needt3/roadmap-stages";
+import { prisma } from "@/lib/prisma";
+
+const LOG_SOURCE = "roadmap-service";
+
+/** Pills drawn under one stage; the rest is counted, not listed. */
+export const MAX_PILLS = 12;
+/** Tasks read for the projects and goals sources. */
+const TASK_READ_CAP = 5000;
+const MAX_STAGES = 200;
+
+export class RoadmapError extends Error {
+  constructor(
+    public readonly status: 400 | 404,
+    public readonly code: string,
+    message: string
+  ) {
+    super(message);
+  }
+}
+
+export interface RoadmapRequest {
+  source: RoadmapSource;
+  /** Required for source "project". */
+  projectId?: string | null;
+}
+
+export interface RoadmapView {
+  source: RoadmapSource;
+  projectId: string | null;
+  /** The project's name for source "project". */
+  title: string | null;
+  currentId: string | null;
+  stages: RoadmapStage[];
+}
+
+export interface RoadmapSetInput extends RoadmapRequest {
+  /** A stage id to pin as current; null unpins; undefined leaves it. */
+  pin?: string | null;
+  /** Stage id -> folder look 1..6; null resets that stage to "in turn". */
+  styles?: Record<string, number | null>;
+  /** Every stage id in the wanted order. */
+  order?: string[];
+}
+
+const taskSelect = {
+  id: true,
+  title: true,
+  status: true,
+  projectId: true,
+  goalId: true,
+  isMilestone: true,
+  roadmapOrder: true,
+  createdAt: true,
+  dependsOn: { select: { status: true, trashedAt: true } },
+} satisfies Prisma.TaskSelect;
+
+type TaskRow = Prisma.TaskGetPayload<{ select: typeof taskSelect }>;
+
+const isDone = (t: { status: string }) => t.status === "completed";
+
+/** Waits on a task that is still open (not completed, not in Trash). */
+const waitsOnOpen = (t: Pick<TaskRow, "dependsOn">) =>
+  !!t.dependsOn && !isDone(t.dependsOn) && !t.dependsOn.trashedAt;
+
+const pillOf = (t: Pick<TaskRow, "id" | "title" | "status">): StagePill => ({
+  id: t.id,
+  title: t.title,
+  done: isDone(t),
+});
+
+/** Done, blocked and pills of a group of tasks (a project, or a goal). */
+function groupInput(
+  id: string,
+  title: string,
+  natural: number,
+  tasks: readonly TaskRow[],
+  opts: { achieved?: boolean; milestonesFirst?: boolean }
+): StageInput {
+  const open = tasks.filter((t) => !isDone(t));
+  const done = opts.achieved || (tasks.length > 0 && open.length === 0);
+  const blocked = !done && open.length > 0 && open.every(waitsOnOpen);
+  const milestones = opts.milestonesFirst
+    ? tasks.filter((t) => t.isMilestone)
+    : [];
+  const shown = milestones.length ? milestones : open;
+  const sorted = [...shown].sort(
+    (a, b) =>
+      (a.roadmapOrder ?? Number.POSITIVE_INFINITY) -
+        (b.roadmapOrder ?? Number.POSITIVE_INFINITY) ||
+      a.createdAt.getTime() - b.createdAt.getTime()
+  );
+  return {
+    id,
+    title,
+    done,
+    blocked,
+    pills: sorted.slice(0, MAX_PILLS).map(pillOf),
+    natural,
+  };
+}
+
+const baseTaskWhere = (
+  workspace: WorkspaceAccess,
+  userId: string
+): Prisma.TaskWhereInput => ({
+  ...workspaceDataScopeWhere(workspace, userId),
+  kind: "TASK",
+  trashedAt: null,
+  isArchived: false,
+});
+
+async function projectStages(
+  userId: string,
+  workspace: WorkspaceAccess,
+  projectId: string
+): Promise<{ title: string; inputs: StageInput[] }> {
+  const project = await prisma.project.findFirst({
+    where: {
+      id: projectId,
+      ...workspaceDataScopeWhere(workspace, userId),
+      trashedAt: null,
+    },
+    select: { id: true, name: true },
+  });
+  if (!project) {
+    throw new RoadmapError(404, "project_not_found", "Project not found");
+  }
+  const rows = await prisma.task.findMany({
+    where: { ...baseTaskWhere(workspace, userId), projectId },
+    select: {
+      ...taskSelect,
+      parts: {
+        orderBy: { position: "asc" },
+        select: { id: true, title: true, done: true },
+      },
+      dependents: {
+        where: { trashedAt: null, kind: "TASK" },
+        orderBy: { createdAt: "asc" },
+        select: { id: true, title: true, status: true, projectId: true },
+      },
+    },
+    orderBy: { createdAt: "asc" },
+    take: TASK_READ_CAP,
+  });
+  const inputs = rows
+    .filter((t) => t.isMilestone)
+    .slice(0, MAX_STAGES)
+    .map((t, i): StageInput => {
+      // The milestone's own steps, then the tasks that wait on it.
+      const pills: StagePill[] = [
+        ...t.parts.map((p) => ({ id: p.id, title: p.title, done: p.done })),
+        ...t.dependents
+          .filter((d) => d.projectId === projectId)
+          .map(pillOf),
+      ].slice(0, MAX_PILLS);
+      return {
+        id: t.id,
+        title: t.title,
+        done: isDone(t),
+        blocked: waitsOnOpen(t),
+        pills,
+        roadmapOrder: t.roadmapOrder,
+        natural: i,
+      };
+    });
+  return { title: project.name, inputs };
+}
+
+async function projectsStages(
+  userId: string,
+  workspace: WorkspaceAccess
+): Promise<StageInput[]> {
+  const projects = await prisma.project.findMany({
+    where: {
+      ...workspaceDataScopeWhere(workspace, userId),
+      status: "active",
+      trashedAt: null,
+    },
+    select: { id: true, name: true },
+    orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+    take: MAX_STAGES,
+  });
+  if (!projects.length) return [];
+  const tasks = await prisma.task.findMany({
+    where: {
+      ...baseTaskWhere(workspace, userId),
+      projectId: { in: projects.map((p) => p.id) },
+    },
+    select: taskSelect,
+    orderBy: { createdAt: "asc" },
+    take: TASK_READ_CAP,
+  });
+  return projects.map((p, i) =>
+    groupInput(
+      p.id,
+      p.name,
+      i,
+      tasks.filter((t) => t.projectId === p.id),
+      { milestonesFirst: true }
+    )
+  );
+}
+
+async function goalsStages(
+  userId: string,
+  workspace: WorkspaceAccess
+): Promise<StageInput[]> {
+  const goals = await prisma.goal.findMany({
+    where: {
+      ...workspaceDataScopeWhere(workspace, userId),
+      archivedAt: null,
+      status: { in: ["active", "achieved"] },
+    },
+    select: { id: true, title: true, status: true },
+    orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+    take: MAX_STAGES,
+  });
+  if (!goals.length) return [];
+  const tasks = await prisma.task.findMany({
+    where: {
+      ...baseTaskWhere(workspace, userId),
+      goalId: { in: goals.map((g) => g.id) },
+    },
+    select: taskSelect,
+    orderBy: { createdAt: "asc" },
+    take: TASK_READ_CAP,
+  });
+  return goals.map((g, i) => {
+    const linked = tasks.filter((t) => t.goalId === g.id);
+    const input = groupInput(g.id, g.title, i, linked, {
+      achieved: g.status === "achieved",
+    });
+    // A goal lists every linked task as a pill, the open ones first.
+    const ordered = [...linked].sort(
+      (a, b) => Number(isDone(a)) - Number(isDone(b))
+    );
+    return { ...input, pills: ordered.slice(0, MAX_PILLS).map(pillOf) };
+  });
+}
+
+/** The saved look of a roadmap, read defensively (it is a JSON column). */
+export function parsePref(
+  row: { styles: unknown; pinnedId: string | null; order: unknown } | null
+): RoadmapPrefData {
+  if (!row) return EMPTY_PREF;
+  const styles: Record<string, number> = {};
+  if (row.styles && typeof row.styles === "object" && !Array.isArray(row.styles)) {
+    for (const [id, v] of Object.entries(row.styles)) {
+      if (isFolderStyle(v)) styles[id] = v;
+    }
+  }
+  const order = Array.isArray(row.order)
+    ? row.order.filter((v): v is string => typeof v === "string")
+    : [];
+  return { styles, pinnedId: row.pinnedId ?? null, order };
+}
+
+function checkRequest(req: RoadmapRequest): string | null {
+  if (req.source === "project") {
+    if (!req.projectId) {
+      throw new RoadmapError(
+        400,
+        "project_required",
+        "source project needs a projectId"
+      );
+    }
+    return req.projectId;
+  }
+  return null;
+}
+
+/** The roadmap of one source for this person, stages computed fresh. */
+export async function getRoadmap(
+  userId: string,
+  workspace: WorkspaceAccess,
+  req: RoadmapRequest
+): Promise<RoadmapView> {
+  const projectId = checkRequest(req);
+  let title: string | null = null;
+  let inputs: StageInput[];
+  if (req.source === "project" && projectId) {
+    const read = await projectStages(userId, workspace, projectId);
+    title = read.title;
+    inputs = read.inputs;
+  } else if (req.source === "projects") {
+    inputs = await projectsStages(userId, workspace);
+  } else {
+    inputs = await goalsStages(userId, workspace);
+  }
+  const scope = roadmapScope(req.source, projectId);
+  const row = await prisma.userRoadmapPref.findUnique({
+    where: { userId_scope: { userId, scope } },
+    select: { styles: true, pinnedId: true, order: true },
+  });
+  const built = buildStages(inputs, parsePref(row));
+  return {
+    source: req.source,
+    projectId,
+    title,
+    currentId: built.currentId,
+    stages: built.stages,
+  };
+}
+
+/**
+ * Pin the current stage, set a stage's folder look, or reorder. Ids that are
+ * not stages of this roadmap are refused (nothing is saved); ids of stages
+ * that have gone are dropped from what is stored. Returns the new roadmap.
+ */
+export async function setRoadmap(
+  userId: string,
+  workspace: WorkspaceAccess,
+  input: RoadmapSetInput
+): Promise<RoadmapView> {
+  const before = await getRoadmap(userId, workspace, input);
+  const ids = new Set(before.stages.map((s) => s.id));
+  const unknown = (list: readonly string[]) => list.filter((id) => !ids.has(id));
+
+  if (input.pin) {
+    const bad = unknown([input.pin]);
+    if (bad.length) {
+      throw new RoadmapError(400, "unknown_stage", `Not a stage: ${bad[0]}`);
+    }
+    const target = before.stages.find((s) => s.id === input.pin);
+    if (target?.status === "done") {
+      throw new RoadmapError(
+        400,
+        "stage_done",
+        "A finished stage cannot be the current one"
+      );
+    }
+  }
+  if (input.styles) {
+    const bad = unknown(Object.keys(input.styles));
+    if (bad.length) {
+      throw new RoadmapError(400, "unknown_stage", `Not a stage: ${bad[0]}`);
+    }
+    for (const [id, v] of Object.entries(input.styles)) {
+      if (v !== null && !isFolderStyle(v)) {
+        throw new RoadmapError(
+          400,
+          "bad_style",
+          `Style of ${id} must be 1 to 6 or null`
+        );
+      }
+    }
+  }
+  if (input.order) {
+    const bad = unknown(input.order);
+    if (bad.length) {
+      throw new RoadmapError(400, "unknown_stage", `Not a stage: ${bad[0]}`);
+    }
+    if (new Set(input.order).size !== input.order.length) {
+      throw new RoadmapError(400, "duplicate_stage", "A stage is listed twice");
+    }
+  }
+
+  const scope = roadmapScope(input.source, before.projectId);
+  const existing = await prisma.userRoadmapPref.findUnique({
+    where: { userId_scope: { userId, scope } },
+    select: { styles: true, pinnedId: true, order: true },
+  });
+  const pref = parsePref(existing);
+
+  const styles: Record<string, number> = {};
+  for (const [id, v] of Object.entries(pref.styles)) {
+    if (ids.has(id)) styles[id] = v;
+  }
+  for (const [id, v] of Object.entries(input.styles ?? {})) {
+    if (v === null) delete styles[id];
+    else styles[id] = v;
+  }
+  const pinnedId =
+    input.pin === undefined
+      ? pref.pinnedId && ids.has(pref.pinnedId)
+        ? pref.pinnedId
+        : null
+      : input.pin;
+  const order = (input.order ?? [...pref.order]).filter((id) => ids.has(id));
+
+  await prisma.userRoadmapPref.upsert({
+    where: { userId_scope: { userId, scope } },
+    create: { userId, scope, styles, pinnedId, order },
+    update: { styles, pinnedId, order },
+  });
+  logger.info(
+    "Roadmap look saved",
+    { userId, scope, pinned: pinnedId, reordered: !!input.order },
+    LOG_SOURCE
+  );
+  return getRoadmap(userId, workspace, input);
+}

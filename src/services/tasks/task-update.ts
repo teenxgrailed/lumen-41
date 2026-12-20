@@ -92,6 +92,10 @@ export interface TaskFieldPatch extends PlacementInput {
   fullTime?: boolean | null;
   /** The goal the task moves forward; null unlinks it. */
   goalId?: string | null;
+  /** A stage of its project's roadmap. */
+  isMilestone?: boolean;
+  /** Its place among the milestones; null = after the ordered ones. */
+  roadmapOrder?: number | null;
 }
 
 export type TaskUpdateResult =
@@ -245,6 +249,9 @@ export async function updateTaskFields(input: {
     }
     updates.dependsOnId = patch.dependsOnId;
   }
+
+  if (patch.isMilestone !== undefined) updates.isMilestone = patch.isMilestone;
+  if (patch.roadmapOrder !== undefined) updates.roadmapOrder = patch.roadmapOrder;
 
   if (patch.goalId !== undefined) {
     if (

@@ -121,6 +121,12 @@ import {
   personalBlockView,
 } from "@/services/personal-time/service";
 import { getProjectAiPrompt } from "@/services/projects/ai-prompt";
+import {
+  RoadmapError,
+  type RoadmapSetInput,
+  getRoadmap,
+  setRoadmap,
+} from "@/services/roadmap/service";
 import { CoverError, downloadCover } from "@/services/projects/cover";
 import {
   SEARCHABLE_TYPES,
@@ -159,6 +165,7 @@ import {
 } from "@/lib/auth/workspace-auth";
 import { newDate } from "@/lib/date-utils";
 import { effectiveSubscriptionPlan } from "@/lib/entitlements";
+import { projectRoadmapEnabled } from "@/lib/feature-flags";
 import {
   GOAL_AREAS,
   GOAL_NOTE_MAX,
@@ -174,6 +181,7 @@ import {
   DAY_FOCUS_MAX_RANGE_DAYS,
 } from "@/lib/needt3/day-focus";
 import { DOC_ORIGIN, withOriginPageId } from "@/lib/needt3/origin-page";
+import { ROADMAP_SOURCES } from "@/lib/needt3/roadmap-stages";
 import { PAGE_LIST_SORTS, type PageListSort } from "@/lib/pages/list-sort";
 import { PLAN_LIMITS } from "@/lib/plan-limits";
 import { prisma } from "@/lib/prisma";
@@ -3262,6 +3270,133 @@ MCP_TOOLS.push(
     },
     ["tasks-updated"]
   )
+);
+
+/**
+ * The Roadmap tools exist for every connection but answer only while the
+ * `project_roadmap` flag is on for the person (404 `roadmap_off` otherwise).
+ */
+async function roadmapGate(
+  ctx: McpToolContext,
+  mode: "read" | "write"
+): Promise<{ workspace: WorkspaceAccess } | { error: McpToolResult }> {
+  const access =
+    mode === "read" ? await readAccess(ctx) : await writeAccess(ctx);
+  if ("error" in access) return access;
+  if (!(await projectRoadmapEnabled(ctx.userId))) {
+    return {
+      error: toolError({
+        status: 404,
+        error: "roadmap_off",
+        message: "The Roadmap is switched off for this account",
+      }),
+    };
+  }
+  return access;
+}
+
+function roadmapFailure(error: unknown): McpToolResult {
+  if (error instanceof RoadmapError) {
+    return toolError({
+      status: error.status,
+      error: error.code,
+      message: error.message,
+    });
+  }
+  throw error;
+}
+
+const roadmapSource = z
+  .enum(ROADMAP_SOURCES)
+  .describe(
+    "project: the milestone tasks of one project are the stages (needs projectId). projects: every active project is a stage; its milestones (or its open tasks) are the pills. goals: every goal is a stage; its linked tasks are the pills."
+  );
+
+MCP_TOOLS.push(
+  defineTool({
+    name: "needt_roadmap_get",
+    description:
+      "The Roadmap: stages in order, each with number, title, status (done | current | next | blocked), pills (its tasks or steps, each { id, title, done }), the folder style 1..6 it wears, styleSet (true when the person chose it) and pinned. current is the stage the person pinned, else the first stage that is not done and not blocked (blocked = it waits on an open task via dependsOnId); at most one. source project needs projectId; mark milestone tasks with needt_update_task milestone: true. Read-only; nothing is stored by reading.",
+    annotations: {
+      title: "Roadmap",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    input: z
+      .object({
+        source: roadmapSource,
+        projectId: z
+          .string()
+          .min(1)
+          .optional()
+          .describe("The project, for source project."),
+      })
+      .strict(),
+    async invoke(ctx, args) {
+      const access = await roadmapGate(ctx, "read");
+      if ("error" in access) return access.error;
+      try {
+        return toolResult(await getRoadmap(ctx.userId, access.workspace, args));
+      } catch (error) {
+        return roadmapFailure(error);
+      }
+    },
+  }),
+  defineTool({
+    name: "needt_roadmap_set",
+    description:
+      "Change how a roadmap looks, never the tasks: pin a stage as current (pin: stage id; pin: null unpins; a finished stage cannot be pinned and the pin beats the computed current stage), set a stage's folder style (styles: { stageId: 1..6 }, 1 Frosted white, 2 Coloured glass, 3 Papers peeking, 4 Stamp and clip, 5 App icons, 6 Dark frosted; null resets it to the look in turn), or reorder (order: every stage id in the wanted order). Send any of the three. Answers with the new roadmap. To make a task a stage use needt_update_task milestone: true.",
+    annotations: {
+      title: "Set roadmap",
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
+    input: z
+      .object({
+        source: roadmapSource,
+        projectId: z
+          .string()
+          .min(1)
+          .optional()
+          .describe("The project, for source project."),
+        pin: z.string().min(1).nullable().optional(),
+        styles: z
+          .record(z.string().min(1), z.number().int().min(1).max(6).nullable())
+          .optional(),
+        order: z.array(z.string().min(1)).max(200).optional(),
+      })
+      .strict(),
+    async invoke(ctx, args) {
+      if (
+        args.pin === undefined &&
+        args.styles === undefined &&
+        args.order === undefined
+      ) {
+        return toolError({
+          status: 400,
+          error: "invalid_input",
+          message: "Send pin, styles or order",
+        });
+      }
+      const access = await roadmapGate(ctx, "write");
+      if ("error" in access) return access.error;
+      try {
+        return toolResult(
+          await setRoadmap(
+            ctx.userId,
+            access.workspace,
+            args as RoadmapSetInput
+          )
+        );
+      } catch (error) {
+        return roadmapFailure(error);
+      }
+    },
+  })
 );
 
 MCP_TOOLS.unshift(

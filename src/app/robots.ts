@@ -32,6 +32,7 @@ export const PRIVATE_APP_PATHS = [
   "/moodboards",
   "/pages",
   "/projects",
+  "/roadmap",
   "/share",
   "/tasks",
   "/templates",
