@@ -41,9 +41,7 @@ export function RoadmapPlace({
   const v3 = useDesignV3();
   const router = useRouter();
   const projectsQ = useProjects();
-  const projects = (projectsQ.data ?? []).filter(
-    (p) => p.status !== "archived"
-  );
+  const projects = (projectsQ.data ?? []).filter((p) => !p.archived);
   const [source, setSource] = useState<RoadmapSource>(
     fixedProjectId ? "project" : initialSource
   );

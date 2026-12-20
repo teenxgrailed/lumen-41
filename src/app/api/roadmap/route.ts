@@ -38,7 +38,11 @@ function failure(error: unknown) {
       { status: error.status, headers: NO_STORE }
     );
   }
-  logger.error("Roadmap request failed", { error }, LOG_SOURCE);
+  logger.error(
+    "Roadmap request failed",
+    { error: error instanceof Error ? error.message : String(error) },
+    LOG_SOURCE
+  );
   return NextResponse.json(
     { error: "internal_error" },
     { status: 500, headers: NO_STORE }
