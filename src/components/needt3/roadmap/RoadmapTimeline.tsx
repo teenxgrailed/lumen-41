@@ -21,6 +21,7 @@ import {
 import { notify } from "@/lib/notifications";
 
 import { Folder } from "../ui/Folder";
+import { PickList } from "./PickList";
 
 const STATUS_WORD: Record<StageStatus, string> = {
   done: "Done",
@@ -86,27 +87,25 @@ function StageControls({
           {stage.pinned ? "Unpin" : "Pin as current"}
         </button>
       ) : null}
-      <select
-        className="rt-look"
-        aria-label={`Look of ${stage.title}`}
+      <PickList
+        label={`Look of ${stage.title}`}
         value={stage.styleSet ? String(stage.style) : "turn"}
         disabled={busy}
-        onChange={(e) =>
-          onStyle(
-            e.target.value === "turn"
-              ? null
-              : (Number(e.target.value) as FolderStyleId)
-          )
+        options={[
+          {
+            id: "turn",
+            label: `Look: in turn (${FOLDER_STYLE_NAMES[stage.style]})`,
+          },
+          ...FOLDER_STYLES.map((id) => ({
+            id: String(id),
+            label: FOLDER_STYLE_NAMES[id],
+          })),
+        ]}
+        onPick={(v) =>
+          onStyle(v === "turn" ? null : (Number(v) as FolderStyleId))
         }
-        data-rt-look=""
-      >
-        <option value="turn">Look: in turn ({FOLDER_STYLE_NAMES[stage.style]})</option>
-        {FOLDER_STYLES.map((id) => (
-          <option key={id} value={id}>
-            {FOLDER_STYLE_NAMES[id]}
-          </option>
-        ))}
-      </select>
+        attr={{ "data-rt-look": "" }}
+      />
       <button
         type="button"
         className="btn-icon btn-ghost"

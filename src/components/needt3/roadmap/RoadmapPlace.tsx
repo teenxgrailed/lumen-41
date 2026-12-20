@@ -12,6 +12,7 @@ import type { RoadmapSource } from "@/lib/needt3/roadmap-stages";
 import { useDesignV3 } from "../root/V3Root";
 import { Segmented } from "../shell/Segmented";
 import { StScreen } from "../states/StScreen";
+import { PickList } from "./PickList";
 import { RoadmapTimeline } from "./RoadmapTimeline";
 
 const SOURCES = [
@@ -86,19 +87,14 @@ export function RoadmapPlace({
           className="rt-seg"
         />
         {source === "project" ? (
-          <select
-            className="rt-look rt-project"
-            aria-label="Project"
+          <PickList
+            label="Project"
+            className="rt-project"
             value={projectId ?? ""}
-            onChange={(e) => setProjectId(e.target.value || null)}
-            data-rt-project=""
-          >
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
+            options={projects.map((p) => ({ id: p.id, label: p.name }))}
+            onPick={(id) => setProjectId(id || null)}
+            attr={{ "data-rt-project": "" }}
+          />
         ) : null}
       </header>
       <StScreen query={projectsQ} screen="projects">
