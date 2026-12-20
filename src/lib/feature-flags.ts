@@ -19,6 +19,7 @@ import {
   HOME_V2,
   IDEA_CARDS,
   PERSONAL_PRESETS_VISIBLE,
+  PROJECT_ROADMAP,
   SOMEDAY_SWEEP,
   TELEGRAM_BOT,
 } from "@/lib/feature-flags-keys";
@@ -201,6 +202,19 @@ export async function quitHabitsEnabled(
   if (!plan.allowed)
     return { allowed: false, reason: "upgrade_required", plan: plan.plan };
   return { allowed: true };
+}
+
+/**
+ * The Roadmap (`PROJECT_ROADMAP`). Fails closed: no user or a flag read that
+ * throws is "off", so no screen, route or tool answers.
+ */
+export async function projectRoadmapEnabled(userId: string | null | undefined) {
+  if (!userId) return false;
+  try {
+    return await isFeatureEnabled(PROJECT_ROADMAP, userId);
+  } catch {
+    return false;
+  }
 }
 
 /**

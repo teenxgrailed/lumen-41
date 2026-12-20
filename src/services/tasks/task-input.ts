@@ -80,6 +80,9 @@ const taskColumns = {
   busyStatus: z.nativeEnum(TaskBusyStatus),
   stageId: nullableString,
   entry: nullableString,
+  /** A stage of its project's roadmap, and its place among the stages. */
+  isMilestone: z.boolean(),
+  roadmapOrder: nullableInt,
   noSlot: z.boolean(),
   valueCents: nullableInt,
   earnedCents: nullableInt,

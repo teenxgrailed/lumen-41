@@ -40,6 +40,7 @@ export const SECTION_TITLES = {
   agents: "Agents",
   budget: "Budget",
   learn: "Learn",
+  roadmap: "Roadmap",
   notFound: "Not found",
 } as const;
 

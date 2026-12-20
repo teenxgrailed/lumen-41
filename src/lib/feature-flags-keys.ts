@@ -145,6 +145,15 @@ export const HABIT_EVENING_PUSH = "habit_evening_push";
 export const FOLDERS_V1 = "folders_v1";
 
 /**
+ * The Roadmap: a vertical timeline of stages (milestones of one project, the
+ * projects, or the goals), with the Roadmap sidebar item, the project's
+ * Roadmap tab and the `needt_roadmap_*` MCP tools. Off for everybody until a
+ * FeatureFlag row (or a per-account override) turns it on; off or unreadable
+ * means the sidebar item is absent and the project keeps its metro map.
+ */
+export const PROJECT_ROADMAP = "project_roadmap";
+
+/**
  * Home ("Today") in three blocks: one Now card, the day list, overdue as one
  * row, and the right rail in the project-card frame. On at 100% for every
  * account since 15.11.2026 (migration 20261115160000_home_v2_for_everyone);
@@ -308,6 +317,7 @@ export const UNCACHED_FLAGS: ReadonlySet<string> = new Set([
   DAY_FOCUS,
   WHATS_NEW_V2,
   PERSONAL_PRESETS_VISIBLE,
+  PROJECT_ROADMAP,
 ]);
 
 export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
@@ -350,6 +360,8 @@ export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
     "Morning and evening day-plan pushes, and the morning digest skip (off until the day plan screen ships).",
   [DAY_FOCUS]:
     "Day focus: planned and worked projects per day, Week by project widget, scheduler lean, agent proposals (off until the owner's ok; per-user override).",
+  [PROJECT_ROADMAP]:
+    "Roadmap: stage timeline (project, projects, goals), sidebar item, project tab and needt_roadmap_* tools (off until the owner turns it on).",
   [WHATS_NEW_V2]:
     "What's new pop-ups v2: feature pop-ups, notification card, Remind me menu and the What's new settings block (off until the owner turns it on).",
   [PERSONAL_PRESETS_VISIBLE]:

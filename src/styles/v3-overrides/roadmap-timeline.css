@@ -1,0 +1,114 @@
+/* Design v3 - the Roadmap timeline (/roadmap, a project's Roadmap tab).
+ *
+ * A vertical timeline on the full screen (roadmap/RoadmapTimeline.tsx,
+ * lib/needt3/roadmap-stages.ts). A dashed line runs down the middle with a
+ * node per stage; the stages alternate left and right. Each stage is a big
+ * number, a status word, its folder in one of the six looks (folder-lab.css)
+ * and its tasks as rounded pills.
+ *
+ * Rules kept (PORT.md section 0): greys are the text colour at a ladder alpha
+ * (--text-*, --fill-*); chrome type is 13px and 12px; the accent is a mark
+ * only. The current stage glows as a halo behind the node and the folder
+ * (a ring and a soft shadow), never as a filled panel. Done stages are
+ * dimmed and ticked; blocked ones keep a hollow node.
+ * One exception, asked for by the owner (20.12.2026): the stage number is a
+ * big display figure (like the price on the upgrade sheet), not chrome.
+ */
+
+.needt-v3 .rt-screen { max-width: none; }
+.needt-v3 .rt-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.needt-v3 .rt-title { margin: 0; }
+.needt-v3 .rt-seg { width: 320px; max-width: 100%; }
+.needt-v3 .rt-look {
+  height: 28px; padding: 0 8px; border-radius: 8px; border: 0; min-width: 0;
+  font: var(--type-meta); color: var(--text-secondary);
+  background: var(--fill-3); box-shadow: var(--shadow-ring);
+}
+.needt-v3 .rt-project { max-width: 240px; font: var(--type-ui); }
+
+.needt-v3 .rt { position: relative; width: 100%; max-width: 1240px; margin: 0 auto; padding: 24px 24px 96px; }
+.needt-v3 .rt-state { padding: 48px 0; text-align: center; font: var(--type-ui); color: var(--text-tertiary); }
+.needt-v3 .rt-empty { padding: 64px 0; text-align: center; }
+.needt-v3 .rt-empty-title { margin: 0 0 4px; font: var(--type-ui-medium); color: var(--text-primary); }
+.needt-v3 .rt-empty-line { margin: 0 auto; max-width: 420px; font: var(--type-meta); color: var(--text-tertiary); }
+
+/* ---- the line and the stages ------------------------------------------- */
+.needt-v3 .rt-line { list-style: none; margin: 0; padding: 0; position: relative; display: flex; flex-direction: column; gap: 40px; }
+.needt-v3 .rt-line::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 0;
+  border-left: 2px dashed rgba(var(--foreground-rgb), 0.25);
+  transform: translateX(-1px);
+}
+.needt-v3 .rt-stage { position: relative; display: grid; grid-template-columns: 1fr 1fr; min-width: 0; }
+.needt-v3 .rt-stage[data-rt-side="left"] .rt-card { grid-column: 1; padding-right: 56px; align-items: flex-end; text-align: right; }
+.needt-v3 .rt-stage[data-rt-side="right"] .rt-card { grid-column: 2; padding-left: 56px; align-items: flex-start; text-align: left; }
+
+.needt-v3 .rt-node {
+  position: absolute; left: 50%; top: 22px; width: 18px; height: 18px; margin-left: -9px;
+  border-radius: 50%; display: grid; place-items: center; z-index: 1;
+  background: var(--surface-raised); box-shadow: 0 0 0 2px rgba(var(--foreground-rgb), 0.4);
+  color: rgba(var(--foreground-rgb), 0.7);
+}
+.needt-v3 .rt-stage[data-rt-status="current"] .rt-node {
+  background: var(--accent); color: transparent;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 24%, transparent), 0 0 28px 6px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.needt-v3 .rt-stage[data-rt-status="done"] .rt-node { background: var(--fill-6); box-shadow: 0 0 0 2px rgba(var(--foreground-rgb), 0.25); }
+.needt-v3 .rt-stage[data-rt-status="blocked"] .rt-node { background: transparent; box-shadow: 0 0 0 2px rgba(var(--foreground-rgb), 0.25); }
+
+.needt-v3 .rt-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.needt-v3 .rt-head { display: flex; align-items: baseline; gap: 12px; }
+.needt-v3 .rt-stage[data-rt-side="left"] .rt-head { flex-direction: row-reverse; }
+.needt-v3 .rt-num {
+  font-size: 64px; line-height: 1; font-weight: 600; letter-spacing: -0.03em;
+  color: rgba(var(--foreground-rgb), 0.25); font-variant-numeric: tabular-nums;
+}
+.needt-v3 .rt-stage[data-rt-status="current"] .rt-num { color: var(--text-primary); }
+.needt-v3 .rt-status { font: var(--type-meta-medium); color: var(--text-tertiary); }
+.needt-v3 .rt-stage[data-rt-status="current"] .rt-status { color: var(--accent); }
+
+.needt-v3 .rt-folder { position: relative; width: min(260px, 100%); }
+.needt-v3 .rt-stage[data-rt-status="current"] .rt-folder::before {
+  content: ""; position: absolute; inset: -24px; z-index: 0; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 28%, transparent), transparent);
+}
+.needt-v3 .rt-folder > * { position: relative; z-index: 1; }
+.needt-v3 .rt-stage[data-rt-status="done"] .rt-folder { opacity: 0.55; }
+
+.needt-v3 .rt-pills { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-width: 460px; }
+.needt-v3 .rt-stage[data-rt-side="left"] .rt-pills { justify-content: flex-end; }
+.needt-v3 .rt-pill {
+  display: inline-flex; align-items: center; gap: 4px; max-width: 100%; height: 24px; padding: 0 10px;
+  border-radius: 12px; border: 0; background: var(--fill-4); color: var(--text-secondary);
+  font: var(--type-meta);
+}
+.needt-v3 .rt-pill-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.needt-v3 .rt-pill[data-rt-done] { color: var(--text-tertiary); }
+.needt-v3 .rt-pill[data-rt-done] .rt-pill-text { text-decoration: line-through; }
+.needt-v3 .rt-pill.is-button { cursor: pointer; }
+.needt-v3 .rt-pill.is-button:hover { background: var(--fill-6); color: var(--text-primary); }
+.needt-v3 .rt-stage[data-rt-status="done"] .rt-pills { opacity: 0.6; }
+
+.needt-v3 .rt-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; opacity: 0; transition: opacity var(--transition-hover, 120ms); }
+.needt-v3 .rt-stage:hover .rt-controls,
+.needt-v3 .rt-stage:focus-within .rt-controls { opacity: 1; }
+.needt-v3 .rt-stage[data-rt-side="left"] .rt-controls { justify-content: flex-end; }
+
+.needt-v3 .rt-make { margin-top: 48px; padding-top: 16px; }
+.needt-v3 .rt-make-head { margin: 0 0 8px; font: var(--type-meta-medium); color: var(--text-tertiary); }
+
+@media (max-width: 720px) {
+  .needt-v3 .rt { padding: 16px 12px 72px; }
+  .needt-v3 .rt-line::before { left: 11px; }
+  .needt-v3 .rt-stage { grid-template-columns: 1fr; }
+  .needt-v3 .rt-node { left: 11px; }
+  .needt-v3 .rt-stage[data-rt-side] .rt-card { grid-column: 1; padding: 0 0 0 40px; align-items: flex-start; text-align: left; }
+  .needt-v3 .rt-stage[data-rt-side="left"] .rt-head { flex-direction: row; }
+  .needt-v3 .rt-stage[data-rt-side="left"] .rt-pills,
+  .needt-v3 .rt-stage[data-rt-side="left"] .rt-controls { justify-content: flex-start; }
+  .needt-v3 .rt-controls { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .needt-v3 .rt-controls { transition: none; }
+}

@@ -1,0 +1,302 @@
+"use client";
+
+import { useMemo } from "react";
+
+import { useQueryClient } from "@tanstack/react-query";
+import { LuArrowDown, LuArrowUp, LuCheck, LuPin } from "react-icons/lu";
+
+import {
+  FOLDER_STYLES,
+  FOLDER_STYLE_NAMES,
+  type FolderStyleId,
+} from "@/lib/needt3/folder-style";
+import { sendJson } from "@/lib/needt3/hooks/core";
+import { useRoadmap, useSetRoadmap } from "@/lib/needt3/hooks/roadmap";
+import { useTasks } from "@/lib/needt3/hooks/tasks";
+import {
+  type RoadmapSource,
+  type RoadmapStage,
+  type StageStatus,
+} from "@/lib/needt3/roadmap-stages";
+import { notify } from "@/lib/notifications";
+
+import { Folder } from "../ui/Folder";
+
+const STATUS_WORD: Record<StageStatus, string> = {
+  done: "Done",
+  current: "Now",
+  next: "Next",
+  blocked: "Blocked",
+};
+
+/** The empty state for each source. */
+const EMPTY: Record<RoadmapSource, { title: string; line: string }> = {
+  project: {
+    title: "No stages yet",
+    line: "A stage is a task marked as a milestone. Make one below, or ask your AI: needt_update_task with milestone: true.",
+  },
+  projects: {
+    title: "No projects yet",
+    line: "Every active project becomes a stage here.",
+  },
+  goals: {
+    title: "No goals yet",
+    line: "Every goal becomes a stage, with its linked tasks under it.",
+  },
+};
+
+function Empty({ title, line }: { title: string; line: string }) {
+  return (
+    <div className="rt-empty" data-rt-empty="">
+      <h2 className="rt-empty-title">{title}</h2>
+      <p className="rt-empty-line">{line}</p>
+    </div>
+  );
+}
+
+function StageControls({
+  stage,
+  first,
+  last,
+  busy,
+  onPin,
+  onStyle,
+  onMove,
+}: {
+  stage: RoadmapStage;
+  first: boolean;
+  last: boolean;
+  busy: boolean;
+  onPin: () => void;
+  onStyle: (style: FolderStyleId | null) => void;
+  onMove: (step: -1 | 1) => void;
+}) {
+  return (
+    <div className="rt-controls" data-rt-controls="">
+      {stage.status !== "done" ? (
+        <button
+          type="button"
+          className="nx-btn nx-btn-text nx-btn-sm"
+          disabled={busy}
+          aria-pressed={stage.pinned}
+          onClick={onPin}
+          data-rt-pin=""
+        >
+          <LuPin size={13} aria-hidden />
+          {stage.pinned ? "Unpin" : "Pin as current"}
+        </button>
+      ) : null}
+      <select
+        className="rt-look"
+        aria-label={`Look of ${stage.title}`}
+        value={stage.styleSet ? String(stage.style) : "turn"}
+        disabled={busy}
+        onChange={(e) =>
+          onStyle(
+            e.target.value === "turn"
+              ? null
+              : (Number(e.target.value) as FolderStyleId)
+          )
+        }
+        data-rt-look=""
+      >
+        <option value="turn">Look: in turn ({FOLDER_STYLE_NAMES[stage.style]})</option>
+        {FOLDER_STYLES.map((id) => (
+          <option key={id} value={id}>
+            {FOLDER_STYLE_NAMES[id]}
+          </option>
+        ))}
+      </select>
+      <button
+        type="button"
+        className="btn-icon btn-ghost"
+        aria-label="Move up"
+        disabled={busy || first}
+        onClick={() => onMove(-1)}
+      >
+        <LuArrowUp size={14} aria-hidden />
+      </button>
+      <button
+        type="button"
+        className="btn-icon btn-ghost"
+        aria-label="Move down"
+        disabled={busy || last}
+        onClick={() => onMove(1)}
+      >
+        <LuArrowDown size={14} aria-hidden />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The Roadmap: a vertical timeline on the full screen. A dashed line runs down
+ * the middle with a node per stage; the stages alternate left and right, each
+ * with a big number, its folder (in the look it wears), and its tasks as pills.
+ * The current stage glows; done ones are dimmed and ticked.
+ * //todo phone layout (one column, the line on the left).
+ */
+export function RoadmapTimeline({
+  source,
+  projectId,
+}: {
+  source: RoadmapSource;
+  projectId?: string | null;
+}) {
+  const query = useRoadmap(source, projectId);
+  const set = useSetRoadmap(source, projectId);
+  const stages = useMemo(() => query.data?.stages ?? [], [query.data]);
+  const client = useQueryClient();
+  const tasksQ = useTasks();
+  const hue = "var(--accent)";
+
+  // For source project: the open tasks that could become a stage.
+  const candidates = useMemo(
+    () =>
+      source === "project" && projectId
+        ? (tasksQ.data ?? [])
+            .filter((t) => t.projectId === projectId && !t.done)
+            .slice(0, 8)
+        : [],
+    [source, projectId, tasksQ.data]
+  );
+
+  const move = (index: number, step: -1 | 1) => {
+    const ids = stages.map((s) => s.id);
+    const to = index + step;
+    if (to < 0 || to >= ids.length) return;
+    [ids[index], ids[to]] = [ids[to], ids[index]];
+    set.mutate({ order: ids });
+  };
+
+  const makeStage = async (taskId: string) => {
+    try {
+      await sendJson(`/api/tasks/${encodeURIComponent(taskId)}`, "PUT", {
+        isMilestone: true,
+      });
+      await client.invalidateQueries({ queryKey: ["v3", "roadmap"] });
+      await client.invalidateQueries({ queryKey: ["v3", "tasks"] });
+    } catch {
+      notify.error("Could not make that task a stage");
+    }
+  };
+
+  if (source === "project" && !projectId) {
+    return (
+      <Empty title="Pick a project" line="Its milestone tasks become the stages." />
+    );
+  }
+  if (query.isLoading) return <div className="rt-state">Loading…</div>;
+  if (query.isError) {
+    return (
+      <div className="rt-state" role="alert">
+        Could not load the roadmap.
+      </div>
+    );
+  }
+
+  return (
+    <div className="rt" data-rt={source} data-rt-count={stages.length}>
+      {stages.length ? (
+        <ol className="rt-line">
+          {stages.map((stage, i) => {
+            const open = stage.totalCount - stage.doneCount;
+            return (
+              <li
+                key={stage.id}
+                className="rt-stage"
+                data-rt-stage={stage.id}
+                data-rt-status={stage.status}
+                data-rt-side={i % 2 === 0 ? "left" : "right"}
+              >
+                <span className="rt-node" aria-hidden="true">
+                  {stage.status === "done" ? <LuCheck size={12} /> : null}
+                </span>
+                <div className="rt-card">
+                  <div className="rt-head">
+                    <span className="rt-num wk-num" data-rt-num="">
+                      {stage.number}
+                    </span>
+                    <span className="rt-status">
+                      {STATUS_WORD[stage.status]}
+                      {stage.pinned ? " · pinned" : ""}
+                    </span>
+                  </div>
+                  <div className="rt-folder">
+                    <Folder
+                      label={stage.title}
+                      count={open}
+                      unit="open"
+                      folderStyle={stage.style}
+                      hue={hue}
+                      peeks={
+                        stage.pills.length
+                          ? stage.pills.slice(0, 3).map((p) => ({
+                              key: p.id,
+                              title: p.title,
+                            }))
+                          : [{ key: "none", title: "Nothing here yet", muted: true }]
+                      }
+                      ariaLabel={`${stage.title}, ${STATUS_WORD[stage.status]}`}
+                      extra={{ "data-rt-folder": String(stage.style) }}
+                    />
+                  </div>
+                  {stage.pills.length ? (
+                    <ul className="rt-pills" aria-label={`Tasks of ${stage.title}`}>
+                      {stage.pills.map((p) => (
+                        <li
+                          key={p.id}
+                          className="rt-pill"
+                          data-rt-done={p.done ? "" : undefined}
+                        >
+                          {p.done ? <LuCheck size={11} aria-hidden /> : null}
+                          <span className="rt-pill-text">{p.title}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  <StageControls
+                    stage={stage}
+                    first={i === 0}
+                    last={i === stages.length - 1}
+                    busy={set.isPending}
+                    onPin={() =>
+                      set.mutate({ pin: stage.pinned ? null : stage.id })
+                    }
+                    onStyle={(style) =>
+                      set.mutate({ styles: { [stage.id]: style } })
+                    }
+                    onMove={(step) => move(i, step)}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <Empty title={EMPTY[source].title} line={EMPTY[source].line} />
+      )}
+      {source === "project" && candidates.length ? (
+        <section className="rt-make" aria-label="Make a task a stage">
+          <h2 className="rt-make-head">Make a stage</h2>
+          <ul className="rt-pills">
+            {candidates
+              .filter((t) => !stages.some((s) => s.id === t.id))
+              .map((t) => (
+                <li key={t.id}>
+                  <button
+                    type="button"
+                    className="rt-pill is-button"
+                    onClick={() => void makeStage(t.id)}
+                    data-rt-make={t.id}
+                  >
+                    <span className="rt-pill-text">{t.title}</span>
+                  </button>
+                </li>
+              ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
+}

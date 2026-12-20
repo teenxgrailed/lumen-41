@@ -292,6 +292,7 @@ model User {
   activationEvents             ActivationEvent[]
   dayPlans                     DayPlan[]
   dayFocus                     UserDayFocus[]
+  roadmapPrefs                 UserRoadmapPref[]
   dayFocusRules                UserDayFocusRule[]
   phoneMenuLayout              PhoneMenuLayout?
   planSettings                 PlanSettings?
@@ -961,6 +962,10 @@ model Task {
   reminders             TaskReminder[]
   proactiveNudges       ProactiveNudge[]
   autoScheduled         Boolean                @default(false)
+  // Roadmap: a milestone task is a stage of its project's roadmap; roadmapOrder
+  // is its place among them (null = after the ordered ones, by creation).
+  isMilestone           Boolean                @default(false)
+  roadmapOrder          Int?
 
   // Auto-scheduling
   isAutoScheduled Boolean       @default(false)
@@ -5099,4 +5104,21 @@ model UserDayFocusRule {
 
   @@unique([userId, weekday, projectId])
   @@index([projectId])
+}
+
+/// How one roadmap looks for one person: the folder look of each stage, the
+/// stage pinned as current, and the stage order. scope is "project:<id>",
+/// "projects" or "goals"; styles maps a stage id to a folder style 1..6.
+model UserRoadmapPref {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scope     String
+  styles    Json     @default("{}")
+  pinnedId  String?
+  order     Json     @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, scope])
 }
