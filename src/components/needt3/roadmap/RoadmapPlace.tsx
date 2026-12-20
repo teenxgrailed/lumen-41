@@ -84,7 +84,7 @@ export function RoadmapPlace({
           value={source}
           options={SOURCES}
           onChange={setSource}
-          className="rt-seg"
+          className="rt-source"
         />
         {source === "project" ? (
           <PickList

@@ -156,6 +156,7 @@ function buildPlan(userId, workspaceId) {
     ["PlanSettings", "planSettings", uid],
     ["UserDayFocus", "userDayFocus", uid],
     ["UserDayFocusRule", "userDayFocusRule", uid],
+    ["UserRoadmapPref", "userRoadmapPref", uid],
     ["SomedayMigrationMove", "somedayMigrationMove", uid],
     ["ChannelLinkCode", "channelLinkCode", uid],
     ["ChannelLink", "channelLink", uid],
