@@ -1,0 +1,1 @@
+- Easy start now also helps with tasks moved in bulk to a later day (for example by the daily agent), not only tasks moved one at a time.

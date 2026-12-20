@@ -1385,13 +1385,6 @@ export const taskSpread = defineOp({
         stayed.push({ taskId: id, title: task.title, date });
         continue;
       }
-      const fields = pickRestorable(task, [
-        "dueDate",
-        "deadline",
-        "scheduledStart",
-        "scheduledEnd",
-        ...(input.notBefore ? (["postponedUntil"] as const) : []),
-      ]);
       const blocks = await snapshotBlocks(ctx, task.id);
       const dueDate = startOfZonedDay(date, timeZone);
       const data: Prisma.TaskUncheckedUpdateInput = {};
@@ -1408,6 +1401,29 @@ export const taskSpread = defineOp({
         data.scheduledStart = start;
         data.scheduledEnd = newDate(task.scheduledEnd.getTime() + shiftMs);
       }
+      // Always easy start: a spread to a later day counts like any other move
+      // (the daily agent moves overdue work this way; without the count the
+      // easy-start sweep never sees those tasks as rescheduled). The app's own
+      // day balancing spreads with `notBefore` and is not a postponement.
+      const later =
+        !input.notBefore &&
+        movedToLaterDay(
+          task,
+          {
+            dueDate: data.dueDate as Date | undefined,
+            scheduledStart: data.scheduledStart as Date | undefined,
+          },
+          timeZone
+        );
+      if (later) data.rescheduleCount = { increment: 1 };
+      const fields = pickRestorable(task, [
+        "dueDate",
+        "deadline",
+        "scheduledStart",
+        "scheduledEnd",
+        ...(input.notBefore ? (["postponedUntil"] as const) : []),
+        ...(later ? (["rescheduleCount"] as const) : []),
+      ]);
       const updated = await ctx.tx.task.update({
         where: { id: task.id },
         data: { ...data, ...activity(ctx, "UPDATED", task.workspaceId) },

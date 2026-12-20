@@ -145,6 +145,9 @@ describe("task.spread", () => {
     expect(iso(taskRow(db, urgent.id).dueDate)).toBe(dueToday.toISOString());
     expect(iso(taskRow(db, timed.id).dueDate)).toBe(dueToday.toISOString());
     expect(iso(taskRow(db, fixed.id).dueDate)).toBe(dueToday.toISOString());
+    expect(taskRow(db, long.id).rescheduleCount).toBe(1);
+    // a task that stays on its day is not counted
+    expect(taskRow(db, urgent.id).rescheduleCount ?? 0).toBe(0);
     // the ones being spread do not count against the days they are spread over
     expect(jest.mocked(loadSpreadDays).mock.calls[0][0]).toMatchObject({
       today: "2026-10-23",
@@ -195,8 +198,11 @@ describe("task.spread", () => {
     expect(iso(db.tables.scheduledBlock[0].start)).toBe(
       "2026-10-23T07:00:00.000Z"
     );
+    // a later day counts for Always easy start, like any other move
+    expect(taskRow(db, late.id).rescheduleCount).toBe(1);
 
     await undoAction(run.actionId!, OWNER_ID);
+    expect(taskRow(db, late.id).rescheduleCount).toBe(0);
     expect(iso(taskRow(db, late.id).dueDate)).toBe(MIDNIGHT["2026-10-20"]);
     expect(iso(taskRow(db, late.id).scheduledStart)).toBe(start.toISOString());
     expect(iso(db.tables.scheduledBlock[0].start)).toBe(start.toISOString());
