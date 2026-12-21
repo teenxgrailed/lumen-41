@@ -165,7 +165,7 @@ so the folder also opens from disk (`site.js` rewrites folder links to `index.ht
 - Cache-bust: styles/site/app `?v=44`, `sub.css`/`sub.js` `?v=2`.
 
 ## v31 (28.10.26)
-- Plugin file was then an early version (7 skills incl. `/needt` and `critic`; the current release is v0.15.0, see the 19.11.26 entry). Partner section rewritten to the new partner (loop, routes to other skills, reads connected tools, 2–4 ideas, money verdict, plans).
+- Plugin file was then an early version (7 skills incl. `/needt` and `critic`; the current release is v0.22.0, see the 19.11.26 entry). Partner section rewritten to the new partner (loop, routes to other skills, reads connected tools, 2–4 ideas, money verdict, plans).
 - Install section: real channels — GitHub `teenxgrailed/needt-plugin` (plugin in `plugins/needt`), `claude plugin marketplace add …` + `claude plugin install needt@needt`, `codex plugin marketplace add …`, `.plugin` upload in the Claude app, MCP server `https://mcp.needt.app/mcp` for Cursor and others. "Also in": MCP Registry, Glama, Smithery, mcp.so, MCP Market (in review), Claude Directory and ChatGPT/Codex (in review). When a review passes, change its chip from "in review" to a link.
 - Icons: `assets/budget/icon.svg` = Budget's own mark (copied from Needt-budget `static/favicon.svg`); `assets/plugin/icon.svg` = new Plugin icon (a slash command orbited by seven skills; the big amber one is /needt). Used in the sub-page heroes, lockups, favicons, the header deck, the Product menu and the home band. Budget page links to budget.needt.app (hero meta, a button, the clickable site preview).
 - Cache-bust: styles `?v=46`, sub `?v=5`.
@@ -327,6 +327,6 @@ so the folder also opens from disk (`site.js` rewrites folder links to `index.ht
 - **Cache:** `styles.css?v=58`, `app.js?v=50` on every page.
 
 ## Copy consistency (19.11.26)
-Text only, no layout. One truth across pages: hosted AI agent is Pro, Lifetime and trial only (04.10 changelog entry kept, with a note); Agents hub MCP address `https://use.needt.app/api/mcp` (guide: `/resources/mcp/#agents`) next to the planner address `https://mcp.needt.app/mcp`; token is made in Settings → Connections → Needt API; plugin v0.15.0 (8 free skills, `/needt` and `/needt:roadmap` on Pro); attachments and webhooks are live; booking pages: Free 1, Pro unlimited; Needt Docs have tables, not databases; student discount (40%) is live; home shows the date of the newest changelog entry.
+Text only, no layout. One truth across pages: hosted AI agent is Pro, Lifetime and trial only (04.10 changelog entry kept, with a note); Agents hub MCP address `https://use.needt.app/api/mcp` (guide: `/resources/mcp/#agents`) next to the planner address `https://mcp.needt.app/mcp`; token is made in Settings → Connections → Needt API; plugin v0.22.0 (seven skills: partner, search, prompt, asking, critic and code are free; `/needt` and its modes roadmap and setup are Pro; YouTube and explain are modes of search; updated 21.12.26); attachments and webhooks are live; booking pages: Free 1, Pro unlimited; Needt Docs have tables, not databases; student discount (40%) is live; home shows the date of the newest changelog entry.
 
 - **One "Log in" per block (12.12.2026):** the final CTA and the footer Company column carry a single sign-in link. An export that brings back a second one gets it removed.
