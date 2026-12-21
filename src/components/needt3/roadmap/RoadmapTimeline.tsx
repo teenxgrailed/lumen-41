@@ -10,7 +10,7 @@ import {
   FOLDER_STYLE_NAMES,
   type FolderStyleId,
 } from "@/lib/needt3/folder-style";
-import { sendJson } from "@/lib/needt3/hooks/core";
+import { revisionHeader, sendJson } from "@/lib/needt3/hooks/core";
 import { useRoadmap, useSetRoadmap } from "@/lib/needt3/hooks/roadmap";
 import { useTasks } from "@/lib/needt3/hooks/tasks";
 import {
@@ -168,11 +168,16 @@ export function RoadmapTimeline({
     set.mutate({ order: ids });
   };
 
-  const makeStage = async (taskId: string) => {
+  // The offline service worker stamps writes, and the API refuses one that
+  // names no revision (409), so send the row's updatedAt like other v3 writes.
+  const makeStage = async (taskId: string, updatedAt?: string | null) => {
     try {
-      await sendJson(`/api/tasks/${encodeURIComponent(taskId)}`, "PUT", {
-        isMilestone: true,
-      });
+      await sendJson(
+        `/api/tasks/${encodeURIComponent(taskId)}`,
+        "PUT",
+        { isMilestone: true },
+        revisionHeader(updatedAt)
+      );
       await client.invalidateQueries({ queryKey: ["v3", "roadmap"] });
       await client.invalidateQueries({ queryKey: ["v3", "tasks"] });
     } catch {
@@ -286,7 +291,7 @@ export function RoadmapTimeline({
                   <button
                     type="button"
                     className="rt-pill is-button"
-                    onClick={() => void makeStage(t.id)}
+                    onClick={() => void makeStage(t.id, t.updatedAt)}
                     data-rt-make={t.id}
                   >
                     <span className="rt-pill-text">{t.title}</span>
