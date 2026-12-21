@@ -47,14 +47,14 @@ const workspace = {
   dataScope: { mode: "personal" },
 };
 
-const post = (body: unknown) =>
-  POST(
+const post = async (body: unknown): Promise<Response> =>
+  (await POST(
     new NextRequest("http://localhost/api/connect/tasks", {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     })
-  );
+  ))!;
 
 beforeEach(() => {
   jest.clearAllMocks();
