@@ -121,6 +121,36 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
+  const milestone = body.milestone;
+  const roadmapOrder = body.roadmapOrder;
+  if (milestone != null && typeof milestone !== "boolean") {
+    return NextResponse.json(
+      { error: "milestone must be true or false" },
+      { status: 400 }
+    );
+  }
+  if (
+    roadmapOrder != null &&
+    !(
+      Number.isInteger(roadmapOrder) &&
+      roadmapOrder >= 0 &&
+      roadmapOrder <= 10_000
+    )
+  ) {
+    return NextResponse.json(
+      { error: "roadmapOrder must be a whole number from 0 to 10000" },
+      { status: 400 }
+    );
+  }
+  if (
+    (milestone === true || roadmapOrder != null) &&
+    typeof body.projectId !== "string"
+  ) {
+    return NextResponse.json(
+      { error: "A stage belongs to a project: give projectId" },
+      { status: 400 }
+    );
+  }
   if (body.projectId != null) {
     const project =
       typeof body.projectId === "string"
@@ -294,6 +324,8 @@ export async function POST(request: NextRequest) {
         ? { dependsOnId: body.dependsOnId }
         : {}),
       ...(typeof body.goalId === "string" ? { goalId: body.goalId } : {}),
+      ...(milestone === true ? { isMilestone: true } : {}),
+      ...(typeof roadmapOrder === "number" ? { roadmapOrder } : {}),
       ...(typeof body.originPageId === "string"
         ? { originKind: DOC_ORIGIN, originId: body.originPageId }
         : {}),

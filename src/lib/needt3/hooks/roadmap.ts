@@ -2,8 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import type { RoadmapSource, RoadmapStage } from "@/lib/needt3/roadmap-stages";
 import { qk } from "@/lib/needt3/query-keys";
+import type {
+  RoadmapLane,
+  RoadmapSource,
+  RoadmapStage,
+} from "@/lib/needt3/roadmap-stages";
 import { notify } from "@/lib/notifications";
 
 import { fetchJson, sendJson } from "./core";
@@ -15,6 +19,12 @@ export interface RoadmapData {
   title: string | null;
   currentId: string | null;
   stages: RoadmapStage[];
+  /** Source projects: one row per active project. */
+  lanes: RoadmapLane[];
+  /** Source project: where the project is, from its plan board. */
+  whereWeAre: string | null;
+  /** Source project: the plan board page. */
+  planPageId: string | null;
 }
 
 /** Whether the Roadmap exists for this person (`GET /api/roadmap/nav`). */
@@ -65,5 +75,32 @@ export function useSetRoadmap(
       client.setQueryData(qk.roadmap(source, projectId), data);
     },
     onError: () => notify.error("Could not change the roadmap"),
+  });
+}
+
+/**
+ * Make tasks stages in one request: the listed tasks, or (no ids) the plan
+ * board's chained tasks. The answer carries the new roadmap.
+ */
+export function useMakeStages(projectId?: string | null) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (taskIds?: string[]) =>
+      sendJson<{
+        marked: number;
+        from: "board" | "picked";
+        roadmap: RoadmapData;
+      }>("/api/roadmap/stages", "POST", {
+        projectId,
+        ...(taskIds ? { taskIds } : {}),
+      }),
+    onSuccess: async (data) => {
+      client.setQueryData(qk.roadmap("project", projectId), data.roadmap);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["v3", "roadmap"] }),
+        client.invalidateQueries({ queryKey: ["v3", "tasks"] }),
+      ]);
+    },
+    onError: () => notify.error("Could not make those tasks stages"),
   });
 }

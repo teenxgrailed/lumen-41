@@ -4,18 +4,27 @@ import {
   type WorkspaceAccess,
   workspaceDataScopeWhere,
 } from "@/lib/auth/workspace-auth";
+import { newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
 import { isFolderStyle } from "@/lib/needt3/folder-style";
 import {
+  boardMilestoneIds,
+  planPageIdOf,
+  whereWeAre,
+} from "@/lib/needt3/roadmap-board";
+import {
   EMPTY_PREF,
+  type RoadmapLane,
   type RoadmapPrefData,
   type RoadmapSource,
   type RoadmapStage,
   type StageInput,
   type StagePill,
+  buildLane,
   buildStages,
   roadmapScope,
 } from "@/lib/needt3/roadmap-stages";
+import { pageToMarkdown } from "@/lib/pages/export-markdown";
 import { prisma } from "@/lib/prisma";
 
 const LOG_SOURCE = "roadmap-service";
@@ -48,7 +57,14 @@ export interface RoadmapView {
   /** The project's name for source "project". */
   title: string | null;
   currentId: string | null;
+  /** Source project, source goals: the stages. Source projects: empty (see lanes). */
   stages: RoadmapStage[];
+  /** Source projects: one row per active project. Empty for the other sources. */
+  lanes: RoadmapLane[];
+  /** Source project, with a plan board: where the project is, one line. */
+  whereWeAre: string | null;
+  /** Source project: the plan page named by `plan-page:` in the project description. */
+  planPageId: string | null;
 }
 
 export interface RoadmapSetInput extends RoadmapRequest {
@@ -69,6 +85,8 @@ const taskSelect = {
   isMilestone: true,
   roadmapOrder: true,
   createdAt: true,
+  completedAt: true,
+  dependsOnId: true,
   dependsOn: { select: { status: true, trashedAt: true } },
 } satisfies Prisma.TaskSelect;
 
@@ -92,16 +110,12 @@ function groupInput(
   title: string,
   natural: number,
   tasks: readonly TaskRow[],
-  opts: { achieved?: boolean; milestonesFirst?: boolean }
+  opts: { achieved?: boolean }
 ): StageInput {
   const open = tasks.filter((t) => !isDone(t));
   const done = opts.achieved || (tasks.length > 0 && open.length === 0);
   const blocked = !done && open.length > 0 && open.every(waitsOnOpen);
-  const milestones = opts.milestonesFirst
-    ? tasks.filter((t) => t.isMilestone)
-    : [];
-  const shown = milestones.length ? milestones : open;
-  const sorted = [...shown].sort(
+  const sorted = [...open].sort(
     (a, b) =>
       (a.roadmapOrder ?? Number.POSITIVE_INFINITY) -
         (b.roadmapOrder ?? Number.POSITIVE_INFINITY) ||
@@ -127,18 +141,79 @@ const baseTaskWhere = (
   isArchived: false,
 });
 
+/** A milestone task as a stage input (its pills are added by the caller). */
+function milestoneInput(
+  t: TaskRow,
+  natural: number,
+  pills: StagePill[],
+  counts?: { done: number; total: number }
+): StageInput {
+  return {
+    id: t.id,
+    title: t.title,
+    done: isDone(t),
+    blocked: waitsOnOpen(t),
+    after: t.dependsOnId,
+    pills,
+    counts,
+    roadmapOrder: t.roadmapOrder,
+    natural,
+  };
+}
+
+/** The plan page of a project as Markdown, or null (no page, no access, an error). */
+async function readPlanPage(
+  userId: string,
+  workspace: WorkspaceAccess,
+  pageId: string
+): Promise<string | null> {
+  try {
+    const page = await prisma.page.findFirst({
+      where: {
+        id: pageId,
+        ...workspaceDataScopeWhere(workspace, userId),
+        trashedAt: null,
+      },
+      select: {
+        title: true,
+        isPrivate: true,
+        userId: true,
+        blocks: { orderBy: { position: "asc" } },
+      },
+    });
+    if (!page || (page.isPrivate && page.userId !== userId)) return null;
+    return pageToMarkdown({
+      title: page.title,
+      blocks: page.blocks as unknown as Parameters<
+        typeof pageToMarkdown
+      >[0]["blocks"],
+    });
+  } catch (error) {
+    logger.warn(
+      "Roadmap could not read the plan page",
+      { pageId, error: error instanceof Error ? error.message : String(error) },
+      LOG_SOURCE
+    );
+    return null;
+  }
+}
+
 async function projectStages(
   userId: string,
   workspace: WorkspaceAccess,
   projectId: string
-): Promise<{ title: string; inputs: StageInput[] }> {
+): Promise<{
+  title: string;
+  inputs: StageInput[];
+  planPageId: string | null;
+}> {
   const project = await prisma.project.findFirst({
     where: {
       id: projectId,
       ...workspaceDataScopeWhere(workspace, userId),
       trashedAt: null,
     },
-    select: { id: true, name: true },
+    select: { id: true, name: true, description: true },
   });
   if (!project) {
     throw new RoadmapError(404, "project_not_found", "Project not found");
@@ -154,7 +229,13 @@ async function projectStages(
       dependents: {
         where: { trashedAt: null, kind: "TASK" },
         orderBy: { createdAt: "asc" },
-        select: { id: true, title: true, status: true, projectId: true },
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          projectId: true,
+          isMilestone: true,
+        },
       },
     },
     orderBy: { createdAt: "asc" },
@@ -164,30 +245,35 @@ async function projectStages(
     .filter((t) => t.isMilestone)
     .slice(0, MAX_STAGES)
     .map((t, i): StageInput => {
-      // The milestone's own steps, then the tasks that wait on it.
-      const pills: StagePill[] = [
+      // The milestone's own steps, then the tasks that wait on it (another
+      // stage that waits on it is the next stage, not a step of this one).
+      const all: StagePill[] = [
         ...t.parts.map((p) => ({ id: p.id, title: p.title, done: p.done })),
         ...t.dependents
-          .filter((d) => d.projectId === projectId)
+          .filter((d) => d.projectId === projectId && !d.isMilestone)
           .map(pillOf),
-      ].slice(0, MAX_PILLS);
-      return {
-        id: t.id,
-        title: t.title,
-        done: isDone(t),
-        blocked: waitsOnOpen(t),
-        pills,
-        roadmapOrder: t.roadmapOrder,
-        natural: i,
-      };
+      ];
+      return milestoneInput(t, i, all.slice(0, MAX_PILLS), {
+        done: all.filter((p) => p.done).length,
+        total: all.length,
+      });
     });
-  return { title: project.name, inputs };
+  return {
+    title: project.name,
+    inputs,
+    planPageId: planPageIdOf(project.description),
+  };
 }
 
-async function projectsStages(
+/**
+ * "All projects": one lane per active project (its current stage, the next
+ * one, done/total of its milestones). A project is read on its own, so
+ * nothing numbers or blocks across projects.
+ */
+async function projectLanes(
   userId: string,
   workspace: WorkspaceAccess
-): Promise<StageInput[]> {
+): Promise<RoadmapLane[]> {
   const projects = await prisma.project.findMany({
     where: {
       ...workspaceDataScopeWhere(workspace, userId),
@@ -208,15 +294,38 @@ async function projectsStages(
     orderBy: { createdAt: "asc" },
     take: TASK_READ_CAP,
   });
-  return projects.map((p, i) =>
-    groupInput(
-      p.id,
-      p.name,
-      i,
-      tasks.filter((t) => t.projectId === p.id),
-      { milestonesFirst: true }
-    )
-  );
+  const prefRows = await prisma.userRoadmapPref.findMany({
+    where: {
+      userId,
+      scope: { in: projects.map((p) => roadmapScope("project", p.id)) },
+    },
+    select: { scope: true, styles: true, pinnedId: true, order: true },
+  });
+  const prefs = new Map(prefRows.map((r) => [r.scope, parsePref(r)]));
+  const now = newDate();
+  return projects.map((p) => {
+    const own = tasks.filter((t) => t.projectId === p.id);
+    const milestones = own.filter((t) => t.isMilestone).slice(0, MAX_STAGES);
+    const built = buildStages(
+      milestones.map((t, i) => milestoneInput(t, i, [])),
+      prefs.get(roadmapScope("project", p.id)) ?? EMPTY_PREF
+    );
+    const current = milestones.find((t) => t.id === built.currentId);
+    // The current stage began when the last stage closed; before any did, when it was made.
+    const lastClosed = milestones
+      .filter((t) => isDone(t) && t.completedAt)
+      .map((t) => t.completedAt as Date)
+      .sort((a, b) => b.getTime() - a.getTime())[0];
+    return buildLane({
+      projectId: p.id,
+      name: p.name,
+      stages: built.stages,
+      currentId: built.currentId,
+      openTasks: own.filter((t) => !isDone(t)).length,
+      since: current ? (lastClosed ?? current.createdAt) : null,
+      now,
+    });
+  });
 }
 
 async function goalsStages(
@@ -262,7 +371,11 @@ export function parsePref(
 ): RoadmapPrefData {
   if (!row) return EMPTY_PREF;
   const styles: Record<string, number> = {};
-  if (row.styles && typeof row.styles === "object" && !Array.isArray(row.styles)) {
+  if (
+    row.styles &&
+    typeof row.styles === "object" &&
+    !Array.isArray(row.styles)
+  ) {
     for (const [id, v] of Object.entries(row.styles)) {
       if (isFolderStyle(v)) styles[id] = v;
     }
@@ -294,14 +407,26 @@ export async function getRoadmap(
   req: RoadmapRequest
 ): Promise<RoadmapView> {
   const projectId = checkRequest(req);
+  if (req.source === "projects") {
+    return {
+      source: "projects",
+      projectId: null,
+      title: null,
+      currentId: null,
+      stages: [],
+      lanes: await projectLanes(userId, workspace),
+      whereWeAre: null,
+      planPageId: null,
+    };
+  }
   let title: string | null = null;
+  let planPageId: string | null = null;
   let inputs: StageInput[];
   if (req.source === "project" && projectId) {
     const read = await projectStages(userId, workspace, projectId);
     title = read.title;
     inputs = read.inputs;
-  } else if (req.source === "projects") {
-    inputs = await projectsStages(userId, workspace);
+    planPageId = read.planPageId;
   } else {
     inputs = await goalsStages(userId, workspace);
   }
@@ -311,12 +436,18 @@ export async function getRoadmap(
     select: { styles: true, pinnedId: true, order: true },
   });
   const built = buildStages(inputs, parsePref(row));
+  const markdown = planPageId
+    ? await readPlanPage(userId, workspace, planPageId)
+    : null;
   return {
     source: req.source,
     projectId,
     title,
     currentId: built.currentId,
     stages: built.stages,
+    lanes: [],
+    whereWeAre: whereWeAre(markdown),
+    planPageId,
   };
 }
 
@@ -330,9 +461,17 @@ export async function setRoadmap(
   workspace: WorkspaceAccess,
   input: RoadmapSetInput
 ): Promise<RoadmapView> {
+  if (input.source === "projects") {
+    throw new RoadmapError(
+      400,
+      "lanes_read_only",
+      "All projects lists one row per project; open a project to pin, reorder or restyle its stages"
+    );
+  }
   const before = await getRoadmap(userId, workspace, input);
   const ids = new Set(before.stages.map((s) => s.id));
-  const unknown = (list: readonly string[]) => list.filter((id) => !ids.has(id));
+  const unknown = (list: readonly string[]) =>
+    list.filter((id) => !ids.has(id));
 
   if (input.pin) {
     const bad = unknown([input.pin]);
@@ -407,4 +546,124 @@ export async function setRoadmap(
     LOG_SOURCE
   );
   return getRoadmap(userId, workspace, input);
+}
+
+export interface MakeStagesInput {
+  projectId: string;
+  /**
+   * Tasks of the project to make stages, in this order. Left out: the plan
+   * board's milestone tasks (the project's chained tasks, in chain order).
+   */
+  taskIds?: string[];
+}
+
+export interface MakeStagesResult {
+  /** Tasks newly made stages (those already stages are left as they are). */
+  marked: number;
+  from: "board" | "picked";
+  roadmap: RoadmapView;
+}
+
+/**
+ * Make many tasks stages in one write: `isMilestone` on, `roadmapOrder`
+ * after the project's existing ordered stages, in the order given (or the
+ * board's chain order). All or nothing.
+ */
+export async function makeStages(
+  userId: string,
+  workspace: WorkspaceAccess,
+  input: MakeStagesInput
+): Promise<MakeStagesResult> {
+  const project = await prisma.project.findFirst({
+    where: {
+      id: input.projectId,
+      ...workspaceDataScopeWhere(workspace, userId),
+      trashedAt: null,
+    },
+    select: { id: true, description: true },
+  });
+  if (!project) {
+    throw new RoadmapError(404, "project_not_found", "Project not found");
+  }
+  const rows = await prisma.task.findMany({
+    where: { ...baseTaskWhere(workspace, userId), projectId: project.id },
+    select: {
+      id: true,
+      isMilestone: true,
+      roadmapOrder: true,
+      dependsOnId: true,
+    },
+    orderBy: { createdAt: "asc" },
+    take: TASK_READ_CAP,
+  });
+  const byId = new Map(rows.map((t) => [t.id, t]));
+
+  let ordered: string[];
+  let from: "board" | "picked";
+  if (input.taskIds) {
+    ordered = [...new Set(input.taskIds)];
+    if (ordered.some((id) => !byId.has(id))) {
+      throw new RoadmapError(
+        400,
+        "not_project_tasks",
+        "Every task must be an open task of this project"
+      );
+    }
+    from = "picked";
+  } else {
+    if (!planPageIdOf(project.description)) {
+      throw new RoadmapError(
+        400,
+        "no_board",
+        "This project has no plan board; pick its tasks instead"
+      );
+    }
+    ordered = boardMilestoneIds(
+      rows.map((t, i) => ({
+        id: t.id,
+        dependsOnId: t.dependsOnId,
+        natural: i,
+      }))
+    );
+    if (!ordered.length) {
+      throw new RoadmapError(
+        400,
+        "no_chain",
+        "No chained tasks found on this board; pick its tasks instead"
+      );
+    }
+    from = "board";
+  }
+
+  const fresh = ordered.filter((id) => !byId.get(id)?.isMilestone);
+  if (fresh.length) {
+    const base =
+      Math.max(
+        -1,
+        ...rows
+          .filter((t) => t.isMilestone && t.roadmapOrder != null)
+          .map((t) => t.roadmapOrder as number)
+      ) + 1;
+    await prisma.$transaction(
+      fresh.map((id, i) =>
+        prisma.task.update({
+          where: { id },
+          data: { isMilestone: true, roadmapOrder: base + i },
+        })
+      )
+    );
+  }
+  logger.info(
+    "Roadmap stages made",
+    { userId, projectId: project.id, from, marked: fresh.length },
+    LOG_SOURCE
+  );
+  return {
+    marked: fresh.length,
+    from,
+    roadmap: await getRoadmap(userId, workspace, {
+      source: "project",
+      projectId: project.id,
+    }),
+  };
 }

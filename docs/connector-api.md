@@ -671,24 +671,48 @@ off). A roadmap is a list of stages in order, each `done | current | next | bloc
 `current` is the stage the person pinned (not a done one), else the first stage
 that is neither done nor blocked; blocked means it waits on an open task via
 `dependsOnId`. Sources: `project` (the milestone tasks of one project are the
-stages; pills are their steps and the tasks that wait on them), `projects` (each
-active project is a stage; pills are its milestones, else its open tasks) and
-`goals` (each goal is a stage; pills are its linked tasks).
+stages; pills are their steps and the tasks that wait on them), `projects` (one
+**lane** per active project, read-only: no numbers or blocking run across
+projects) and `goals` (each goal is a stage; pills are its linked tasks).
+
+Order of the stages of a project: the person's own saved order first, then
+`roadmapOrder` ascending, then the `dependsOnId` chain (a stage that waits on
+another comes after it; ties by creation). A stage is closed only by completing
+its task; when all its steps are done but it is open the answer says
+`stepsDone: true` and the app offers one button to close it.
 
 `GET /api/roadmap?source=project|projects|goals[&projectId=]` answers
 `{ source, projectId, title, currentId, stages: [{ id, index, number, title, status,
-pills: [{ id, title, done }], style (1..6), styleSet, pinned, doneCount, totalCount }] }`.
+pills: [{ id, title, done }], style (1..6), styleSet, pinned, doneCount, totalCount,
+stepsDone }], lanes: [], whereWeAre, planPageId }`. For `projects`, `stages` is empty and
+`lanes` is `[{ projectId, name, hasStages, current: { id, title, since, days } | null,
+next: { id, title } | null, done, total, openTasks }]` (`since` is when the last stage
+closed, else when the current one was made; `done/total` count milestones; without
+milestones only `openTasks` matters). For `project`, `planPageId` is the page named by
+`plan-page: <id>` in the project description (what the `needt:roadmap` skill writes) and
+`whereWeAre` one line from it: the `next session should:` line of its newest
+`### Handoff` block, else its newest log line (`- YYYY-MM-DD · verb · ...`); both are
+`null` without a board.
 `PATCH /api/roadmap { source, projectId?, pin?, styles?, order? }` pins a stage
 (`pin: null` unpins), sets folder looks (`styles: { stageId: 1..6 | null }`) or
 reorders (`order`: every stage id) and answers the new roadmap. Errors:
 `project_required`, `project_not_found`, `unknown_stage`, `stage_done`, `bad_style`,
-`duplicate_stage`.
+`duplicate_stage`, `lanes_read_only` (source `projects`).
 
-Tasks carry `isMilestone` and `roadmapOrder` (`PUT /api/tasks/:id`,
-`PATCH /api/connect/tasks/:id` as `milestone` and `roadmapOrder`).
+`POST /api/roadmap/stages { projectId, taskIds? }` makes many tasks stages in one
+write (`isMilestone` on, `roadmapOrder` after the project's ordered stages, in the order
+given; all or nothing). Without `taskIds` the project's plan board is read: its chained
+tasks (`dependsOnId` among the project's tasks) become the stages, in chain order.
+Answers `{ marked, from: "board" | "picked", roadmap }`. Errors: `no_board`,
+`no_chain`, `not_project_tasks`, `project_not_found`.
+
+Tasks carry `isMilestone` and `roadmapOrder` (`POST` and `PUT /api/tasks`,
+`POST` and `PATCH /api/connect/tasks` as `milestone` and `roadmapOrder`; a stage needs
+a `projectId`).
 
 MCP: `needt_roadmap_get { source, projectId? }`,
-`needt_roadmap_set { source, projectId?, pin?, styles?, order? }` and
+`needt_roadmap_set { source, projectId?, pin?, styles?, order? }`,
+`needt_create_task { ..., milestone?, roadmapOrder? }` and
 `needt_update_task { id, milestone?, roadmapOrder? }`.
 
 ### Project cover

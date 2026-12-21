@@ -121,13 +121,13 @@ import {
   personalBlockView,
 } from "@/services/personal-time/service";
 import { getProjectAiPrompt } from "@/services/projects/ai-prompt";
+import { CoverError, downloadCover } from "@/services/projects/cover";
 import {
   RoadmapError,
   type RoadmapSetInput,
   getRoadmap,
   setRoadmap,
 } from "@/services/roadmap/service";
-import { CoverError, downloadCover } from "@/services/projects/cover";
 import {
   SEARCHABLE_TYPES,
   searchWorkspace,
@@ -1110,6 +1110,21 @@ export const MCP_TOOLS: McpTool[] = [
         .describe(
           "The goal this task moves forward (needt_list type goal); its progress counts the task."
         ),
+      milestone: z
+        .boolean()
+        .optional()
+        .describe(
+          "Make the task a stage (milestone) of its project's roadmap (needt_roadmap_get). Needs projectId."
+        ),
+      roadmapOrder: z
+        .number()
+        .int()
+        .min(0)
+        .max(10_000)
+        .optional()
+        .describe(
+          "Its place among the project's stages (0 first). Leave out to follow the dependsOnId chain."
+        ),
       start: placementFields.start,
       autoSchedule: placementFields.autoSchedule.describe(
         "false keeps the scheduler off this task: it gets no time until you give it one. Default true; a task created with start is pinned and not auto-scheduled."
@@ -1340,7 +1355,7 @@ const WRITE_TOOLS: McpTool[] = [
     {
       name: "needt_update_task",
       description:
-        "Change a task: title, description, dueDate, deadline, estimatedMinutes, priority (NONE clears it), energy, status, projectId, goalId (the goal it moves forward; null unlinks), entry (its first step), entryDone (tick or untick that first step), fullTime (do for the full time), dependsOnId (the one open task it waits on), originPageId (the page it came from), recurrenceRule (an RRULE; null stops the repeat), labelIds (the full set of labels) or scheduleId (its work hours). Place it yourself with start (a time; the task is pinned there and the scheduler leaves it), pin it where it already is with pinned: true, or hand it back to the scheduler with pinned: false; autoSchedule: false keeps the scheduler off it. Only these fields are accepted. Files are added with needt_attach_file. Subtasks are changed with needt_add_subtasks and needt_complete_subtask. Needt re-runs the scheduler afterwards; pinned tasks stay put. This changes one task and re-runs the scheduler each time: for more than about 5 tasks use needt_bulk (task.update steps, one write, one undo) instead of calling this repeatedly.",
+        "Change a task: title, description, dueDate, deadline, estimatedMinutes, priority (NONE clears it), energy, status, projectId, goalId (the goal it moves forward; null unlinks), entry (its first step), entryDone (tick or untick that first step), fullTime (do for the full time), dependsOnId (the one open task it waits on), milestone (true makes it a stage of its project's roadmap, false takes it off) and roadmapOrder (its place among the stages; null = after the ordered ones), originPageId (the page it came from), recurrenceRule (an RRULE; null stops the repeat), labelIds (the full set of labels) or scheduleId (its work hours). Place it yourself with start (a time; the task is pinned there and the scheduler leaves it), pin it where it already is with pinned: true, or hand it back to the scheduler with pinned: false; autoSchedule: false keeps the scheduler off it. Only these fields are accepted. Files are added with needt_attach_file. Subtasks are changed with needt_add_subtasks and needt_complete_subtask. Needt re-runs the scheduler afterwards; pinned tasks stay put. This changes one task and re-runs the scheduler each time: for more than about 5 tasks use needt_bulk (task.update steps, one write, one undo) instead of calling this repeatedly.",
       annotations: {
         title: "Update task",
         readOnlyHint: false,
@@ -3309,14 +3324,14 @@ function roadmapFailure(error: unknown): McpToolResult {
 const roadmapSource = z
   .enum(ROADMAP_SOURCES)
   .describe(
-    "project: the milestone tasks of one project are the stages (needs projectId). projects: every active project is a stage; its milestones (or its open tasks) are the pills. goals: every goal is a stage; its linked tasks are the pills."
+    "project: the milestone tasks of one project are the stages (needs projectId). projects: one lane per active project (its current stage, next stage and progress); read-only, nothing to pin or reorder. goals: every goal is a stage; its linked tasks are the pills."
   );
 
 MCP_TOOLS.push(
   defineTool({
     name: "needt_roadmap_get",
     description:
-      "The Roadmap: stages in order, each with number, title, status (done | current | next | blocked), pills (its tasks or steps, each { id, title, done }), the folder style 1..6 it wears, styleSet (true when the person chose it) and pinned. current is the stage the person pinned, else the first stage that is not done and not blocked (blocked = it waits on an open task via dependsOnId); at most one. source project needs projectId; mark milestone tasks with needt_update_task milestone: true. Read-only; nothing is stored by reading.",
+      "The Roadmap: stages in order, each with number, title, status (done | current | next | blocked), pills (its tasks or steps, each { id, title, done }), stepsDone (an open stage whose steps are all done: ask the person before closing it with needt_complete_task), the folder style 1..6 it wears, styleSet (true when the person chose it) and pinned. Order: the person's own order, then roadmapOrder, then the dependsOnId chain (a stage that waits on another comes after it). current is the stage the person pinned, else the first stage that is not done and not blocked (blocked = it waits on an open task via dependsOnId); at most one. source project needs projectId and also answers whereWeAre (the newest handoff's next-session line on the project's plan board, else its newest log line; null without a board) and planPageId (the board page). source projects answers lanes instead of stages: one per active project with its current stage (since, days), next stage, done/total of its milestones and openTasks. Mark milestone tasks with needt_create_task or needt_update_task milestone: true. Read-only; nothing is stored by reading.",
     annotations: {
       title: "Roadmap",
       readOnlyHint: true,

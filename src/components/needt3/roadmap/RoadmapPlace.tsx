@@ -13,6 +13,7 @@ import { useDesignV3 } from "../root/V3Root";
 import { Segmented } from "../shell/Segmented";
 import { StScreen } from "../states/StScreen";
 import { PickList } from "./PickList";
+import { RoadmapLanes } from "./RoadmapLanes";
 import { RoadmapTimeline } from "./RoadmapTimeline";
 
 const SOURCES = [
@@ -25,7 +26,8 @@ const SOURCES = [
  * The Roadmap place (`/roadmap`, behind `project_roadmap`) and a project's
  * Roadmap tab (`/projects/[id]/roadmap`, which passes `fixedProjectId` and
  * opens on the Project source). The switcher picks where the stages come
- * from: one project's milestones, every project, or the goals.
+ * from: one project's milestones, every project (one lane each; a lane opens
+ * that project's timeline), or the goals.
  * //todo phone: the timeline collapses to one column; a native phone layout
  * waits for the design lane.
  */
@@ -99,7 +101,16 @@ export function RoadmapPlace({
       </header>
       <StScreen query={projectsQ} screen="projects">
         <div className="scroll-inner nx-swap wk-scroll">
-          <RoadmapTimeline source={source} projectId={projectId} />
+          {source === "projects" ? (
+            <RoadmapLanes
+              onOpen={(id) => {
+                setProjectId(id);
+                setSource("project");
+              }}
+            />
+          ) : (
+            <RoadmapTimeline source={source} projectId={projectId} />
+          )}
         </div>
       </StScreen>
     </div>

@@ -1,0 +1,8 @@
+- Roadmap: "Make all stages" turns a project's plan board into stages in one click; with no board, tick the tasks to use.
+- Roadmap: stages order themselves by what waits on what; your own order still wins once you reorder.
+- Roadmap: "+ stage" adds a new stage by title or picks one of the project's open tasks.
+- Roadmap: when every step of a stage is done, it offers "Steps done — close stage?" and closes only when you say so.
+- Roadmap: "Where we are" and a link to the plan board at the top of a project's roadmap.
+- Roadmap: All projects is now one row per project (current stage, next stage, progress); a row opens that project.
+- Project header: a labelled Roadmap tab. MCP: needt_create_task takes milestone and roadmapOrder; needt_roadmap_get answers whereWeAre and planPageId.
+- Daily agent: reports a project's stage change and a stage that has been current for over 7 days (new prompt version).

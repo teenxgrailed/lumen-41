@@ -10,18 +10,18 @@ import {
   FOLDER_STYLE_NAMES,
   type FolderStyleId,
 } from "@/lib/needt3/folder-style";
-import { revisionHeader, sendJson } from "@/lib/needt3/hooks/core";
 import { useRoadmap, useSetRoadmap } from "@/lib/needt3/hooks/roadmap";
-import { useTasks } from "@/lib/needt3/hooks/tasks";
+import { useUpdateTask } from "@/lib/needt3/hooks/tasks";
 import {
   type RoadmapSource,
   type RoadmapStage,
   type StageStatus,
 } from "@/lib/needt3/roadmap-stages";
-import { notify } from "@/lib/notifications";
 
 import { Folder } from "../ui/Folder";
 import { PickList } from "./PickList";
+import { StageAdder, StageSetup } from "./StageAdder";
+import { WhereWeAre } from "./WhereWeAre";
 
 const STATUS_WORD: Record<StageStatus, string> = {
   done: "Done",
@@ -34,7 +34,7 @@ const STATUS_WORD: Record<StageStatus, string> = {
 const EMPTY: Record<RoadmapSource, { title: string; line: string }> = {
   project: {
     title: "No stages yet",
-    line: "A stage is a task marked as a milestone. Make one below, or ask your AI: needt_update_task with milestone: true.",
+    line: "A stage is a task marked as a milestone.",
   },
   projects: {
     title: "No projects yet",
@@ -146,19 +146,9 @@ export function RoadmapTimeline({
   const set = useSetRoadmap(source, projectId);
   const stages = useMemo(() => query.data?.stages ?? [], [query.data]);
   const client = useQueryClient();
-  const tasksQ = useTasks();
+  const update = useUpdateTask();
   const hue = "var(--accent)";
-
-  // For source project: the open tasks that could become a stage.
-  const candidates = useMemo(
-    () =>
-      source === "project" && projectId
-        ? (tasksQ.data ?? [])
-            .filter((t) => t.projectId === projectId && !t.done)
-            .slice(0, 8)
-        : [],
-    [source, projectId, tasksQ.data]
-  );
+  const stageIds = useMemo(() => stages.map((s) => s.id), [stages]);
 
   const move = (index: number, step: -1 | 1) => {
     const ids = stages.map((s) => s.id);
@@ -168,26 +158,22 @@ export function RoadmapTimeline({
     set.mutate({ order: ids });
   };
 
-  // The offline service worker stamps writes, and the API refuses one that
-  // names no revision (409), so send the row's updatedAt like other v3 writes.
-  const makeStage = async (taskId: string, updatedAt?: string | null) => {
+  /** Close a stage: only ever by this explicit tick (or by completing the task elsewhere). */
+  const closeStage = async (id: string) => {
     try {
-      await sendJson(
-        `/api/tasks/${encodeURIComponent(taskId)}`,
-        "PUT",
-        { isMilestone: true },
-        revisionHeader(updatedAt)
-      );
+      await update.mutateAsync({ id, patch: { done: true } });
       await client.invalidateQueries({ queryKey: ["v3", "roadmap"] });
-      await client.invalidateQueries({ queryKey: ["v3", "tasks"] });
     } catch {
-      notify.error("Could not make that task a stage");
+      // useUpdateTask already told the person.
     }
   };
 
   if (source === "project" && !projectId) {
     return (
-      <Empty title="Pick a project" line="Its milestone tasks become the stages." />
+      <Empty
+        title="Pick a project"
+        line="Its milestone tasks become the stages."
+      />
     );
   }
   if (query.isLoading) return <div className="rt-state">Loading…</div>;
@@ -201,6 +187,12 @@ export function RoadmapTimeline({
 
   return (
     <div className="rt" data-rt={source} data-rt-count={stages.length}>
+      {source === "project" ? (
+        <WhereWeAre
+          text={query.data?.whereWeAre ?? null}
+          planPageId={query.data?.planPageId ?? null}
+        />
+      ) : null}
       {stages.length ? (
         <ol className="rt-line">
           {stages.map((stage, i) => {
@@ -239,14 +231,40 @@ export function RoadmapTimeline({
                               key: p.id,
                               title: p.title,
                             }))
-                          : [{ key: "none", title: "Nothing here yet", muted: true }]
+                          : [
+                              {
+                                key: "none",
+                                title: "Nothing here yet",
+                                muted: true,
+                              },
+                            ]
                       }
                       ariaLabel={`${stage.title}, ${STATUS_WORD[stage.status]}`}
                       extra={{ "data-rt-folder": String(stage.style) }}
                     />
                   </div>
+                  {stage.stepsDone ? (
+                    <div className="rt-close" data-rt-close="">
+                      <span className="rt-close-text">
+                        Steps done — close stage?
+                      </span>
+                      <button
+                        type="button"
+                        className="nx-btn nx-btn-text nx-btn-sm"
+                        disabled={update.isPending}
+                        onClick={() => void closeStage(stage.id)}
+                        data-rt-close-stage={stage.id}
+                      >
+                        <LuCheck size={13} aria-hidden />
+                        Close stage
+                      </button>
+                    </div>
+                  ) : null}
                   {stage.pills.length ? (
-                    <ul className="rt-pills" aria-label={`Tasks of ${stage.title}`}>
+                    <ul
+                      className="rt-pills"
+                      aria-label={`Tasks of ${stage.title}`}
+                    >
                       {stage.pills.map((p) => (
                         <li
                           key={p.id}
@@ -277,29 +295,20 @@ export function RoadmapTimeline({
             );
           })}
         </ol>
+      ) : source === "project" && projectId ? (
+        <StageSetup
+          projectId={projectId}
+          planPageId={query.data?.planPageId ?? null}
+        />
       ) : (
         <Empty title={EMPTY[source].title} line={EMPTY[source].line} />
       )}
-      {source === "project" && candidates.length ? (
-        <section className="rt-make" aria-label="Make a task a stage">
-          <h2 className="rt-make-head">Make a stage</h2>
-          <ul className="rt-pills">
-            {candidates
-              .filter((t) => !stages.some((s) => s.id === t.id))
-              .map((t) => (
-                <li key={t.id}>
-                  <button
-                    type="button"
-                    className="rt-pill is-button"
-                    onClick={() => void makeStage(t.id, t.updatedAt)}
-                    data-rt-make={t.id}
-                  >
-                    <span className="rt-pill-text">{t.title}</span>
-                  </button>
-                </li>
-              ))}
-          </ul>
-        </section>
+      {source === "project" && projectId && stages.length ? (
+        <StageAdder
+          projectId={projectId}
+          planPageId={query.data?.planPageId ?? null}
+          stageIds={stageIds}
+        />
       ) : null}
     </div>
   );

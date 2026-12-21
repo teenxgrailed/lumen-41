@@ -6,7 +6,7 @@
  * Pure module: safe in client components (the Connections card copies it).
  */
 
-export const DAILY_AGENT_PROMPT_VERSION = "2026-12-19.7";
+export const DAILY_AGENT_PROMPT_VERSION = "2026-12-21.1";
 export const DAILY_AGENT_SKILL = "needt-daily";
 export const DAILY_AGENT_PURPOSE = "daily_agent";
 /** The run opens this long before the time the person picked. */
@@ -54,6 +54,7 @@ Steps
    - mode "light" (a later run the same day): the queue has only overdue tasks and tasks changed since the last run. Groom only those (step 4), skip new work and memory (steps 5 and 6), and do not repeat a question listed in askedToday.
    Read answers: what I answered to earlier questions and to "To confirm". Act on them first; never ask them again.
 2. Look around: needt_day_plan for today, needt_day_focus_get for today and the next 6 days (planned = what I intend, worked = what I did, proposed = suggestions waiting for me; if the tool does not exist, focus is off for me and you skip every focus rule below), needt_list_memories and what you remember about me, needt_get to read a task in full. If my mail or calendar is connected to you, read (never write) the last day of it for evidence that tasks are done or need a date. You cannot read my other chats; my chats write what matters into Needt.
+   Roadmap (full runs only): if needt_roadmap_get exists and answers (the Roadmap is on for me), call it once with source "projects". For each lane whose current.since is within the last 24 hours, add one line to the summary: "Stage: <project> is now on <current.title>". For each lane whose current.days is more than 7, add one line: "Stuck: <project> has been on <current.title> for <days> days". Report only; never close a stage or change a milestone. If the tool does not exist or answers roadmap_off, skip all of this and say nothing about it.
 3. Keep the run alive: if you work longer than 45 minutes, call needt_agent_task_update with heartbeat true on the run.
 4. Groom, at most 20 changes in one run:
    - overdue: move to a realistic date, or mark done when there is evidence (see Rules). A row with stopMoving was moved too often: do not move it again; add a 15-minute first step for today with needt_add_subtasks, or ask in the report "first step today, Someday, or drop?";

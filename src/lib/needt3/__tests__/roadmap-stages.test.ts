@@ -1,7 +1,9 @@
 import { FOLDER_STYLES } from "@/lib/needt3/folder-style";
 import {
   type StageInput,
+  buildLane,
   buildStages,
+  chainOrder,
   currentStageId,
   isRoadmapSource,
   orderStages,
@@ -63,7 +65,10 @@ describe("roadmap stage status", () => {
 
   it("a pinned stage overrides the computed one, even a blocked one", () => {
     const inputs = [stage("a", {}, 0), stage("b", { blocked: true }, 1)];
-    expect(statuses(inputs, { pinnedId: "b" })).toEqual(["a:next", "b:current"]);
+    expect(statuses(inputs, { pinnedId: "b" })).toEqual([
+      "a:next",
+      "b:current",
+    ]);
     const built = buildStages(inputs, {
       styles: {},
       pinnedId: "b",
@@ -127,10 +132,11 @@ describe("roadmap order and numbers", () => {
   });
 
   it("numbers the stages 01, 02 ... in the final order", () => {
-    const built = buildStages(
-      [stage("a", {}, 0), stage("b", {}, 1)],
-      { styles: {}, pinnedId: null, order: ["b", "a"] }
-    );
+    const built = buildStages([stage("a", {}, 0), stage("b", {}, 1)], {
+      styles: {},
+      pinnedId: null,
+      order: ["b", "a"],
+    });
     expect(built.stages.map((s) => [s.id, s.number])).toEqual([
       ["b", "01"],
       ["a", "02"],
@@ -159,5 +165,168 @@ describe("roadmap sources", () => {
     expect(isRoadmapSource("nope")).toBe(false);
     expect(roadmapScope("project", "p1")).toBe("project:p1");
     expect(roadmapScope("goals")).toBe("goals");
+  });
+});
+
+describe("automatic order: the dependsOnId chain", () => {
+  const ids = (list: StageInput[], order: string[] = []) =>
+    orderStages(list, order).map((s) => s.id);
+
+  it("a stage that waits on another comes after it, whatever their creation order", () => {
+    const inputs = [
+      stage("c", { after: "b" }, 0),
+      stage("b", { after: "a" }, 1),
+      stage("a", {}, 2),
+    ];
+    expect(ids(inputs)).toEqual(["a", "b", "c"]);
+  });
+
+  it("stages that are free go by creation; a chain does not pull others out of place", () => {
+    const inputs = [
+      stage("x", {}, 0),
+      stage("late", { after: "early" }, 1),
+      stage("y", {}, 2),
+      stage("early", {}, 3),
+    ];
+    expect(ids(inputs)).toEqual(["x", "y", "early", "late"]);
+  });
+
+  it("a wait on a task that is not a stage does not move anything", () => {
+    expect(
+      ids([stage("b", { after: "not-a-stage" }, 0), stage("a", {}, 1)])
+    ).toEqual(["b", "a"]);
+  });
+
+  it("a loop cannot hang the read: its stages keep creation order", () => {
+    const loop = [stage("a", { after: "b" }, 0), stage("b", { after: "a" }, 1)];
+    expect(ids(loop)).toEqual(["a", "b"]);
+    expect(
+      chainOrder([{ id: "s", after: "s", natural: 0 }]).map((s) => s.id)
+    ).toEqual(["s"]);
+  });
+
+  it("roadmapOrder and the person's saved order override the chain", () => {
+    const inputs = [
+      stage("a", {}, 0),
+      stage("b", { after: "a" }, 1),
+      stage("c", { after: "b" }, 2),
+    ];
+    // An explicit roadmapOrder beats the chain; the rest follow the chain.
+    expect(
+      ids([
+        stage("a", {}, 0),
+        stage("b", { after: "a", roadmapOrder: 0 }, 1),
+        stage("c", { after: "b" }, 2),
+      ])
+    ).toEqual(["b", "a", "c"]);
+    // The person's own order beats both.
+    expect(ids(inputs, ["c", "a"])).toEqual(["c", "a", "b"]);
+  });
+
+  it("numbers follow the chain order", () => {
+    const built = buildStages([
+      stage("b", { after: "a" }, 0),
+      stage("a", {}, 1),
+    ]);
+    expect(built.stages.map((s) => [s.id, s.number])).toEqual([
+      ["a", "01"],
+      ["b", "02"],
+    ]);
+  });
+});
+
+describe("steps done", () => {
+  const pill = (done: boolean, i = 0) => ({ id: `p${i}`, title: "x", done });
+  const flag = (input: Partial<StageInput>) =>
+    buildStages([stage("a", input)]).stages[0].stepsDone;
+
+  it("an open stage with every step done offers to close", () => {
+    expect(flag({ pills: [pill(true, 1), pill(true, 2)] })).toBe(true);
+  });
+  it("not while a step is open, not without steps, not once the stage is done", () => {
+    expect(flag({ pills: [pill(true, 1), pill(false, 2)] })).toBe(false);
+    expect(flag({ pills: [] })).toBe(false);
+    expect(flag({ done: true, pills: [pill(true)] })).toBe(false);
+  });
+  it("counts, not the drawn pills, decide when the list is capped", () => {
+    expect(flag({ pills: [pill(true)], counts: { done: 1, total: 3 } })).toBe(
+      false
+    );
+    expect(flag({ pills: [pill(true)], counts: { done: 3, total: 3 } })).toBe(
+      true
+    );
+  });
+  it("the stage never closes itself: its status stays", () => {
+    const built = buildStages([stage("a", { pills: [pill(true)] })]);
+    expect(built.stages[0].status).toBe("current");
+  });
+});
+
+describe("lanes", () => {
+  const now = new Date("2026-12-21T12:00:00Z");
+  const lane = (inputs: StageInput[], over = {}) => {
+    const built = buildStages(inputs);
+    return buildLane({
+      projectId: "p",
+      name: "P",
+      stages: built.stages,
+      currentId: built.currentId,
+      openTasks: 5,
+      since: new Date("2026-12-10T12:00:00Z"),
+      now,
+      ...over,
+    });
+  };
+
+  it("current, next, progress", () => {
+    const l = lane([
+      stage("a", { done: true }, 0),
+      stage("b", {}, 1),
+      stage("c", { blocked: true }, 2),
+      stage("d", {}, 3),
+    ]);
+    expect(l).toMatchObject({
+      hasStages: true,
+      done: 1,
+      total: 4,
+      current: { id: "b", days: 11, since: "2026-12-10T12:00:00.000Z" },
+      next: { id: "c", title: "c" },
+    });
+  });
+
+  it("no next after the last stage; a pinned earlier stage is not 'next' of a later current", () => {
+    expect(lane([stage("a", {}, 0)]).next).toBeNull();
+    const built = buildStages([stage("a", {}, 0), stage("b", {}, 1)], {
+      styles: {},
+      pinnedId: "b",
+      order: [],
+    });
+    const l = buildLane({
+      projectId: "p",
+      name: "P",
+      stages: built.stages,
+      currentId: built.currentId,
+      openTasks: 0,
+      since: null,
+      now,
+    });
+    expect(l.current).toMatchObject({ id: "b", since: null, days: null });
+    expect(l.next).toBeNull();
+  });
+
+  it("without stages only the open task count says anything", () => {
+    expect(lane([])).toMatchObject({
+      hasStages: false,
+      current: null,
+      next: null,
+      done: 0,
+      total: 0,
+      openTasks: 5,
+    });
+  });
+
+  it("every stage done: nothing current", () => {
+    const l = lane([stage("a", { done: true }, 0)]);
+    expect(l).toMatchObject({ current: null, next: null, done: 1, total: 1 });
   });
 });
