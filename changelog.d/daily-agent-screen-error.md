@@ -1,0 +1,1 @@
+- The Daily agent screen on Agents now says "Could not load the daily agent" with a Retry button when its data fails to load, instead of leaving the top of Agents empty.
