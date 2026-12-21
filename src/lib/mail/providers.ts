@@ -138,7 +138,7 @@ async function jsonRequest<T>(
     throw new MailProviderError(
       response.status,
       await providerReason(response),
-      parseRetryAfter(response.headers.get("retry-after"))
+      parseRetryAfter(response.headers?.get("retry-after") ?? null)
     );
   }
   if (response.status === 204) return undefined as T;
