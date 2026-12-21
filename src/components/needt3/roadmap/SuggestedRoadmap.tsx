@@ -110,7 +110,13 @@ export function SuggestedRoadmap({
                 {stage.title}
                 <span className="rt-suggest-count wk-meta">
                   {stage.count}
-                  {suggestion.from === "board" ? " steps" : " tasks"}
+                  {suggestion.from === "board"
+                    ? stage.count === 1
+                      ? " step"
+                      : " steps"
+                    : stage.count === 1
+                      ? " task"
+                      : " tasks"}
                 </span>
               </span>
               {stage.pills.length ? (
