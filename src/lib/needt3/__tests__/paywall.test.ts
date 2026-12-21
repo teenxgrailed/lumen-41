@@ -71,7 +71,7 @@ describe("paywall call to action", () => {
     expect(monthly.terms).toContain("Renews automatically every month");
     expect(monthly.terms).toContain("until you cancel");
     expect(monthly.terms).toContain(
-      "Settings → Plan & billing → Invoices and payment"
+      "Settings → Plan & billing → Manage or cancel subscription"
     );
     const yearly = paywallCta("annual", { kind: "free", ...open });
     expect(yearly.terms).toContain("$59 per year");

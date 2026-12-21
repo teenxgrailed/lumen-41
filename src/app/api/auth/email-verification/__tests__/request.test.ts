@@ -83,4 +83,15 @@ describe("POST /api/auth/email-verification/request", () => {
     expect(await res.json()).toEqual({ sent: true });
     expect(sendEmailVerification).not.toHaveBeenCalled();
   });
+
+  it("says nothing was sent when the signed-in account has no email", async () => {
+    jest.mocked(getToken).mockResolvedValue({ sub: "x-user" });
+    jest
+      .mocked(prisma.user.findFirst)
+      .mockResolvedValue({ id: "x-user", email: null } as never);
+    const res = await call();
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ sent: false, error: "no-email" });
+    expect(sendEmailVerification).not.toHaveBeenCalled();
+  });
 });

@@ -69,7 +69,7 @@ export function getStudentPriceEndingTemplate(input: {
       "Still a student? Add your university email again in Settings, Plan, before that date. No university email? Write to students@needt.app with proof of enrolment.",
     ],
     button: { label: "Open Settings", url: input.settingsUrl },
-    note: "You can cancel any time in Settings, Plan & billing, Invoices and payment.",
+    note: "You can cancel any time in Settings, Plan & billing, Manage or cancel subscription.",
     kind: "security",
   });
 }

@@ -121,7 +121,6 @@ describe.each([
       "azure-ad",
       "github",
       "discord",
-      "twitter",
       "linkedin",
     ]);
     expect(moreWays()).toBeUndefined();
@@ -178,5 +177,13 @@ describe("configuredSignInProviders", () => {
       ).map((p) => p.id)
     ).toEqual(["google", "linkedin"]);
     expect(configuredSignInProviders(null)).toEqual([]);
+  });
+
+  it("never offers X: it returns no email, so the account could not finish", () => {
+    expect(
+      configuredSignInProviders(reported(["google", "twitter"])).map(
+        (p) => p.id
+      )
+    ).toEqual(["google"]);
   });
 });

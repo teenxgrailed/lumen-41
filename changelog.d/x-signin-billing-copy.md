@@ -1,0 +1,2 @@
+- The billing button in Plan & billing now reads "Manage or cancel subscription" (was "Invoices and payment"); the cancel path in Terms and the student emails says the same.
+- Sign in with X is hidden: X returns no email, so those accounts could not finish sign-up. Resend confirmation no longer says it sent a mail to an account that has no address.

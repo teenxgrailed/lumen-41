@@ -81,7 +81,7 @@ describe("published legal pages", () => {
     expect(terms).toContain("including Lifetime");
     expect(terms).not.toContain("We do not refund automatically");
     expect(terms).not.toContain("We look at each request");
-    expect(terms).toContain("Settings → Plan & billing → Invoices and payment");
+    expect(terms).toContain("Settings → Plan & billing → Manage or cancel subscription");
     expect(terms).not.toContain("Settings → Billing → Manage billing");
   });
 
