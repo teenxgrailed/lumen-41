@@ -16,8 +16,7 @@
 
   /* ── Rail: a fast section switcher. Every section's name is always visible, the current one is filled and bold ── */
   (() => {
-    const items = [["top", "Top"], ["one-place", "One place"], ["more-needt", "More tools"], ["features", "Features"], ["tour", "Tour"], ["details", "Details"],
-      ["integrations", "Integrations"], ["devices", "Devices"], ["agents-flow", "Agents"], ["agents-map", "Agent map"], ["start", "Start"]]
+    const items = [["top", "Top"], ["agents", "Agents"], ["memory", "Memory"], ["connect", "Connect"], ["planner", "Planner"], ["budget", "Budget"], ["mail", "Mail"], ["integrations", "Integrations"], ["devices", "Devices"], ["start", "Start"]]
       .map(([id, label]) => ({ id, label, el: document.getElementById(id) })).filter((x) => x.el);
     if (items.length < 3 || !("IntersectionObserver" in window)) return;
     const nav = document.createElement("nav");
@@ -45,7 +44,7 @@
       const a = e.target.closest("a"); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
       e.preventDefault(); const t = document.getElementById(a.dataset.id); if (!t) return;
       mark(items.find((x) => x.a === a));
-      glide(a.dataset.id === "top" ? 0 : t.getBoundingClientRect().top + scrollY - (a.dataset.id === "tour" ? 0 : 90));
+      glide(a.dataset.id === "top" ? 0 : t.getBoundingClientRect().top + scrollY - (t.classList.contains("ps") ? 0 : 60));
     });
     const live = new Map();
     const pick = () => { let best = null; items.forEach((x) => { if (live.get(x.el)) best = x; }); if (best) mark(best); };

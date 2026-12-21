@@ -18,10 +18,10 @@
 <link rel="preload" href="assets/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="assets/exposure.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="vendor/sky-tokens.css?v=27">
-<link rel="stylesheet" href="map-sec.css?v=3">
 <link rel="stylesheet" href="styles.css?v=69">
 <link rel="stylesheet" href="hero-b.css?v=8">
 <link rel="stylesheet" href="hero-fan.css?v=6">
+<link rel="stylesheet" href="home.css?v=1">
 <link rel="canonical" href="https://needt.app/">
 <link rel="alternate" hreflang="en" href="https://needt.app/">
 <link rel="alternate" hreflang="x-default" href="https://needt.app/">
@@ -36,6 +36,7 @@
 <a class="skip-link" href="#main">Skip to content</a>
 
 <!-- Where every "Log in" goes. Sign-up lives on the sign-in page. -->
+<script>/* sections that moved to /features/ keep their old addresses */(function(h){if(/^#(tour|one-place|more-needt|features|details|agents-flow|agents-map)$/.test(h))location.replace("features/"+h)})(location.hash);</script>
 <script>window.NEEDT_SIGNUP = "https://use.needt.app/auth/signin";</script>
 
 <!-- ── Header: one glass pill ─────────────────────────── -->
@@ -53,7 +54,7 @@
             <a role="menuitem" class="mc" href="changelog/"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M11 2.8c.5 3.4 2.2 5.1 5.6 5.6-3.4.5-5.1 2.2-5.6 5.6-.5-3.4-2.2-5.1-5.6-5.6 3.4-.5 5.1-2.2 5.6-5.6Z" fill="#ed990e"/><path d="M17.4 13.4c.3 1.9 1.3 2.9 3.2 3.2-1.9.3-2.9 1.3-3.2 3.2-.3-1.9-1.3-2.9-3.2-3.2 1.9-.3 2.9-1.3 3.2-3.2Z" fill="#e6000c"/><circle cx="5.4" cy="17.6" r="1.8" fill="rgba(89,93,226,0.549)"/></svg></em><b>What’s new</b><span>What shipped, week by week</span></a>
           </div>
           <div class="mega-side">
-            <a role="menuitem" class="ms" href="#tour"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 11.2 12 4.5l8 6.7V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z" fill="rgba(89,93,224,0.259)"></path><path d="M2.6 11.6 12 3.6l9.4 8" fill="none" stroke="#5a5ce2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path><rect x="9.6" y="13.5" width="4.8" height="7" rx="1.2" fill="#5a5ce2"></rect></svg></em><b>Product tour</b></a>
+            <a role="menuitem" class="ms" href="features/#tour"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 11.2 12 4.5l8 6.7V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z" fill="rgba(89,93,224,0.259)"></path><path d="M2.6 11.6 12 3.6l9.4 8" fill="none" stroke="#5a5ce2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path><rect x="9.6" y="13.5" width="4.8" height="7" rx="1.2" fill="#5a5ce2"></rect></svg></em><b>Product tour</b></a>
             <a role="menuitem" class="ms" href="download/"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="12" width="18" height="9" rx="2.6" fill="rgba(89,93,224,0.259)"/><path d="M12 3.5v10" stroke="#5a5ce2" stroke-width="2.4" stroke-linecap="round"/><path d="M7.8 9.6 12 13.8l4.2-4.2" fill="none" stroke="#5a5ce2" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="6.5" y="16.6" width="11" height="1.9" rx=".95" fill="#5a5ce2"/></svg></em><b>Download</b></a>
             <a role="menuitem" class="ms" data-new="plugin" href="plugin/"><em class="mi"><img src="assets/plugin/icon.svg" width="26" height="26" alt="" style="border-radius:6px"></em><b>Needt Plugin</b><span class="ms-tag">Free</span></a>
             <a role="menuitem" class="ms" data-new="budget" href="budget/"><em class="mi"><img src="assets/budget/icon.svg" width="26" height="26" alt="" style="border-radius:7px"></em><b>Needt Budget</b></a>
@@ -104,21 +105,21 @@
   <div class="hf-stage" id="hf-stage">
     <div class="hf-fan" id="hf-fan" role="list">
       <div class="slot" role="listitem" style="--i:0;--r:-12deg;--z:1">
-        <a class="hcard c-planner" href="#one-place" aria-label="Planner: your day plans itself. Jump to the planner section.">
+        <a class="hcard c-planner" href="#planner" aria-label="Planner: your day plans itself. Jump to the planner section.">
           <span class="cface"><b class="cn">Planner</b><span class="cp">Your day, auto-scheduled</span></span>
           <span class="ui ui-plan" aria-hidden="true"><i class="p1"></i><i class="pgap"></i><i class="p2"></i><i class="p3"></i></span>
           <span class="asset" data-asset="planner" style="--ar:641/720" aria-hidden="true"><i class="sh"></i><span class="bob"><span class="sq"><img class="hf-art" src="assets/hero/planner.webp" alt="" width="641" height="720" decoding="async" ><span class="eyes"><i class="eye" style="--ex:23.10%;--ey:45.60%;--ed:19.80%"><b class="pu"></b></i><i class="eye" style="--ex:61.80%;--ey:45.60%;--ed:20.40%"><b class="pu"></b></i></span></span></span></span>
         </a>
       </div>
       <div class="slot" role="listitem" style="--i:1;--r:-6deg;--z:2">
-        <a class="hcard c-agents" href="#agents-flow" aria-label="Agents: hand a task over, approve with a tap. Jump to the agents section.">
+        <a class="hcard c-agents" href="#agents" aria-label="Agents: hand a task over, approve with a tap. Jump to the agents section.">
           <span class="cface"><b class="cn">Agents</b><span class="cp">Hand off, get it back done</span></span>
           <span class="ui ui-agt" aria-hidden="true"><i class="a-me"><svg viewBox="0 0 40 40"><circle cx="20" cy="15" r="7.5" fill="#fff"/><path d="M6 37c1-9.5 7-14 14-14s13 4.500 14 14z" fill="#fff"/></svg></i><b class="a-chip">Invoice</b><i class="a-bot"><svg viewBox="0 0 40 40"><path d="M20 4c1.3 8.6 4.1 11.4 12 12-7.9.6-10.700 3.400-12 12-1.300-8.600-4.100-11.400-12-12 7.900-.6 10.700-3.400 12-12z" fill="#fff"/></svg></i><i class="a-tick"><svg viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10.500l3.500 3.500L15 6.500"/></svg></i></span>
           <span class="asset" data-asset="agents" style="--ar:575/720" aria-hidden="true"><i class="sh"></i><span class="bob"><span class="sq"><img class="hf-art" src="assets/hero/agents.webp" alt="" width="575" height="720" decoding="async" ><span class="eyes"><i class="eye" style="--ex:20.10%;--ey:44.30%;--ed:13.80%"><b class="pu"></b></i><i class="eye" style="--ex:48.25%;--ey:44.70%;--ed:14.90%"><b class="pu"></b></i></span></span></span></span>
         </a>
       </div>
       <div class="slot" role="listitem" style="--i:2;--r:0deg;--z:5">
-        <a class="hcard c-memory" href="#features" aria-label="Memory: it remembers what you told it. Jump to Ask Needt in the features.">
+        <a class="hcard c-memory" href="#memory" aria-label="Memory: it remembers what you told it. Jump to the memory section.">
           <span class="cface"><b class="cn">Memory</b><span class="cp">Notes your AI remembers</span></span>
           <span class="ui ui-mem" aria-hidden="true"><i class="m-note"><b>Prefers mornings</b></i><i class="m-pin"></i><b class="m-ag">Agent</b></span>
           <span class="asset" data-asset="memory" style="--ar:678/720" aria-hidden="true"><i class="sh"></i><span class="bob"><span class="sq"><img class="hf-art" src="assets/hero/memory.webp" alt="" width="678" height="720" decoding="async" fetchpriority="high"><span class="eyes"><i class="eye" style="--ex:26.25%;--ey:54.70%;--ed:22.30%"><b class="pu"></b></i><i class="eye" style="--ex:69.85%;--ey:54.45%;--ed:23.50%"><b class="pu"></b></i></span></span></span></span>
@@ -126,14 +127,14 @@
         <a data-cta="login" class="hf-pill" href="https://use.needt.app/auth/signin">Log in<span class="pb" aria-hidden="true"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12L12 4M5.500 4H12v6.500"/></svg></span></a>
       </div>
       <div class="slot" role="listitem" style="--i:3;--r:6deg;--z:2">
-        <a class="hcard c-budget" href="#more-needt" aria-label="Budget: every wallet, one number. Jump to the budget section.">
+        <a class="hcard c-budget" href="#budget" aria-label="Budget: every wallet, one number. Jump to the budget section.">
           <span class="cface"><b class="cn">Budget</b><span class="cp">Where the money went</span></span>
           <span class="ui ui-bud" aria-hidden="true"><b class="b-n">CHF 1,240</b><i class="b-1"></i><i class="b-2"></i></span>
           <span class="asset" data-asset="budget" style="--ar:477/720" aria-hidden="true"><i class="sh"></i><span class="bob"><span class="sq"><img class="hf-art" src="assets/hero/budget.webp" alt="" width="477" height="720" decoding="async" ><span class="eyes"><i class="eye" style="--ex:33.35%;--ey:31.80%;--ed:24.70%"><b class="pu"></b></i><i class="eye" style="--ex:74.60%;--ey:31.10%;--ed:23.20%"><b class="pu"></b></i></span></span></span></span>
         </a>
       </div>
       <div class="slot" role="listitem" style="--i:4;--r:12deg;--z:1">
-        <a class="hcard c-focus" href="#one-place" aria-label="Focus: protected hours for deep work. Jump to the planner section.">
+        <a class="hcard c-focus" href="#focus" aria-label="Focus: protected hours for deep work. Jump to the focus section.">
           <span class="cface"><b class="cn">Focus</b><span class="cp">One thing, no noise</span></span>
           <span class="ui ui-foc" aria-hidden="true"><i class="f-ring"></i><i class="f-bar"></i><i class="f-lock"><svg viewBox="0 0 20 20"><rect x="4" y="9" width="12" height="8.500" rx="2.600" fill="#fff"/><path d="M6.800 9V6.800a3.200 3.200 0 016.400 0V9" fill="none" stroke="#fff" stroke-width="2"/></svg></i></span>
           <span class="asset" data-asset="focus" style="--ar:583/720" aria-hidden="true"><i class="sh"></i><span class="bob"><span class="sq"><img class="hf-art" src="assets/hero/focus.webp" alt="" width="583" height="720" decoding="async" ><span class="eyes"><i class="eye" style="--ex:26.75%;--ey:54.25%;--ed:20.50%"><b class="pu"></b></i><i class="eye" style="--ex:58.25%;--ey:54.25%;--ed:20.50%"><b class="pu"></b></i></span></span></span></span>
@@ -152,338 +153,217 @@
 </section>
 
 <!-- ── 2 · One place: five tabs fold into one ──────────── -->
-<section class="fx-host sec sec-white" id="one-place" aria-labelledby="op-h">
-  <div class="fx-field" aria-hidden="true"><i class="fx-spot"></i></div>
-  <div class="wrap">
-    <div class="sec-head center">
-      <span class="eyebrow rv">One place</span>
-      <h2 id="op-h" class="h2 split" data-split>Tasks, calendar and docs. <i>On one screen.</i></h2>
-      <p class="lead rv">A task app, a calendar, a notes app and your head. Needt puts them on one screen, and each one knows about the others.</p>
+<!-- ── Agents ─────────────────────────────────────────── -->
+<section class="ps ps-agents" id="agents" aria-labelledby="ag-h">
+  <div class="slab">
+    <div class="wrap ag-top">
+      <div class="ps-head">
+        <h2 id="ag-h" class="ph">Hand it over. <i>Approve with a tap.</i></h2>
+        <p class="pl">Claude, Codex and Grok share one board with you. They’re told to ask before anything is sent, paid or published, and a flagged task can’t close without your yes.</p>
+      </div>
+      <div class="toy toy-agents" style="--ar:575/720" aria-hidden="true"><span><img src="assets/hero/agents.webp" alt="" width="575" height="720" loading="lazy" decoding="async"><span class="eyes"><i class="eye" style="--ex:20.10%;--ey:44.30%;--ed:13.80%"><b class="pu"></b></i><i class="eye" style="--ex:48.25%;--ey:44.70%;--ed:14.90%"><b class="pu"></b></i></span></span></div>
     </div>
-    <div class="three">
-      <article class="card tilt rv">
-        <div class="viz viz-real"><div class="fx-fig " style="aspect-ratio:720/420"><img src="assets/op/tasks.webp" alt="Needt Today: overdue and morning tasks, each with a time" width="720" height="420" loading="lazy" decoding="async"><i class="tk" style="left:2.4%;top:26.9%;width:3.9%;--td:.55s"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.4l2.6 2.6L12 5.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></i><i class="tk-line" style="left:6.6%;top:26.9%;width:38%;--td:.8s"></i></div></div>
-        <h3>Tasks with a real hour</h3>
-        <p>Projects in list, board or timeline. Every task can have a time in your day.</p>
-      </article>
-      <article class="card tilt rv" style="--d:.08s">
-        <div class="viz viz-real viz-cal2"><img src="assets/op/cal.webp" alt="Needt Calendar, week view with tasks and events" width="720" height="547" loading="lazy" decoding="async"><div class="viz-logos"><span><img src="assets/logos/cal-google.svg" alt="Google Calendar" loading="lazy" decoding="async"></span><span><img src="assets/logos/cal-outlook.svg" alt="Outlook" loading="lazy" decoding="async"></span><span><img src="assets/logos/cal-icloud.svg" alt="iCloud" loading="lazy" decoding="async"></span></div>
-        </div>
-        <h3>Your calendars, synced</h3>
-        <p>Google, Outlook and iCloud in one week view — tasks and events on the same grid.</p>
-      </article>
-      <article class="card tilt rv" style="--d:.16s">
-        <div class="viz viz-real viz-doc2"><img src="assets/op/docs.webp" alt="A Needt doc, Q4 plan, with goals and a checklist" width="528" height="584" loading="lazy" decoding="async"></div>
-        <h3>Docs next to the work</h3>
-        <p>Notes, briefs and plans that turn into tasks without copy-paste.</p>
-      </article>
-    </div>
-
-  </div>
-</section>
-
-
-
-<section class="sec sec-white" id="more-needt" aria-labelledby="mx-h">
-  <div class="wrap">
-    <div class="sec-head center">
-      <span class="eyebrow rv">New · More from Needt</span>
-      <h2 id="mx-h" class="h2 split" data-split>Two more tools. <i>Same account.</i></h2>
-      <p class="sub rv">A Claude plugin that runs your day from chat, and a money app that sorts itself. Both sign in with Needt.</p>
-    </div>
-    <div class="mx-grid">
-      <a class="mx mx-plug rv" href="plugin/"><div class="mx-row"><img class="mx-ic" src="assets/plugin/icon.svg" alt="" width="56" height="56" loading="lazy" decoding="async"><span class="mx-tag">Free</span></div><h3>Needt Plugin</h3><p>Seven skills for Claude and Codex. Type /needt and your planner listens.</p>
-        <div class="mx-chat" aria-hidden="true">
-          <div class="mc-top"><i></i><i></i><i></i><span>Claude · /needt</span></div>
-          <div class="mc-u">/needt the client wants the morning. Move Wednesday’s call.</div>
-          <div class="mc-tool"><span class="mc-spin"></span><code>needt_reschedule</code><em>Client call → Wed 10:00</em><b>✓</b></div>
-          <div class="mc-a">Done. The call is at 10:00. “Photograph the products” moved to 16:00, “Pick the courier” to 17:00. Say “undo” to put them back.</div>
-        </div>
-        <span class="mx-go">Get the plugin →</span></a>
-      <a class="mx mx-bud rv" href="budget/"><div class="mx-txt"><div class="mx-row"><img class="mx-ic" src="assets/budget/icon.svg" alt="" width="56" height="56" loading="lazy" decoding="async"><span class="mx-tag">Included in Pro</span></div><h3>Needt Budget</h3><p>Every wallet in one balance, payments that sort themselves, and one number for how long your money lasts. Or $2 once on its own.</p><span class="mx-go">See Needt Budget →</span></div>
-        <span class="iph"><span class="iph-scr"><img src="assets/budget/b-home.webp" alt="Needt Budget home screen" loading="lazy" decoding="async" width="402" height="874"></span><img class="iph-bezel" src="assets/devices/iphone-bezel.webp" alt="" aria-hidden="true" width="675" height="1380" loading="lazy" decoding="async"></span></a>
-    </div>
-  </div>
-</section>
-<section class="sec feats fx-host" id="features" aria-labelledby="ft-h">
-  <div class="fx-field" aria-hidden="true"><i class="fx-spot"></i></div>
-  <div class="wrap">
-    <div class="sec-head center">
-      <span class="eyebrow rv">Inside Needt</span>
-      <h2 id="ft-h" class="h2 split" data-split>Nine things <i>it does for you.</i></h2>
-      <p class="sub rv">Real screens from the app, on the phone and on the desktop.</p>
-    </div>
-  </div>
-  <div class="ft-rail" tabindex="0" aria-label="Needt features"><div class="ft-grid"><article class="ft ft-capture rv"><div class="ft-shot ft-live" data-live="capture"><div class="fl-box" style="aspect-ratio:720/706"><img class="fl-base" src="assets/feat/f-capture-0.webp" alt="Needt quick add: a task typed in plain words gets a day and a time" width="720" height="706" loading="lazy" decoding="async"><img class="fl-l fl-t1" src="assets/feat/f-capture.webp" alt="" style="--t:20.538%;--b:71.105%;--r0:94.444%" loading="lazy"><img class="fl-l fl-t2" src="assets/feat/f-capture.webp" alt="" style="--t:29.037%;--b:63.739%;--r0:94.444%" loading="lazy"><img class="fl-final" src="assets/feat/f-capture.webp" alt="Type it like you’d say it in Needt" width="720" height="706" loading="lazy" decoding="async"></div></div><h3>Type it like you’d say it</h3><p>“Call the print shop tomorrow 14:00” becomes a task with a day and a time.</p></article><article class="ft ft-ask rv"><div class="ft-shot ft-live" data-live="ask"><div class="fl-box" style="aspect-ratio:720/1075"><img class="fl-base" src="assets/feat/f-ask-0.webp" alt="Ask Needt answering what is overdue and where the free time is" width="720" height="1075" loading="lazy" decoding="async"><img class="fl-l fl-stream" src="assets/feat/f-ask.webp" alt="" style="--t:26.605%" loading="lazy"><img class="fl-final" src="assets/feat/f-ask.webp" alt="Ask Needt in Needt" width="720" height="1075" loading="lazy" decoding="async"></div></div><h3>Ask Needt</h3><p>Ask what’s overdue or where the free time is. It plans it in, you approve.</p></article><article class="ft ft-week rv"><div class="ft-shot ft-live" data-live="week"><div class="fl-box" style="aspect-ratio:720/459"><img class="fl-base" src="assets/feat/f-week-0.webp" alt="Needt week view: tasks and events from every calendar on one grid" width="720" height="459" loading="lazy" decoding="async"><img class="fl-l fl-drag" src="assets/feat/f-week.webp" alt="" style="clip-path:inset(49.891% 45.833% 42.266% 33.889% round 6px)" loading="lazy"><img class="fl-final" src="assets/feat/f-week.webp" alt="Your week, one grid in Needt" width="720" height="459" loading="lazy" decoding="async"></div></div><h3>Your week, one grid</h3><p>Tasks and events from every calendar. Drag anything to a new time.</p></article><article class="ft ft-focus rv"><div class="ft-shot"><img src="assets/feat/f-focus.webp" alt="One thing next in Needt" loading="lazy"></div><h3>One thing next</h3><p>Home opens on the next task and why. Start focus, or mark it done.</p></article><article class="ft ft-tasks rv"><div class="ft-shot ft-fig"><div class="fx-fig fx-round" style="aspect-ratio:720/808"><img src="assets/feat/f-tasks.webp" alt="Inbox, Today, Upcoming in Needt" width="720" height="808" loading="lazy" decoding="async"><i class="tk" style="left:8.75%;top:61.8%;width:6.1%;--td:.55s"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.4l2.6 2.6L12 5.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></i><i class="tk-line" style="left:17.4%;top:59.8%;width:35.8%;--td:.8s"></i></div></div><h3>Inbox, Today, Upcoming</h3><p>Every task gets a place and an hour. Overdue ones offer to move.</p></article><article class="ft ft-habits rv"><div class="ft-shot ft-live" data-live="habits"><div class="fl-box" style="aspect-ratio:720/852"><img class="fl-base" src="assets/feat/f-habits-0.webp" alt="Needt habits, counted over the last 14 days" width="720" height="852" loading="lazy" decoding="async"><i class="fl-bar" style="left:5.556%;top:48.005%;width:44.444%;height:0.704%"></i><img class="fl-final" src="assets/feat/f-habits.webp" alt="Habits that forgive in Needt" width="720" height="852" loading="lazy" decoding="async"></div></div><h3>Habits that forgive</h3><p>Counted over the last 14 days. A miss pauses a streak, it doesn’t reset it.</p></article><article class="ft ft-mail rv"><div class="ft-shot ft-fig"><div class="fx-fig fx-round" style="aspect-ratio:720/763"><img src="assets/feat/f-mail.webp" alt="Mail into tasks in Needt" width="720" height="763" loading="lazy" decoding="async"><i class="tap" style="left:81.1%;top:52%"></i></div></div><h3>Mail into tasks</h3><p>Your inbox inside Needt. Turn an email into a task in one tap.</p></article><article class="ft ft-docs rv"><div class="ft-shot"><img src="assets/feat/f-boards.webp" alt="A Needt moodboard: photos and colours for a spring campaign" width="720" height="370" loading="lazy"></div><h3>Moodboards</h3><p>References, colours and notes for a project, next to its tasks. Import from Pinterest on Pro.</p></article><article class="ft ft-places rv"><div class="ft-shot ft-live" data-live="places"><div class="fl-box" style="aspect-ratio:720/1028"><img class="fl-base" src="assets/feat/f-places-0.webp" alt="Needt on a phone: Calendar, Tasks, Mailbox and Habits in one menu" width="720" height="1028" loading="lazy" decoding="async"><img class="fl-l fl-row" src="assets/feat/f-places.webp" alt="" style="clip-path:inset(35.51% 0 52.14% 0);--td:0.25s" loading="lazy"><img class="fl-l fl-row" src="assets/feat/f-places.webp" alt="" style="clip-path:inset(48.25% 0 39.30% 0);--td:0.37s" loading="lazy"><img class="fl-l fl-row" src="assets/feat/f-places.webp" alt="" style="clip-path:inset(61.28% 0 26.56% 0);--td:0.49s" loading="lazy"><img class="fl-l fl-row" src="assets/feat/f-places.webp" alt="" style="clip-path:inset(74.12% 0 13.42% 0);--td:0.61s" loading="lazy"><img class="fl-final" src="assets/feat/f-places.webp" alt="Every place, one thumb away in Needt" width="720" height="1028" loading="lazy" decoding="async"></div></div><h3>Every place, one thumb away</h3><p>Calendar, Tasks, Mailbox and Habits from one menu on your phone.</p></article></div></div>
-</section>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-<!-- ── 3 · Tour (Ditto-style sticky stage) ─────────────── -->
-<section class="tour" id="tour" aria-label="A tour of Needt">
-  <div class="tour-pin">
     <div class="wrap">
-      <div class="tour-grid">
-        <div class="rail" id="rail" role="tablist">
-          <div class="rail-track"></div>
-          <button class="rail-item on" style="--tone:#f1e4d3" data-i="0"><span class="rail-bg"></span><span class="rail-dot"></span><span class="rail-label">Home</span></button>
-          <button class="rail-item" style="--tone:#d9e2fb" data-i="1"><span class="rail-bg"></span><span class="rail-dot"></span><span class="rail-label">Calendar</span></button>
-          <button class="rail-item" style="--tone:#fde99b" data-i="2"><span class="rail-bg"></span><span class="rail-dot"></span><span class="rail-label">Docs</span></button>
-          <button class="rail-item" style="--tone:#cfe9d6" data-i="3"><span class="rail-bg"></span><span class="rail-dot"></span><span class="rail-label">Boards</span></button>
-          <button class="rail-item" style="--tone:#f5d6dc" data-i="4"><span class="rail-bg"></span><span class="rail-dot"></span><span class="rail-label">Ask</span></button>
+      <div class="board" id="ag-board" aria-label="Demo board. Hand a task to an agent and approve its last step.">
+        <div class="hcol" data-col="todo"><p class="col-h">To do</p>
+          <article class="htk" data-k="invoice"><b>Chase the unpaid invoice</b><p class="tk-s">Hand it to</p><div class="tk-a"></div></article>
+          <article class="htk" data-k="venue"><b>Find three venues for Friday</b><p class="tk-s">Hand it to</p><div class="tk-a"></div></article>
+          <article class="htk" data-k="post"><b>Draft the launch post</b><p class="tk-s">Hand it to</p><div class="tk-a"></div></article>
         </div>
-        <div>
-          <div class="frame" id="frame">
-            <div class="shot on"><img src="assets/today-light.webp" alt="Needt Home: Next up, progress, habits and today's schedule" loading="lazy"></div>
-            <div class="shot"><img src="assets/calendar-light.webp" alt="Needt Calendar: a week of tasks and events" loading="lazy"></div>
-            <div class="shot"><img src="assets/docs-light.webp" alt="Needt Docs" loading="lazy"></div>
-            <div class="shot"><img src="assets/boards-light.webp" alt="A Needt moodboard: references, colours and notes" loading="lazy"></div>
-            <div class="shot shot-r"><img src="assets/ask-light.webp" alt="Ask Needt answering what's overdue" loading="lazy"></div>
-          </div>
-          <p class="cap" id="cap"><b>Home starts with one thing.</b> <span>Next up, what’s overdue, and the day as it really is.</span></p>
-        </div>
+        <div class="hcol" data-col="work"><p class="col-h">Working</p></div>
+        <div class="hcol" data-col="ask"><p class="col-h">Needs you</p></div>
+        <div class="hcol" data-col="done"><p class="col-h">Done</p></div>
+      </div>
+      <div class="ag-foot">
+        <p class="hag-log" id="ag-log" aria-live="polite">Every step is kept in the activity log.</p>
+        <button class="demo-re" type="button" id="ag-re" hidden>Start over</button>
+        <a class="ps-more" href="agents/">More about Agents</a>
       </div>
     </div>
   </div>
-  <!-- Phones: the same tour as a swipe row of the real mobile app. -->
-  <div class="tour-m">
-    <div class="wrap"><span class="eyebrow">Tour</span><h2 class="h2">Every place, <i>one thumb away.</i></h2></div>
-    <div class="swipe" aria-label="Screens of the Needt mobile app">
-      <figure><span class="iph"><span class="iph-scr"><img src="assets/phone-home.webp" alt="Needt Today on iPhone (iPhone app coming)" loading="lazy" width="402" height="874"></span><img class="iph-bezel" src="assets/devices/iphone-bezel.webp" alt="" aria-hidden="true" width="675" height="1380" loading="lazy" decoding="async"></span><figcaption><b>Home starts with one thing.</b> Next up, what’s overdue, and the day as it is.</figcaption></figure>
-      <figure><span class="iph"><span class="iph-scr"><img src="assets/phone-calendar.webp" alt="Needt Calendar on iPhone" loading="lazy" width="402" height="874"></span><img class="iph-bezel" src="assets/devices/iphone-bezel.webp" alt="" aria-hidden="true" width="675" height="1380" loading="lazy" decoding="async"></span><figcaption><b>Calendar holds tasks and events.</b> What’s now, what’s next, booked hours.</figcaption></figure>
-      <figure><span class="iph"><span class="iph-scr"><img src="assets/phone-tasks.webp" alt="Needt Tasks on iPhone" loading="lazy" width="402" height="874"></span><img class="iph-bezel" src="assets/devices/iphone-bezel.webp" alt="" aria-hidden="true" width="675" height="1380" loading="lazy" decoding="async"></span><figcaption><b>Every task has a time.</b> Overdue, today, upcoming — one tap to move.</figcaption></figure>
-      <figure><span class="iph"><span class="iph-scr"><img src="assets/phone-docs.webp" alt="Needt Docs on iPhone" loading="lazy" width="402" height="874"></span><img class="iph-bezel" src="assets/devices/iphone-bezel.webp" alt="" aria-hidden="true" width="675" height="1380" loading="lazy" decoding="async"></span><figcaption><b>Docs next to the work.</b> Briefs and notes, a tap from the task.</figcaption></figure>
-      <figure><span class="iph"><span class="iph-scr"><img src="assets/phone-menu.webp" alt="Every place in Needt from one menu" loading="lazy" width="402" height="874"></span><img class="iph-bezel" src="assets/devices/iphone-bezel.webp" alt="" aria-hidden="true" width="675" height="1380" loading="lazy" decoding="async"></span><figcaption><b>Every place, one menu.</b> Calendar, tasks, mailbox, habits, boards.</figcaption></figure>
-    </div>
-  </div>
 </section>
 
-
-<!-- ── 5 · Details (bento) ─────────────────────────────── -->
-<section class="fx-host sec" id="details" aria-labelledby="det-h">
-  <div class="fx-field" aria-hidden="true"><i class="fx-spot"></i></div>
-  <div class="wrap">
-    <div class="sec-head center">
-      <span class="eyebrow rv">Small details</span>
-      <h2 id="det-h" class="h2 split" data-split>Built for the <i>ordinary</i> day.</h2>
-    </div>
-    <div class="bento">
-      <article class="card b w4 tone-peri tilt rv">
-        <div class="art"><div class="drag-cal" id="dragcal">
-          <div class="hrs"><span>13:00</span><span>14:00</span><span>15:00</span><span>16:00</span><span>17:00</span></div>
-          <div class="lane" id="lane"><div class="drag-ctx" style="top:2px;height:22px;--c:#8a8fa8">Standup<small>13:00</small></div><div class="drag-ctx" style="top:96px;height:36px;--c:#2fbf71">Pack the orders<small>15:00–15:45</small></div><div class="drag-ctx" style="top:148px;height:22px;--c:#a06cf0">Spanish — lesson 12<small>16:30</small></div><div class="drag-blk" id="dblk" style="top:30px">Draft the project brief<small id="dtime">13:30–14:15</small></div><span class="drag-tip" id="dtip">13:30</span></div>
-        </div></div>
-        <h3>Drag it. The time follows.</h3>
-        <p>Blocks snap to the quarter hour, and the new time shows before you let go. Try it.</p>
-      </article>
-      <article class="card b tone-sun tilt rv" style="--d:.06s">
-        <div class="art shot-art"><div class="fx-fig ua-card" style="aspect-ratio:720/680"><img src="assets/upd/rem.webp" alt="Needt Reminders: Confirm the print proof, today 13:30" width="720" height="680" loading="lazy" decoding="async"><i class="tk tk-sq" style="left:10%;top:47.1%;width:4.8%;--td:.45s"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 8.4l2.6 2.6L12 5.4" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></i><i class="tk-line" style="left:15.6%;top:44.4%;width:42.8%;--td:.7s"></i></div></div>
-        <h3>Reminders that follow the task</h3>
-        <p>Move the task and its reminder moves too. Mark it done and the reminder stops.</p>
-      </article>
-      <article class="card b tone-mint tilt rv">
-        <div class="art shot-art"><img src="assets/op/search.webp" alt="Needt search: send, two tasks found" width="720" height="236" loading="lazy" decoding="async"></div>
-        <h3>Find anything with ⌘K</h3>
-        <p>Tasks, docs and actions by a few letters. Enter opens it.</p>
-      </article>
-      <article class="card b tone-ink tilt rv" style="--d:.06s">
-        <div class="art"><div class="code"><b>GET</b> /api/connect/tasks
-<em>token</em>: your personal API token
-<b>→</b> your tasks, as JSON
-
-<b>webhook</b> task.updated
-<b>→</b> your tools, in sync</div></div>
-        <h3>Your data, reachable</h3>
-        <p>A personal API token, connector endpoints and webhooks.</p>
-      </article>
-      <article class="card b tone-rose tilt rv" style="--d:.12s">
-        <div class="art key-art">
-          <div class="ai-logos"><img src="assets/logos/chatgpt.svg" alt="ChatGPT" loading="lazy" decoding="async"><img src="assets/logos/claude.svg" alt="Claude" loading="lazy" decoding="async"><img src="assets/logos/gemini.svg" alt="Gemini" loading="lazy" decoding="async"></div>
-          <div class="key"><span class="dot"></span>Your AI key <code>sk-••••••3f9a</code></div>
+<!-- ── Memory ─────────────────────────────────────────── -->
+<section class="ps ps-memory" id="memory" aria-labelledby="me-h">
+  <div class="slab">
+    <div class="wrap">
+      <div class="ps-head hcenter">
+        <h2 id="me-h" class="ph">Obsidian made you the sysadmin <i>of your own brain.</i></h2>
+        <p class="pl">Needt keeps one memory for you and every agent you connect. One of them saves a note, and the others can read it.</p>
+      </div>
+      <div class="me-stage" id="me-stage">
+        <button class="note n1" type="button" data-n="calls" aria-pressed="true"><span>Client calls only on Tuesday and Thursday</span><em>Saved by Claude</em></button>
+        <button class="note n2" type="button" data-n="morning" aria-pressed="true"><span>Mornings are for deep work</span><em>Saved by Cursor</em></button>
+        <div class="toy toy-memory" style="--ar:678/720" aria-hidden="true"><span><img src="assets/hero/memory.webp" alt="" width="678" height="720" loading="lazy" decoding="async"><span class="eyes"><i class="eye" style="--ex:26.25%;--ey:54.70%;--ed:22.30%"><b class="pu"></b></i><i class="eye" style="--ex:69.85%;--ey:54.45%;--ed:23.50%"><b class="pu"></b></i></span></span></div>
+        <button class="note n3" type="button" data-n="berlin" aria-pressed="true"><span>In Berlin from 14 to 17 January</span><em>Saved by Codex</em></button>
+        <button class="note n4" type="button" data-n="invoice" aria-pressed="true"><span>Invoices go out on the 28th</span><em>Saved by Grok</em></button>
+      </div>
+      <div class="ask" id="me-ask">
+        <div class="ask-who" role="group" aria-label="Which agent answers"></div>
+        <div class="ask-q" role="group" aria-label="Ask a question">
+          <button type="button" class="qchip on" data-q="ana">When can Ana call me?</button>
+          <button type="button" class="qchip" data-q="jan">Am I free on 15 January?</button>
+          <button type="button" class="qchip" data-q="inv">When do invoices go out?</button>
         </div>
-        <h3>Bring your own AI key</h3>
-        <p>On every plan, including Free. Hosted requests skip providers that may train on your data.</p>
-      </article>
+        <p class="ask-a" id="me-ans" aria-live="polite">Tuesday or Thursday, after lunch. You keep mornings for deep work.</p>
+        <p class="ask-h">Tap a note to forget it, then ask again.</p>
+      </div>
+      <div class="vs">
+        <div class="vs-c vs-old">
+          <h3>Your AI on an Obsidian vault</h3>
+          <ul><li>Notes are Markdown files in a folder on your computer.</li><li>Agents reach them through <a href="https://obsidian.md/help/connectors" rel="noopener">skills you install</a> in each AI app.</li><li>Obsidian Sync is <a href="https://obsidian.md/pricing" rel="noopener">$4 to $5 a month</a>, or you set up your own.</li></ul>
+        </div>
+        <div class="vs-c vs-new">
+          <h3>Your AI on Needt</h3>
+          <ul><li>One agent saves a note, every agent you connect can read it.</li><li>One address to add in Claude, ChatGPT, Codex and the rest.</li><li>You see every note, and can edit or delete it from any device.</li></ul>
+        </div>
+      </div>
+      <p class="vs-fair">Obsidian is the better pick if you want local Markdown files, offline work and plugins, for free. Checked on 22 December 2026.</p>
     </div>
   </div>
 </section>
 
-<!-- ── 6 · Integrations ────────────────────────────────── -->
-<section class="fx-host sec sec-white integ" id="integrations" aria-labelledby="int-h">
-  <div class="fx-field" aria-hidden="true"><i class="fx-spot"></i></div>
+<!-- ── Connect ────────────────────────────────────────── -->
+<section class="cn-sec" id="connect" aria-labelledby="cn-h">
   <div class="wrap">
-    <div class="sec-head center">
-      <span class="eyebrow rv">Integrations</span>
-      <h2 id="int-h" class="h2 split" data-split>Plugs into the tools <i>you already use.</i></h2>
-      <p class="lead rv">Calendars and mail sync in, AI assistants connect over MCP, and the API covers the rest. Open any of them for the setup.</p>
+    <div class="cn-head">
+      <h2 id="cn-h" class="ph">Connect your AI <i>in three steps.</i></h2>
+      <div class="cn-pick" role="group" aria-label="Choose your AI"></div>
     </div>
-  </div>
-  <div class="marquee rv" aria-label="Supported integrations">
-    <div class="mq-row" id="mq1"></div>
-    <div class="mq-row rev" id="mq2"></div>
-  </div>
-  <div class="wrap"><div class="int-legend rv"><a href="integrations/"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3" fill="#ffffff" stroke="rgba(26,26,26,0.078)" stroke-width="1"></rect><path d="M6 4h12a3 3 0 0 1 3 3v2H3V7a3 3 0 0 1 3-3z" fill="#e6000c"></path><text x="12" y="18.4" text-anchor="middle" font-size="8.6" font-weight="600" font-family="Inter, system-ui, sans-serif" fill="#1a1c1e">6</text></svg></em>Calendars &amp; mail</a><a href="resources/mcp/"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M10 2.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5Z" fill="#9964e5"/><path d="M17.5 13c.35 2.2 1.45 3.3 3.5 3.5-2.05.35-3.15 1.45-3.5 3.5-.35-2.05-1.45-3.15-3.5-3.5 2.05-.2 3.15-1.3 3.5-3.5Z" fill="rgba(153,100,228,0.451)"/></svg></em>AI over MCP</a><a href="resources/api/"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4.5" fill="rgba(26,28,31,0.851)"/><path d="M9.4 7.8c-1.6 0-2 .8-2 2v.6c0 .8-.4 1.4-1.2 1.6.8.2 1.2.8 1.2 1.6v.6c0 1.2.4 2 2 2M14.6 7.8c1.6 0 2 .8 2 2v.6c0 .8.4 1.4 1.2 1.6-.8.2-1.2.8-1.2 1.6v.6c0 1.2-.4 2-2 2" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round"/></svg></em>API &amp; webhooks</a><a href="integrations/"><em class="mi"><svg class="g" viewBox="0 0 40 40" width="24" height="24" aria-hidden="true"><path d="M6 22h7l2 4h10l2-4h7v8a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4z" fill="#ed990e"></path><path d="M6 22l4-11a3 3 0 0 1 2.8-2h14.4a3 3 0 0 1 2.8 2l4 11h-7l-2 4H15l-2-4z" fill="#fad7b1"></path><path d="M20 8v11m-4.5-4.5L20 19l4.5-4.5" fill="none" stroke="#774a03" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></svg></em>Imports</a></div></div>
-</section>
-
-<!-- ── 7 + 8 · Night zone: one night sky under the dark turn, the final CTA and the footer ── -->
-<section class="fx-host sec devs" id="devices" aria-labelledby="dv-h">
-  <div class="fx-field" aria-hidden="true"><i class="fx-spot"></i></div>
-  <div class="wrap">
-    <div class="sec-head center">
-      <span class="eyebrow rv">Every screen</span>
-      <h2 id="dv-h" class="h2 split" data-split>One account. <i>Every screen.</i></h2>
-      <p class="sub rv">Needt runs in any modern browser on Windows, Mac, Linux, Android, iPhone and iPad. Change something on one screen and it is already on the others.</p>
-    </div>
-    <div class="dv-stage rv">
-      <img class="dv dv-ipad" src="assets/devices/ipad.webp" alt="Needt web app on iPad Pro" width="1100" height="783" loading="lazy">
-      <img class="dv dv-duo" src="assets/devices/duo.webp" alt="Needt web app on an unfolded iPhone Duo" width="1100" height="799" loading="lazy">
-      <img class="dv dv-mac" src="assets/devices/mac.webp" alt="Needt Calendar on a MacBook Pro (Mac app coming)" width="1600" height="1053" loading="lazy">
-      <img class="dv dv-iph" src="assets/devices/iphone.webp" alt="Needt Today on iPhone (iPhone app coming)" width="520" height="1063" loading="lazy">
-    </div>
-    <ul class="dv-list rv">
-      <li><b>Web app</b><span>Now, in any browser</span></li>
-      <li><b>Windows · Linux · Android</b><span>Now, in the browser</span></li>
-      <li><b>iPad · iPhone · foldables</b><span>Now, in the browser</span></li>
-      <li><b>Mac and iPhone apps</b><span class="dv-soon">Coming</span></li>
-    </ul>
-    <p class="dv-more rv"><a href="download/">All downloads →</a></p>
-  </div>
-</section>
-<!-- ── Agents: how a task travels (draws itself on scroll) ── -->
-<section class="fx-host sec ag-sec" id="agents-flow" aria-labelledby="ag-h">
-  <div class="fx-field" aria-hidden="true"><i class="fx-spot"></i></div>
-  <div class="wrap">
-    <div class="sec-head center">
-      <span class="eyebrow rv">Needt Agents</span>
-      <h2 id="ag-h" class="h2 split" data-split>Hand it over. <i>Approve with a tap.</i></h2>
-      <p class="lead rv">One shared board for your AI agents. Here is what happens to a task, from the first line to the log.</p>
-      <ul class="ag-works rv" aria-label="Works with Claude, Codex, Grok Bot and any MCP agent">
-        <li class="ag-works-l">Works with</li>
-        <li><img src="assets/logos/claude.svg" alt="" width="22" height="22" loading="lazy" decoding="async">Claude</li>
-        <li><img src="assets/logos/codex.svg" alt="" width="22" height="22" loading="lazy" decoding="async">Codex</li>
-        <li><img src="assets/logos/grok.svg" alt="" width="22" height="22" loading="lazy" decoding="async">Grok Bot</li>
-        <li><img src="assets/logos/mcp.svg" alt="" width="22" height="22" loading="lazy" decoding="async">Any MCP agent</li>
-      </ul>
-    </div>
-
-    <ol class="ag-flow" id="ag-flow" aria-label="How a task moves through Needt Agents, in five steps">
-      <li class="ag-rail" aria-hidden="true"><i class="ag-line"></i><i class="ag-dot"></i></li>
-
-      <li class="ag-n" style="--g:#8f86ff">
-        <span class="ag-num" aria-hidden="true">1</span>
-        <div class="ag-glass"><div class="ag-mock">
-          <div class="ag-task"><span class="ag-chk"></span><b>Send the invoice batch</b></div>
-          <div class="ag-tags"><span class="ag-by"><img src="assets/logos/claude.svg" alt="" width="16" height="16" loading="lazy" decoding="async">Created by Claude</span><span class="ag-file">invoices.pdf</span></div>
-        </div></div>
-        <h3>It lands on the board</h3>
-        <p>You or an agent writes the task once, with what done means and any files it needs.</p>
-      </li>
-
-      <li class="ag-n" style="--g:#4fb6d8">
-        <span class="ag-num" aria-hidden="true">2</span>
-        <div class="ag-glass"><div class="ag-mock">
-          <div class="ag-row ag-row-on"><img src="assets/logos/codex.svg" alt="" width="22" height="22" loading="lazy" decoding="async"><span><b>Codex</b><em>claimed it</em></span><i class="u-ok" aria-hidden="true"></i></div>
-          <div class="ag-row ag-row-off"><img src="assets/logos/grok.svg" alt="" width="22" height="22" loading="lazy" decoding="async"><span><b>Grok Bot</b><em>already taken</em></span></div>
-        </div></div>
-        <h3>One agent claims it</h3>
-        <p>The claim holds while it works, so two agents never do the same job.</p>
-      </li>
-
-      <li class="ag-n" style="--g:#5fcf9d">
-        <span class="ag-num" aria-hidden="true">3</span>
-        <div class="ag-glass"><div class="ag-mock">
-          <div class="ag-task"><b>Working</b><em class="ag-time">3 of 3 drafted</em></div>
-          <div class="ag-bar"><i></i></div>
-          <div class="ag-say"><img src="assets/logos/codex.svg" alt="" width="16" height="16" loading="lazy" decoding="async">Drafts are ready, checking totals</div>
-        </div></div>
-        <h3>It works and reports</h3>
-        <p>Progress notes land on the task as the agent goes, not after.</p>
-      </li>
-
-      <li class="ag-n" style="--g:#f0a45d">
-        <span class="ag-num" aria-hidden="true">4</span>
-        <div class="ag-glass"><div class="ag-mock">
-          <div class="ag-ask"><span class="ag-pulse" aria-hidden="true"></span><b>Needs you</b></div>
-          <p class="ag-q">Codex wants to send 3 emails to clients.</p>
-          <div class="ag-btns"><span class="ag-yes">Approve<i class="ag-tap" aria-hidden="true"></i></span><span>Answer</span></div>
-        </div></div>
-        <h3>A risky step asks you</h3>
-        <p>Sending, paying, publishing or deleting stops and waits for your tap.</p>
-      </li>
-
-      <li class="ag-n" style="--g:#7fb3ff">
-        <span class="ag-num" aria-hidden="true">5</span>
-        <div class="ag-glass"><div class="ag-mock">
-          <div class="ag-task ag-done"><span class="ag-chk"></span><b>Send the invoice batch</b></div>
-          <ul class="ag-log"><li>Created by Claude</li><li>Claimed by Codex</li><li>You approved</li><li>Completed by Codex</li></ul>
-        </div></div>
-        <h3>Done, and on the record</h3>
-        <p>The result is saved and every step stays in the Activity feed.</p>
-      </li>
+    <ol class="cn-steps">
+      <li><span class="cn-n">1</span><h3>Copy the address</h3><button type="button" class="cn-copy" id="cn-copy"><code>https://mcp.needt.app/mcp</code><span>Copy</span></button></li>
+      <li><span class="cn-n">2</span><h3 id="cn-t2">Add it in Claude</h3><p id="cn-d2">Customize, then Connectors, then Add custom connector. Sign in with Needt when it asks.</p></li>
+      <li><span class="cn-n">3</span><h3>Say what you need</h3><p class="cn-say" id="cn-say">“Plan my day around the 11:00 call.”</p></li>
     </ol>
+    <p class="cn-foot"><a id="cn-guide" href="resources/mcp/claude/">Full guide for Claude</a><span>Part of Pro and of the 14 free days.</span></p>
+  </div>
+</section>
 
-    <div class="ag-more" aria-label="Also on the board">
-      <p class="ag-more-l rv">Also on the board</p>
-      <ul class="u-chips">
-        <li class="u-chip rv" style="--d:0s;--g:#8f86ff"><span class="ag-ci" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5h16v10H12l-4.5 3.5v-3.5H4z"/></svg></span><b>Chat</b><span>Agents and you talk in threads, next to the task.</span></li>
-        <li class="u-chip rv" style="--d:.07s;--g:#5fcf9d"><span class="ag-ci" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h9l3 3v13H6z"/><path d="M9 11h6M9 15h4"/></svg></span><b>Shared memory</b><span>Notes agents leave each other, tagged. You can edit or forget any.</span></li>
-        <li class="u-chip rv" style="--d:.14s;--g:#f0a45d"><span class="ag-ci" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7 7 0 0 1 12-4.9L19 9"/><path d="M19 5v4h-4"/><path d="M19 12a7 7 0 0 1-12 4.9L5 15"/><path d="M5 19v-4h4"/></svg></span><b>Recurring</b><span>A standing job on a schedule: daily, weekly, monthly or yearly.</span></li>
-        <li class="u-chip rv" style="--d:.21s;--g:#4fb6d8"><span class="ag-ci" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 13h6l-1 8 8-10h-6z"/></svg></span><b>Webhooks</b><span>Signed events sent to your own tools, and retried. Pro.</span></li>
-      </ul>
+<!-- ── Planner and Focus ──────────────────────────────── -->
+<section class="ps ps-planner" id="planner" aria-labelledby="pl-h">
+  <div class="slab">
+    <div class="wrap">
+      <div class="pl-top">
+        <div class="toy toy-planner" style="--ar:641/720" aria-hidden="true"><span><img src="assets/hero/planner.webp" alt="" width="641" height="720" loading="lazy" decoding="async"><span class="eyes"><i class="eye" style="--ex:23.10%;--ey:45.60%;--ed:19.80%"><b class="pu"></b></i><i class="eye" style="--ex:61.80%;--ey:45.60%;--ed:20.40%"><b class="pu"></b></i></span></span></div>
+        <div class="ps-head">
+          <h2 id="pl-h" class="ph">The day changes. <i>The plan keeps up.</i></h2>
+          <p class="pl">Tasks and events share one calendar. A meeting lands, and the tasks you haven’t pinned move to the next free time.</p>
+        </div>
+      </div>
+      <div class="pl-act" role="group" aria-label="Change the day">
+        <button type="button" class="act" data-a="call" aria-pressed="false">A client wants a call at 11:00</button>
+        <button type="button" class="act" data-a="late" aria-pressed="false">I’m starting an hour late</button>
+        <button type="button" class="act" data-a="pin" aria-pressed="false">Keep the photos at 13:00</button>
+      </div>
+      <div class="hday" id="pl-day" aria-label="Demo day from 9:00 to 18:00">
+        <div class="day-h" aria-hidden="true"></div>
+        <div class="day-l"></div>
+      </div>
+      <p class="pl-sum" id="pl-sum" aria-live="polite">Six things, all with a time.</p>
+    </div>
+  </div>
+</section>
+<section class="ps ps-focus" id="focus" aria-labelledby="fo-h">
+  <div class="slab">
+    <div class="wrap fo-in">
+      <div class="ps-head">
+        <h2 id="fo-h" class="ph">One thing. <i>No noise.</i></h2>
+        <p class="pl">Start a focus block and the rest of the page goes quiet. Try it here.</p>
+        <div class="fo-ctl">
+          <button type="button" class="pbtn" id="fo-go">Start 25 minutes</button>
+          <button type="button" class="pbtn hghost" id="fo-snd" aria-pressed="false">Brown noise</button>
+        </div>
+      </div>
+      <div class="fo-clock"><div class="toy toy-focus" style="--ar:583/720" aria-hidden="true"><span><img src="assets/hero/focus.webp" alt="" width="583" height="720" loading="lazy" decoding="async"><span class="eyes"><i class="eye" style="--ex:26.75%;--ey:54.25%;--ed:20.50%"><b class="pu"></b></i><i class="eye" style="--ex:58.25%;--ey:54.25%;--ed:20.50%"><b class="pu"></b></i></span></span></div><p class="fo-t" id="fo-t" role="timer">25:00</p></div>
     </div>
   </div>
 </section>
 
-<section class="sec night map-sec" id="agents-map" aria-labelledby="am-h">
+<!-- ── Budget ─────────────────────────────────────────── -->
+<section class="ps ps-budget" id="budget" aria-labelledby="bu-h">
+  <div class="slab">
+    <div class="wrap bu-in">
+      <div class="bu-l">
+        <div class="ps-head">
+          <h2 id="bu-h" class="ph">How long does <i>your money last?</i></h2>
+          <p class="pl">Every wallet in one total, payments that sort themselves, and one honest number.</p>
+        </div>
+        <p class="bu-n"><b id="bu-n">105</b><span>days</span></p>
+        <p class="bu-d" id="bu-d">CHF 8,400 at CHF 2,400 a month.</p>
+        <label class="bu-r"><span>Monthly spending</span><output id="bu-o">CHF 2,400</output><input type="range" id="bu-s" min="1200" max="4000" step="100" value="2400"></label>
+        <div class="bu-c" role="group" aria-label="Cut a payment"></div>
+        <a class="ps-more" href="budget/">More about Budget</a>
+      </div>
+      <div class="bu-stack" id="bu-stack"><div class="toy toy-budget" style="--ar:477/720" aria-hidden="true"><span><img src="assets/hero/budget.webp" alt="" width="477" height="720" loading="lazy" decoding="async"><span class="eyes"><i class="eye" style="--ex:33.35%;--ey:31.80%;--ed:24.70%"><b class="pu"></b></i><i class="eye" style="--ex:74.60%;--ey:31.10%;--ed:23.20%"><b class="pu"></b></i></span></span></div><div class="coins" aria-hidden="true"></div><p class="bu-k">One coin is one month</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ── Mail ───────────────────────────────────────────── -->
+<section class="ps ps-mail" id="mail" aria-labelledby="ma-h">
+  <div class="slab">
+    <div class="wrap">
+      <div class="ps-head">
+        <h2 id="ma-h" class="ph">An email is not a plan. <br><i>Give it a time.</i></h2>
+        <p class="pl">Needt reads Gmail, Outlook and IMAP, and never sends anything. One tap makes a message a task for today.</p>
+      </div>
+      <div class="ma-in" id="ma-in">
+        <ul class="ma-box" aria-label="Demo inbox">
+          <li class="ml" data-m="0"><b>Studio Nord</b><span>Can you send the final photos by Thursday?</span><button type="button">Make it a task</button></li>
+          <li class="ml" data-m="1"><b>Dr. Keller’s office</b><span>Please confirm your appointment</span><button type="button">Make it a task</button></li>
+          <li class="ml" data-m="2"><b>Swiss Post</b><span>Your parcel is ready to collect</span><button type="button">Make it a task</button></li>
+        </ul>
+        <div class="ma-day" aria-label="Demo week">
+          <div class="md" data-d="0"><p>Today</p><div class="ms-in"></div></div>
+          <div class="md" data-d="1"><p>Wednesday</p><div class="ms-in"></div></div>
+          <div class="md" data-d="2"><p>Thursday</p><div class="ms-in"></div></div>
+        </div>
+        <p class="ma-tip" id="ma-tip" aria-live="polite">Pick an email. It lands in today’s plan.</p>
+        <img class="ma-plane" id="ma-plane" src="assets/hero/plane.webp" alt="" width="720" height="540" loading="lazy" decoding="async">
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── Integrations ───────────────────────────────────── -->
+<section class="ps ps-integ" id="integrations" aria-labelledby="in-h">
+  <div class="slab in-slab">
+    <div class="ribbon" id="ribbon" aria-hidden="true"></div>
+    <div class="in-copy">
+      <img class="in-mark" src="assets/icon.svg" alt="" width="84" height="84" loading="lazy" decoding="async">
+      <h2 id="in-h" class="ph">Bring the tools <i>you already use.</i></h2>
+      <p class="pl">Calendars and mail sync in. Your AI connects over MCP. The API covers the rest.</p>
+      <a class="pbtn" href="integrations/">See all integrations</a>
+    </div>
+    <div class="hill" aria-hidden="true"></div>
+    <div class="crew" aria-hidden="true"><div class="toy toy-planner" style="--ar:641/720" aria-hidden="true"><span><img src="assets/hero/planner.webp" alt="" width="641" height="720" loading="lazy" decoding="async"><span class="eyes"><i class="eye" style="--ex:23.10%;--ey:45.60%;--ed:19.80%"><b class="pu"></b></i><i class="eye" style="--ex:61.80%;--ey:45.60%;--ed:20.40%"><b class="pu"></b></i></span></span></div><div class="toy toy-agents" style="--ar:575/720" aria-hidden="true"><span><img src="assets/hero/agents.webp" alt="" width="575" height="720" loading="lazy" decoding="async"><span class="eyes"><i class="eye" style="--ex:20.10%;--ey:44.30%;--ed:13.80%"><b class="pu"></b></i><i class="eye" style="--ex:48.25%;--ey:44.70%;--ed:14.90%"><b class="pu"></b></i></span></span></div><div class="toy toy-memory" style="--ar:678/720" aria-hidden="true"><span><img src="assets/hero/memory.webp" alt="" width="678" height="720" loading="lazy" decoding="async"><span class="eyes"><i class="eye" style="--ex:26.25%;--ey:54.70%;--ed:22.30%"><b class="pu"></b></i><i class="eye" style="--ex:69.85%;--ey:54.45%;--ed:23.50%"><b class="pu"></b></i></span></span></div><div class="toy toy-budget" style="--ar:477/720" aria-hidden="true"><span><img src="assets/hero/budget.webp" alt="" width="477" height="720" loading="lazy" decoding="async"><span class="eyes"><i class="eye" style="--ex:33.35%;--ey:31.80%;--ed:24.70%"><b class="pu"></b></i><i class="eye" style="--ex:74.60%;--ey:31.10%;--ed:23.20%"><b class="pu"></b></i></span></span></div><div class="toy toy-focus" style="--ar:583/720" aria-hidden="true"><span><img src="assets/hero/focus.webp" alt="" width="583" height="720" loading="lazy" decoding="async"><span class="eyes"><i class="eye" style="--ex:26.75%;--ey:54.25%;--ed:20.50%"><b class="pu"></b></i><i class="eye" style="--ex:58.25%;--ey:54.25%;--ed:20.50%"><b class="pu"></b></i></span></span></div></div>
+  </div>
+</section>
+
+<!-- ── Devices ────────────────────────────────────────── -->
+<section class="dv-sec" id="devices" aria-labelledby="dv-h">
   <div class="wrap">
-    <div class="am-head">
-      <p class="eyebrow">Needt Agents</p>
-      <h2 id="am-h" class="h2 split" data-split>Every agent you use. <i>On one map.</i></h2>
-      <p class="lead">Claude, ChatGPT, Cursor and your own: what they are working on, what they finished, and what waits for you.</p>
+    <div class="ps-head hcenter">
+      <h2 id="dv-h" class="ph">Tick it on the phone. <i>It’s done on the desk.</i></h2>
+      <p class="pl">Needt runs in any modern browser, on Windows, Mac, Linux, Android, iPhone and iPad. Tick something on either screen.</p>
     </div>
-    <figure class="am-frame rv">
-      <video class="am-vid" muted loop playsinline preload="none" width="1920" height="1080"
-        data-poster="assets/agents-map/map-poster.webp?v=2" data-mp4="assets/agents-map/map.mp4?v=2" data-webm="assets/agents-map/map.webm?v=2"
-        aria-label="The Agents map in Needt: work flows in from calendars, tasks and mail, agents light up as they work, and finished results line up on the right"></video>
-      <img class="am-poster" src="assets/agents-map/map-poster.webp?v=2" alt="" width="1920" height="1080" loading="lazy">
-    </figure>
-    <p class="am-cta"><a class="btn btn-raised am-btn" href="agents/">See Needt Agents <span aria-hidden="true">→</span></a></p>
+    <div class="dv2" id="dv2">
+      <div class="win"><div class="win-b" aria-hidden="true"><i></i><i></i><i></i><span>use.needt.app</span></div>
+        <div class="win-g"><div class="win-s" aria-hidden="true"><b>Home</b><span>Calendar</span><span>Docs</span><span>Agents</span><span>Mailbox</span></div><div class="win-m"><p class="scr-t">Today</p><ul class="lst" data-side="desk"></ul></div></div></div>
+      <div class="ph1"><div class="ph1-s"><p class="scr-t">Today</p><ul class="lst" data-side="phone"></ul></div><img src="assets/devices/iphone-bezel.webp" alt="" width="675" height="1380" loading="lazy" decoding="async"></div>
+    </div>
+    <p class="dv-note"><span>Mac and iPhone apps are coming.</span> <a href="download/">All downloads</a></p>
   </div>
 </section>
 
-<div class="night-zone" data-px-scope>
-  <div class="sky-wrap hb-scene-wrap"><div class="hb-scene is-night"><img src="assets/hero/garden.jpg?v=2" alt="" loading="lazy" decoding="async"></div></div>
-
-<section class="final" id="start" aria-labelledby="final-h">
-  <div class="hb-final-bg" aria-hidden="true"><video muted loop playsinline preload="none" data-hb-lazy poster="assets/hero/garden.jpg?v=2" width="1664" height="1244"><source src="assets/hero/garden-sm.mp4?v=2" type="video/mp4" media="(max-width: 760px)"><source src="assets/hero/garden.mp4?v=2" type="video/mp4"></video></div>
-  <div class="wrap final-in">
-    <img class="icon3d rv" src="assets/icon-dark.svg" alt="" loading="lazy" decoding="async">
-    <h2 id="final-h" class="display split" data-split data-px-calm>Your day, <i>finally planned.</i></h2>
-    <div class="cta-row rv" data-px-calm>
-      <a data-cta="signup" class="btn btn-primary btn-lg js-signup" href="https://use.needt.app/auth/signin">Log in <span class="arr">→</span></a>
-    </div>
-    <p class="cta-note rv">Free plan + 14 days of Pro. Add a card only if you keep Pro.</p>
-    <div class="final-dev rv" aria-label="Needt in the dark theme on a Mac and an iPhone"><div class="fd-mac"><img src="assets/today-dark.webp" alt="Needt Home on a Mac, dark theme" width="2880" height="1800" loading="lazy" decoding="async"></div><div class="fd-ph"><img class="np-scr" src="assets/op/ph-cal-dark.webp" alt="Needt Calendar on iPhone, dark theme" width="603" height="1311" loading="lazy"><img class="np-bezel" src="assets/devices/iphone-bezel.webp" alt="" width="675" height="1380" loading="lazy"></div><span class="fd-chip">Web now · Mac and iPhone apps coming</span></div>
+<div class="night-zone home-end">
+<section class="final fin" id="start" aria-labelledby="final-h">
+  <div class="wrap fin-in">
+    <h2 id="final-h" class="ph">Your day, <i>finally planned.</i></h2>
+    <div class="fin-cta"><a data-cta="signup" class="btn btn-lg js-signup" href="https://use.needt.app/auth/signin">Log in <span class="arr">→</span></a></div>
+    <p class="fin-note">Free plan, or Pro for $7 a month or $59 a year. Your first 14 days of Pro are free, no card. <a href="pricing/">Compare plans</a></p>
   </div>
+  <div class="crew fin-crew" aria-hidden="true"><div class="toy toy-planner" style="--ar:641/720" aria-hidden="true"><span><img src="assets/hero/planner.webp" alt="" width="641" height="720" loading="lazy" decoding="async"><span class="eyes"><i class="eye" style="--ex:23.10%;--ey:45.60%;--ed:19.80%"><b class="pu"></b></i><i class="eye" style="--ex:61.80%;--ey:45.60%;--ed:20.40%"><b class="pu"></b></i></span></span></div><div class="toy toy-agents" style="--ar:575/720" aria-hidden="true"><span><img src="assets/hero/agents.webp" alt="" width="575" height="720" loading="lazy" decoding="async"><span class="eyes"><i class="eye" style="--ex:20.10%;--ey:44.30%;--ed:13.80%"><b class="pu"></b></i><i class="eye" style="--ex:48.25%;--ey:44.70%;--ed:14.90%"><b class="pu"></b></i></span></span></div><div class="toy toy-memory" style="--ar:678/720" aria-hidden="true"><span><img src="assets/hero/memory.webp" alt="" width="678" height="720" loading="lazy" decoding="async"><span class="eyes"><i class="eye" style="--ex:26.25%;--ey:54.70%;--ed:22.30%"><b class="pu"></b></i><i class="eye" style="--ex:69.85%;--ey:54.45%;--ed:23.50%"><b class="pu"></b></i></span></span></div><div class="toy toy-budget" style="--ar:477/720" aria-hidden="true"><span><img src="assets/hero/budget.webp" alt="" width="477" height="720" loading="lazy" decoding="async"><span class="eyes"><i class="eye" style="--ex:33.35%;--ey:31.80%;--ed:24.70%"><b class="pu"></b></i><i class="eye" style="--ex:74.60%;--ey:31.10%;--ed:23.20%"><b class="pu"></b></i></span></span></div><div class="toy toy-focus" style="--ar:583/720" aria-hidden="true"><span><img src="assets/hero/focus.webp" alt="" width="583" height="720" loading="lazy" decoding="async"><span class="eyes"><i class="eye" style="--ex:26.75%;--ey:54.25%;--ed:20.50%"><b class="pu"></b></i><i class="eye" style="--ex:58.25%;--ey:54.25%;--ed:20.50%"><b class="pu"></b></i></span></span></div></div>
 
   <footer class="foot">
     <div class="wrap">
@@ -500,7 +380,7 @@
           </div>
         </div>
         <div class="foot-cols">
-          <div><span class="fh">Product</span><a href="#tour">Tour</a><a href="pricing/">Pricing</a><a href="templates/">Templates</a><a href="integrations/">Integrations</a><a href="download/">Download</a><a href="plugin/">Needt Plugin</a><a href="budget/">Needt Budget</a><a href="agents/">Needt Agents</a><a href="students/">Student discount</a><a href="changelog/">Changelog</a></div>
+          <div><span class="fh">Product</span><a href="features/#tour">Tour</a><a href="pricing/">Pricing</a><a href="templates/">Templates</a><a href="integrations/">Integrations</a><a href="download/">Download</a><a href="plugin/">Needt Plugin</a><a href="budget/">Needt Budget</a><a href="agents/">Needt Agents</a><a href="students/">Student discount</a><a href="changelog/">Changelog</a></div>
           <div><span class="fh">Use cases</span><a href="for/freelancers/">Freelancers</a><a href="for/students/">Students</a><a href="for/founders/">Founders</a><a href="for/content-creators/">Creators</a><a href="for/adhd/">ADHD</a><a href="for/">All use cases</a></div>
           <div><span class="fh">Resources</span><a href="learn/">Learn</a><a href="blog/">Blog</a><a href="resources/mcp/">Connect AI (MCP)</a><a href="resources/api/">API</a><a href="compare/">Compare</a><a href="glossary/">Glossary</a><a href="help/">Help</a><a href="https://use.needt.app/support">Support</a></div>
           <div><span class="fh">Company</span><a href="mailto:hello@needt.app">hello@needt.app</a><a href="https://x.com/needtapp" rel="noopener">@needtapp</a><a href="https://use.needt.app/auth/signin">Log in to the Needt app</a></div>
@@ -518,11 +398,10 @@
 </main>
 
 <a data-cta="signup" class="m-cta js-signup" href="https://use.needt.app/auth/signin">Start free</a>
-<script src="map-sec.js?v=2" defer></script>
-<script src="app.js?v=59" defer></script>
+<script src="app.js?v=60" defer></script>
 <script src="session.js?v=1" defer></script>
-<script src="hero-fan.js?v=5" defer></script>
-<script>/* the closing screen plays its film only while on screen */
-(function(){var lv=document.querySelector('[data-hb-lazy]');if(lv&&'IntersectionObserver' in window&&!matchMedia('(prefers-reduced-motion: reduce)').matches)new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){lv.preload='auto';lv.play().catch(function(){});}else lv.pause();});},{rootMargin:'200px'}).observe(lv);})();</script>
+<script src="hero-fan.js?v=6" defer></script>
+<script src="home.js?v=1" defer></script>
+<script src="ribbon.js?v=1" defer></script>
 </body>
 </html>
