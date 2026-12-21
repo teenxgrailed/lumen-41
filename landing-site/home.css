@@ -11,7 +11,7 @@ body.home-b { background: #fbfaf7; }
 .ps-focus { --c: #6d28d9; --on: #fff; --soft: rgba(255,255,255,.88); }
 .ps-budget { --c: #0f7a37; --on: #fff; --soft: rgba(255,255,255,.9); }
 .ps-integ { --c: #7db7f0; }
-@supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) {
+@supports (animation-timeline: view()) { @media (prefers-reduced-motion: no-preference) and (min-width: 861px) {
   .slab { animation: slabIn linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
   @keyframes slabIn { from { transform: scale(.93) translateY(40px); } to { transform: none; } }
 } }
@@ -195,7 +195,7 @@ body.home-b .fin-cta .btn { margin-top: 38px; height: 60px; padding: 0 32px; bor
   .win { width: 100%; } .win-g { grid-template-columns: 1fr; min-height: 0; } .win-s { display: none; } .win-m { padding: 24px 18px 90px; } .dv2 { padding-bottom: 372px; } .ph1 { right: 50%; transform: translateX(50%); width: 210px; }
 }
 @media (prefers-reduced-motion: reduce) { .toy > span, .coin, .ms-t, .tk-bar i { animation: none; } .hblk { transition: none; } }
-.is-away .toy > span { animation-play-state: paused; }
+.toy.is-away > span { animation-play-state: paused; }
 @media (max-width: 860px) { .ms-in { min-height: 150px; } .ma-tip { margin: 0; } .ma-in { margin-top: 96px; } }
 @media (min-width: 861px) {
   .ps-agents .slab { padding-top: clamp(56px, 6vw, 88px); } .ps-agents .ps-head { padding-bottom: 34px; }
