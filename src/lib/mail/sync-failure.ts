@@ -48,6 +48,22 @@ function isRejected(error: object): boolean {
   );
 }
 
+/**
+ * The provider is throttling us (HTTP 429, or Gmail's 403 rateLimitExceeded /
+ * userRateLimitExceeded / quota). Waiting is the cure, so it is neither an
+ * error worth reporting nor a reason to pause the account.
+ */
+export function isMailRateLimitError(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  if (field(error, "name") !== "MailProviderError") return false;
+  const status = field(error, "status");
+  if (status === 429) return true;
+  const reason = field(error, "reason");
+  return (
+    status === 403 && typeof reason === "string" && QUOTA_REASON.test(reason)
+  );
+}
+
 function field(error: object, key: string): unknown {
   return (error as Record<string, unknown>)[key];
 }

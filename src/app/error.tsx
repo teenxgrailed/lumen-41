@@ -8,6 +8,7 @@ import * as Sentry from "@sentry/nextjs";
 
 import { APP_NAME } from "@/lib/app-config";
 import { logger } from "@/lib/logger";
+import { reloadOnceForChunkError } from "@/lib/pwa/chunk-reload";
 import { getAppVersion, getVersionHref } from "@/lib/version";
 
 import "../app/globals.css";
@@ -26,6 +27,9 @@ export default function Error({
     setMounted(true);
     // Set document title on the client side
     document.title = `Error - ${APP_NAME}`;
+    // A chunk from the previous build is gone after a deploy: one reload
+    // fetches the new HTML, so there is nothing to report.
+    if (reloadOnceForChunkError(error)) return;
     // The logger buffers to the server and prints nothing, which is why the
     // console stayed empty on a crash; the exception itself goes to Sentry
     // (its beforeSend strips the message) and to the console for the person

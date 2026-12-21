@@ -17,6 +17,11 @@ import {
   MailAuthError,
   MailTokenUnavailableError,
 } from "@/lib/mail/sync-failure";
+import { logger } from "@/lib/logger";
+import {
+  isMailSyncCoolingDown,
+  startMailSyncCooldown,
+} from "@/lib/mail/rate-limit-cooldown";
 import { removeMailSyncSchedule } from "@/lib/queue/enqueue";
 
 jest.mock("@/lib/logger", () => ({
@@ -24,6 +29,10 @@ jest.mock("@/lib/logger", () => ({
 }));
 jest.mock("@/lib/mail/imap-idle", () => ({
   ensureImapIdleWatcher: jest.fn(),
+}));
+jest.mock("@/lib/mail/rate-limit-cooldown", () => ({
+  isMailSyncCoolingDown: jest.fn(),
+  startMailSyncCooldown: jest.fn(),
 }));
 jest.mock("@/lib/mail/sync", () => ({ syncMailAccount: jest.fn() }));
 jest.mock("@/lib/mail-db", () => ({
@@ -43,7 +52,46 @@ function job(attemptsMade = 0, attempts = 4) {
   } as unknown as Job<{ accountId: string }>;
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.mocked(isMailSyncCoolingDown).mockResolvedValue(false);
+  jest.mocked(startMailSyncCooldown).mockResolvedValue(600_000);
+});
+
+describe("provider rate limit", () => {
+  const limited = (status: number, reason: string, retryAfterMs?: number) =>
+    Object.assign(new Error(`Mail provider request failed (${status}).`), {
+      name: "MailProviderError",
+      status,
+      reason,
+      retryAfterMs,
+    });
+
+  it("403 rateLimitExceeded: cooldown started, warned once, no throw, no retry", async () => {
+    jest
+      .mocked(syncMailAccount)
+      .mockRejectedValue(limited(403, "rateLimitExceeded", 90_000));
+    await expect(processMailSyncJob(job())).resolves.toBeUndefined();
+    expect(startMailSyncCooldown).toHaveBeenCalledWith("acc1", 90_000);
+    expect(logger.warn).toHaveBeenCalledTimes(1);
+    expect(logger.error).not.toHaveBeenCalled();
+    expect(pauseMailAccountSync).not.toHaveBeenCalled();
+    expect(removeMailSyncSchedule).not.toHaveBeenCalled();
+  });
+
+  it("429 is a rate limit too", async () => {
+    jest.mocked(syncMailAccount).mockRejectedValue(limited(429, "x"));
+    await expect(processMailSyncJob(job())).resolves.toBeUndefined();
+    expect(startMailSyncCooldown).toHaveBeenCalledTimes(1);
+  });
+
+  it("a run inside the cooldown is skipped without touching the provider or logging", async () => {
+    jest.mocked(isMailSyncCoolingDown).mockResolvedValue(true);
+    await expect(processMailSyncJob(job())).resolves.toBeUndefined();
+    expect(syncMailAccount).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+});
 
 describe("processMailSyncJob", () => {
   it("auth failure: no retry, account flagged, repeat job removed", async () => {
@@ -150,15 +198,21 @@ describe("a request the provider refuses", () => {
     expect(pauseMailAccountSync).toHaveBeenCalledWith("acc1", "rejected");
   });
 
-  it.each([
-    [429, undefined],
-    [403, "userRateLimitExceeded"],
-    [500, undefined],
-  ])("%s %s stays retryable", async (status, reason) => {
-    jest.mocked(syncMailAccount).mockRejectedValue(refused(status, reason));
+  it("500 stays retryable", async () => {
+    jest.mocked(syncMailAccount).mockRejectedValue(refused(500));
     await expect(processMailSyncJob(job(3))).rejects.not.toBeInstanceOf(
       UnrecoverableError
     );
+    expect(recordMailSyncError).not.toHaveBeenCalled();
+    expect(pauseMailAccountSync).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [429, undefined],
+    [403, "userRateLimitExceeded"],
+  ])("%s %s backs off, nothing recorded or paused", async (status, reason) => {
+    jest.mocked(syncMailAccount).mockRejectedValue(refused(status, reason));
+    await expect(processMailSyncJob(job(3))).resolves.toBeUndefined();
     expect(recordMailSyncError).not.toHaveBeenCalled();
     expect(pauseMailAccountSync).not.toHaveBeenCalled();
   });

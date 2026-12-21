@@ -30,6 +30,9 @@ export interface ChunkGuardWindow {
   caches?: Pick<CacheStorage, "keys" | "delete">;
 }
 
+/** sessionStorage key shared by the guard and `reloadOnceForChunkError`. */
+export const CHUNK_RELOAD_KEY = "needt-asset-reload";
+
 export function installChunkReloadGuard(win: ChunkGuardWindow): () => void {
   const KEY = "needt-asset-reload";
   const isAsset = (el: unknown): boolean => {
@@ -100,6 +103,58 @@ export function installChunkReloadGuard(win: ChunkGuardWindow): () => void {
       onRejection as (event: never) => void
     );
   };
+}
+
+/**
+ * The same one-shot reload for a chunk failure that an error boundary caught.
+ * A `ChunkLoadError` thrown while rendering a lazy or dynamic component never
+ * reaches `unhandledrejection`, so the guard above cannot see it: the boundary
+ * shows "Something went wrong" and Sentry gets an error for what a reload
+ * fixes. Shares the guard's sessionStorage key, so the two together reload at
+ * most once a minute. Returns true when it started the reload (the caller then
+ * skips reporting); false when the error is something else or a reload already
+ * happened inside the minute.
+ */
+export function reloadOnceForChunkError(
+  error: unknown,
+  win: Pick<ChunkGuardWindow, "sessionStorage" | "location" | "caches"> = window
+): boolean {
+  const r = error as { name?: string; message?: string } | string | null;
+  const text =
+    r && typeof r === "object"
+      ? String(r.name || "") + " " + String(r.message || "")
+      : String(r || "");
+  if (
+    !/ChunkLoadError|Loading chunk [\w-]+ failed|Loading CSS chunk|Failed to fetch dynamically imported module|error loading dynamically imported module/i.test(
+      text
+    )
+  ) {
+    return false;
+  }
+  try {
+    const last = Number(win.sessionStorage.getItem(CHUNK_RELOAD_KEY) || 0);
+    if (Date.now() - last < 60000) return false;
+    win.sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+  } catch {
+    return false;
+  }
+  const done = () => win.location.reload();
+  const store = win.caches;
+  if (!store) {
+    done();
+    return true;
+  }
+  store
+    .keys()
+    .then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key.indexOf("needt-private-") !== 0)
+          .map((key) => store.delete(key))
+      )
+    )
+    .then(done, done);
+  return true;
 }
 
 export const CHUNK_RELOAD_SCRIPT = `(function () {

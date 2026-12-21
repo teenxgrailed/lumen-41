@@ -12,6 +12,7 @@ import {
   CHUNK_RELOAD_SCRIPT,
   type ChunkGuardWindow,
   installChunkReloadGuard,
+  reloadOnceForChunkError,
 } from "../chunk-reload";
 
 const A = "a".repeat(40);
@@ -164,5 +165,51 @@ describe("build version", () => {
     window.removeEventListener("needt-new-version", heard);
     if (prev === undefined) delete process.env.NEXT_PUBLIC_NEEDT_BUILD_SHA;
     else process.env.NEXT_PUBLIC_NEEDT_BUILD_SHA = prev;
+  });
+});
+
+describe("reloadOnceForChunkError", () => {
+  const chunkError = () =>
+    Object.assign(new Error("Loading chunk 64380 failed."), {
+      name: "ChunkLoadError",
+    });
+
+  it("reloads once for a chunk error and not again inside the minute", async () => {
+    const win = fakeWindow();
+    expect(reloadOnceForChunkError(chunkError(), win)).toBe(true);
+    await flush();
+    expect(win.reload).toHaveBeenCalledTimes(1);
+    expect(reloadOnceForChunkError(chunkError(), win)).toBe(false);
+    await flush();
+    expect(win.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("shares the guard's once-a-minute budget", async () => {
+    const win = fakeWindow();
+    window.sessionStorage.setItem("needt-asset-reload", String(Date.now()));
+    expect(reloadOnceForChunkError(chunkError(), win)).toBe(false);
+    expect(win.reload).not.toHaveBeenCalled();
+  });
+
+  it("leaves other errors alone", () => {
+    const win = fakeWindow();
+    expect(reloadOnceForChunkError(new TypeError("x is undefined"), win)).toBe(
+      false
+    );
+    expect(win.reload).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when storage is blocked (a loop could not be told apart)", () => {
+    const win = {
+      ...fakeWindow(),
+      sessionStorage: {
+        getItem: () => {
+          throw new Error("blocked");
+        },
+        setItem: () => undefined,
+      },
+    };
+    expect(reloadOnceForChunkError(chunkError(), win)).toBe(false);
+    expect(win.reload).not.toHaveBeenCalled();
   });
 });
