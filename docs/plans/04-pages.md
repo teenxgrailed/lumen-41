@@ -17,7 +17,7 @@ Verified in the repository:
 - `src/components/documents/document-contract.ts` — the shared document shape.
 - `documentFormatVersion` v1/v2, wired through `src/app/(app)/today/page.tsx:15`
   and `src/app/(app)/pages/[id]/page.tsx:17`.
-- A server-controlled `editorV2` flag already gates the new format per user.
+- The `editor_v2` flag that once stamped format 2 on saved pages was removed (it gated nothing); the stored `documentFormatVersion` column stays.
 - Tiptap 3 is installed; there is no Novel package and none is needed.
 
 **Do not build a second editor.** Every task below extends this stack.
