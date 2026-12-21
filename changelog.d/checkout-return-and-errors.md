@@ -1,0 +1,2 @@
+- After paying, the plan on screen now updates by itself once the payment is confirmed, instead of staying on Free or the trial until you reload.
+- When checkout is refused (email not confirmed, plan already active, too many tries), the upgrade card says why instead of "check your connection".
