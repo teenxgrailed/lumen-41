@@ -71,6 +71,7 @@ import { convertTaskToGoal, undoGoalAction } from "@/lib/needt3/hooks/goals";
 import { useDayHighlight } from "@/lib/needt3/hooks/highlight";
 import { useProjects } from "@/lib/needt3/hooks/projects";
 import { useReminderActions, useReminders } from "@/lib/needt3/hooks/reminders";
+import { useRoadmapNav } from "@/lib/needt3/hooks/roadmap";
 import { useTimeZone } from "@/lib/needt3/hooks/settings";
 import {
   useCreateLabel,
@@ -245,6 +246,7 @@ export function TaskDialog({
   const today = formatInTimeZone(newDate(), tz, "yyyy-MM-dd");
   const projects = useProjects().data ?? [];
   const update = useUpdateTask();
+  const roadmap = useRoadmapNav();
   const highlight = useDayHighlight(today);
   const trash = useTrashTask();
   const create = useCreateTask();
@@ -1639,6 +1641,30 @@ export function TaskDialog({
                       </span>
                     </div>
                   ) : null}
+                </section>
+              ) : null}
+
+              {roadmap.enabled && t.projectId ? (
+                <section className="tdc-sched tdc-roadmap" aria-label="Roadmap">
+                  <div className="tdc-srow" data-tdc-roadmap-stage="">
+                    <span className="tdc-srow-label">Roadmap stage</span>
+                    <span className="tdc-pills fd-desk fd-ft">
+                      <span className="fd-ft-name">Milestone</span>
+                      <button
+                        type="button"
+                        role="switch"
+                        className="fd-sw"
+                        aria-checked={!!t.isMilestone}
+                        aria-label="Roadmap stage"
+                        onClick={() => emit({ isMilestone: !t.isMilestone })}
+                      />
+                    </span>
+                    <span className="tdc-srow-hint">
+                      {t.isMilestone
+                        ? "A stage on its project\u2019s roadmap."
+                        : "Make it a stage on its project\u2019s roadmap."}
+                    </span>
+                  </div>
                 </section>
               ) : null}
 

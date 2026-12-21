@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { LuCheck, LuPlus } from "react-icons/lu";
+import { LuPlus } from "react-icons/lu";
 
 import { sendJson } from "@/lib/needt3/hooks/core";
 import { useMakeStages } from "@/lib/needt3/hooks/roadmap";
@@ -53,10 +53,13 @@ export function StageAdder({
   projectId,
   planPageId,
   stageIds,
+  boardButton = true,
 }: {
   projectId: string;
   planPageId: string | null;
   stageIds: readonly string[];
+  /** Offer "Make all stages" from the plan board (off where the suggestion already does). */
+  boardButton?: boolean;
 }) {
   const client = useQueryClient();
   const make = useMakeStages(projectId);
@@ -161,7 +164,7 @@ export function StageAdder({
           ))}
         </ul>
       ) : null}
-      {planPageId ? (
+      {planPageId && boardButton ? (
         <button
           type="button"
           className="nx-btn nx-btn-text nx-btn-sm rt-add-all"
@@ -173,98 +176,5 @@ export function StageAdder({
         </button>
       ) : null}
     </section>
-  );
-}
-
-/**
- * The empty state of a project with no stages: "Make all stages" when it has
- * a plan board, else (or when the board has no chain to read) a checklist of
- * the project's open tasks to pick the stages from.
- */
-export function StageSetup({
-  projectId,
-  planPageId,
-}: {
-  projectId: string;
-  planPageId: string | null;
-}) {
-  const make = useMakeStages(projectId);
-  const candidates = useStageCandidates(projectId, []);
-  const [picked, setPicked] = useState<string[]>([]);
-  const [boardFailed, setBoardFailed] = useState(false);
-  const showBoard = !!planPageId && !boardFailed;
-
-  const fromBoard = async () => {
-    try {
-      await make.mutateAsync(undefined);
-    } catch {
-      // No chain on the board: fall back to picking tasks.
-      setBoardFailed(true);
-    }
-  };
-  const toggle = (id: string) =>
-    setPicked((cur) =>
-      cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]
-    );
-  const ordered = candidates
-    .filter((c) => picked.includes(c.id))
-    .map((c) => c.id);
-
-  return (
-    <div className="rt-empty" data-rt-empty="">
-      <h2 className="rt-empty-title">No stages yet</h2>
-      <p className="rt-empty-line">
-        {showBoard
-          ? "This project has a plan board. Its milestone tasks can become the stages."
-          : "A stage is a milestone task. Tick the tasks that are stages, or add one below."}
-      </p>
-      {showBoard ? (
-        <button
-          type="button"
-          className="nx-btn nx-btn-text nx-btn-sm rt-setup-go"
-          disabled={make.isPending}
-          onClick={() => void fromBoard()}
-          data-rt-make-all=""
-        >
-          Make all stages
-        </button>
-      ) : candidates.length ? (
-        <div className="rt-checklist" data-rt-checklist="">
-          <ul
-            className="rt-pills rt-checklist-list"
-            aria-label="Open tasks of this project"
-          >
-            {candidates.slice(0, 40).map((t) => {
-              const on = picked.includes(t.id);
-              return (
-                <li key={t.id}>
-                  <button
-                    type="button"
-                    className="rt-pill is-button"
-                    aria-pressed={on}
-                    onClick={() => toggle(t.id)}
-                    data-rt-pick={t.id}
-                  >
-                    {on ? <LuCheck size={11} aria-hidden /> : null}
-                    <span className="rt-pill-text">{t.title}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          <button
-            type="button"
-            className="nx-btn nx-btn-text nx-btn-sm rt-setup-go"
-            disabled={!ordered.length || make.isPending}
-            onClick={() => make.mutate(ordered)}
-            data-rt-make-picked=""
-          >
-            {ordered.length
-              ? `Make ${ordered.length} ${ordered.length === 1 ? "stage" : "stages"}`
-              : "Make stages"}
-          </button>
-        </div>
-      ) : null}
-    </div>
   );
 }

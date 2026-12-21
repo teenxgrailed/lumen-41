@@ -12,7 +12,9 @@ import {
   planPageIdOf,
   whereWeAre,
 } from "@/lib/needt3/roadmap-board";
+import { pickNextTasks, sortLanes } from "@/lib/needt3/roadmap-lanes";
 import {
+  type BlockedBy,
   EMPTY_PREF,
   type RoadmapLane,
   type RoadmapPrefData,
@@ -85,9 +87,13 @@ const taskSelect = {
   isMilestone: true,
   roadmapOrder: true,
   createdAt: true,
+  updatedAt: true,
+  dueDate: true,
   completedAt: true,
   dependsOnId: true,
-  dependsOn: { select: { status: true, trashedAt: true } },
+  dependsOn: {
+    select: { id: true, title: true, status: true, trashedAt: true },
+  },
 } satisfies Prisma.TaskSelect;
 
 type TaskRow = Prisma.TaskGetPayload<{ select: typeof taskSelect }>;
@@ -97,6 +103,17 @@ const isDone = (t: { status: string }) => t.status === "completed";
 /** Waits on a task that is still open (not completed, not in Trash). */
 const waitsOnOpen = (t: Pick<TaskRow, "dependsOn">) =>
   !!t.dependsOn && !isDone(t.dependsOn) && !t.dependsOn.trashedAt;
+
+/** The open task a task waits on, with its title (for "waits on ..."). */
+const blockerOf = (
+  t: Pick<TaskRow, "dependsOn" | "dependsOnId">
+): BlockedBy | null =>
+  waitsOnOpen(t)
+    ? {
+        id: t.dependsOn?.id ?? t.dependsOnId ?? "",
+        title: t.dependsOn?.title ?? "",
+      }
+    : null;
 
 const pillOf = (t: Pick<TaskRow, "id" | "title" | "status">): StagePill => ({
   id: t.id,
@@ -126,6 +143,8 @@ function groupInput(
     title,
     done,
     blocked,
+    // A goal waits when every open task in it waits: name the first blocker.
+    blockedBy: blocked ? (blockerOf(sorted[0]) ?? null) : null,
     pills: sorted.slice(0, MAX_PILLS).map(pillOf),
     natural,
   };
@@ -153,6 +172,7 @@ function milestoneInput(
     title: t.title,
     done: isDone(t),
     blocked: waitsOnOpen(t),
+    blockedBy: blockerOf(t),
     after: t.dependsOnId,
     pills,
     counts,
@@ -277,10 +297,9 @@ async function projectLanes(
   const projects = await prisma.project.findMany({
     where: {
       ...workspaceDataScopeWhere(workspace, userId),
-      status: "active",
       trashedAt: null,
     },
-    select: { id: true, name: true },
+    select: { id: true, name: true, status: true, updatedAt: true },
     orderBy: [{ position: "asc" }, { createdAt: "asc" }],
     take: MAX_STAGES,
   });
@@ -303,8 +322,12 @@ async function projectLanes(
   });
   const prefs = new Map(prefRows.map((r) => [r.scope, parsePref(r)]));
   const now = newDate();
-  return projects.map((p) => {
+  const lanes = projects.map((p) => {
     const own = tasks.filter((t) => t.projectId === p.id);
+    const open = own.filter((t) => !isDone(t));
+    const touched = [p.updatedAt, ...own.map((t) => t.updatedAt)]
+      .filter((d): d is Date => d instanceof Date)
+      .sort((a, b) => b.getTime() - a.getTime())[0];
     const milestones = own.filter((t) => t.isMilestone).slice(0, MAX_STAGES);
     const built = buildStages(
       milestones.map((t, i) => milestoneInput(t, i, [])),
@@ -321,11 +344,16 @@ async function projectLanes(
       name: p.name,
       stages: built.stages,
       currentId: built.currentId,
-      openTasks: own.filter((t) => !isDone(t)).length,
+      openTasks: open.length,
       since: current ? (lastClosed ?? current.createdAt) : null,
       now,
+      archived: p.status === "archived",
+      allTasks: own.length,
+      lastActivity: touched ?? null,
+      nextTasks: pickNextTasks(open),
     });
   });
+  return sortLanes(lanes);
 }
 
 async function goalsStages(

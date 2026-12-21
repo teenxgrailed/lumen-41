@@ -1,6 +1,7 @@
 import { FOLDER_STYLES } from "@/lib/needt3/folder-style";
 import {
   type StageInput,
+  blockedLabel,
   buildLane,
   buildStages,
   chainOrder,
@@ -54,13 +55,41 @@ describe("roadmap stage status", () => {
     ).toEqual(["a:blocked", "b:current", "c:blocked"]);
   });
 
-  it("nothing is current when every stage is done or blocked", () => {
+  it("nothing is current when every stage is done", () => {
     const built = buildStages(
-      [stage("a", { done: true }, 0), stage("b", { blocked: true }, 1)],
+      [stage("a", { done: true }, 0), stage("b", { done: true }, 1)],
       { styles: {}, pinnedId: null, order: [] }
     );
     expect(built.currentId).toBeNull();
-    expect(built.stages.map((s) => s.status)).toEqual(["done", "blocked"]);
+    expect(built.stages.map((s) => s.status)).toEqual(["done", "done"]);
+  });
+
+  it("when every open stage waits, the first of them is current (the glow never goes out)", () => {
+    const built = buildStages(
+      [
+        stage("a", { done: true }, 0),
+        stage("b", { blocked: true }, 1),
+        stage("c", { blocked: true }, 2),
+      ],
+      { styles: {}, pinnedId: null, order: [] }
+    );
+    expect(built.currentId).toBe("b");
+    expect(built.stages.map((s) => s.status)).toEqual([
+      "done",
+      "current",
+      "blocked",
+    ]);
+  });
+
+  it("current works with nothing pinned, and completing it moves the glow to the next stage", () => {
+    const before = [
+      stage("a", {}, 0),
+      stage("b", { blocked: true, blockedBy: { id: "a", title: "a" } }, 1),
+    ];
+    expect(statuses(before)).toEqual(["a:current", "b:blocked"]);
+    // The next read, once a is closed: it no longer blocks b.
+    const after = [stage("a", { done: true }, 0), stage("b", {}, 1)];
+    expect(statuses(after)).toEqual(["a:done", "b:current"]);
   });
 
   it("a pinned stage overrides the computed one, even a blocked one", () => {
@@ -328,5 +357,80 @@ describe("lanes", () => {
   it("every stage done: nothing current", () => {
     const l = lane([stage("a", { done: true }, 0)]);
     expect(l).toMatchObject({ current: null, next: null, done: 1, total: 1 });
+  });
+});
+
+describe("blocked reason", () => {
+  const built = (over: Partial<StageInput>) =>
+    buildStages([stage("a", { blocked: true, ...over }, 0), stage("z", {}, 1)])
+      .stages[0];
+
+  it("names the open task a stage waits on", () => {
+    const a = built({ blockedBy: { id: "t9", title: "Sign the lease" } });
+    expect(a.status).toBe("blocked");
+    expect(a.blockedBy).toEqual({ id: "t9", title: "Sign the lease" });
+    expect(blockedLabel(a)).toBe("Waits on \u201cSign the lease\u201d");
+  });
+
+  it("a blocked stage that is not current says it too", () => {
+    const [first, second] = buildStages([
+      stage("a", {}, 0),
+      stage("b", { blocked: true, blockedBy: { id: "a", title: "A" } }, 1),
+    ]).stages;
+    expect(first.status).toBe("current");
+    expect(blockedLabel(first)).toBeNull();
+    expect(second.status).toBe("blocked");
+    expect(blockedLabel(second)).toBe("Waits on \u201cA\u201d");
+  });
+
+  it("falls back to a plain line when the blocker has no title, and says nothing when it waits on nothing or is done", () => {
+    expect(blockedLabel(built({ blockedBy: { id: "t", title: " " } }))).toBe(
+      "Waits on another task"
+    );
+    expect(blockedLabel(built({ blockedBy: null }))).toBeNull();
+    const done = buildStages([
+      stage("a", { done: true, blockedBy: { id: "t", title: "T" } }, 0),
+    ]).stages[0];
+    expect(done.blockedBy).toBeNull();
+    expect(blockedLabel(done)).toBeNull();
+  });
+});
+
+describe("lane extras", () => {
+  const now = new Date("2026-12-21T12:00:00Z");
+  const base = {
+    projectId: "p",
+    name: "P",
+    stages: [] as ReturnType<typeof buildStages>["stages"],
+    currentId: null,
+    openTasks: 2,
+    since: null,
+    now,
+  };
+
+  it("a project without stages carries its next tasks, at most three; one with stages carries none", () => {
+    const next = [1, 2, 3, 4].map((n) => ({ id: `t${n}`, title: `T${n}` }));
+    expect(buildLane({ ...base, nextTasks: next }).nextTasks).toHaveLength(3);
+    const built = buildStages([stage("a", {}, 0)]);
+    expect(
+      buildLane({
+        ...base,
+        stages: built.stages,
+        currentId: built.currentId,
+        nextTasks: next,
+      }).nextTasks
+    ).toEqual([]);
+  });
+
+  it("empty means no tasks at all; archived and activity pass through", () => {
+    expect(buildLane({ ...base, openTasks: 0, allTasks: 0 }).empty).toBe(true);
+    expect(buildLane({ ...base, openTasks: 0, allTasks: 4 }).empty).toBe(false);
+    const l = buildLane({
+      ...base,
+      archived: true,
+      lastActivity: new Date("2026-12-20T00:00:00Z"),
+    });
+    expect(l.archived).toBe(true);
+    expect(l.lastActivity).toBe("2026-12-20T00:00:00.000Z");
   });
 });

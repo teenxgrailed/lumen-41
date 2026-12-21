@@ -133,6 +133,18 @@ function applyLocal(t: V3Task, patch: V3TaskPatch): V3Task {
   return next;
 }
 
+/** Fields whose change can move the Roadmap (a stage, its steps, what it waits on). */
+const ROADMAP_FIELDS = [
+  "done",
+  "isMilestone",
+  "blockedBy",
+  "projectId",
+  "trashedAt",
+  "title",
+] as const;
+const touchesRoadmap = (patch: V3TaskPatch) =>
+  ROADMAP_FIELDS.some((k) => k in patch);
+
 /** Patch a task. Resolves to `{ result, undo }`; undo writes the old fields back. */
 export function useUpdateTask() {
   const tz = useTimeZone();
@@ -179,6 +191,10 @@ export function useUpdateTask() {
         // The server's row carries the new revision; the next edit sends it.
         patchListItem<V3Task>(qc, TASKS, id, () => saved);
         qc.setQueryData<V3Task>(qk.task(id), (t) => (t ? saved : t));
+        // A closed, moved or re-linked task can change which stage is current:
+        // the Roadmap re-reads at once instead of waiting out its cache.
+        if (touchesRoadmap(patch))
+          void qc.invalidateQueries({ queryKey: ["v3", "roadmap"] });
         return saved;
       }),
   });

@@ -153,6 +153,7 @@ export interface ApiTask {
   priorityLevel?: string | null;
   assigneeId?: string | null;
   dependsOnId?: string | null;
+  isMilestone?: boolean;
   valueCents?: number | null;
   earnedCents?: number | null;
   globalStage?: string | null;
@@ -325,6 +326,8 @@ export interface V3Task {
   energy?: V3Energy;
   holder: string | null;
   blockedBy: string | null;
+  /** A stage of its project's roadmap (`Task.isMilestone`). */
+  isMilestone?: boolean;
   value: number | null;
   earned: number | null;
   Stage: V3StageId | null;
@@ -391,6 +394,7 @@ export function taskFromApi(row: ApiTask, tz: string): V3Task {
     energy: energyFromDb(row.energyRequired),
     holder: row.assigneeId ?? null,
     blockedBy: row.dependsOnId ?? null,
+    isMilestone: row.isMilestone ?? false,
     value: fromCents(row.valueCents),
     earned: fromCents(row.earnedCents),
     Stage: stageFromDb(row.globalStage),
@@ -486,6 +490,7 @@ export function taskPatchToApi(
     out.energyRequired = patch.energy.toUpperCase();
   if (has("holder")) out.assigneeId = patch.holder;
   if (has("blockedBy")) out.dependsOnId = patch.blockedBy;
+  if (has("isMilestone")) out.isMilestone = patch.isMilestone;
   if (has("value")) out.valueCents = toCents(patch.value);
   if (has("earned")) out.earnedCents = toCents(patch.earned);
   if (has("Stage")) out.globalStage = stageToDb(patch.Stage);
