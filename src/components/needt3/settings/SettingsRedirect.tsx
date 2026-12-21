@@ -4,7 +4,10 @@ import { useEffect } from "react";
 
 import { useRouter } from "next/navigation";
 
+import { useQueryClient } from "@tanstack/react-query";
+
 import { takePostAuthPath } from "@/lib/auth/post-auth-path";
+import { watchPlanAfterCheckout } from "@/lib/needt3/hooks/plan";
 import { notify } from "@/lib/notifications";
 import {
   rememberStudentOffer,
@@ -37,6 +40,7 @@ import {
  */
 export function SettingsRedirect() {
   const router = useRouter();
+  const qc = useQueryClient();
   useEffect(() => {
     const { pathname, search, hash } = window.location;
     // The sign-in detours are over once a Settings link has opened.
@@ -49,6 +53,12 @@ export function SettingsRedirect() {
       };
       if (n.tone === "error") notify.error(n.title, opts);
       else notify.success(n.title, opts);
+    }
+
+    // Back from the payment page: the plan changes when Creem's webhook lands,
+    // which can be after this page's first read of it.
+    if (new URLSearchParams(search).get("billing") === "success") {
+      watchPlanAfterCheckout(qc);
     }
 
     // needt.app/students: Plan opens with the student price in view.
@@ -75,6 +85,6 @@ export function SettingsRedirect() {
     const menu = hash.replace(/^#/, "").toLowerCase() === "menu";
     useNeedt3Ui.getState().openSettings(menu ? "menu" : target.section);
     router.replace("/today");
-  }, [router]);
+  }, [router, qc]);
   return null;
 }
