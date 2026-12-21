@@ -169,6 +169,20 @@ describe("DailyAgentPanel", () => {
     expect(host.innerHTML).toBe("");
   });
 
+  it("a failed load says so and Retry loads again", async () => {
+    status = 500;
+    await mount(view());
+    expect(q("[data-dap-error]")?.textContent).toBe(
+      "Could not load the daily agent."
+    );
+    expect(q("[data-dap-empty]")).toBeNull();
+    status = 200;
+    await click(q("[data-dap-retry]"));
+    await act(async () => {});
+    expect(q("[data-dap-error]")).toBeNull();
+    expect(q("[data-dap-health]")?.textContent).toBe("Ran on time");
+  });
+
   it("draws the healthy state from the API only", async () => {
     await mount(view());
     expect(q("[data-ag-daily-agent]")?.getAttribute("data-dap-state")).toBe(

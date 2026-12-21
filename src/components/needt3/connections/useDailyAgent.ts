@@ -101,6 +101,7 @@ export function useDailyAgent() {
   const [state, setState] = useState<DailyAgentState | null>(null);
   const [model, setModel] = useState<DailyAgentModel>("sonnet");
   const [hidden, setHidden] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(
@@ -108,9 +109,14 @@ export function useDailyAgent() {
       try {
         const r = await fetch(`/api/daily-agent?model=${model}`, { signal });
         if (r.status === 404) return setHidden(true);
-        if (r.ok) setState((await r.json()) as DailyAgentState);
+        if (r.ok) {
+          setState((await r.json()) as DailyAgentState);
+          setFailed(false);
+        } else setFailed(true);
       } catch {
-        // Aborted by a newer model choice, or offline: the card stays as it was.
+        // Aborted by a newer model choice: the card stays as it was. Offline
+        // is `failed`, so the Agents screen can say so and offer Retry.
+        if (!signal?.aborted) setFailed(true);
       }
     },
     [model]
@@ -182,5 +188,15 @@ export function useDailyAgent() {
     []
   );
 
-  return { state, hidden, busy, model, setModel, save, post };
+  return {
+    state,
+    hidden,
+    failed,
+    busy,
+    model,
+    setModel,
+    save,
+    post,
+    reload: load,
+  };
 }

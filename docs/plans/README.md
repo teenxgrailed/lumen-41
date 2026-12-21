@@ -57,8 +57,8 @@ the existing Redis for scaling and Postgres for persistence.
 **The document editor already exists.** `src/components/documents/BlockIdentity.ts`
 (ProseMirror plugin enforcing unique block IDs), `document-contract.ts`,
 `documentFormatVersion` v1/v2 wired through `src/app/(app)/today/page.tsx` and
-`src/app/(app)/pages/[id]/page.tsx`, and the server-controlled `editorV2` flag
-are in place on Tiptap 3. Plan 04 **extends** this. Do not introduce a second
+`src/app/(app)/pages/[id]/page.tsx` are in place on Tiptap 3. Plan 04
+**extends** this. Do not introduce a second
 editor architecture.
 
 **"Like Motion" means a compatible behaviour model**, not copying closed code

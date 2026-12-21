@@ -694,9 +694,33 @@ function EmptyCard({
  * is not drawn. Answers and the buttons POST to the same route.
  */
 export function DailyAgentPanel() {
-  const { state: s, hidden, busy, post } = useDailyAgent();
+  const { state: s, hidden, failed, busy, post, reload } = useDailyAgent();
   const [ranNow, setRanNow] = useState(false);
-  if (hidden || !s || !s.enabled) return null;
+  if (hidden) return null;
+  // The first load failed (offline, a server error): say so and offer Retry,
+  // instead of leaving the top of Agents empty. Loading draws nothing.
+  if (!s && failed) {
+    return (
+      <section
+        className="dap dark"
+        data-ag-daily-agent=""
+        data-dap-state="error"
+      >
+        <div className="ag-sec-head">
+          <span className="ag-sec-titles">
+            <h2 className="ag-h">Daily agent</h2>
+            <p className="ag-hint" data-dap-error="">
+              Could not load the daily agent.
+            </p>
+          </span>
+          <Btn tone="text" onClick={() => void reload()} data-dap-retry="">
+            Retry
+          </Btn>
+        </div>
+      </section>
+    );
+  }
+  if (!s || !s.enabled) return null;
 
   const on = s.setUp && s.active;
   const waiting = s.setUp && s.health.status === "waiting";
