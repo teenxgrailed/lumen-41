@@ -170,6 +170,10 @@ COPY scripts/admin ./scripts/admin
 COPY --from=builder /app/dist/scripts/someday-migration.cjs ./scripts/someday-migration.cjs
 COPY entrypoint.sh .
 RUN chmod +x /app/entrypoint.sh
+# Next's image optimiser keeps its disk cache in .next/cache and creates it on
+# first use. /app is root-owned, so as `node` that mkdir failed with EACCES
+# (Sentry JAVASCRIPT-NEXTJS-16, an unhandled rejection). Create it up front.
+RUN mkdir -p /app/.next/cache && chown -R node:node /app/.next/cache
 USER node
 
 EXPOSE 3000

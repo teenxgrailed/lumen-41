@@ -32,7 +32,9 @@ export class MailProviderError extends Error {
 
   constructor(
     readonly status: number,
-    readonly reason?: string
+    readonly reason?: string,
+    /** How long the provider asked us to wait (Retry-After), in ms. */
+    readonly retryAfterMs?: number
   ) {
     super(
       `Mail provider request failed (${reason ? `${status} ${reason}` : status}).`
@@ -107,6 +109,18 @@ async function providerReason(response: Response): Promise<string | undefined> {
   }
 }
 
+/** Retry-After as milliseconds: delta-seconds or an HTTP date. */
+export function parseRetryAfter(
+  value: string | null,
+  now = Date.now()
+): number | undefined {
+  if (!value) return undefined;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1_000;
+  const at = Date.parse(value);
+  return Number.isNaN(at) ? undefined : Math.max(0, at - now);
+}
+
 async function jsonRequest<T>(
   url: string,
   token: string,
@@ -123,7 +137,8 @@ async function jsonRequest<T>(
   if (!response.ok) {
     throw new MailProviderError(
       response.status,
-      await providerReason(response)
+      await providerReason(response),
+      parseRetryAfter(response.headers.get("retry-after"))
     );
   }
   if (response.status === 204) return undefined as T;

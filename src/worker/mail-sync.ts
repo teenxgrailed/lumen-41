@@ -7,12 +7,17 @@ import {
   recordMailSyncError,
 } from "@/lib/mail-db";
 import { ensureImapIdleWatcher } from "@/lib/mail/imap-idle";
+import {
+  isMailSyncCoolingDown,
+  startMailSyncCooldown,
+} from "@/lib/mail/rate-limit-cooldown";
 import { syncMailAccount } from "@/lib/mail/sync";
 import {
   MAIL_SYNC_ERROR_AUTH,
   MAIL_SYNC_ERROR_REJECTED,
   MAIL_SYNC_ERROR_TOKEN,
   classifyMailSyncError,
+  isMailRateLimitError,
   summarizeError,
 } from "@/lib/mail/sync-failure";
 import { removeMailSyncSchedule } from "@/lib/queue/enqueue";
@@ -42,15 +47,35 @@ async function pauseAccount(accountId: string, code: string) {
  * Sync one mail account. A sign-in that is gone is permanent: the account is
  * flagged (it shows "reconnect"), its repeat job is removed and BullMQ is told
  * not to retry. A missing token or a refused request is only probably
- * permanent, so it needs two failed runs in a row. Anything else is thrown as
- * before and retried.
+ * permanent, so it needs two failed runs in a row. A provider rate limit
+ * starts a cooldown (exponential, jittered, Retry-After honoured) during which
+ * the account's runs are skipped; the job ends normally, so BullMQ does not
+ * retry it and Sentry hears nothing. Anything else is thrown as before and
+ * retried.
  */
 export async function processMailSyncJob(job: Job<MailSyncJobData>) {
   const { accountId } = job.data;
+  if (await isMailSyncCoolingDown(accountId)) return;
   try {
     await syncMailAccount(accountId);
     await ensureImapIdleWatcher(accountId);
   } catch (error) {
+    if (isMailRateLimitError(error)) {
+      const retryAfterMs = (error as { retryAfterMs?: number }).retryAfterMs;
+      const cooldownMs = await startMailSyncCooldown(accountId, retryAfterMs);
+      // One warning per cooldown: runs inside it return above, silently.
+      await logger.warn(
+        "Mail provider rate limit, backing off",
+        {
+          accountId,
+          reason: summarizeError(error).reason,
+          cooldownMinutes:
+            cooldownMs === null ? null : Math.round(cooldownMs / 60_000),
+        },
+        LOG_SOURCE
+      );
+      return;
+    }
     const kind = classifyMailSyncError(error);
     const lastAttempt = job.attemptsMade + 1 >= (job.opts.attempts ?? 1);
     if (kind === "auth") {

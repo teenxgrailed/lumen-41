@@ -4,12 +4,15 @@ import { useEffect } from "react";
 
 import * as Sentry from "@sentry/nextjs";
 
+import { reloadOnceForChunkError } from "@/lib/pwa/chunk-reload";
+
 export default function GlobalError({
   error,
 }: {
   error: Error & { digest?: string };
 }) {
   useEffect(() => {
+    if (reloadOnceForChunkError(error)) return;
     Sentry.captureException(error);
   }, [error]);
 
