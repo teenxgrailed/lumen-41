@@ -689,7 +689,7 @@ stepsDone }], lanes: [], whereWeAre, planPageId }`. For `projects`, `stages` is 
 next: { id, title } | null, done, total, openTasks }]` (`since` is when the last stage
 closed, else when the current one was made; `done/total` count milestones; without
 milestones only `openTasks` matters). For `project`, `planPageId` is the page named by
-`plan-page: <id>` in the project description (what the `needt:roadmap` skill writes) and
+`plan-page: <id>` in the project description (what the roadmap mode of `/needt` writes, see `skills/needt/references/roadmap.md` in the plugin) and
 `whereWeAre` one line from it: the `next session should:` line of its newest
 `### Handoff` block, else its newest log line (`- YYYY-MM-DD · verb · ...`); both are
 `null` without a board.
