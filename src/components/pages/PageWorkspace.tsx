@@ -576,13 +576,7 @@ function pageEditedLabel(value: string) {
       })}`;
 }
 
-export function PageWorkspace({
-  pageId,
-  documentFormatVersion = 1,
-}: {
-  pageId: string;
-  documentFormatVersion?: 1 | 2;
-}) {
+export function PageWorkspace({ pageId }: { pageId: string }) {
   const router = useRouter();
   const hostRef = useRef<HTMLDivElement>(null);
   const headSlots = useDocHeadSlots();
@@ -904,7 +898,6 @@ export function PageWorkspace({
           },
           body: JSON.stringify({
             blocks: pageBlocksFromDocument(document),
-            documentFormatVersion,
           }),
         });
         if (!response.ok) throw new Error("Save failed");
@@ -937,7 +930,7 @@ export function PageWorkspace({
       queue.dispose();
       if (autosave.current === queue) autosave.current = null;
     };
-  }, [documentFormatVersion, pageId]);
+  }, [pageId]);
 
   const keyboardLift = useKeyboardLift();
 
