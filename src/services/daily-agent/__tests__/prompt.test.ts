@@ -27,7 +27,7 @@ describe("daily agent prompt", () => {
 
   it("test_prompt_reads_focus_and_only_proposes", () => {
     const text = dailyAgentPrompt();
-    expect(DAILY_AGENT_PROMPT_VERSION).toBe("2026-12-19.7");
+    expect(DAILY_AGENT_PROMPT_VERSION).toBe("2026-12-21.1");
     expect(text).toContain("needt_day_focus_get");
     expect(text).toContain("needt_day_focus_propose");
     expect(text).toContain("at most 7 per run");
@@ -38,6 +38,19 @@ describe("daily agent prompt", () => {
     // The agent is told never to set focus, and never to call the setter.
     expect(text).toContain("never call needt_day_focus_set");
     expect(text).not.toMatch(/(?<!never )call needt_day_focus_set/);
+  });
+
+  it("reports a project's stage change and a stage current for over 7 days, only with the roadmap on", () => {
+    const text = dailyAgentPrompt();
+    expect(text).toContain("needt_roadmap_get");
+    expect(text).toContain('source "projects"');
+    expect(text).toContain("current.since is within the last 24 hours");
+    expect(text).toContain("current.days is more than 7");
+    expect(text).toContain("roadmap_off");
+    expect(text).toContain("full runs only");
+    // Read-only: the agent never closes a stage or sets the roadmap.
+    expect(text).toContain("never close a stage");
+    expect(text).not.toContain("needt_roadmap_set");
   });
 
   it("reads the focus part of a report and drops what is malformed", () => {

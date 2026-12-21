@@ -1,0 +1,68 @@
+import { NextRequest, NextResponse } from "next/server";
+
+import { RoadmapError, makeStages } from "@/services/roadmap/service";
+import { WorkspaceRole } from "@prisma/client";
+import { z } from "zod";
+
+import { authenticateRequest } from "@/lib/auth/api-auth";
+import { projectRoadmapEnabled } from "@/lib/feature-flags";
+import { logger } from "@/lib/logger";
+
+const LOG_SOURCE = "roadmap-stages-route";
+const NO_STORE = { "Cache-Control": "private, no-store, max-age=0" } as const;
+
+const body = z
+  .object({
+    projectId: z.string().min(1),
+    taskIds: z.array(z.string().min(1)).min(1).max(200).optional(),
+  })
+  .strict();
+
+/**
+ * `POST /api/roadmap/stages` `{ projectId, taskIds? }`: make many tasks of a
+ * project stages in one write (`isMilestone` on, `roadmapOrder` in the order
+ * given). Without `taskIds`, the project's plan board is read: its chained
+ * tasks become the stages, in chain order. Answers `{ marked, from, roadmap }`.
+ * Behind the `project_roadmap` flag (404 while it is off).
+ */
+export async function POST(request: NextRequest) {
+  const auth = await authenticateRequest(request, LOG_SOURCE, {
+    requiredRole: WorkspaceRole.EDITOR,
+  });
+  if ("response" in auth && auth.response) return auth.response;
+  if (!(await projectRoadmapEnabled(auth.userId))) {
+    return NextResponse.json({ error: "disabled" }, { status: 404 });
+  }
+  const parsed = body.safeParse(await request.json().catch(() => null));
+  if (!parsed.success || !auth.workspace) {
+    return NextResponse.json(
+      {
+        error: "invalid_input",
+        issues: parsed.success ? [] : parsed.error.issues,
+      },
+      { status: 400 }
+    );
+  }
+  try {
+    return NextResponse.json(
+      await makeStages(auth.userId, auth.workspace, parsed.data),
+      { headers: NO_STORE }
+    );
+  } catch (error) {
+    if (error instanceof RoadmapError) {
+      return NextResponse.json(
+        { error: error.code, message: error.message },
+        { status: error.status, headers: NO_STORE }
+      );
+    }
+    logger.error(
+      "Roadmap stages request failed",
+      { error: error instanceof Error ? error.message : String(error) },
+      LOG_SOURCE
+    );
+    return NextResponse.json(
+      { error: "internal_error" },
+      { status: 500, headers: NO_STORE }
+    );
+  }
+}

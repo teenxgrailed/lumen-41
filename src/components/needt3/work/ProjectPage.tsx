@@ -280,12 +280,12 @@ export function ProjectPage({
           </span>
           <Link
             href={`/projects/${encodeURIComponent(p.id)}/roadmap`}
-            aria-label="Roadmap"
             title="Roadmap"
-            className="btn-icon btn-ghost"
+            className="nx-btn nx-btn-text nx-btn-sm"
             data-wk-roadmap=""
           >
-            <LuRoute size={17} aria-hidden />
+            <LuRoute size={13} aria-hidden />
+            Roadmap
           </Link>
           <ProjectAiMenu projectId={p.id} />
           <MoreMenu

@@ -11,6 +11,16 @@
  *                 that is neither done nor blocked. At most one;
  *   - `next`    - every other open, unblocked stage.
  *
+ * Order (automatic until the person reorders):
+ *   - the person's own saved order first (ids they placed);
+ *   - then stages with a `roadmapOrder`, ascending;
+ *   - then the rest by the `dependsOnId` chain: a stage that waits on another
+ *     comes after it (a topological order), ties by creation.
+ *
+ * A stage whose steps are all done but which is itself still open shows
+ * `stepsDone`: the screen offers one button to close it. It never closes by
+ * itself.
+ *
  * Each stage wears one of the six folder looks (`folder-style.ts`): the one
  * the person set, else the looks in turn by position (1, 2 ... 6, 1 ...).
  */
@@ -38,7 +48,11 @@ export interface StageInput {
   done: boolean;
   /** It waits on an open task (`dependsOnId`), or every open task in it does. */
   blocked: boolean;
+  /** The task it waits on (`dependsOnId`), whatever its state: orders the stages. */
+  after?: string | null;
   pills: readonly StagePill[];
+  /** Done/total of ALL its steps when `pills` is capped for drawing. */
+  counts?: { done: number; total: number };
   /** `Task.roadmapOrder` (project source only); null = after the ordered ones. */
   roadmapOrder?: number | null;
   /** The natural position (creation or board order): the final tie-break. */
@@ -77,6 +91,30 @@ export interface RoadmapStage {
   pinned: boolean;
   doneCount: number;
   totalCount: number;
+  /** Open stage whose steps are all done: offer "close stage". */
+  stepsDone: boolean;
+}
+
+/** One project as a row of "All projects": where it is, not a chain. */
+export interface RoadmapLane {
+  projectId: string;
+  name: string;
+  /** The project has milestone stages; false = only its open task count shows. */
+  hasStages: boolean;
+  current: {
+    id: string;
+    title: string;
+    /** ISO time the stage became current (the last stage closed), else created. */
+    since: string | null;
+    /** Whole days it has been current. */
+    days: number | null;
+  } | null;
+  next: { id: string; title: string } | null;
+  /** Stages done / stages (0 / 0 without stages). */
+  done: number;
+  total: number;
+  /** Open tasks of the project (what shows when it has no stages). */
+  openTasks: number;
 }
 
 export interface BuiltRoadmap {
@@ -87,15 +125,50 @@ export interface BuiltRoadmap {
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
- * The stage order: the person's own order first (ids they placed), then
- * `roadmapOrder` ascending, then the natural position. A stage the person has
- * not placed keeps its place after the placed ones.
+ * The automatic order: a stage comes after the stage it waits on
+ * (`after`), and between stages that are free to go the earlier one by
+ * `natural` (creation) goes first. A loop (it cannot be saved, but a read
+ * must not hang on one) leaves its stages after the rest, by `natural`.
+ */
+export function chainOrder<
+  T extends { id: string; after?: string | null; natural: number },
+>(items: readonly T[]): T[] {
+  const ids = new Set(items.map((s) => s.id));
+  const waits = new Map<string, string>();
+  for (const s of items) {
+    if (s.after && s.after !== s.id && ids.has(s.after))
+      waits.set(s.id, s.after);
+  }
+  const byNatural = [...items].sort((a, b) => a.natural - b.natural);
+  const out: T[] = [];
+  const emitted = new Set<string>();
+  while (out.length < items.length) {
+    const next = byNatural.find(
+      (s) =>
+        !emitted.has(s.id) &&
+        (!waits.has(s.id) || emitted.has(waits.get(s.id)!))
+    );
+    // Only a loop leaves nothing free: take the earliest and go on.
+    const pick = next ?? byNatural.find((s) => !emitted.has(s.id))!;
+    emitted.add(pick.id);
+    out.push(pick);
+  }
+  return out;
+}
+
+/**
+ * The stage order: the person's own order first (ids they placed), then the
+ * stages with a `roadmapOrder` ascending, then the rest in the chain order
+ * (see `chainOrder`). A stage the person has not placed keeps its place after
+ * the placed ones.
  */
 export function orderStages(
   inputs: readonly StageInput[],
   order: readonly string[]
 ): StageInput[] {
   const placed = new Map(order.map((id, i) => [id, i]));
+  const chain = new Map(chainOrder(inputs).map((s, i) => [s.id, i]));
+  const at = (s: StageInput) => chain.get(s.id) ?? 0;
   return [...inputs].sort((a, b) => {
     const pa = placed.get(a.id);
     const pb = placed.get(b.id);
@@ -105,7 +178,7 @@ export function orderStages(
     const ra = a.roadmapOrder ?? Number.POSITIVE_INFINITY;
     const rb = b.roadmapOrder ?? Number.POSITIVE_INFINITY;
     if (ra !== rb) return ra < rb ? -1 : 1;
-    return a.natural - b.natural;
+    return at(a) - at(b);
   });
 }
 
@@ -150,6 +223,8 @@ export function buildStages(
   const currentId = currentStageId(ordered, pref.pinnedId);
   const stages = ordered.map((s, i): RoadmapStage => {
     const look = stageStyle(s.id, i, pref.styles);
+    const doneCount = s.counts?.done ?? s.pills.filter((p) => p.done).length;
+    const totalCount = s.counts?.total ?? s.pills.length;
     return {
       id: s.id,
       index: i + 1,
@@ -160,8 +235,9 @@ export function buildStages(
       style: look.style,
       styleSet: look.set,
       pinned: pref.pinnedId === s.id && currentId === s.id,
-      doneCount: s.pills.filter((p) => p.done).length,
-      totalCount: s.pills.length,
+      doneCount,
+      totalCount,
+      stepsDone: !s.done && totalCount > 0 && doneCount === totalCount,
     };
   });
   return { stages, currentId };
@@ -179,4 +255,50 @@ export function roadmapScope(
   projectId?: string | null
 ): string {
   return source === "project" ? `project:${projectId ?? ""}` : source;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * One row of "All projects" from a project's built stages. `next` is the first
+ * open stage after the current one (a stage that is done, or earlier than the
+ * current one, is not "next"). Without stages only `openTasks` says anything.
+ */
+export function buildLane(args: {
+  projectId: string;
+  name: string;
+  stages: readonly RoadmapStage[];
+  currentId: string | null;
+  openTasks: number;
+  /** When the current stage became current (see `RoadmapLane.current.since`). */
+  since: Date | null;
+  now: Date;
+}): RoadmapLane {
+  const { stages, currentId } = args;
+  const cur = stages.find((s) => s.id === currentId) ?? null;
+  const nextStage = cur
+    ? (stages.find((s) => s.index > cur.index && s.status !== "done") ?? null)
+    : null;
+  return {
+    projectId: args.projectId,
+    name: args.name,
+    hasStages: stages.length > 0,
+    current: cur
+      ? {
+          id: cur.id,
+          title: cur.title,
+          since: args.since ? args.since.toISOString() : null,
+          days: args.since
+            ? Math.max(
+                0,
+                Math.floor((args.now.getTime() - args.since.getTime()) / DAY_MS)
+              )
+            : null,
+        }
+      : null,
+    next: nextStage ? { id: nextStage.id, title: nextStage.title } : null,
+    done: stages.filter((s) => s.status === "done").length,
+    total: stages.length,
+    openTasks: args.openTasks,
+  };
 }

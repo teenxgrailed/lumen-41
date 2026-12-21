@@ -47,7 +47,11 @@ const tool = (name: string) => {
 const ctx = {
   request: {} as NextRequest,
   userId: "user-1",
-  auth: { userId: "user-1", kind: "personal", scopes: ["needt.read", "needt.write"] },
+  auth: {
+    userId: "user-1",
+    kind: "personal",
+    scopes: ["needt.read", "needt.write"],
+  },
 } as unknown as McpToolContext;
 
 const parse = (r: { content: { text: string }[]; isError?: boolean }) => ({
@@ -62,7 +66,9 @@ beforeEach(() => {
 
 describe("Roadmap MCP tools", () => {
   it("are listed, with the read tool read-only and the setter not", () => {
-    const names = listMcpTools(["needt.read", "needt.write"]).map((t) => t.name);
+    const names = listMcpTools(["needt.read", "needt.write"]).map(
+      (t) => t.name
+    );
     expect(names).toEqual(
       expect.arrayContaining(["needt_roadmap_get", "needt_roadmap_set"])
     );
@@ -77,18 +83,84 @@ describe("Roadmap MCP tools", () => {
     expect(schema).toContain("roadmapOrder");
   });
 
+  it("needt_create_task takes milestone and roadmapOrder, and says so in its schema", () => {
+    const create = listMcpTools().find((t) => t.name === "needt_create_task");
+    const props = (
+      create?.inputSchema as { properties: Record<string, unknown> }
+    ).properties;
+    expect(props).toHaveProperty("milestone");
+    expect(props).toHaveProperty("roadmapOrder");
+    const input = tool("needt_create_task").input;
+    expect(
+      input.safeParse({
+        title: "T",
+        projectId: "p",
+        milestone: true,
+        roadmapOrder: 0,
+      }).success
+    ).toBe(true);
+    expect(input.safeParse({ title: "T", roadmapOrder: -1 }).success).toBe(
+      false
+    );
+    expect(input.safeParse({ title: "T", milestone: "yes" }).success).toBe(
+      false
+    );
+  });
+
+  it("needt_update_task lists milestone and roadmapOrder as properties and in its description", () => {
+    const update = listMcpTools().find((t) => t.name === "needt_update_task");
+    const props = (
+      update?.inputSchema as { properties: Record<string, unknown> }
+    ).properties;
+    expect(Object.keys(props)).toEqual(
+      expect.arrayContaining(["milestone", "roadmapOrder"])
+    );
+    expect(update?.description).toContain("milestone");
+    expect(update?.description).toContain("roadmapOrder");
+  });
+
+  it("needt_roadmap_get says it answers whereWeAre, planPageId and lanes", () => {
+    const text = tool("needt_roadmap_get").description;
+    expect(text).toContain("whereWeAre");
+    expect(text).toContain("planPageId");
+    expect(text).toContain("lanes");
+  });
+
+  it("needt_roadmap_get passes whereWeAre and planPageId through", async () => {
+    getRoadmap.mockResolvedValue({
+      source: "project",
+      stages: [],
+      lanes: [],
+      currentId: null,
+      whereWeAre: "wire the billing webhook",
+      planPageId: "pg_1",
+    });
+    const out = parse(
+      await tool("needt_roadmap_get").invoke(ctx, {
+        source: "project",
+        projectId: "p1",
+      })
+    );
+    expect(out.body).toMatchObject({
+      whereWeAre: "wire the billing webhook",
+      planPageId: "pg_1",
+    });
+  });
+
   it("needt_roadmap_get reads the roadmap of a source", async () => {
-    getRoadmap.mockResolvedValue({ source: "goals", stages: [], currentId: null });
+    getRoadmap.mockResolvedValue({
+      source: "goals",
+      stages: [],
+      currentId: null,
+    });
     const out = parse(
       await tool("needt_roadmap_get").invoke(ctx, { source: "goals" })
     );
     expect(out.isError).toBe(false);
     expect(out.body.source).toBe("goals");
-    expect(getRoadmap).toHaveBeenCalledWith(
-      "user-1",
-      mockState.workspace,
-      { source: "goals" }
-    );
+    expect(getRoadmap).toHaveBeenCalledWith("user-1", mockState.workspace, {
+      source: "goals",
+    });
   });
 
   it("answers roadmap_off while the flag is off, reading and writing nothing", async () => {
@@ -102,8 +174,14 @@ describe("Roadmap MCP tools", () => {
         pin: "x",
       })
     );
-    expect(read).toMatchObject({ isError: true, body: { error: "roadmap_off" } });
-    expect(write).toMatchObject({ isError: true, body: { error: "roadmap_off" } });
+    expect(read).toMatchObject({
+      isError: true,
+      body: { error: "roadmap_off" },
+    });
+    expect(write).toMatchObject({
+      isError: true,
+      body: { error: "roadmap_off" },
+    });
     expect(getRoadmap).not.toHaveBeenCalled();
     expect(setRoadmap).not.toHaveBeenCalled();
   });
@@ -133,7 +211,10 @@ describe("Roadmap MCP tools", () => {
     const out = parse(
       await tool("needt_roadmap_set").invoke(ctx, { source: "goals" })
     );
-    expect(out).toMatchObject({ isError: true, body: { error: "invalid_input" } });
+    expect(out).toMatchObject({
+      isError: true,
+      body: { error: "invalid_input" },
+    });
     expect(setRoadmap).not.toHaveBeenCalled();
   });
 
