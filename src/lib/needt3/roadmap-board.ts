@@ -2,7 +2,8 @@
  * The plan board of a project, as the roadmap reads it. Pure: strings and
  * plain rows in, strings and ids out.
  *
- * A board is what the `needt:roadmap` skill keeps (see its create.md): a page
+ * A board is what the roadmap mode of the `/needt` skill keeps (see its
+ * `skills/needt/references/roadmap.md`): a page
  * "Plan · <project>" with a `## Log` section of lines like
  * `- 2026-11-02 · complete · Auth flow · PR #41 merged` and `### Handoff <date>`
  * blocks holding `- next session should: <one line>`; one task per milestone,
