@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { type QueryClient, useQuery } from "@tanstack/react-query";
 
 import { calendarDayDifference, newDate } from "@/lib/date-utils";
 import { qk } from "@/lib/needt3/query-keys";
@@ -98,4 +98,43 @@ export function useShell() {
     queryKey: qk.shell(),
     queryFn: () => fetchJson<Record<string, unknown>>("/api/needt/shell"),
   });
+}
+
+/** A plan someone pays for (not Free, not the trial). */
+export function isPaidKind(kind: V3PlanKind | undefined | null): boolean {
+  return kind === "monthly" || kind === "yearly" || kind === "lifetime";
+}
+
+export const CHECKOUT_WATCH_EVERY_MS = 3_000;
+export const CHECKOUT_WATCH_FOR_MS = 90_000;
+
+let checkoutWatch: ReturnType<typeof setInterval> | null = null;
+
+/**
+ * Back from the payment page (`?billing=success`) the browser is usually
+ * faster than Creem's webhook, so the first read of the plan still says Free
+ * or trial and `staleTime` would keep saying it for five minutes. Read it
+ * again every few seconds until a paid plan shows up, for at most 90 seconds.
+ * Module-level, so it outlives the redirect screen that starts it; a second
+ * call while one runs does nothing.
+ */
+export function watchPlanAfterCheckout(
+  qc: QueryClient,
+  { everyMs = CHECKOUT_WATCH_EVERY_MS, forMs = CHECKOUT_WATCH_FOR_MS } = {}
+): void {
+  if (checkoutWatch) return;
+  const startedAt = Date.now();
+  const stop = () => {
+    if (checkoutWatch) clearInterval(checkoutWatch);
+    checkoutWatch = null;
+  };
+  checkoutWatch = setInterval(() => {
+    if (Date.now() - startedAt > forMs) return stop();
+    void qc
+      .refetchQueries({ queryKey: qk.plan() })
+      .then(() => {
+        if (isPaidKind(qc.getQueryData<V3Plan>(qk.plan())?.kind)) stop();
+      })
+      .catch(() => undefined);
+  }, everyMs);
 }

@@ -427,7 +427,9 @@ export const ADMIN_TOOLS: McpTool[] = [
           const { logs, pagination } = await queryAdminLogs({
             page,
             limit,
-            level: args.level,
+            /* The logger stores "error", "warn"; the tool's enum is upper
+               case, so an unconverted ERROR matched no row at all. */
+            level: args.level?.toLowerCase(),
             source: args.source,
             search: args.search,
             from: args.from,

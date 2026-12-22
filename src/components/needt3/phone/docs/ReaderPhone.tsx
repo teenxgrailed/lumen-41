@@ -58,8 +58,7 @@ type Sheet = "style" | "share" | null;
  * Delete; Page Style and Share are sheets.
  *
  * The page itself is the existing editor (`PageWorkspace`, kept mounted by
- * `DocumentFace` and moved into `editorSlot`: collaboration, revisions, its block model, title and the
- * editor_v2 format). The prototype's own block editor (Aa / + Content /
+ * `DocumentFace` and moved into `editorSlot`: collaboration, revisions, its block model and title). The prototype's own block editor (Aa / + Content /
  * selection bar) drives a block model the app does not have, so it is not
  * ported; the editor's own header is hidden here (motion.css P7) because the
  * chrome above replaces it.

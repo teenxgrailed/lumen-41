@@ -261,8 +261,8 @@ function Backdrop({
  * font, and the right inspector (Insert, Style, Info). The top bar's right
  * side (Insert, Share), the breadcrumb and the left rail (Contents, Find)
  * belong to the shell and read the same `needt3-ui` document state. The
- * editor inside is the existing `PageWorkspace` (collaboration, revisions,
- * editor_v2), lives in the `editorSlot` (see `phone/docs/Faces`): its block
+ * editor inside is the existing `PageWorkspace` (collaboration, revisions),
+ * lives in the `editorSlot` (see `phone/docs/Faces`): its block
  * model, title and cover controls stay its own; the sheet's CSS
  * (`v3-overrides/doc-opened.css`) gives its title, rule and blocks the
  * prototype's measures.

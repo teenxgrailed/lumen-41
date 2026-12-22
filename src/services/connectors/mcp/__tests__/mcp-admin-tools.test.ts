@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { POST } from "@/app/api/mcp/route";
 import { recordAdminAudit } from "@/services/admin/audit";
 import { getAdminGrowth } from "@/services/admin/growth";
+import { queryAdminLogs } from "@/services/admin/logs";
 import { getAdminUserDetail, searchAdminUsers } from "@/services/admin/users";
 import {
   type BearerAuth,
@@ -506,6 +507,13 @@ describe("admin tool output", () => {
       (await call("needt_admin_flags", { key: "signups_open", enabled: true }))
         .payload
     ).toEqual(expect.objectContaining({ error: "Invalid arguments" }));
+  });
+
+  it("filters logs by the lower-case level the logger stores", async () => {
+    await call("needt_admin_logs", { level: "ERROR" });
+    expect(queryAdminLogs).toHaveBeenLastCalledWith(
+      expect.objectContaining({ level: "error" })
+    );
   });
 
   it("drops secret-looking keys from log metadata", () => {
