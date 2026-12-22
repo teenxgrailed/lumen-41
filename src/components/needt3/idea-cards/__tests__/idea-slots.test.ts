@@ -4,7 +4,7 @@ import { act, createElement } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRoot } from "react-dom/client";
 
-import { useIdeaSlots } from "../useIdeaSlots";
+import { useIdeaSlots, visibleRowCount } from "../useIdeaSlots";
 
 jest.mock("@/lib/logger", () => ({
   logger: { error: jest.fn(), warn: jest.fn() },
@@ -193,5 +193,19 @@ describe("idea cards on Today", () => {
     expect(slot.getAttribute("data-phase")).toBe("skipped");
     expect(slot.textContent).toContain("Hidden for 7 days");
     await unmount();
+  });
+});
+
+describe("visibleRowCount", () => {
+  it("counts the plan's rows when a plan is shown, the day's lists when not", () => {
+    expect(visibleRowCount(true, 3, 7)).toBe(3);
+    expect(visibleRowCount(false, 3, 7)).toBe(7);
+  });
+
+  it("a shown plan with no rows is an empty day, whatever the day's lists hold", () => {
+    // PhoneHome draws the zero-row slot when this is 0; before, only when no
+    // plan was shown, so a plan with no rows drew no card at all.
+    expect(visibleRowCount(true, 0, 4)).toBe(0);
+    expect(visibleRowCount(false, 0, 0)).toBe(0);
   });
 });
