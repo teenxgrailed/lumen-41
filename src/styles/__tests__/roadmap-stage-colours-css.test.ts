@@ -30,8 +30,14 @@ export function contrast(a: string, b: string) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const token = (name: string) =>
-  new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`).exec(css)?.[1];
+/** The hex a custom property is set to (first declaration), by plain text search. */
+function hexOf(source: string, prop: string): string | undefined {
+  const at = source.indexOf(`--${prop}:`);
+  if (at < 0) return undefined;
+  const rest = source.slice(at + prop.length + 3).trimStart();
+  return /^#[0-9a-fA-F]{6}/.exec(rest)?.[0];
+}
+const token = (name: string) => hexOf(css, name);
 /** The product's --hue-* fill a stage token points at. */
 const FILL_TOKEN: Record<string, string> = {
   blue: "hue-blue",
@@ -41,8 +47,7 @@ const FILL_TOKEN: Record<string, string> = {
   coral: "hue-orange",
   pink: "hue-pink",
 };
-const fillOf = (name: string) =>
-  new RegExp(`--${FILL_TOKEN[name]}:\\s*(#[0-9a-fA-F]{6})`).exec(themes)![1];
+const fillOf = (name: string) => hexOf(themes, FILL_TOKEN[name])!;
 
 describe("Roadmap stage colours", () => {
   it.each([...STAGE_HUES])("%s has a fill, a deep shade and an ink", (name) => {
