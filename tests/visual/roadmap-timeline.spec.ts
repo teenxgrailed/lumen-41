@@ -620,6 +620,23 @@ function scenarios(face: "desktop" | "phone") {
     await expect(
       page.locator(`[data-rt-lane="${P.suggest}"] [data-rt-dot]`)
     ).toHaveCount(0);
+    if (face === "desktop") {
+      // The dots do not push a row's columns out of line with the others.
+      const xs = await page
+        .locator(".rt-lane-stage, .rt-lane-next")
+        .evaluateAll((els) =>
+          els.map(
+            (el) =>
+              `${el.className}:${Math.round(el.getBoundingClientRect().left)}`
+          )
+        );
+      for (const kind of ["rt-lane-stage", "rt-lane-next"]) {
+        const lefts = xs
+          .filter((x) => x.startsWith(kind))
+          .map((x) => x.split(":")[1]);
+        expect(new Set(lefts).size).toBe(1);
+      }
+    }
     await expect(
       page.locator(`[data-rt-lane="${P.suggest}"] [data-rt-lane-next]`)
     ).toContainText("Next:");

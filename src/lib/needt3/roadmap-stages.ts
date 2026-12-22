@@ -160,7 +160,7 @@ export interface LaneDot {
 }
 
 /** Dots a row draws at most; a longer roadmap shows its first stages. */
-export const LANE_DOTS_MAX = 10;
+export const LANE_DOTS_MAX = 8;
 
 export interface BuiltRoadmap {
   stages: RoadmapStage[];

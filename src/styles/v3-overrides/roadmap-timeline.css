@@ -217,7 +217,7 @@
 .needt-v3 .rt-lane-tag { font: var(--type-meta); color: var(--text-tertiary); }
 .needt-v3 .rt-show-all { display: flex; margin: 16px auto 0; }
 .needt-v3 .rt-lane {
-  display: grid; grid-template-columns: minmax(120px, 1fr) minmax(120px, 1.4fr) minmax(0, 1.2fr) auto; align-items: center;
+  display: grid; grid-template-columns: minmax(120px, 1fr) minmax(120px, 1.4fr) minmax(0, 1.2fr) 144px; align-items: center;
   gap: 4px 16px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 10px; text-align: left;
   background: transparent; cursor: pointer; font: var(--type-ui); color: var(--text-secondary);
 }
