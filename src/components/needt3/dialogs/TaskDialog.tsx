@@ -1648,8 +1648,7 @@ export function TaskDialog({
                 <section className="tdc-sched tdc-roadmap" aria-label="Roadmap">
                   <div className="tdc-srow" data-tdc-roadmap-stage="">
                     <span className="tdc-srow-label">Roadmap stage</span>
-                    <span className="tdc-pills fd-desk fd-ft">
-                      <span className="fd-ft-name">Milestone</span>
+                    <span className="tdc-pills fd-desk">
                       <button
                         type="button"
                         role="switch"
@@ -1658,11 +1657,6 @@ export function TaskDialog({
                         aria-label="Roadmap stage"
                         onClick={() => emit({ isMilestone: !t.isMilestone })}
                       />
-                    </span>
-                    <span className="tdc-srow-hint">
-                      {t.isMilestone
-                        ? "A stage on its project\u2019s roadmap."
-                        : "Make it a stage on its project\u2019s roadmap."}
                     </span>
                   </div>
                 </section>

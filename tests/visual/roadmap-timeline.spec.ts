@@ -331,6 +331,24 @@ function scenarios(face: "desktop" | "phone") {
     await expect(page.locator("[data-rt-blocked]").first()).toContainText(
       "Waits on"
     );
+    // The look control and both arrows share one line (on the phone they used
+    // to wrap onto separate ones).
+    const controls = page.locator("[data-rt-controls]").nth(1);
+    const centreY = async (loc: ReturnType<Page["locator"]>) => {
+      const box = await loc.boundingBox();
+      return box ? box.y + box.height / 2 : Number.NaN;
+    };
+    const lookY = await centreY(controls.locator("[data-rt-look] summary"));
+    const upY = await centreY(
+      controls.getByRole("button", { name: "Move up" })
+    );
+    const downY = await centreY(
+      controls.getByRole("button", { name: "Move down" })
+    );
+    if (face === "phone") {
+      expect(Math.abs(lookY - upY)).toBeLessThan(4);
+      expect(Math.abs(upY - downY)).toBeLessThan(4);
+    }
     await settle(page);
     await expect(page).toHaveScreenshot(shot("stages"), { fullPage: true });
   });
@@ -367,7 +385,11 @@ function scenarios(face: "desktop" | "phone") {
       waitUntil: "domcontentloaded",
     });
     await expect(page.locator('[data-rt-suggest="none"]')).toBeVisible();
-    await expect(page.locator("[data-rt-add-input]")).toBeVisible();
+    const adder = page.locator("[data-rt-add-input]");
+    await expect(adder).toBeVisible();
+    // Short enough to show whole in the field (it was cut at "search a t").
+    const placeholder = (await adder.getAttribute("placeholder")) ?? "";
+    expect(placeholder.length).toBeLessThanOrEqual(30);
     await settle(page);
     await expect(page).toHaveScreenshot(shot("empty"), { fullPage: true });
   });
@@ -388,6 +410,27 @@ function scenarios(face: "desktop" | "phone") {
     await expect(
       page.locator(`[data-rt-lane="${P.suggest}"] [data-rt-lane-next]`)
     ).toContainText("Next:");
+    // Columns line up from row to row, with or without "Make roadmap".
+    const lefts = async (sel: string, edge: "left" | "right") => {
+      const xs = await lanes.evaluateAll(
+        (els, args) =>
+          els.map((el) => {
+            const r = el.querySelector(args.sel)?.getBoundingClientRect();
+            return r ? (args.edge === "left" ? r.left : r.right) : Number.NaN;
+          }),
+        { sel, edge }
+      );
+      return xs;
+    };
+    for (const [sel, edge] of [
+      [".rt-lane-name", "left"],
+      [".rt-lane-stage", "left"],
+      [".rt-lane-progress", "right"],
+    ] as const) {
+      if (face !== "desktop") break;
+      const xs = await lefts(sel, edge);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(2);
+    }
     await settle(page);
     await expect(page).toHaveScreenshot(shot("lanes"), { fullPage: true });
     await page.locator("[data-rt-show-all]").click();
@@ -426,7 +469,20 @@ test.describe("desktop", () => {
     });
     const row = page.locator("[data-tdc-roadmap-stage]");
     await expect(row).toBeVisible();
+    // One label and the switch in the row's usual place: same line as the
+    // label, no second "Milestone" text, no hint.
+    await expect(row).toHaveText("Roadmap stage");
     const sw = row.getByRole("switch");
+    const labelBox = await row.locator(".tdc-srow-label").boundingBox();
+    const switchBox = await sw.boundingBox();
+    expect(labelBox && switchBox).toBeTruthy();
+    expect(
+      Math.abs(
+        labelBox!.y +
+          labelBox!.height / 2 -
+          (switchBox!.y + switchBox!.height / 2)
+      )
+    ).toBeLessThan(6);
     await expect(sw).toHaveAttribute("aria-checked", "false");
     const put = page.waitForResponse(
       (r) =>

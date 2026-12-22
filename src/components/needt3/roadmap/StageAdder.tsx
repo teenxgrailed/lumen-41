@@ -123,7 +123,7 @@ export function StageAdder({
           onChange={(e) => setDraft(e.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
-          placeholder="Stage: type a title, or search a task"
+          placeholder="Add a stage, or find a task"
           aria-label="Add a stage"
           autoComplete="off"
           enterKeyHint="done"
