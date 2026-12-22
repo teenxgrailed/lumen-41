@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
-import { LuCheck } from "react-icons/lu";
+import { LuCheck, LuX } from "react-icons/lu";
 
 import { useMakeStages } from "@/lib/needt3/hooks/roadmap";
 import { useTimeZone } from "@/lib/needt3/hooks/settings";
@@ -11,6 +11,7 @@ import { isoToDay } from "@/lib/needt3/map";
 import {
   type RoadmapSuggestion,
   type SuggestTask,
+  groupsToKeep,
   suggestRoadmap,
 } from "@/lib/needt3/roadmap-suggest";
 
@@ -21,7 +22,7 @@ export function suggestionLine(s: RoadmapSuggestion): string {
   if (s.from === "board")
     return "From the plan board: its chained tasks, in order.";
   if (s.from === "dates")
-    return "From your open tasks, by the week they are due. The last task of each group becomes its stage.";
+    return "Your open tasks, grouped by the week they are due. Take out any that do not belong, then keep it: each group becomes a stage and its tasks its steps.";
   return "";
 }
 
@@ -40,6 +41,8 @@ export function SuggestedRoadmap({
   const tasksQ = useTasks();
   const tz = useTimeZone();
   const make = useMakeStages(projectId);
+  // Tasks the person took out of a group before keeping the roadmap.
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
   const suggestion = useMemo(() => {
     const own: SuggestTask[] = (tasksQ.data ?? [])
       .filter((t) => t.projectId === projectId)
@@ -59,14 +62,16 @@ export function SuggestedRoadmap({
   }, [tasksQ.data, projectId, planPageId, tz]);
 
   if (tasksQ.isLoading) return null;
+  const kept = groupsToKeep(suggestion.stages, removed).length;
 
   if (suggestion.from === "none") {
     return (
       <div className="rt-empty" data-rt-empty="" data-rt-suggest="none">
         <h2 className="rt-empty-title">Nothing to plan yet</h2>
         <p className="rt-empty-line">
-          Add the first stage below, or add tasks to this project and they show
-          up here.
+          {suggestion.open > 0
+            ? "Your open tasks have no due dates, so there is nothing to group. Add the first stage below, then add tasks to it."
+            : "Add the first stage below, or add tasks with a due date to this project and they show up here."}
         </p>
         <StageAdder
           projectId={projectId}
@@ -86,8 +91,16 @@ export function SuggestedRoadmap({
         <button
           type="button"
           className="nx-btn nx-btn-secondary nx-btn-sm rt-setup-go"
-          disabled={make.isPending}
-          onClick={() => make.mutate(suggestion.taskIds ?? undefined)}
+          disabled={
+            make.isPending || (suggestion.from === "dates" && kept === 0)
+          }
+          onClick={() =>
+            make.mutate(
+              suggestion.from === "dates"
+                ? { groups: groupsToKeep(suggestion.stages, removed) }
+                : undefined
+            )
+          }
           data-rt-keep=""
         >
           Keep as roadmap
@@ -109,7 +122,9 @@ export function SuggestedRoadmap({
                 {stage.done ? <LuCheck size={12} aria-hidden /> : null}
                 {stage.title}
                 <span className="rt-suggest-count wk-meta">
-                  {stage.count}
+                  {suggestion.from === "dates"
+                    ? stage.pills.filter((p) => !removed.has(p.id)).length
+                    : stage.count}
                   {suggestion.from === "board"
                     ? stage.count === 1
                       ? " step"
@@ -121,15 +136,32 @@ export function SuggestedRoadmap({
               </span>
               {stage.pills.length ? (
                 <ul className="rt-pills" aria-label={`Tasks of ${stage.title}`}>
-                  {stage.pills.map((p) => (
-                    <li
-                      key={p.id}
-                      className="rt-pill"
-                      data-rt-done={p.done ? "" : undefined}
-                    >
-                      <span className="rt-pill-text">{p.title}</span>
-                    </li>
-                  ))}
+                  {stage.pills
+                    .filter((p) => !removed.has(p.id))
+                    .map((p) => (
+                      <li
+                        key={p.id}
+                        className="rt-pill"
+                        data-rt-done={p.done ? "" : undefined}
+                      >
+                        <span className="rt-pill-text" title={p.title}>
+                          {p.title}
+                        </span>
+                        {suggestion.from === "dates" ? (
+                          <button
+                            type="button"
+                            className="rt-pill-x"
+                            aria-label={`Take “${p.title}” out of ${stage.title}`}
+                            onClick={() =>
+                              setRemoved((cur) => new Set(cur).add(p.id))
+                            }
+                            data-rt-take-out={p.id}
+                          >
+                            <LuX size={11} aria-hidden />
+                          </button>
+                        ) : null}
+                      </li>
+                    ))}
                 </ul>
               ) : null}
             </div>
@@ -139,7 +171,10 @@ export function SuggestedRoadmap({
       {suggestion.rest > 0 ? (
         <p className="rt-suggest-rest wk-meta">
           + {suggestion.rest} more open{" "}
-          {suggestion.rest === 1 ? "task" : "tasks"} not in these stages
+          {suggestion.rest === 1 ? "task" : "tasks"}{" "}
+          {suggestion.from === "dates"
+            ? "with no date or due later, left out"
+            : "not in these stages"}
         </p>
       ) : null}
       <StageAdder

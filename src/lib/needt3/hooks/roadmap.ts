@@ -78,21 +78,31 @@ export function useSetRoadmap(
   });
 }
 
+/** A new stage and the tasks that become its steps. */
+export interface StageGroup {
+  title: string;
+  taskIds: string[];
+}
+
 /**
  * Make tasks stages in one request: the listed tasks, or (no ids) the plan
- * board's chained tasks. The answer carries the new roadmap.
+ * board's chained tasks, or new stages from groups of tasks (each group a new
+ * stage, its tasks linked to it). The answer carries the new roadmap.
  */
 export function useMakeStages(projectId?: string | null) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (taskIds?: string[]) =>
+    mutationFn: (what?: string[] | { groups: StageGroup[] }) =>
       sendJson<{
         marked: number;
-        from: "board" | "picked";
+        created?: number;
+        linked?: number;
+        from: "board" | "picked" | "groups";
         roadmap: RoadmapData;
       }>("/api/roadmap/stages", "POST", {
         projectId,
-        ...(taskIds ? { taskIds } : {}),
+        ...(Array.isArray(what) ? { taskIds: what } : {}),
+        ...(what && !Array.isArray(what) ? { groups: what.groups } : {}),
       }),
     onSuccess: async (data) => {
       client.setQueryData(qk.roadmap("project", projectId), data.roadmap);

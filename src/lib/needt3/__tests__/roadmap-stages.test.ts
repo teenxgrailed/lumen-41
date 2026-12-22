@@ -1,5 +1,7 @@
-import { FOLDER_STYLES } from "@/lib/needt3/folder-style";
+import { PROJECT_PALETTE } from "@/lib/needt3/project-color";
 import {
+  STAGE_HUES,
+  STAGE_LOOKS,
   type StageInput,
   blockedLabel,
   buildLane,
@@ -9,6 +11,7 @@ import {
   isRoadmapSource,
   orderStages,
   roadmapScope,
+  stageHue,
   stageStyle,
 } from "@/lib/needt3/roadmap-stages";
 
@@ -174,17 +177,28 @@ describe("roadmap order and numbers", () => {
 });
 
 describe("roadmap folder looks", () => {
-  it("takes the six looks in turn, then starts over", () => {
+  it("takes its looks in turn, then starts over, so five neighbours all differ", () => {
     const looks = Array.from(
-      { length: 8 },
+      { length: 7 },
       (_, i) => stageStyle(`s${i}`, i, {}).style
     );
-    expect(looks).toEqual([...FOLDER_STYLES, 1, 2]);
+    expect(looks).toEqual([...STAGE_LOOKS, STAGE_LOOKS[0], STAGE_LOOKS[1]]);
+    expect(new Set(STAGE_LOOKS.slice(0, 5)).size).toBe(5);
+  });
+
+  it("gives each stage its own project-palette colour, in turn", () => {
+    const hues = Array.from({ length: 5 }, (_, i) => stageHue(i));
+    expect(new Set(hues).size).toBe(5);
+    for (const h of hues) expect(PROJECT_PALETTE).toContain(h);
+    expect(stageHue(STAGE_HUES.length)).toBe(stageHue(0));
   });
 
   it("a saved look wins and is marked as set; a bad one is ignored", () => {
     expect(stageStyle("a", 0, { a: 4 })).toEqual({ style: 4, set: true });
-    expect(stageStyle("a", 2, { a: 9 })).toEqual({ style: 3, set: false });
+    expect(stageStyle("a", 2, { a: 9 })).toEqual({
+      style: STAGE_LOOKS[2],
+      set: false,
+    });
   });
 });
 

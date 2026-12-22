@@ -154,6 +154,8 @@ export interface ApiTask {
   assigneeId?: string | null;
   dependsOnId?: string | null;
   isMilestone?: boolean;
+  /** The stage (a milestone task of the same project) this task is a step of. */
+  roadmapStageId?: string | null;
   valueCents?: number | null;
   earnedCents?: number | null;
   globalStage?: string | null;
@@ -328,6 +330,8 @@ export interface V3Task {
   blockedBy: string | null;
   /** A stage of its project's roadmap (`Task.isMilestone`). */
   isMilestone?: boolean;
+  /** The stage it is a step of (`Task.roadmapStageId`); null = in no stage. */
+  roadmapStageId?: string | null;
   value: number | null;
   earned: number | null;
   Stage: V3StageId | null;
@@ -395,6 +399,7 @@ export function taskFromApi(row: ApiTask, tz: string): V3Task {
     holder: row.assigneeId ?? null,
     blockedBy: row.dependsOnId ?? null,
     isMilestone: row.isMilestone ?? false,
+    roadmapStageId: row.roadmapStageId ?? null,
     value: fromCents(row.valueCents),
     earned: fromCents(row.earnedCents),
     Stage: stageFromDb(row.globalStage),
@@ -491,6 +496,7 @@ export function taskPatchToApi(
   if (has("holder")) out.assigneeId = patch.holder;
   if (has("blockedBy")) out.dependsOnId = patch.blockedBy;
   if (has("isMilestone")) out.isMilestone = patch.isMilestone;
+  if (has("roadmapStageId")) out.roadmapStageId = patch.roadmapStageId;
   if (has("value")) out.valueCents = toCents(patch.value);
   if (has("earned")) out.earnedCents = toCents(patch.earned);
   if (has("Stage")) out.globalStage = stageToDb(patch.Stage);

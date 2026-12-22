@@ -3,6 +3,7 @@ import { endFocusForCompletedTask } from "@/services/focus/completion-ends-focus
 import { IDEA_NO_DATES, ideaPatchRefused } from "@/services/ideas/rules";
 import { getPage } from "@/services/pages/page-service";
 import { rescheduleRemindersSoon } from "@/services/reminders/reminders";
+import { checkStageLink, freeStageSteps } from "@/services/roadmap/stage-link";
 import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
 import { deadlineForPatch } from "@/services/tasks/deadline";
 import { findTaskProjectMoveConflict } from "@/services/tasks/dependencies";
@@ -96,6 +97,8 @@ export interface TaskFieldPatch extends PlacementInput {
   isMilestone?: boolean;
   /** Its place among the milestones; null = after the ordered ones. */
   roadmapOrder?: number | null;
+  /** The stage (a milestone of the same project) this task is a step of; null takes it out. */
+  roadmapStageId?: string | null;
 }
 
 export type TaskUpdateResult =
@@ -251,7 +254,30 @@ export async function updateTaskFields(input: {
   }
 
   if (patch.isMilestone !== undefined) updates.isMilestone = patch.isMilestone;
-  if (patch.roadmapOrder !== undefined) updates.roadmapOrder = patch.roadmapOrder;
+  if (patch.roadmapOrder !== undefined)
+    updates.roadmapOrder = patch.roadmapOrder;
+
+  // The stage this task is a step of: checked, and cleared when the task leaves
+  // its project or becomes a stage (services/roadmap/stage-link).
+  const stageLink = await checkStageLink({
+    userId,
+    workspace,
+    taskId,
+    before: {
+      projectId: task.projectId,
+      isMilestone: task.isMilestone,
+      roadmapStageId: task.roadmapStageId,
+    },
+    patch: {
+      projectId,
+      isMilestone: patch.isMilestone,
+      roadmapStageId: patch.roadmapStageId,
+    },
+  });
+  if (!stageLink.ok) return { ok: false, status: 400, error: stageLink.error };
+  if (stageLink.plan.setStage !== undefined) {
+    updates.roadmapStageId = stageLink.plan.setStage;
+  }
 
   if (patch.goalId !== undefined) {
     if (
@@ -349,6 +375,7 @@ export async function updateTaskFields(input: {
   } else {
     updated = await prisma.task.update(taskUpdate);
   }
+  if (stageLink.plan.freeSteps) await freeStageSteps(taskId);
 
   const mappingProjectId = projectId === undefined ? task.projectId : projectId;
   const mapping = mappingProjectId

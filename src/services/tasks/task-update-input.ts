@@ -146,6 +146,14 @@ export const taskUpdateFields = {
     .describe(
       "Its place among the project's milestones (0 first); null puts it after the ordered ones."
     ),
+  roadmapStageId: z
+    .string()
+    .min(1)
+    .nullable()
+    .optional()
+    .describe(
+      "The stage (a milestone task of the same project, from needt_roadmap_get) this task is a step of; null takes it out of its stage. Moving the task to another project clears it."
+    ),
   ...placementFields,
 };
 
@@ -191,6 +199,7 @@ export function taskFieldPatchFrom(
       goalId: args.goalId,
       isMilestone: args.milestone,
       roadmapOrder: args.roadmapOrder,
+      roadmapStageId: args.roadmapStageId,
       start: args.start,
       pinned: args.pinned,
       autoSchedule: args.autoSchedule,

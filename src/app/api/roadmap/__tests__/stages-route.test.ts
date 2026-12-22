@@ -62,6 +62,26 @@ describe("POST /api/roadmap/stages", () => {
     });
   });
 
+  it("passes groups: each becomes a stage with its tasks as steps", async () => {
+    makeStages.mockResolvedValue({
+      marked: 0,
+      created: 2,
+      linked: 3,
+      from: "groups",
+      roadmap: {},
+    });
+    const groups = [
+      { title: "This week", taskIds: ["a", "b"] },
+      { title: " Next week ", taskIds: ["c"] },
+    ];
+    const res = await post({ projectId: "p1", groups });
+    expect(res.status).toBe(200);
+    expect(makeStages.mock.calls[0][2]).toEqual({
+      projectId: "p1",
+      groups: [groups[0], { title: "Next week", taskIds: ["c"] }],
+    });
+  });
+
   it("is 404 while the flag is off, and writes nothing", async () => {
     flag.on = false;
     const res = await post({ projectId: "p1" });
@@ -75,6 +95,16 @@ describe("POST /api/roadmap/stages", () => {
     [{ projectId: "p1", taskIds: [] }],
     [{ projectId: "p1", taskIds: [1] }],
     [{ projectId: "p1", extra: true }],
+    [{ projectId: "p1", groups: [] }],
+    [{ projectId: "p1", groups: [{ title: "", taskIds: ["a"] }] }],
+    [{ projectId: "p1", groups: [{ title: "A", taskIds: ["a"], extra: 1 }] }],
+    [
+      {
+        projectId: "p1",
+        taskIds: ["a"],
+        groups: [{ title: "A", taskIds: ["a"] }],
+      },
+    ],
     ["not json"],
   ])("refuses %j with 400", async (body) => {
     const res = await post(body);

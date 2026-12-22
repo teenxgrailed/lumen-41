@@ -1,5 +1,7 @@
 import { WorkspaceKind, WorkspaceRole } from "@prisma/client";
 
+import { STAGE_LOOKS } from "@/lib/needt3/roadmap-stages";
+
 import {
   RoadmapError,
   getRoadmap,
@@ -10,7 +12,12 @@ import {
 
 const db = {
   project: { findFirst: jest.fn(), findMany: jest.fn() },
-  task: { findMany: jest.fn(), update: jest.fn((a: unknown) => a) },
+  task: {
+    findMany: jest.fn(),
+    update: jest.fn((a: unknown) => a),
+    create: jest.fn(),
+    updateMany: jest.fn(),
+  },
   goal: { findMany: jest.fn() },
   page: { findFirst: jest.fn() },
   userRoadmapPref: {
@@ -64,6 +71,7 @@ const task = (id: string, over: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   jest.resetAllMocks();
   markdown.text = "";
+  db.task.create.mockResolvedValue({ id: "new-stage" });
   db.userRoadmapPref.findUnique.mockResolvedValue(null);
   db.userRoadmapPref.findMany.mockResolvedValue([]);
   db.userRoadmapPref.upsert.mockResolvedValue({});
@@ -111,10 +119,62 @@ describe("getRoadmap, source project", () => {
       "m3:blocked",
     ]);
     expect(view.stages[1].pills).toEqual([
-      { id: "s1", title: "Draft", done: true },
-      { id: "d1", title: "Review", done: false },
+      { id: "s1", title: "Draft", done: true, via: "part" },
+      { id: "d1", title: "Review", done: false, via: "waits" },
     ]);
     expect(view.currentId).toBe("m2");
+  });
+
+  it("shows the tasks linked to a stage as pills, once each, and only links to a stage of this project", async () => {
+    db.project.findFirst.mockResolvedValue({ id: "p1", name: "Launch" });
+    db.task.findMany.mockResolvedValue([
+      task("m1", { isMilestone: true, createdAt: at(1) }),
+      task("m2", {
+        isMilestone: true,
+        createdAt: at(2),
+        parts: [{ id: "s1", title: "Draft", done: false }],
+        dependents: [
+          // Linked AND waiting: one pill, the link wins.
+          { id: "l1", title: "l1", status: "todo", projectId: "p1" },
+          { id: "w1", title: "w1", status: "todo", projectId: "p1" },
+        ],
+      }),
+      task("l1", { roadmapStageId: "m2", createdAt: at(3) }),
+      task("l2", {
+        roadmapStageId: "m2",
+        status: "completed",
+        createdAt: at(4),
+      }),
+      // A link to a task that is not a stage, or to a stage of another project, shows nowhere.
+      task("x1", { roadmapStageId: "loose", createdAt: at(5) }),
+      task("loose", { createdAt: at(6) }),
+      task("x2", { roadmapStageId: "other-project-stage", createdAt: at(7) }),
+    ]);
+    const view = await getRoadmap("u1", workspace, {
+      source: "project",
+      projectId: "p1",
+    });
+    expect(view.stages[1].pills).toEqual([
+      { id: "s1", title: "Draft", done: false, via: "part" },
+      {
+        id: "l1",
+        title: "l1",
+        done: false,
+        via: "linked",
+        roadmapStageId: "m2",
+      },
+      {
+        id: "l2",
+        title: "l2",
+        done: true,
+        via: "linked",
+        roadmapStageId: "m2",
+      },
+      { id: "w1", title: "w1", done: false, via: "waits" },
+    ]);
+    expect(view.stages[1].totalCount).toBe(4);
+    expect(view.stages[1].doneCount).toBe(1);
+    expect(view.stages[0].pills).toEqual([]);
   });
 
   it("a blocker that is done or trashed does not block", async () => {
@@ -220,7 +280,7 @@ describe("getRoadmap, source project", () => {
       view.stages.map((s) => [s.id, s.status, s.style, s.styleSet])
     ).toEqual([
       ["m2", "current", 5, true],
-      ["m1", "next", 2, false],
+      ["m1", "next", STAGE_LOOKS[1], false],
     ]);
     expect(view.stages[0].pinned).toBe(true);
   });
@@ -698,5 +758,117 @@ describe("makeStages", () => {
     });
     expect(out.marked).toBe(0);
     expect(db.$transaction).not.toHaveBeenCalled();
+  });
+});
+
+describe("makeStages, groups", () => {
+  const row = (id: string, over: Record<string, unknown> = {}) => ({
+    id,
+    status: "todo",
+    isMilestone: false,
+    roadmapOrder: null,
+    roadmapStageId: null,
+    dependsOnId: null,
+    ...over,
+  });
+  const project = () =>
+    db.project.findFirst.mockResolvedValue({ id: "p1", description: null });
+
+  /** Reads: the project's rows, the tasks of the groups, then getRoadmap's own. */
+  const reads = (all: unknown[], inGroups: unknown[]) => {
+    db.task.findMany.mockResolvedValueOnce(all);
+    db.task.findMany.mockResolvedValueOnce(inGroups);
+    db.task.findMany.mockResolvedValue([]);
+  };
+
+  beforeEach(() => {
+    db.$transaction.mockImplementation(async (fn: unknown) =>
+      typeof fn === "function"
+        ? (fn as (tx: unknown) => unknown)({ task: db.task })
+        : []
+    );
+  });
+
+  it("makes a new stage per group and links each task to it, in one transaction", async () => {
+    project();
+    db.task.create
+      .mockResolvedValueOnce({ id: "stage-a" })
+      .mockResolvedValueOnce({ id: "stage-b" });
+    const tasks = [row("a"), row("b"), row("c")];
+    reads([row("m0", { isMilestone: true, roadmapOrder: 2 }), ...tasks], tasks);
+    const out = await makeStages("u1", workspace, {
+      projectId: "p1",
+      groups: [
+        { title: "This week", taskIds: ["a", "b"] },
+        { title: "Empty", taskIds: [] },
+        { title: " Next week ", taskIds: ["c"] },
+      ],
+    });
+    expect(out).toMatchObject({ from: "groups", created: 2, linked: 3 });
+    expect(db.$transaction).toHaveBeenCalledTimes(1);
+    const made = db.task.create.mock.calls.map(([a]) => a.data);
+    expect(
+      made.map((d: Record<string, unknown>) => [d.title, d.roadmapOrder])
+    ).toEqual([
+      ["This week", 3],
+      ["Next week", 4],
+    ]);
+    expect(made[0]).toMatchObject({
+      isMilestone: true,
+      projectId: "p1",
+      userId: "u1",
+      workspaceId: "ws-1",
+      isAutoScheduled: false,
+    });
+    expect(db.task.updateMany.mock.calls.map(([a]) => a)).toEqual([
+      {
+        where: { id: { in: ["a", "b"] } },
+        data: { roadmapStageId: "stage-a" },
+      },
+      { where: { id: { in: ["c"] } }, data: { roadmapStageId: "stage-b" } },
+    ]);
+  });
+
+  it("refuses a task in two groups, a done or foreign task, a stage and a task that is already a step", async () => {
+    project();
+    const go = (groups: { title: string; taskIds: string[] }[]) =>
+      makeStages("u1", workspace, { projectId: "p1", groups });
+    db.task.findMany.mockResolvedValue([]);
+    await expect(
+      go([
+        { title: "A", taskIds: ["a"] },
+        { title: "B", taskIds: ["a"] },
+      ])
+    ).rejects.toMatchObject({ code: "task_twice" });
+    reads([], [row("a", { status: "completed" })]);
+    await expect(go([{ title: "A", taskIds: ["a"] }])).rejects.toMatchObject({
+      code: "not_project_tasks",
+    });
+    reads([], []);
+    await expect(
+      go([{ title: "A", taskIds: ["ghost"] }])
+    ).rejects.toMatchObject({ code: "not_project_tasks" });
+    reads([], [row("a", { isMilestone: true })]);
+    await expect(go([{ title: "A", taskIds: ["a"] }])).rejects.toMatchObject({
+      code: "task_is_stage",
+    });
+    reads([], [row("a", { roadmapStageId: "s1" })]);
+    await expect(go([{ title: "A", taskIds: ["a"] }])).rejects.toMatchObject({
+      code: "task_linked",
+    });
+    expect(db.task.create).not.toHaveBeenCalled();
+    expect(db.task.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("is not combined with taskIds", async () => {
+    project();
+    db.task.findMany.mockResolvedValue([]);
+    await expect(
+      makeStages("u1", workspace, {
+        projectId: "p1",
+        taskIds: ["a"],
+        groups: [{ title: "A", taskIds: ["a"] }],
+      })
+    ).rejects.toMatchObject({ code: "groups_or_tasks" });
   });
 });

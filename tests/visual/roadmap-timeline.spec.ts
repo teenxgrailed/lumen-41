@@ -7,10 +7,12 @@ import { signInVisualUser } from "./helpers";
 
 /*
  * The Roadmap (behind `project_roadmap`, switched on for the visual user
- * here): a project with stages (done, now, waiting), a project with none
+ * here): a project with five stages (done, now, next, two that wait, one of
+ * them empty) whose tasks are linked by `roadmapStageId`, a project with none
  * (the suggested roadmap, from its dated tasks), the empty project, "All
  * projects" lanes (with and without "Show all"), the goals source, and the
- * task dialog's "Roadmap stage" switch. Desktop (1440) and a 390-px phone.
+ * task dialog's "Roadmap stage" switch and "In stage" row. Desktop (1440) and
+ * a 390-px phone.
  * Everything is written to the visual user's database with fixed ids and
  * dates, and the clock is frozen at VISUAL_TEST_NOW (Thu 16 Jul 2026), so the
  * week groups and the shots do not move with the day.
@@ -46,10 +48,13 @@ interface Seed {
   due?: number;
   created: Date;
   goal?: string;
+  /** The stage it is a step of (`roadmapStageId`). */
+  stage?: string;
 }
 
 const TASKS: Seed[] = [
-  // Shop launch: four stages in a chain, the first one done.
+  // Shop launch: five stages. The first is done, the second is now, the third is
+  // next, the fourth waits on the second and the fifth on the fourth (and is empty).
   {
     id: "visual-rt-m1",
     title: "Sign the lease",
@@ -67,10 +72,18 @@ const TASKS: Seed[] = [
     created: ago(29),
   },
   {
+    id: "visual-rt-m5",
+    title: "Shoot the first drop",
+    project: P.stages,
+    milestone: 2,
+    after: "visual-rt-m1",
+    created: ago(28, 30),
+  },
+  {
     id: "visual-rt-m3",
     title: "Open the web shop",
     project: P.stages,
-    milestone: 2,
+    milestone: 3,
     after: "visual-rt-m2",
     created: ago(28),
   },
@@ -78,30 +91,82 @@ const TASKS: Seed[] = [
     id: "visual-rt-m4",
     title: "Launch week",
     project: P.stages,
-    milestone: 3,
+    milestone: 4,
     after: "visual-rt-m3",
     created: ago(27),
+  },
+  {
+    id: "visual-rt-s0",
+    title: "Read the contract",
+    project: P.stages,
+    status: "completed",
+    stage: "visual-rt-m1",
+    created: ago(25),
+  },
+  {
+    id: "visual-rt-s00",
+    title: "Send the deposit",
+    project: P.stages,
+    status: "completed",
+    stage: "visual-rt-m1",
+    created: ago(24),
   },
   {
     id: "visual-rt-s1",
     title: "Order the shelving",
     project: P.stages,
-    after: "visual-rt-m2",
+    stage: "visual-rt-m2",
     created: ago(20),
   },
   {
     id: "visual-rt-s2",
     title: "Paint the walls",
     project: P.stages,
-    after: "visual-rt-m2",
+    status: "completed",
+    stage: "visual-rt-m2",
     created: ago(19),
   },
   {
-    id: "visual-rt-s3",
-    title: "Photograph the first drop",
+    id: "visual-rt-s5",
+    title: "Hang the rails",
     project: P.stages,
-    after: "visual-rt-m3",
+    stage: "visual-rt-m2",
+    created: ago(19, 30),
+  },
+  {
+    id: "visual-rt-s6",
+    title: "Book the studio day",
+    project: P.stages,
+    stage: "visual-rt-m5",
+    created: ago(18, 30),
+  },
+  {
+    id: "visual-rt-s7",
+    title: "Pick the model",
+    project: P.stages,
+    stage: "visual-rt-m5",
+    created: ago(18, 20),
+  },
+  {
+    id: "visual-rt-s3",
+    title: "Write the product pages",
+    project: P.stages,
+    stage: "visual-rt-m3",
     created: ago(18),
+  },
+  {
+    id: "visual-rt-s8",
+    title: "Set up the payments",
+    project: P.stages,
+    stage: "visual-rt-m3",
+    created: ago(17),
+  },
+  // Not in any stage: it shows nowhere on the roadmap; the task dialog can link it.
+  {
+    id: "visual-rt-s4",
+    title: "Call the accountant",
+    project: P.stages,
+    created: ago(16),
   },
   // Studio notes: no stages, open tasks over four weeks.
   {
@@ -278,6 +343,7 @@ async function prepare(page: Page) {
         status: t.status ?? "todo",
         completedAt: t.status === "completed" ? t.created : null,
         dependsOnId: t.after ?? null,
+        roadmapStageId: t.stage ?? null,
         isMilestone: t.milestone !== undefined,
         roadmapOrder: t.milestone ?? null,
         dueDate: t.due === undefined ? null : day(t.due),
@@ -317,37 +383,55 @@ test.afterAll(async () => {
 function scenarios(face: "desktop" | "phone") {
   const shot = (name: string) => `roadmap-${name}-${face}.png`;
 
-  test("a project with stages: done, now, and a stage that waits", async ({
+  test("a project with stages: done, now, next, two that wait, one empty", async ({
     page,
   }) => {
     await prepare(page);
     await page.goto(`/roadmap?source=project&project=${P.stages}`, {
       waitUntil: "domcontentloaded",
     });
-    await expect(page.locator("[data-rt-stage]")).toHaveCount(4);
+    await expect(page.locator("[data-rt-stage]")).toHaveCount(5);
     await expect(page.locator('[data-rt-status="done"]')).toHaveCount(1);
     await expect(page.locator('[data-rt-status="current"]')).toHaveCount(1);
+    await expect(page.locator('[data-rt-status="next"]')).toHaveCount(1);
     await expect(page.locator('[data-rt-status="blocked"]')).toHaveCount(2);
     await expect(page.locator("[data-rt-blocked]").first()).toContainText(
       "Waits on"
     );
-    // The look control and both arrows share one line (on the phone they used
-    // to wrap onto separate ones).
-    const controls = page.locator("[data-rt-controls]").nth(1);
-    const centreY = async (loc: ReturnType<Page["locator"]>) => {
-      const box = await loc.boundingBox();
-      return box ? box.y + box.height / 2 : Number.NaN;
-    };
-    const lookY = await centreY(controls.locator("[data-rt-look] summary"));
-    const upY = await centreY(
-      controls.getByRole("button", { name: "Move up" })
-    );
-    const downY = await centreY(
-      controls.getByRole("button", { name: "Move down" })
-    );
+    // Each stage wears its own look and colour.
+    const looks = await page
+      .locator("[data-rt-folder]")
+      .evaluateAll((els) => els.map((el) => el.getAttribute("data-rt-folder")));
+    expect(new Set(looks).size).toBe(5);
+    // The tasks are the pills, each once; an empty stage is a title and one quiet action.
+    await expect(
+      page.locator('[data-rt-stage="visual-rt-m2"] [data-rt-pill]')
+    ).toHaveCount(3);
+    await expect(page.locator('[data-rt-pill="visual-rt-s4"]')).toHaveCount(0);
+    const empty = page.locator('[data-rt-stage="visual-rt-m4"]');
+    await expect(empty.locator("[data-rt-pill]")).toHaveCount(0);
+    await expect(empty.locator("[data-rt-add-task]")).toBeVisible();
+    await expect(empty).not.toContainText("Nothing here yet");
+    await expect(empty.locator(".fl-count-chip, .fl-badge")).toHaveCount(0);
     if (face === "phone") {
-      expect(Math.abs(lookY - upY)).toBeLessThan(4);
-      expect(Math.abs(upY - downY)).toBeLessThan(4);
+      // Controls sit behind one menu button per stage, 44 px to press.
+      await expect(page.locator("[data-rt-controls]").first()).toBeHidden();
+      const button = page.locator("[data-rt-menu] summary").first();
+      await expect(button).toBeVisible();
+      const box = await button.boundingBox();
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+      // Two stages are on the first screen.
+      const second = await page.locator("[data-rt-stage]").nth(1).boundingBox();
+      expect(second!.y + second!.height).toBeLessThanOrEqual(844);
+    } else {
+      // Controls show on hover or focus only, and stay reachable by keyboard.
+      const stage = page.locator('[data-rt-stage="visual-rt-m2"]');
+      const controls = stage.locator("[data-rt-controls]");
+      await expect(controls).toHaveCSS("opacity", "0");
+      await stage.hover();
+      await expect(controls).toHaveCSS("opacity", "1");
+      await page.mouse.move(0, 0);
     }
     await settle(page);
     await expect(page).toHaveScreenshot(shot("stages"), { fullPage: true });
@@ -375,6 +459,30 @@ function scenarios(face: "desktop" | "phone") {
     await page.locator("[data-rt-keep]").click();
     await expect(page.locator("[data-rt-stage]")).toHaveCount(4);
     await expect(page.locator('[data-rt-status="current"]')).toHaveCount(1);
+    // The groups are new stages named by their week; the tasks are their steps.
+    await expect(page.locator(".rt-stage-title").first()).toHaveText("Overdue");
+    await expect(
+      page.locator('[data-rt-pill="visual-rt-n1"][data-rt-via="linked"]')
+    ).toHaveCount(1);
+  });
+
+  test("a task taken out of a group is not linked when the suggestion is kept", async ({
+    page,
+  }) => {
+    await prepare(page);
+    await page.goto(`/roadmap?source=project&project=${P.suggest}`, {
+      waitUntil: "domcontentloaded",
+    });
+    await page.locator('[data-rt-take-out="visual-rt-n3"]').click();
+    await page.locator("[data-rt-keep]").click();
+    await expect(page.locator("[data-rt-stage]")).toHaveCount(4);
+    await expect(page.locator('[data-rt-pill="visual-rt-n2"]')).toHaveCount(1);
+    await expect(page.locator('[data-rt-pill="visual-rt-n3"]')).toHaveCount(0);
+    const task = await prisma.task.findUniqueOrThrow({
+      where: { id: "visual-rt-n3" },
+      select: { roadmapStageId: true },
+    });
+    expect(task.roadmapStageId).toBeNull();
   });
 
   test("a project with no tasks gets one line and the stage field", async ({
@@ -494,6 +602,112 @@ test.describe("desktop", () => {
     await expect(sw).toHaveAttribute("aria-checked", "true");
     await settle(page);
     await expect(page).toHaveScreenshot("roadmap-task-dialog-desktop.png");
+  });
+});
+
+test.describe("desktop, stage actions", () => {
+  test.use({ viewport: { width: 1440, height: 1000 } });
+  test.beforeEach(({}, info) => {
+    test.skip(info.project.name !== "desktop", "1440-px runs once");
+  });
+
+  test("four stages fit on one 1440 x 1000 screen", async ({ page }) => {
+    await prepare(page);
+    await page.goto(`/roadmap?source=project&project=${P.stages}`, {
+      waitUntil: "domcontentloaded",
+    });
+    await expect(page.locator("[data-rt-stage]")).toHaveCount(5);
+    const fourth = await page.locator("[data-rt-stage]").nth(3).boundingBox();
+    expect(fourth!.y + fourth!.height).toBeLessThanOrEqual(1000);
+  });
+
+  test("a task is added to a stage from the stage, and taken out again", async ({
+    page,
+  }) => {
+    await prepare(page);
+    await page.goto(`/roadmap?source=project&project=${P.stages}`, {
+      waitUntil: "domcontentloaded",
+    });
+    const empty = page.locator('[data-rt-stage="visual-rt-m4"]');
+    await empty.hover();
+    await empty.locator("[data-rt-add-task]").first().click();
+    // An existing task of the project, not in a stage, is one click.
+    const link = empty.locator('[data-rt-link="visual-rt-s4"]');
+    await expect(link).toBeVisible();
+    await expect(empty.locator('[data-rt-link="visual-rt-s1"]')).toHaveCount(0); // already a step of another stage
+    const put = page.waitForResponse(
+      (r) =>
+        r.url().includes("/api/tasks/visual-rt-s4") &&
+        r.request().method() === "PUT"
+    );
+    await link.click();
+    expect((await put).ok()).toBe(true);
+    const pill = empty.locator('[data-rt-pill="visual-rt-s4"]');
+    await expect(pill).toHaveAttribute("data-rt-via", "linked");
+    // Taking it out leaves the task where it is.
+    await pill.hover();
+    await pill.locator("[data-rt-unlink]").click();
+    await expect(pill).toHaveCount(0);
+    const task = await prisma.task.findUniqueOrThrow({
+      where: { id: "visual-rt-s4" },
+      select: { roadmapStageId: true, status: true },
+    });
+    expect(task).toEqual({ roadmapStageId: null, status: "todo" });
+  });
+
+  test("a new task typed into a stage is made in the project and linked", async ({
+    page,
+  }) => {
+    await prepare(page);
+    await page.goto(`/roadmap?source=project&project=${P.stages}`, {
+      waitUntil: "domcontentloaded",
+    });
+    const empty = page.locator('[data-rt-stage="visual-rt-m4"]');
+    await empty.hover();
+    await empty.locator("[data-rt-add-task]").first().click();
+    await empty.locator("[data-rt-adder-input]").fill("Print the flyers");
+    const post = page.waitForResponse(
+      (r) => r.url().endsWith("/api/tasks") && r.request().method() === "POST"
+    );
+    await page.keyboard.press("Enter");
+    expect((await post).ok()).toBe(true);
+    await expect(empty.locator("[data-rt-pill]")).toHaveCount(1);
+    await expect(empty.locator("[data-rt-pill]")).toContainText(
+      "Print the flyers"
+    );
+  });
+
+  test("the task dialog's In stage row links a task to a stage and back", async ({
+    page,
+  }) => {
+    await prepare(page);
+    await page.goto(`/projects/${P.stages}?task=visual-rt-s4`, {
+      waitUntil: "domcontentloaded",
+    });
+    const row = page.locator("[data-tdc-in-stage]");
+    await expect(row).toBeVisible();
+    await expect(row.getByRole("button", { name: "None" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    const put = page.waitForResponse(
+      (r) =>
+        r.url().includes("/api/tasks/visual-rt-s4") &&
+        r.request().method() === "PUT"
+    );
+    await row.getByRole("button", { name: /Open the web shop/ }).click();
+    expect((await put).ok()).toBe(true);
+    const task = await prisma.task.findUniqueOrThrow({
+      where: { id: "visual-rt-s4" },
+      select: { roadmapStageId: true },
+    });
+    expect(task.roadmapStageId).toBe("visual-rt-m3");
+    // A stage itself has no such row.
+    await page.goto(`/projects/${P.stages}?task=visual-rt-m2`, {
+      waitUntil: "domcontentloaded",
+    });
+    await expect(page.locator("[data-tdc-roadmap-stage]")).toBeVisible();
+    await expect(page.locator("[data-tdc-in-stage]")).toHaveCount(0);
   });
 });
 

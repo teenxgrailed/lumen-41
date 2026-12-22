@@ -1,5 +1,6 @@
 import {
   type SuggestTask,
+  groupsToKeep,
   suggestRoadmap,
   weekLabel,
   weekStart,
@@ -35,7 +36,7 @@ describe("week helpers", () => {
 });
 
 describe("suggestRoadmap, from the dates", () => {
-  it("groups open tasks by week, the next four groups, their tasks as pills", () => {
+  it("groups dated open tasks by week, the next four groups, every task of a group listed", () => {
     const s = suggestRoadmap(
       [
         task("a", { dueDate: "2026-12-22" }),
@@ -58,13 +59,24 @@ describe("suggestRoadmap, from the dates", () => {
     ]);
     expect(s.stages[0].pills.map((p) => p.id)).toEqual(["a", "b"]);
     expect(s.stages[0].count).toBe(2);
-    // The finish line of a group is its last task.
-    expect(s.taskIds).toEqual(["b", "c", "d", "e"]);
     expect(s.open).toBe(7);
-    expect(s.rest).toBe(2); // f and g are in later groups
+    expect(s.rest).toBe(2); // f is in a later week, g has no date
   });
 
-  it("overdue tasks fold into one group that comes first; undated ones come last", () => {
+  it("never names a group after one of its tasks, and no task becomes the stage", () => {
+    const s = suggestRoadmap(
+      [
+        task("Pay the deposit", { dueDate: "2026-12-22" }),
+        task("Sign the lease", { dueDate: "2026-12-23" }),
+      ],
+      { hasBoard: false, today: TODAY }
+    );
+    expect(s.stages).toHaveLength(1);
+    expect(s.stages[0].title).toBe("This week");
+    expect(s.stages[0].leadId).toBeNull();
+  });
+
+  it("overdue tasks fold into one group that comes first; undated ones stay out", () => {
     const s = suggestRoadmap(
       [
         task("late1", { dueDate: "2026-11-30" }),
@@ -74,39 +86,63 @@ describe("suggestRoadmap, from the dates", () => {
       ],
       { hasBoard: false, today: TODAY }
     );
-    expect(s.stages.map((x) => x.title)).toEqual([
-      "Overdue",
-      "This week",
-      "No date",
-    ]);
+    expect(s.stages.map((x) => x.title)).toEqual(["Overdue", "This week"]);
     expect(s.stages[0].pills.map((p) => p.id)).toEqual(["late1", "late2"]);
+    expect(s.rest).toBe(1);
   });
 
-  it("a project with only undated tasks is one group; no open tasks is none", () => {
-    const one = suggestRoadmap([task("x"), task("y")], {
+  it("with no dated open task there is nothing to group; no open tasks is none", () => {
+    const undated = suggestRoadmap([task("x"), task("y")], {
       hasBoard: false,
       today: TODAY,
     });
-    expect(one.stages).toHaveLength(1);
-    expect(one.stages[0].title).toBe("No date");
-    expect(one.taskIds).toEqual(["y"]);
+    expect(undated).toMatchObject({
+      from: "none",
+      stages: [],
+      open: 2,
+      rest: 2,
+    });
     const none = suggestRoadmap([task("z", { done: true })], {
       hasBoard: false,
       today: TODAY,
     });
-    expect(none).toMatchObject({ from: "none", stages: [], taskIds: null });
+    expect(none).toMatchObject({ from: "none", stages: [], open: 0 });
     expect(suggestRoadmap([], { hasBoard: true, today: TODAY }).from).toBe(
       "none"
     );
   });
 
-  it("limits the pills of a big group but still counts them", () => {
+  it("lists every task of a big group, so each one can be taken out", () => {
     const many = Array.from({ length: 12 }, (_, i) =>
       task(`t${i}`, { dueDate: "2026-12-22" })
     );
     const s = suggestRoadmap(many, { hasBoard: false, today: TODAY });
-    expect(s.stages[0].pills).toHaveLength(8);
+    expect(s.stages[0].pills).toHaveLength(12);
     expect(s.stages[0].count).toBe(12);
+  });
+});
+
+describe("groupsToKeep", () => {
+  const s = suggestRoadmap(
+    [
+      task("a", { dueDate: "2026-12-22" }),
+      task("b", { dueDate: "2026-12-23" }),
+      task("c", { dueDate: "2026-12-29" }),
+    ],
+    { hasBoard: false, today: TODAY }
+  );
+
+  it("sends each group's tasks under its week title", () => {
+    expect(groupsToKeep(s.stages, new Set())).toEqual([
+      { title: "This week", taskIds: ["a", "b"] },
+      { title: "Next week", taskIds: ["c"] },
+    ]);
+  });
+
+  it("leaves out a task the person took out, and a group that ends up empty", () => {
+    expect(groupsToKeep(s.stages, new Set(["b", "c"]))).toEqual([
+      { title: "This week", taskIds: ["a"] },
+    ]);
   });
 });
 
@@ -129,7 +165,6 @@ describe("suggestRoadmap, from the plan board", () => {
     expect(s.stages[1].pills).toEqual([
       { id: "p1", title: "Step", done: false },
     ]);
-    expect(s.taskIds).toBeNull();
     expect(s.rest).toBe(1);
   });
 

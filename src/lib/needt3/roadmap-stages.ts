@@ -24,13 +24,12 @@
  * itself.
  *
  * Each stage wears one of the six folder looks (`folder-style.ts`): the one
- * the person set, else the looks in turn by position (1, 2 ... 6, 1 ...).
+ * the person set, else the looks in turn by position (see `STAGE_LOOKS`), and
+ * a colour of its own (`stageHue`) taken from the product's project palette:
+ * the number, the node, the pills and the folder all wear it.
  */
-import {
-  FOLDER_STYLES,
-  type FolderStyleId,
-  isFolderStyle,
-} from "@/lib/needt3/folder-style";
+import { type FolderStyleId, isFolderStyle } from "@/lib/needt3/folder-style";
+import { PROJECT_PALETTE } from "@/lib/needt3/project-color";
 
 export const ROADMAP_SOURCES = ["project", "projects", "goals"] as const;
 export type RoadmapSource = (typeof ROADMAP_SOURCES)[number];
@@ -43,10 +42,21 @@ export interface BlockedBy {
   title: string;
 }
 
+/**
+ * Where a pill comes from: a step of the stage task (`part`), a task linked
+ * to it (`linked`, `Task.roadmapStageId`: the only kind that can be taken
+ * out from the stage), a task that waits on it (`waits`, `dependsOnId`) or a
+ * task of a goal (`goal`).
+ */
+export type PillVia = "part" | "linked" | "waits";
+
 export interface StagePill {
   id: string;
   title: string;
   done: boolean;
+  via?: PillVia;
+  /** On a "linked" pill: the stage it is linked to (`Task.roadmapStageId`). */
+  roadmapStageId?: string;
 }
 
 /** What the service reads for one stage. */
@@ -88,6 +98,8 @@ export interface RoadmapStage {
   id: string;
   /** 1-based position. */
   index: number;
+  /** The colour of the stage (a project-palette colour): number, node, pills, folder. */
+  hue: string;
   /** "01", "02" ... */
   number: string;
   title: string;
@@ -240,6 +252,27 @@ export function stageStatus(
   return "next";
 }
 
+/**
+ * The colour of each stage by position. Orange, amber, lime, violet and blue
+ * come first (a neighbour never looks like the one before it), then the rest
+ * of the project palette; no grey and no alarm red.
+ */
+export const STAGE_HUES: readonly string[] = [5, 4, 8, 1, 0, 6, 2, 3, 7, 9].map(
+  (i) => PROJECT_PALETTE[i]
+);
+
+/** The colour of the stage at a 0-based position. */
+export function stageHue(position: number): string {
+  return STAGE_HUES[position % STAGE_HUES.length];
+}
+
+/**
+ * The looks in turn, for a stage the person has not styled. Five different
+ * ones come before any repeats (the sixth look, App icons, needs connected
+ * apps and falls back to Frosted white on a stage, so it is not in the turn).
+ */
+export const STAGE_LOOKS: readonly FolderStyleId[] = [2, 3, 4, 6, 1];
+
 /** The look a stage wears: the saved one, else the looks in turn. */
 export function stageStyle(
   id: string,
@@ -248,7 +281,7 @@ export function stageStyle(
 ): { style: FolderStyleId; set: boolean } {
   const saved = styles[id];
   if (isFolderStyle(saved)) return { style: saved, set: true };
-  return { style: FOLDER_STYLES[position % FOLDER_STYLES.length], set: false };
+  return { style: STAGE_LOOKS[position % STAGE_LOOKS.length], set: false };
 }
 
 export function buildStages(
@@ -264,6 +297,7 @@ export function buildStages(
     return {
       id: s.id,
       index: i + 1,
+      hue: stageHue(i),
       number: pad(i + 1),
       title: s.title,
       status: stageStatus(s, currentId),

@@ -5,11 +5,14 @@
  *   - `board`: the project has a plan board and its tasks form a
  *     `dependsOnId` chain: those tasks, in chain order, are the stages (the
  *     same set `POST /api/roadmap/stages` makes without `taskIds`);
- *   - `dates`: otherwise the open tasks grouped by the week they are due
- *     (overdue first, no date last), the next four groups as stages, each
- *     group's tasks as its pills. The LAST task of a group is the one that
- *     becomes the stage ("Keep as roadmap" marks it as a milestone): the
- *     stage closes when the group's last task does;
+ *   - `dates`: otherwise the open tasks that have a due date, grouped by the
+ *     week they are due (overdue first), the first four groups as stages. A
+ *     due week alone is weak evidence that tasks belong together, so the
+ *     groups are named plainly as weeks ("This week", never after one of their
+ *     tasks), tasks without a date stay out, and the person sees every task in
+ *     its group and can take one out before keeping the roadmap. Keeping it
+ *     makes a new stage per group and links each task to it
+ *     (`roadmapStageId`); no task of the project becomes the stage;
  *   - `none`: the project has no open tasks.
  */
 import { boardMilestoneIds } from "@/lib/needt3/roadmap-board";
@@ -32,10 +35,11 @@ export interface SuggestTask {
 
 export interface SuggestedStage {
   key: string;
-  /** The group's name ("This week") or the board task's title. */
+  /** The week ("This week") or the board task's title. */
   title: string;
-  /** The task that becomes the stage when the suggestion is kept. */
-  leadId: string;
+  /** Board: the existing task that becomes the stage. Dates: null, the stage is new. */
+  leadId: string | null;
+  /** Board: the stage's steps (capped). Dates: every task of the group, each one can be taken out. */
   pills: StagePill[];
   /** Tasks in the group (board: the stage's steps). */
   count: number;
@@ -45,12 +49,27 @@ export interface SuggestedStage {
 export interface RoadmapSuggestion {
   from: "board" | "dates" | "none";
   stages: SuggestedStage[];
-  /** Task ids to send to `POST /api/roadmap/stages`; null = let the server read the board. */
-  taskIds: string[] | null;
   /** Open tasks the project has. */
   open: number;
-  /** Open tasks that fall outside the suggested stages. */
+  /** Open tasks that fall outside the suggested stages (no date, or a later week). */
   rest: number;
+}
+
+/**
+ * The groups to send to `POST /api/roadmap/stages` for a date suggestion: each
+ * stage's tasks minus the ones the person took out; a group left empty is
+ * dropped.
+ */
+export function groupsToKeep(
+  stages: readonly SuggestedStage[],
+  removed: ReadonlySet<string>
+): { title: string; taskIds: string[] }[] {
+  return stages
+    .map((s) => ({
+      title: s.title,
+      taskIds: s.pills.map((p) => p.id).filter((id) => !removed.has(id)),
+    }))
+    .filter((g) => g.taskIds.length > 0);
 }
 
 export const SUGGEST_GROUPS = 4;
@@ -120,7 +139,6 @@ export function suggestRoadmap(
   const none: RoadmapSuggestion = {
     from: "none",
     stages: [],
-    taskIds: null,
     open: open.length,
     rest: 0,
   };
@@ -148,7 +166,6 @@ export function suggestRoadmap(
           count: t.parts?.length ?? 0,
           done: t.done,
         })),
-        taskIds: null,
         open: open.length,
         rest: open.filter((t) => !chain.some((c) => c.id === t.id)).length,
       };
@@ -160,40 +177,36 @@ export function suggestRoadmap(
   const thisWeek = weekStart(opts.today);
   const groups = new Map<string, SuggestTask[]>();
   for (const t of [...open].sort(byDueThenAge)) {
-    const k = t.dueDate ? weekStart(t.dueDate) : "none";
+    // No date, no evidence: the task stays out of the suggestion.
+    if (!t.dueDate) continue;
+    const k = weekStart(t.dueDate);
     // Overdue weeks fold into one group so a stale project does not spend all four.
-    const slot = t.dueDate && k < thisWeek ? "overdue" : k;
+    const slot = k < thisWeek ? "overdue" : k;
     groups.set(slot, [...(groups.get(slot) ?? []), t]);
   }
   const order = [...groups.keys()].sort((a, b) => {
-    const rank = (k: string) =>
-      k === "overdue" ? "0" : k === "none" ? "z" : `1${k}`;
+    const rank = (k: string) => (k === "overdue" ? "0" : `1${k}`);
     return rank(a).localeCompare(rank(b));
   });
   const take = order.slice(0, opts.groups ?? SUGGEST_GROUPS);
+  if (!take.length)
+    return { ...none, from: "none", open: open.length, rest: open.length };
   const stages = take.map((k): SuggestedStage => {
     const list = groups.get(k)!;
     return {
       key: k,
-      title:
-        k === "none"
-          ? "No date"
-          : k === "overdue"
-            ? "Overdue"
-            : weekLabel(k, thisWeek),
-      leadId: list[list.length - 1].id,
-      pills: list.slice(0, MAX_PILLS).map(pill),
+      title: k === "overdue" ? "Overdue" : weekLabel(k, thisWeek),
+      leadId: null,
+      pills: list.map(pill),
       count: list.length,
       done: false,
     };
   });
+  const inGroups = stages.reduce((n, g) => n + g.count, 0);
   return {
     from: "dates",
     stages,
-    taskIds: stages.map((s) => s.leadId),
     open: open.length,
-    rest: order
-      .slice(opts.groups ?? SUGGEST_GROUPS)
-      .reduce((n, k) => n + groups.get(k)!.length, 0),
+    rest: open.length - inGroups,
   };
 }

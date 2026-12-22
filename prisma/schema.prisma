@@ -966,6 +966,12 @@ model Task {
   // is its place among them (null = after the ordered ones, by creation).
   isMilestone           Boolean                @default(false)
   roadmapOrder          Int?
+  // A step of a stage: the milestone task of the same project it belongs to.
+  // Presentation only: it never affects scheduling and is not a dependency.
+  // Cleared when the stage goes away or either task leaves the project.
+  roadmapStageId        String?
+  roadmapStage          Task?                  @relation("RoadmapStageSteps", fields: [roadmapStageId], references: [id], onDelete: SetNull)
+  roadmapSteps          Task[]                 @relation("RoadmapStageSteps")
 
   // Auto-scheduling
   isAutoScheduled Boolean       @default(false)
@@ -1148,6 +1154,7 @@ model Task {
   @@index([contextTag])
   @@index([isFrozen])
   @@index([dependsOnId])
+  @@index([roadmapStageId])
   @@index([autoScheduled])
   @@index([userId])
   @@index([workspaceId])

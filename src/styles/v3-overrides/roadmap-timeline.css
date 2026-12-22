@@ -1,18 +1,22 @@
 /* Design v3 - the Roadmap timeline (/roadmap, a project's Roadmap tab).
  *
- * A vertical timeline on the full screen (roadmap/RoadmapTimeline.tsx,
- * lib/needt3/roadmap-stages.ts). A dashed line runs down the middle with a
- * node per stage; the stages alternate left and right. Each stage is a big
- * number, a status word, its folder in one of the six looks (folder-lab.css)
- * and its tasks as rounded pills.
+ * Built from the owner's two references (20.12.2026, marketing/refs-library/
+ * roadmap): the STRUCTURE of a dashed centre line with ringed nodes and stages
+ * alternating left and right, each a big coloured number, a title and a cluster
+ * of outlined pills that touch; and the TEXTURE of rich folders, each its own
+ * colour and material (roadmap/RoadmapStageBlock.tsx, folder-lab.css looks 1-6).
+ *
+ * One stage = one block beside its node: number and title hug the line, the
+ * tasks are pills under them, the folder sits on the far side. The stage's
+ * colour (--rt-hue, a project-palette colour) is on the number, the node, the
+ * pill outlines and the folder. The current stage is the brightest (a halo on
+ * the node and a glow behind the block); done stages are quiet but coloured.
  *
  * Rules kept (PORT.md section 0): greys are the text colour at a ladder alpha
  * (--text-*, --fill-*); chrome type is 13px and 12px; the accent is a mark
- * only. The current stage glows as a halo behind the node and the folder
- * (a ring and a soft shadow), never as a filled panel. Done stages are
- * dimmed and ticked; blocked ones keep a hollow node.
- * One exception, asked for by the owner (20.12.2026): the stage number is a
- * big display figure (like the price on the upgrade sheet), not chrome.
+ * only (the stage colours are palette marks, never a fill under text).
+ * Exceptions, listed in the PR: the big stage number (owner, 20.12.2026) and
+ * the stage title, which takes the design system's card-title step (15/600).
  */
 
 .needt-v3 .rt-screen { max-width: none; }
@@ -50,72 +54,134 @@
 .needt-v3 .rt-empty-line { margin: 0 auto; max-width: 420px; font: var(--type-meta); color: var(--text-tertiary); }
 
 /* ---- the line and the stages ------------------------------------------- */
-.needt-v3 .rt-line { list-style: none; margin: 0; padding: 0; position: relative; display: flex; flex-direction: column; gap: 40px; }
+.needt-v3 .rt-line { list-style: none; margin: 0; padding: 0; position: relative; display: flex; flex-direction: column; gap: 36px; }
 .needt-v3 .rt-line::before {
   content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 0;
-  border-left: 2px dashed rgba(var(--foreground-rgb), 0.25);
-  transform: translateX(-1px);
+  border-left: 1.5px dashed rgba(var(--foreground-rgb), 0.25);
+  transform: translateX(-0.75px);
 }
-.needt-v3 .rt-stage { position: relative; display: grid; grid-template-columns: 1fr 1fr; min-width: 0; }
-.needt-v3 .rt-stage[data-rt-side="left"] .rt-card { grid-column: 1; padding-right: 56px; align-items: flex-end; text-align: right; }
-.needt-v3 .rt-stage[data-rt-side="right"] .rt-card { grid-column: 2; padding-left: 56px; align-items: flex-start; text-align: left; }
+.needt-v3 .rt-stage {
+  --rt-hue: var(--accent);
+  position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 1fr; min-width: 0;
+}
+.needt-v3 .rt-stage[data-rt-side="left"] .rt-card { grid-column: 1; padding-right: 44px; flex-direction: row-reverse; text-align: right; }
+.needt-v3 .rt-stage[data-rt-side="right"] .rt-card { grid-column: 2; padding-left: 44px; text-align: left; }
 
+/* the node: a ringed mark on the line, level with the number */
 .needt-v3 .rt-node {
-  position: absolute; left: 50%; top: 22px; width: 18px; height: 18px; margin-left: -9px;
-  border-radius: 50%; display: grid; place-items: center; z-index: 1;
-  background: var(--surface-raised); box-shadow: var(--shadow-ring);
-  color: var(--text-secondary);
+  position: absolute; left: 50%; top: 19px; width: 18px; height: 18px; margin-left: -9px;
+  box-sizing: border-box; border-radius: 50%; display: grid; place-items: center; z-index: 1;
+  background: var(--background); border: 2px solid var(--rt-hue);
+  box-shadow: 0 0 0 4px var(--background);
+  color: var(--rt-hue);
 }
-.needt-v3 .rt-stage[data-rt-status="current"] .rt-node { background: var(--accent); color: transparent; box-shadow: none; }
+.needt-v3 .rt-stage[data-rt-status="current"] .rt-node { background: var(--rt-hue); color: transparent; }
 /* The glow is a halo mark behind the node, not a shadow and not a panel. */
 .needt-v3 .rt-stage[data-rt-status="current"] .rt-node::after {
-  content: ""; position: absolute; inset: -22px; z-index: -1; pointer-events: none; border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 55%, transparent), transparent);
+  content: ""; position: absolute; inset: -26px; z-index: -1; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--rt-hue) 60%, transparent), transparent);
 }
-.needt-v3 .rt-stage[data-rt-status="done"] .rt-node { background: var(--fill-6); }
-.needt-v3 .rt-stage[data-rt-status="blocked"] .rt-node { background: transparent; }
+.needt-v3 .rt-stage[data-rt-status="done"] .rt-node { background: color-mix(in srgb, var(--rt-hue) 22%, var(--background)); }
+.needt-v3 .rt-stage[data-rt-status="blocked"] .rt-node { border-style: dashed; }
 
-.needt-v3 .rt-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.needt-v3 .rt-head { display: flex; align-items: baseline; gap: 12px; }
+.needt-v3 .rt-card { position: relative; display: flex; align-items: flex-start; gap: 22px; min-width: 0; }
+.needt-v3 .rt-copy { flex: 0 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.needt-v3 .rt-stage[data-rt-side="left"] .rt-copy { align-items: flex-end; }
+.needt-v3 .rt-head { display: flex; align-items: center; gap: 14px; max-width: 100%; }
 .needt-v3 .rt-stage[data-rt-side="left"] .rt-head { flex-direction: row-reverse; }
 .needt-v3 .rt-num {
-  font-size: 64px; line-height: 1; font-weight: 600; letter-spacing: -0.03em;
-  color: rgba(var(--foreground-rgb), 0.25); font-variant-numeric: tabular-nums;
+  flex: none; font-size: 56px; line-height: 56px; font-weight: 600; letter-spacing: -0.03em;
+  color: var(--rt-hue); font-variant-numeric: tabular-nums;
 }
-.needt-v3 .rt-stage[data-rt-status="current"] .rt-num { color: var(--text-primary); }
-.needt-v3 .rt-status { font: var(--type-meta-medium); color: var(--text-tertiary); }
-.needt-v3 .rt-stage[data-rt-status="current"] .rt-status { color: var(--accent); }
+.needt-v3 .rt-titles { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.needt-v3 .rt-stage-title { margin: 0; font: var(--type-card-title); color: var(--text-primary); overflow-wrap: anywhere; }
+.needt-v3 .rt-meta { margin: 0; font: var(--type-meta); color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.needt-v3 .rt-stage[data-rt-status="current"] .rt-meta { color: var(--text-secondary); }
 
-.needt-v3 .rt-folder { position: relative; width: min(260px, 100%); }
-.needt-v3 .rt-stage[data-rt-status="current"] .rt-folder::before {
-  content: ""; position: absolute; inset: -24px; z-index: 0; pointer-events: none; border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 28%, transparent), transparent);
+/* what each state looks like: the current one is the brightest */
+.needt-v3 .rt-stage[data-rt-status="done"] :is(.rt-num, .rt-titles) { opacity: 0.55; }
+.needt-v3 .rt-stage[data-rt-status="done"] .rt-pills { opacity: 0.6; }
+.needt-v3 .rt-stage[data-rt-status="done"] .rt-folder { opacity: 0.6; }
+.needt-v3 .rt-stage[data-rt-status="blocked"] .rt-num { opacity: 0.8; }
+.needt-v3 .rt-stage[data-rt-status="blocked"] .rt-folder { opacity: 0.85; }
+.needt-v3 .rt-stage[data-rt-status="current"] .rt-card::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none; inset: -34px -20px; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--rt-hue) 24%, transparent), transparent);
 }
-.needt-v3 .rt-folder > * { position: relative; z-index: 1; }
-.needt-v3 .rt-stage[data-rt-status="done"] .rt-folder { opacity: 0.55; }
 
-.needt-v3 .rt-pills { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; max-width: 460px; }
+/* the folder: its own colour and look, no title under it (the title is beside the number) */
+.needt-v3 .rt-folder { flex: none; width: 136px; margin-top: -4px; }
+.needt-v3 .rt-folder .fl { padding: 4px 4px 2px; }
+.needt-v3 .rt-folder .fl-foot { display: none; }
+.needt-v3 .rt-folder .fl-card { display: none; }
+.needt-v3 .rt-folder .fl { --fl-glow-a: 0.3; cursor: default; }
+.needt-v3 .rt-stage[data-rt-status="current"] .rt-folder .fl { --fl-glow-a: 1; }
+.needt-v3 .rt-stage[data-rt-status="done"] .rt-folder .fl { --fl-glow-a: 0.12; }
+/* papers without text: marks and quiet lines, so the tasks are not shown twice */
+.needt-v3 .rt-folder .fl-sheet-title:empty::after,
+.needt-v3 .rt-folder .fl-paper-title:empty::after {
+  content: ""; display: block; height: 5px; margin-top: 5px; border-radius: 3px;
+  background: rgba(var(--foreground-rgb), 0.12);
+}
+.needt-v3 .rt-folder .fl-sheet-title:empty::after { width: 62%; }
+
+/* the tasks: outlined pills that touch, packed against the line */
+.needt-v3 .rt-pills { list-style: none; margin: 0; padding: 1px; display: flex; flex-wrap: wrap; max-width: 100%; }
 .needt-v3 .rt-stage[data-rt-side="left"] .rt-pills { justify-content: flex-end; }
 .needt-v3 .rt-pill {
-  display: inline-flex; align-items: center; gap: 4px; max-width: 100%; height: 24px; padding: 0 10px;
-  border-radius: 12px; border: 0; background: var(--fill-4); color: var(--text-secondary);
-  font: var(--type-meta);
+  position: relative; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 26px; padding: 0 11px;
+  margin: 0 -1px -1px 0; box-sizing: border-box; border-radius: 13px; background: transparent;
+  border: 1px solid color-mix(in srgb, var(--rt-hue) 52%, transparent);
+  color: var(--text-secondary); font: var(--type-meta);
 }
+.needt-v3 .rt-stage[data-rt-side="left"] .rt-pill { margin: 0 0 -1px -1px; }
 .needt-v3 .rt-pill-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.needt-v3 .rt-pill[data-rt-done] { color: var(--text-tertiary); }
+.needt-v3 .rt-pill[data-rt-done] { color: var(--text-tertiary); border-color: color-mix(in srgb, var(--rt-hue) 30%, transparent); }
 .needt-v3 .rt-pill[data-rt-done] .rt-pill-text { text-decoration: line-through; }
+.needt-v3 .rt-pill.is-more { color: var(--text-tertiary); }
 .needt-v3 .rt-pill.is-button { cursor: pointer; }
-.needt-v3 .rt-pill.is-button:hover { background: var(--fill-6); color: var(--text-primary); }
-.needt-v3 .rt-stage[data-rt-status="done"] .rt-pills { opacity: 0.6; }
+.needt-v3 .rt-pill.is-button:hover { background: var(--fill-4); color: var(--text-primary); }
+.needt-v3 .rt-pill-x {
+  flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin: 0 -6px 0 0; padding: 0; border: 0;
+  border-radius: 50%; background: transparent; color: var(--text-tertiary); cursor: pointer; opacity: 0;
+  transition: opacity var(--transition-hover, 120ms);
+}
+.needt-v3 .rt-stage[data-rt-side="left"] .rt-pill-x { margin: 0 -6px 0 0; }
+.needt-v3 .rt-pill:hover .rt-pill-x,
+.needt-v3 .rt-pill:focus-within .rt-pill-x { opacity: 1; }
+.needt-v3 .rt-pill-x:hover { background: var(--fill-6); color: var(--text-primary); }
+.needt-v3 .rt-pill-add-wrap { display: inline-flex; }
+.needt-v3 .rt-pill-add {
+  width: 26px; padding: 0; justify-content: center; cursor: pointer; border-style: dashed;
+  color: var(--text-tertiary); opacity: 0; transition: opacity var(--transition-hover, 120ms);
+}
+.needt-v3 .rt-stage:hover .rt-pill-add,
+.needt-v3 .rt-stage:focus-within .rt-pill-add { opacity: 1; }
+.needt-v3 .rt-pill-add:hover { background: var(--fill-4); color: var(--text-primary); }
 
-.needt-v3 .rt-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; opacity: 0; transition: opacity var(--transition-hover, 120ms); }
+/* an empty stage: its title and one quiet action */
+.needt-v3 .rt-quiet { margin: 0; }
+.needt-v3 .rt-quiet-add {
+  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 11px; box-sizing: border-box;
+  border-radius: 13px; border: 1px dashed color-mix(in srgb, var(--rt-hue) 42%, transparent); background: transparent;
+  color: var(--text-tertiary); font: var(--type-meta); cursor: pointer; text-decoration: none;
+}
+.needt-v3 .rt-quiet-add:hover { color: var(--text-primary); background: var(--fill-3); }
+.needt-v3 .rt-adder { width: min(100%, 360px); }
+
+/* stage controls: out of the way until the pointer or the keyboard is on the stage */
+.needt-v3 .rt-controls {
+  position: absolute; z-index: 3; top: calc(100% + 4px); display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  opacity: 0; pointer-events: none; transition: opacity var(--transition-hover, 120ms);
+}
+.needt-v3 .rt-stage[data-rt-side="right"] .rt-controls { left: 44px; }
+.needt-v3 .rt-stage[data-rt-side="left"] .rt-controls { right: 44px; justify-content: flex-end; }
 .needt-v3 .rt-stage:hover .rt-controls,
-.needt-v3 .rt-stage:focus-within .rt-controls { opacity: 1; }
-.needt-v3 .rt-stage[data-rt-side="left"] .rt-controls { justify-content: flex-end; }
-
+.needt-v3 .rt-stage:focus-within .rt-controls { opacity: 1; pointer-events: auto; }
+.needt-v3 .rt-menu { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .needt-v3 .rt-controls { transition: none; }
+  .needt-v3 .rt-controls, .needt-v3 .rt-pill-x, .needt-v3 .rt-pill-add { transition: none; }
 }
 
 /* ---- where we are, adding stages, closing a stage, lanes ----------------- */
@@ -163,11 +229,6 @@
 .needt-v3 .rt-lane-next { font: var(--type-meta); color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .needt-v3 .rt-lane-progress { font: var(--type-meta); color: var(--text-tertiary); text-align: right; min-width: 48px; }
 
-/* ---- what a stage says about itself: waiting, no tasks linked ------------ */
-.needt-v3 .rt-blocked { margin: 0; font: var(--type-meta); color: var(--text-tertiary); overflow-wrap: anywhere; max-width: 100%; }
-.needt-v3 .rt-nolink { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0; font: var(--type-meta); color: var(--text-tertiary); }
-.needt-v3 .rt-stage[data-rt-side="left"] .rt-nolink { justify-content: flex-end; }
-
 /* ---- loading and error: bars where the stages will be ---------------------- */
 .needt-v3 .rt-skel .rt-line { gap: 48px; }
 .needt-v3 .rt-skel-stage { min-height: 150px; }
@@ -210,28 +271,33 @@
   .needt-v3 .rt { padding: 16px 16px 72px; }
   .needt-v3 .rt-top { gap: 8px; }
   .needt-v3 .rt-source { width: 100%; }
-  .needt-v3 .rt-line { gap: 32px; }
+  .needt-v3 .rt-line { gap: 28px; }
   .needt-v3 .rt-line::before { left: 11px; }
   .needt-v3 .rt-stage { grid-template-columns: 1fr; }
-  .needt-v3 .rt-node { left: 11px; }
-  .needt-v3 .rt-stage[data-rt-side] .rt-card { grid-column: 1; padding: 0 0 0 40px; align-items: flex-start; text-align: left; }
-  .needt-v3 .rt-stage[data-rt-side="left"] .rt-head { flex-direction: row; }
-  .needt-v3 .rt-stage[data-rt-side="left"] :is(.rt-pills, .rt-controls, .rt-close, .rt-nolink) { justify-content: flex-start; }
-  .needt-v3 .rt-folder { width: min(320px, 100%); }
+  .needt-v3 .rt-node { left: 11px; top: 13px; }
+  .needt-v3 .rt-stage[data-rt-side] .rt-card {
+    grid-column: 1; padding: 0 0 0 40px; text-align: left;
+    display: grid; grid-template-columns: 104px minmax(0, 1fr); column-gap: 14px; row-gap: 10px;
+  }
+  /* the copy's parts sit on the card's own grid: head across, folder beside the tasks */
+  .needt-v3 .rt-copy { display: contents; }
+  .needt-v3 .rt-stage[data-rt-side] .rt-head { grid-column: 1 / -1; grid-row: 1; flex-direction: row; padding-right: 44px; gap: 12px; }
+  .needt-v3 .rt-num { font-size: 44px; line-height: 44px; }
+  .needt-v3 .rt-meta { white-space: normal; }
+  .needt-v3 .rt-folder { grid-column: 1; grid-row: 2; width: 104px; margin-top: 0; }
+  .needt-v3 .rt-stage[data-rt-side] .rt-pills,
+  .needt-v3 .rt-stage[data-rt-side] .rt-quiet { grid-column: 2; grid-row: 2; align-self: center; justify-content: flex-start; }
+  .needt-v3 .rt-adder, .needt-v3 .rt-close { grid-column: 1 / -1; }
+  .needt-v3 .rt-stage[data-rt-side] .rt-close { justify-content: flex-start; }
   .needt-v3 .rt-pills { max-width: 100%; }
-  .needt-v3 .rt-pill-text { white-space: normal; }
-  .needt-v3 .rt-pill { height: auto; min-height: 24px; padding-block: 3px; }
-  .needt-v3 .rt-pill.is-button { position: relative; }
-  .needt-v3 .rt-pill.is-button::before { content: ""; position: absolute; inset: -10px -4px; }
-  .needt-v3 .rt-controls { opacity: 1; gap: 8px; }
-  /* Pin on its own line; the look control and both arrows share the next one. */
-  .needt-v3 .rt-controls > button[aria-pressed] { flex: 0 0 100%; justify-content: flex-start; }
-  .needt-v3 .rt-controls .rt-pick { flex: 1 1 0; }
-  .needt-v3 .rt-controls .rt-pick-summary { width: 100%; }
-  .needt-v3 .rt-controls > button:not([aria-pressed]) { flex: none; }
-  .needt-v3 .rt-controls :is(button, .rt-pick-summary) { min-height: 44px; min-width: 44px; }
+  .needt-v3 .rt-stage[data-rt-side] .rt-pill { margin: 0 -1px -1px 0; }
+  .needt-v3 .rt-pill { height: auto; min-height: 26px; padding-block: 3px; }
+  .needt-v3 .rt-pill-text { white-space: normal; overflow-wrap: anywhere; }
+  .needt-v3 .rt-pill-x { opacity: 1; width: 20px; height: 20px; position: relative; }
+  .needt-v3 .rt-pill-x::before { content: ""; position: absolute; inset: -12px -8px; }
+  .needt-v3 .rt-pill-add-wrap { display: none; }
+  .needt-v3 .rt-quiet-add { min-height: 44px; padding: 0 14px; border-radius: 22px; }
   .needt-v3 .rt-close button,
-  .needt-v3 .rt-nolink a,
   .needt-v3 .rt-where a,
   .needt-v3 .rt-add-all,
   .needt-v3 .rt-setup-go,
@@ -254,4 +320,30 @@
   .needt-v3 .rt-lane-next { grid-column: 1 / -1; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .needt-v3 .rt-lane-next:empty { display: none; }
   .needt-v3 .rt-lane-make { align-self: flex-start; margin-left: 4px; }
+}
+
+/* ---- stage menu: one button for every control, where there is no hover ------ */
+@media (max-width: 720px), (hover: none) {
+  .needt-v3 .rt-controls { display: none; }
+  .needt-v3 .rt-pill-add-wrap { display: none; }
+  .needt-v3 .rt-pill-x { opacity: 1; }
+  .needt-v3 .rt-menu { display: block; position: absolute; top: -8px; right: -4px; z-index: 4; }
+  .needt-v3 .rt-menu-trigger {
+    list-style: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+    cursor: pointer; color: var(--text-tertiary);
+  }
+  .needt-v3 .rt-menu-trigger::-webkit-details-marker { display: none; }
+  .needt-v3 .rt-menu-trigger:hover { background: var(--fill-3); color: var(--text-primary); }
+  .needt-v3 .rt-menu-list {
+    position: absolute; top: 44px; right: 0; margin: 0; padding: 4px; list-style: none; min-width: 200px; max-height: 60vh;
+    overflow: auto; border-radius: 10px; background: var(--surface-raised); box-shadow: var(--shadow-ring);
+  }
+  .needt-v3 .rt-menu-list button {
+    display: block; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; text-align: left;
+    background: transparent; color: var(--text-secondary); font: var(--type-ui); cursor: pointer;
+  }
+  .needt-v3 .rt-menu-list button:hover:not(:disabled) { background: var(--fill-3); color: var(--text-primary); }
+  .needt-v3 .rt-menu-list button:disabled { opacity: 0.4; cursor: default; }
+  .needt-v3 .rt-menu-list button[aria-checked="true"] { color: var(--text-primary); background: var(--fill-4); }
+  .needt-v3 .rt-menu-head { padding: 10px 12px 4px; font: var(--type-meta-medium); color: var(--text-tertiary); }
 }

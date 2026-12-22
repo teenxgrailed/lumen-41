@@ -509,6 +509,11 @@ export const taskUpdate = defineOp({
       if (input.projectId) await assertProjectUsable(ctx, input.projectId);
       data.projectId = input.projectId;
       keys.push("projectId");
+      // A step belongs to a stage of its own project: leaving it clears the link.
+      if (input.projectId !== task.projectId && task.roadmapStageId) {
+        data.roadmapStageId = null;
+        keys.push("roadmapStageId");
+      }
     }
     if (input.goalId !== undefined) {
       if (input.goalId) await assertGoalUsable(ctx, input.goalId);
@@ -592,6 +597,17 @@ export const taskUpdate = defineOp({
         { taskId: task.id, userId: task.assigneeId, ...frozen },
         ctx.tx
       );
+    }
+    // A stage that leaves its project frees the steps that sat under it.
+    if (
+      input.projectId !== undefined &&
+      input.projectId !== task.projectId &&
+      task.isMilestone
+    ) {
+      await ctx.tx.task.updateMany({
+        where: { roadmapStageId: task.id },
+        data: { roadmapStageId: null },
+      });
     }
     const schedulingUserId = task.assigneeId ?? ctx.userId;
 

@@ -15,14 +15,31 @@ const body = z
   .object({
     projectId: z.string().min(1),
     taskIds: z.array(z.string().min(1)).min(1).max(200).optional(),
+    groups: z
+      .array(
+        z
+          .object({
+            title: z.string().trim().min(1).max(160),
+            taskIds: z.array(z.string().min(1)).max(200),
+          })
+          .strict()
+      )
+      .min(1)
+      .max(50)
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => !(v.taskIds && v.groups), {
+    message: "Send groups or taskIds, not both",
+  });
 
 /**
- * `POST /api/roadmap/stages` `{ projectId, taskIds? }`: make many tasks of a
- * project stages in one write (`isMilestone` on, `roadmapOrder` in the order
- * given). Without `taskIds`, the project's plan board is read: its chained
- * tasks become the stages, in chain order. Answers `{ marked, from, roadmap }`.
+ * `POST /api/roadmap/stages` `{ projectId, taskIds? | groups? }`: make many tasks
+ * of a project stages in one write (`isMilestone` on, `roadmapOrder` in the
+ * order given). Without `taskIds`, the project's plan board is read: its chained
+ * tasks become the stages, in chain order. With `groups` (`[{ title, taskIds }]`)
+ * each group becomes a new stage and its tasks its steps (`roadmapStageId`).
+ * Answers `{ marked, created?, linked?, from, roadmap }`.
  * Behind the `project_roadmap` flag (404 while it is off).
  */
 export async function POST(request: NextRequest) {
