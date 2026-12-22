@@ -53,6 +53,16 @@ const store = {
       db.tokens.push({ ...data });
       return data;
     },
+    findFirst: async ({
+      where,
+    }: {
+      where: { token: string; identifier: { startsWith: string } };
+    }) =>
+      db.tokens.find(
+        (t) =>
+          t.token === where.token &&
+          t.identifier.startsWith(where.identifier.startsWith)
+      ) ?? null,
     findUnique: async ({
       where,
     }: {
@@ -415,7 +425,8 @@ describe("confirmAddedEmail", () => {
   it("is bound to the account that asked: another account cannot spend it", async () => {
     const link = await ask();
     const result = await confirmAddedEmail({ userId: "other-x", ...link });
-    expect(result.status).toBe("invalid");
+    // Told apart from a dead link, so the page can offer to switch account.
+    expect(result.status).toBe("other_account");
     expect(db.users.find((u) => u.id === "other-x")!.email).toBeNull();
     expect(db.users.find((u) => u.id === X_USER)!.email).toBeNull();
     expect(db.trials).toEqual([]);

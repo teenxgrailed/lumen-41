@@ -27,6 +27,7 @@ import {
   addEmailSentLine,
 } from "./add-email-logic";
 import { validMail } from "./auth-logic";
+import { signInReturningTo } from "./link-logic";
 
 /** Seconds before "Send again" works again; the server enforces the same. */
 const RESEND_SECONDS = 60;
@@ -78,6 +79,9 @@ export function AddEmailScreen({
         /* The account has an address now: the gate lets it through. */
         window.location.reload();
       } else {
+        /* A sign-in that is too old is fixed on the form, which has the
+           button for it, not behind the check-inbox card. */
+        if (outcome === "recent") setSentTo(null);
         setFailure(outcome);
       }
     } catch {
@@ -161,9 +165,27 @@ export function AddEmailScreen({
             {ADD_EMAIL_NOTES[failure]}
           </LinkNote>
         ) : null}
+        {failure === "recent" ? (
+          <LinkButton
+            face={face}
+            primary
+            icon={LuArrowRight}
+            onClick={() =>
+              /* Sign in again, and come back to this very screen. */
+              window.location.assign(
+                signInReturningTo(
+                  `${window.location.pathname}${window.location.search}`
+                )
+              )
+            }
+            data-auth-add-email-reauth
+          >
+            Sign in again
+          </LinkButton>
+        ) : null}
         <LinkButton
           face={face}
-          primary
+          primary={failure !== "recent"}
           icon={LuArrowRight}
           onClick={submit}
           disabled={offline || busy}

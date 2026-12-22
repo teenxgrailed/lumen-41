@@ -9,11 +9,13 @@ const LOG_SOURCE = "AddEmailConfirmAPI";
 
 /**
  * Spends the link of "Add your email". The link only works in a browser signed
- * in as the account that asked: the token is bound to that account, so a link
- * opened by anyone else (a stranger who was mailed it, another account) is
- * `invalid`. Without a current session, or when the last sign-in is not
- * recent, the answer is `signin_required` and the link is not spent; the page
- * sends the person through sign-in and back to the link.
+ * in as the account that asked: the token is bound to that account. Answers:
+ * `verified`; `invalid` / `expired` for a dead link; `other_account` when the
+ * link belongs to a different account than the signed-in one (nothing is
+ * spent, the page offers to switch); `signin_required` only when the browser
+ * is signed out, revoked or deactivated (nothing is spent; the page goes
+ * through sign-in and back). No recent sign-in is asked for here: the request
+ * was made from one, and the link is single-use and expires in 24 hours.
  */
 export async function POST(request: NextRequest) {
   const limited = await enforceRateLimits(
@@ -21,7 +23,9 @@ export async function POST(request: NextRequest) {
     { route: request.nextUrl.pathname }
   );
   if (limited) return limited;
-  const auth = await authenticateAddEmailRequest(request);
+  const auth = await authenticateAddEmailRequest(request, {
+    requireRecentSignIn: false,
+  });
   if (auth.response) {
     return NextResponse.json(
       { status: "signin_required" },

@@ -4,8 +4,9 @@ import { authenticateAccountRequest } from "@/lib/auth/account-request-auth";
 import { addMinutes, newDate } from "@/lib/date-utils";
 
 /**
- * How recently the person must have signed in to add an address to their
- * account. A stolen session cookie is the threat: an address that is confirmed
+ * How recently the person must have signed in to ask for an address to be
+ * added to their account. Asking is the check; confirming is not (see
+ * `requireRecentSignIn`). A stolen session cookie is the threat: an address that is confirmed
  * becomes a way to sign in by mail code, so attaching one is as sensitive as
  * deleting the account. A person who has just signed in with X is well inside
  * it, so the step costs them nothing; a link opened a day later asks for a
@@ -26,8 +27,20 @@ export type AddEmailAuth =
  */
 export async function authenticateAddEmailRequest(
   request: NextRequest,
-  now: Date = newDate()
+  options: {
+    now?: Date;
+    /**
+     * The request form wants a sign-in within the last 30 minutes. The
+     * confirm route does not: its link is proof of a request made from such a
+     * sign-in (it is single-use, bound to the account and expires in 24
+     * hours), and a person who is still signed in and opens the mail later
+     * must not be sent to sign in again. Every other check stays.
+     */
+    requireRecentSignIn?: boolean;
+  } = {}
 ): Promise<AddEmailAuth> {
+  const now = options.now ?? newDate();
+  const requireRecentSignIn = options.requireRecentSignIn ?? true;
   const auth = await authenticateAccountRequest(request, {
     allowWithoutEmail: true,
   });
@@ -39,8 +52,9 @@ export async function authenticateAddEmailRequest(
   }
   const signedInAt = auth.user.lastAuthenticatedAt;
   if (
-    !signedInAt ||
-    addMinutes(signedInAt, ADD_EMAIL_RECENT_AUTH_MINUTES) <= now
+    requireRecentSignIn &&
+    (!signedInAt ||
+      addMinutes(signedInAt, ADD_EMAIL_RECENT_AUTH_MINUTES) <= now)
   ) {
     return {
       response: NextResponse.json(

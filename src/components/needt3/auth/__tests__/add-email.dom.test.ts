@@ -227,7 +227,17 @@ describe.each(["desktop", "phone"] as const)("on the %s face", (ui) => {
     type(field(), "ana@example.com");
     await click("[data-auth-add-email-send]");
     expect(screen()).toBe("add-email");
-    expect(host.textContent).toContain("sign out and sign in again");
+    expect(host.textContent).toContain("sign in again");
+    // The way back: the sign-in page, returning here, shown even though the
+    // browser still holds the session that was just refused.
+    await click("[data-auth-add-email-reauth]");
+    expect(assign).toHaveBeenCalledWith(
+      "/auth/signin?callbackUrl=" +
+        encodeURIComponent(
+          "/auth/confirm-email?email=ana%40example.com&token=tok&add=1"
+        ) +
+        "&reauth=1"
+    );
   });
 
   it("an account that has an address by now moves on", async () => {
@@ -310,15 +320,27 @@ describe("the link of Add your email", () => {
       "/auth/signin?callbackUrl=" +
         encodeURIComponent(
           "/auth/confirm-email?email=ana%40example.com&token=tok&add=1"
-        )
+        ) +
+        "&reauth=1"
     );
   });
 
-  it("a sign-in that is too old is asked again with the same way back", async () => {
-    answers[ADD_CONFIRM] = { status: 403, body: { status: "signin_required" } };
+  it("signed in as a different account: says so and offers to switch, with the way back", async () => {
+    answers[ADD_CONFIRM] = { status: 200, body: { status: "other_account" } };
     await mountLink();
     await click("[data-auth-confirm]");
-    expect(screen()).toBe("confirm-signin");
+    expect(screen()).toBe("confirm-otheraccount");
+    expect(host.textContent).toContain("different Needt account");
+    // Not a dead end and not a loop: sign out, then sign in and come back.
+    expect(q("[data-auth-open-needt]")).toBeNull();
+    await click("[data-auth-switch-account]");
+    expect(signOut).toHaveBeenCalledWith(
+      "/auth/signin?callbackUrl=" +
+        encodeURIComponent(
+          "/auth/confirm-email?email=ana%40example.com&token=tok&add=1"
+        ) +
+        "&reauth=1"
+    );
   });
 
   it("a dead link sends the person back to the app, not to a resend that cannot work", async () => {

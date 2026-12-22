@@ -152,10 +152,14 @@ export async function requestAddEmail(input: {
   return "sent";
 }
 
-export type ConfirmAddedEmailStatus = "verified" | "invalid" | "expired";
+export type ConfirmAddedEmailStatus =
+  | "verified"
+  | "invalid"
+  | "expired"
+  | "other_account";
 
 type ConfirmTransactionResult =
-  | { status: "invalid" | "expired"; trial: false }
+  | { status: "invalid" | "expired" | "other_account"; trial: false }
   | { status: "verified"; trial: boolean; trialCreated: boolean };
 
 async function confirmInTransaction(
@@ -172,7 +176,22 @@ async function confirmInTransaction(
         const pending = await tx.verificationToken.findUnique({
           where: { identifier_token: { identifier, token: hash } },
         });
-        if (!pending) return { status: "invalid", trial: false };
+        if (!pending) {
+          /* A real link of another account: whoever holds the secret token
+             learns only that it is not for the account they are signed in as,
+             and nothing is spent. */
+          const theirs = await tx.verificationToken.findFirst({
+            where: { token: hash, identifier: { startsWith: PREFIX } },
+            select: { identifier: true },
+          });
+          if (
+            theirs &&
+            !theirs.identifier.startsWith(mine.identifier.startsWith)
+          ) {
+            return { status: "other_account", trial: false };
+          }
+          return { status: "invalid", trial: false };
+        }
         if (pending.expires <= now) {
           await tx.verificationToken.delete({
             where: { identifier_token: { identifier, token: hash } },

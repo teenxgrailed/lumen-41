@@ -236,14 +236,23 @@ describe("POST add-email/confirm", () => {
     expect(confirmAddedEmail).not.toHaveBeenCalled();
   });
 
-  it("with a revoked, deactivated or too old session the link is not spent either", async () => {
-    jest
-      .mocked(authenticateAddEmailRequest)
-      .mockResolvedValue(
-        refused(403, { code: "RECENT_AUTHENTICATION_REQUIRED" })
-      );
+  it("asks for a current session but not for a recent sign-in", async () => {
+    await confirm(post("add-email/confirm", link));
+    expect(authenticateAddEmailRequest).toHaveBeenCalledWith(
+      expect.anything(),
+      { requireRecentSignIn: false }
+    );
+    // The request form, by contrast, keeps the recent-sign-in rule.
+    await request(post("add-email", { email: "a@b.co" }));
+    expect(authenticateAddEmailRequest).toHaveBeenLastCalledWith(
+      expect.anything()
+    );
+  });
+
+  it("a revoked or deactivated session is refused and the link is not spent", async () => {
+    jest.mocked(authenticateAddEmailRequest).mockResolvedValue(refused(401));
     const res = await confirm(post("add-email/confirm", link));
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(401);
     expect(await res.json()).toEqual({ status: "signin_required" });
     expect(confirmAddedEmail).not.toHaveBeenCalled();
   });

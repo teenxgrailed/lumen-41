@@ -319,10 +319,15 @@ verified email, so an X sign-in always makes its own account, and that account
 has no address. It sees one step, "Add your email" (any provider that returns
 no email does): the typed address gets the normal confirmation mail, and only
 the confirmed address joins the account, starts the trial and sends the person
-on to onboarding. The step needs a current session (not revoked, active) and a
-sign-in within the last 30 minutes (`src/lib/auth/add-email-request-auth.ts`),
-the same recent-authentication idea as account deletion; a link opened later
-sends the person through sign-in and back to it. An earlier request stops
+on to onboarding. The request form needs a current session (not revoked, active) and a sign-in
+within the last 30 minutes (`src/lib/auth/add-email-request-auth.ts`), the same
+recent-authentication idea as account deletion. Confirming the link does not
+ask for a recent sign-in (the link already proves a request made from one, is
+single-use and lasts 24 hours); it keeps every other check, and answers
+`signin_required` (signed out, revoked, deactivated) or `other_account`. Their
+buttons go to `/auth/signin?callbackUrl=<link>&reauth=1`; `reauth=1` makes the
+sign-in page show its form even when the browser still holds a session, which
+would otherwise bounce the person straight back (a loop). An earlier request stops
 working once a new mail went out, whether the new address was free or taken;
 a failed send keeps the earlier link. The address limits are keyed on the
 normalised address per asking account, with a ceiling per address in their

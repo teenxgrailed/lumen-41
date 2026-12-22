@@ -50,32 +50,32 @@ beforeEach(() => {
 
 describe("authenticateAddEmailRequest", () => {
   it("lets a person who has just signed in with X through, with no extra step", async () => {
-    const auth = await authenticateAddEmailRequest(req(), NOW);
+    const auth = await authenticateAddEmailRequest(req(), { now: NOW });
     expect(auth).toEqual({ userId: "x-user" });
   });
 
   it("refuses a request with no session", async () => {
     jest.mocked(getToken).mockResolvedValue(null);
-    const auth = await authenticateAddEmailRequest(req(), NOW);
+    const auth = await authenticateAddEmailRequest(req(), { now: NOW });
     expect(auth.response?.status).toBe(401);
   });
 
   it("refuses a session revoked by 'sign out everywhere'", async () => {
     findUnique.mockResolvedValue(account({ sessionVersion: 3 }));
-    const auth = await authenticateAddEmailRequest(req(), NOW);
+    const auth = await authenticateAddEmailRequest(req(), { now: NOW });
     expect(auth.response?.status).toBe(401);
     expect(auth.userId).toBeUndefined();
   });
 
   it("refuses a deactivated account", async () => {
     findUnique.mockResolvedValue(account({ isActive: false }));
-    const auth = await authenticateAddEmailRequest(req(), NOW);
+    const auth = await authenticateAddEmailRequest(req(), { now: NOW });
     expect(auth.response?.status).toBe(401);
   });
 
   it("refuses a deleted account", async () => {
     findUnique.mockResolvedValue(null);
-    const auth = await authenticateAddEmailRequest(req(), NOW);
+    const auth = await authenticateAddEmailRequest(req(), { now: NOW });
     expect(auth.response?.status).toBe(401);
   });
 
@@ -85,7 +85,7 @@ describe("authenticateAddEmailRequest", () => {
         lastAuthenticatedAt: minutesAgo(ADD_EMAIL_RECENT_AUTH_MINUTES + 1),
       })
     );
-    const auth = await authenticateAddEmailRequest(req(), NOW);
+    const auth = await authenticateAddEmailRequest(req(), { now: NOW });
     expect(auth.response?.status).toBe(403);
     await expect(auth.response?.json()).resolves.toMatchObject({
       code: "RECENT_AUTHENTICATION_REQUIRED",
@@ -94,7 +94,7 @@ describe("authenticateAddEmailRequest", () => {
 
   it("an account that never recorded a sign-in is not recent", async () => {
     findUnique.mockResolvedValue(account({ lastAuthenticatedAt: null }));
-    const auth = await authenticateAddEmailRequest(req(), NOW);
+    const auth = await authenticateAddEmailRequest(req(), { now: NOW });
     expect(auth.response?.status).toBe(403);
   });
 
@@ -105,10 +105,46 @@ describe("authenticateAddEmailRequest", () => {
       verified: false,
       required: true,
     });
-    const auth = await authenticateAddEmailRequest(req(), NOW);
+    const auth = await authenticateAddEmailRequest(req(), { now: NOW });
     expect(auth.response?.status).toBe(403);
     await expect(auth.response?.json()).resolves.toMatchObject({
       code: "EMAIL_VERIFICATION_REQUIRED",
     });
+  });
+});
+
+describe("authenticateAddEmailRequest for the confirm route (no recent sign-in)", () => {
+  const confirmAuth = () =>
+    authenticateAddEmailRequest(req(), {
+      now: NOW,
+      requireRecentSignIn: false,
+    });
+
+  it("lets a session signed in two hours ago through", async () => {
+    findUnique.mockResolvedValue(
+      account({ lastAuthenticatedAt: minutesAgo(120) })
+    );
+    expect(await confirmAuth()).toEqual({ userId: "x-user" });
+  });
+
+  it("lets a session with no recorded sign-in through", async () => {
+    findUnique.mockResolvedValue(account({ lastAuthenticatedAt: null }));
+    expect(await confirmAuth()).toEqual({ userId: "x-user" });
+  });
+
+  it.each([
+    ["signed out", () => jest.mocked(getToken).mockResolvedValue(null)],
+    [
+      "revoked",
+      () => findUnique.mockResolvedValue(account({ sessionVersion: 9 })),
+    ],
+    [
+      "deactivated",
+      () => findUnique.mockResolvedValue(account({ isActive: false })),
+    ],
+  ])("still refuses a session that is %s", async (_name, arrange) => {
+    arrange();
+    const auth = await confirmAuth();
+    expect(auth.response?.status).toBe(401);
   });
 });

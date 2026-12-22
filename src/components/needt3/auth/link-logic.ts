@@ -41,6 +41,7 @@ export type ConfirmStep =
   | "confirming"
   | "password"
   | "signin"
+  | "otheraccount"
   | "confirmed"
   | "expired"
   | "invalid"
@@ -52,11 +53,19 @@ export function confirmOutcome(
   status: unknown
 ): Extract<
   ConfirmStep,
-  "confirmed" | "password" | "signin" | "expired" | "invalid" | "error"
+  | "confirmed"
+  | "password"
+  | "signin"
+  | "otheraccount"
+  | "expired"
+  | "invalid"
+  | "error"
 > {
   /* "Add your email" links only work signed in as the account that asked;
      the link is not spent without that session. */
   if (status === "signin_required") return "signin";
+  /* Signed in as another account than the one the link is for. */
+  if (status === "other_account") return "otheraccount";
   if (ok && status === "verified") return "confirmed";
   /* Not the browser that signed up: the server wants a new password first and
      has not spent the link. */
@@ -116,6 +125,12 @@ export const CONFIRM_COPY: Readonly<
     line: () =>
       "This link works for the account that asked for it. Sign in, and you come back here to confirm.",
   },
+  otheraccount: {
+    a: "Wrong",
+    b: "account",
+    line: () =>
+      "This link is for a different Needt account than the one you’re signed in to. Switch accounts to confirm it.",
+  },
   confirmed: {
     a: "Email",
     b: "confirmed",
@@ -139,11 +154,15 @@ export const CONFIRM_COPY: Readonly<
 };
 
 /**
- * Where "Sign in" on the add-email link goes: the sign-in page, told to come
- * back to this very link. The return path goes through `safeCallbackPath`, so
- * it can only be an address on this site, never an outside one.
+ * Where "Sign in" on the add-email link, or on the form when the last sign-in
+ * is too old, goes: the sign-in page, told to come back to this very address.
+ * The return path goes through `safeCallbackPath`, so it can only be an
+ * address on this site, never an outside one. `reauth=1` tells the sign-in
+ * page to show the form even when the browser still holds a session: that
+ * session is the one that was just refused (revoked, deactivated, too old), and
+ * redirecting straight back to the link would be an endless loop.
  */
 export function signInReturningTo(returnPath: string): string {
   const back = safeCallbackPath(returnPath);
-  return `/auth/signin?callbackUrl=${encodeURIComponent(back)}`;
+  return `/auth/signin?callbackUrl=${encodeURIComponent(back)}&reauth=1`;
 }

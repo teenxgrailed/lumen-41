@@ -20,6 +20,7 @@ import {
   LuRefreshCw,
 } from "react-icons/lu";
 
+import { signOutOfNeedt } from "@/lib/auth/client-sign-out";
 import { takePostAuthPath } from "@/lib/auth/post-auth-path";
 import { logger } from "@/lib/logger";
 import type { PhoneUi } from "@/lib/needt3/phone-ui";
@@ -222,6 +223,25 @@ export function V3ConfirmEmailRoute({
         data-auth-sign-in
       >
         Sign in
+      </LinkButton>
+    );
+  } else if (step === "otheraccount") {
+    actions = (
+      <LinkButton
+        face={face}
+        primary
+        icon={LuArrowRight}
+        onClick={() =>
+          /* Sign out of the wrong account, then sign in and come back here. */
+          void signOutOfNeedt(
+            signInReturningTo(
+              `${window.location.pathname}${window.location.search}`
+            )
+          )
+        }
+        data-auth-switch-account
+      >
+        Switch account
       </LinkButton>
     );
   } else if (dead && add) {

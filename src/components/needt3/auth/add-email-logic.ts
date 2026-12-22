@@ -36,7 +36,7 @@ export const ADD_EMAIL_NOTES: Readonly<
 > = {
   invalid: "Enter a valid email.",
   limited: "Too many requests, try again later",
-  recent: "For your security, sign out and sign in again, then add your email.",
+  recent: "For your security, sign in again, then add your email.",
   error: "Couldn’t send the link — try again",
 };
 
