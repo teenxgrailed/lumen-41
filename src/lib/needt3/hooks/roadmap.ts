@@ -111,6 +111,7 @@ export function useMakeStages(projectId?: string | null) {
         client.invalidateQueries({ queryKey: ["v3", "tasks"] }),
       ]);
     },
-    onError: () => notify.error("Could not make those tasks stages"),
+    onError: () =>
+      notify.error("Could not make those stages. Nothing was saved."),
   });
 }

@@ -1042,7 +1042,36 @@ export const taskRestore = defineOp({
     const task = await findScopedTask(ctx, input.taskId, {
       includeArchived: true,
     });
-    const keys = Object.keys(input.fields) as (keyof RestorableFields)[];
+    // A stage link is put back only while its stage still qualifies: a live
+    // milestone of the project the task goes back to, itself not a step. A stage
+    // trashed, archived, moved or turned into a step since means no link (and
+    // never a foreign-key failure on a stage that is gone).
+    let restoring: RestorableFields = input.fields;
+    if (restoring.roadmapStageId) {
+      const backTo =
+        restoring.projectId !== undefined
+          ? restoring.projectId
+          : task.projectId;
+      const stage = backTo
+        ? await ctx.tx.task.findFirst({
+            where: {
+              id: restoring.roadmapStageId,
+              ...ctx.scope,
+              kind: "TASK",
+              projectId: backTo,
+              isMilestone: true,
+              roadmapStageId: null,
+              trashedAt: null,
+              isArchived: false,
+            },
+            select: { id: true },
+          })
+        : null;
+      if (!stage || stage.id === task.id) {
+        restoring = { ...restoring, roadmapStageId: null };
+      }
+    }
+    const keys = Object.keys(restoring) as (keyof RestorableFields)[];
     const current = pickRestorable(task, keys);
     const currentBlocks = input.blocks
       ? await snapshotBlocks(ctx, task.id, input.blocksUserId)
@@ -1071,7 +1100,7 @@ export const taskRestore = defineOp({
     const updated = await ctx.tx.task.update({
       where: { id: task.id },
       data: {
-        ...restorableToData(input.fields),
+        ...restorableToData(restoring),
         ...(input.startCooldown
           ? { simplifiedAt: newDate(), rescheduleCount: 0 }
           : {}),

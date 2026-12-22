@@ -8,12 +8,15 @@ import { useMakeStages } from "@/lib/needt3/hooks/roadmap";
 import { useTimeZone } from "@/lib/needt3/hooks/settings";
 import { useTasks } from "@/lib/needt3/hooks/tasks";
 import { isoToDay } from "@/lib/needt3/map";
+import type { V3Task } from "@/lib/needt3/map";
 import { stageHue } from "@/lib/needt3/roadmap-stages";
 import {
   type RoadmapSuggestion,
   type SuggestTask,
+  changeLine,
   groupsToKeep,
   suggestRoadmap,
+  suggestionChanges,
 } from "@/lib/needt3/roadmap-suggest";
 
 import { StageAdder } from "./StageAdder";
@@ -44,23 +47,67 @@ export function SuggestedRoadmap({
   const make = useMakeStages(projectId);
   // Tasks the person took out of a group before keeping the roadmap.
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
-  const suggestion = useMemo(() => {
-    const own: SuggestTask[] = (tasksQ.data ?? [])
-      .filter((t) => t.projectId === projectId)
-      .map((t) => ({
-        id: t.id,
-        title: t.title,
-        done: t.done,
-        dueDate: t.dueDate,
-        blockedBy: t.blockedBy,
-        createdAt: t.createdAt,
-        parts: t.parts,
-      }));
-    return suggestRoadmap(own, {
-      hasBoard: !!planPageId,
-      today: isoToDay(new Date().toISOString(), tz) ?? "1970-01-01",
-    });
-  }, [tasksQ.data, projectId, planPageId, tz]);
+  const build = (data: readonly V3Task[] | undefined) =>
+    suggestRoadmap(
+      (data ?? [])
+        .filter((t) => t.projectId === projectId)
+        .map(
+          (t): SuggestTask => ({
+            id: t.id,
+            title: t.title,
+            done: t.done,
+            dueDate: t.dueDate,
+            blockedBy: t.blockedBy,
+            createdAt: t.createdAt,
+            parts: t.parts,
+          })
+        ),
+      {
+        hasBoard: !!planPageId,
+        today: isoToDay(new Date().toISOString(), tz) ?? "1970-01-01",
+      }
+    );
+  const suggestion = useMemo(
+    () => build(tasksQ.data),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tasksQ.data, projectId, planPageId, tz]
+  );
+  // Why the last save was refused, shown above the corrected suggestion.
+  const [notice, setNotice] = useState<string | null>(null);
+
+  /**
+   * Save exactly what is on screen: the groups minus what was taken out, or
+   * the board stages as shown (not whatever the board holds now). If the save
+   * is refused, read the tasks again and show the person what changed; nothing
+   * is retried, so only a list they have seen is ever saved.
+   */
+  const keep = () => {
+    const shown = suggestion;
+    const sent =
+      shown.from === "dates" ? groupsToKeep(shown.stages, removed) : null;
+    const titles = new Map(
+      shown.stages.flatMap((s) => s.pills.map((p) => [p.id, p.title] as const))
+    );
+    setNotice(null);
+    make.mutate(
+      sent
+        ? { groups: sent }
+        : shown.stages.flatMap((s) => (s.leadId ? [s.leadId] : [])),
+      {
+        onError: async () => {
+          const fresh = await tasksQ.refetch();
+          const next = build(fresh.data);
+          setNotice(
+            changeLine(
+              sent
+                ? suggestionChanges(sent, titles, next)
+                : { left: [], moved: [] }
+            )
+          );
+        },
+      }
+    );
+  };
 
   if (tasksQ.isLoading) return null;
   const kept = groupsToKeep(suggestion.stages, removed).length;
@@ -89,19 +136,18 @@ export function SuggestedRoadmap({
       <div className="rt-suggest-head">
         <h2 className="rt-empty-title">Suggested roadmap</h2>
         <p className="rt-empty-line">{suggestionLine(suggestion)}</p>
+        {notice ? (
+          <p className="rt-empty-line" role="status" data-rt-suggest-notice="">
+            {notice}
+          </p>
+        ) : null}
         <button
           type="button"
           className="nx-btn nx-btn-secondary nx-btn-sm rt-setup-go"
           disabled={
             make.isPending || (suggestion.from === "dates" && kept === 0)
           }
-          onClick={() =>
-            make.mutate(
-              suggestion.from === "dates"
-                ? { groups: groupsToKeep(suggestion.stages, removed) }
-                : undefined
-            )
-          }
+          onClick={keep}
           data-rt-keep=""
         >
           Keep as roadmap

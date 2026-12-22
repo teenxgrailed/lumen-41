@@ -1,6 +1,14 @@
 "use client";
 
-import { type CSSProperties, type ReactNode, useRef } from "react";
+import {
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import Link from "next/link";
 
@@ -22,6 +30,7 @@ import {
   FOLDER_STYLE_NAMES,
   type FolderStyleId,
 } from "@/lib/needt3/folder-style";
+import { useTasks } from "@/lib/needt3/hooks/tasks";
 import {
   type RoadmapSource,
   type RoadmapStage,
@@ -94,6 +103,26 @@ export interface StageBlockProps {
   closing?: boolean;
 }
 
+/**
+ * A pill is about to go: put focus on something that stays, so a keyboard or
+ * screen-reader user is not dropped on the page. The cross of the next pill, else
+ * the previous one, else the stage's own controls (or its menu on a phone).
+ */
+export function focusAfterRemoval(pill: Element | null) {
+  if (!pill) return;
+  const near = pill.nextElementSibling ?? pill.previousElementSibling;
+  const stage = pill.closest("[data-rt-stage]");
+  const targets = [
+    near?.querySelector<HTMLElement>(".rt-pill-x"),
+    stage?.querySelector<HTMLElement>("[data-rt-controls] button"),
+    stage?.querySelector<HTMLElement>("[data-rt-menu] summary"),
+  ];
+  for (const el of targets) {
+    el?.focus();
+    if (el && document.activeElement === el) return;
+  }
+}
+
 /** One pill: a task or step of the stage, an outlined chip that touches the next. */
 function Pill({
   pill,
@@ -124,7 +153,10 @@ function Pill({
           className="rt-pill-x"
           aria-label={`Take “${pill.title}” out of this stage`}
           disabled={busy}
-          onClick={() => onUnlink(pill)}
+          onClick={(e) => {
+            focusAfterRemoval(e.currentTarget.closest("li"));
+            onUnlink(pill);
+          }}
           data-rt-unlink={pill.id}
         >
           <LuX size={11} aria-hidden />
@@ -228,6 +260,66 @@ function Controls({
 }
 
 /** The same actions behind one button: what a phone (or any screen without hover) shows. */
+/**
+ * The tasks of a stage past the ones the roadmap carries (a dozen): read from the
+ * tasks list, only once "+N" is opened, so the screen asks for them on demand.
+ */
+function MorePills({
+  stage,
+  canAdd,
+  busy,
+  onUnlink,
+}: {
+  stage: RoadmapStage;
+  canAdd: boolean;
+  busy: boolean;
+  onUnlink: (pill: StagePill) => void;
+}) {
+  const tasksQ = useTasks();
+  const rest = useMemo(() => {
+    const carried = new Set(stage.pills.map((p) => p.id));
+    const all = tasksQ.data ?? [];
+    const liveStages = new Set(
+      all.filter((t) => t.isMilestone && !t.trashedAt).map((t) => t.id)
+    );
+    return all
+      .filter(
+        (t) =>
+          !carried.has(t.id) &&
+          !t.isMilestone &&
+          t.id !== stage.id &&
+          // A link to this stage; or waiting on it with no live link elsewhere.
+          (t.roadmapStageId === stage.id ||
+            (t.blockedBy === stage.id &&
+              !(t.roadmapStageId && liveStages.has(t.roadmapStageId))))
+      )
+      .map(
+        (t): StagePill => ({
+          id: t.id,
+          title: t.title,
+          done: t.done,
+          via: t.roadmapStageId === stage.id ? "linked" : "waits",
+          ...(t.roadmapStageId === stage.id
+            ? { roadmapStageId: stage.id }
+            : {}),
+        })
+      );
+  }, [stage.id, stage.pills, tasksQ.data]);
+  return (
+    <>
+      {rest.map((p) => (
+        <Pill
+          key={p.id}
+          pill={p}
+          canAdd={canAdd}
+          busy={busy}
+          onUnlink={onUnlink}
+        />
+      ))}
+    </>
+  );
+}
+
 function Menu({
   stage,
   first,
@@ -254,22 +346,63 @@ function Menu({
 >) {
   const linked = canAdd ? stage.pills.filter((p) => p.via === "linked") : [];
   const ref = useRef<HTMLDetailsElement>(null);
-  const shut = () => {
+  const trigger = () =>
+    ref.current?.querySelector<HTMLElement>("summary") ?? null;
+  const items = () =>
+    Array.from(
+      ref.current?.querySelectorAll<HTMLElement>(
+        '[role^="menuitem"]:not(:disabled)'
+      ) ?? []
+    );
+  const shut = (focusTrigger = false) => {
     if (ref.current) ref.current.open = false;
+    if (focusTrigger) trigger()?.focus();
   };
+  // A tap or click outside the open menu closes it (a <details> never does).
+  useEffect(() => {
+    const away = (e: Event) => {
+      const el = ref.current;
+      if (el?.open && e.target instanceof Node && !el.contains(e.target)) {
+        el.open = false;
+      }
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, []);
+  // The menu closes on a choice and focus returns to its button, which stays
+  // when the choice removes a task or reorders the stages.
   const act = (fn: () => void) => () => {
-    shut();
+    shut(true);
     fn();
   };
+  const onKey = (e: ReactKeyboardEvent) => {
+    if (e.key === "Escape") {
+      if (ref.current?.open) {
+        e.preventDefault();
+        shut(true);
+      }
+      return;
+    }
+    const list = items();
+    if (!list.length) return;
+    const at = list.indexOf(document.activeElement as HTMLElement);
+    const go = (i: number) => {
+      e.preventDefault();
+      list[(i + list.length) % list.length].focus();
+    };
+    if (e.key === "ArrowDown") {
+      if (!ref.current?.open && at === -1) {
+        e.preventDefault();
+        if (ref.current) ref.current.open = true;
+        requestAnimationFrame(() => items()[0]?.focus());
+      } else go(at + 1);
+    } else if (e.key === "ArrowUp") go(at === -1 ? list.length - 1 : at - 1);
+    else if (e.key === "Home" && at !== -1) go(0);
+    else if (e.key === "End" && at !== -1) go(list.length - 1);
+    else if (e.key === "Tab" && ref.current?.open) shut();
+  };
   return (
-    <details
-      ref={ref}
-      className="rt-menu"
-      data-rt-menu=""
-      onKeyDown={(e) => {
-        if (e.key === "Escape") shut();
-      }}
-    >
+    <details ref={ref} className="rt-menu" data-rt-menu="" onKeyDown={onKey}>
       <summary
         className="rt-menu-trigger"
         aria-label={`Options for ${stage.title}`}
@@ -387,8 +520,16 @@ export function StageBlock(props: StageBlockProps) {
     onUnlink,
   } = props;
   const open = stage.totalCount - stage.doneCount;
-  const shown = stage.pills.slice(0, PILLS_SHOWN);
+  // The Roadmap carries a dozen pills a stage. "+N" opens the rest: every other
+  // task of the stage that the tasks list holds (see MorePills).
+  const [expanded, setExpanded] = useState(false);
+  const shown = stage.pills.slice(
+    0,
+    expanded ? stage.pills.length : PILLS_SHOWN
+  );
   const more = stage.totalCount - shown.length;
+  const hidden =
+    stage.pills.length > PILLS_SHOWN || stage.totalCount > shown.length;
   const empty = stage.totalCount === 0;
   const meta = stageMeta(stage);
   return (
@@ -433,9 +574,30 @@ export function StageBlock(props: StageBlockProps) {
                   onUnlink={onUnlink}
                 />
               ))}
-              {more > 0 ? (
+              {expanded ? (
+                <MorePills
+                  stage={stage}
+                  canAdd={canAdd}
+                  busy={busy}
+                  onUnlink={onUnlink}
+                />
+              ) : null}
+              {more > 0 || (expanded && hidden) ? (
                 <li className="rt-pill is-more" data-rt-more="">
-                  +{more}
+                  <button
+                    type="button"
+                    className="rt-pill-text"
+                    aria-expanded={expanded}
+                    aria-label={
+                      expanded
+                        ? "Show fewer tasks"
+                        : `Show ${more} more ${more === 1 ? "task" : "tasks"}`
+                    }
+                    onClick={() => setExpanded((v) => !v)}
+                    data-rt-more-toggle=""
+                  >
+                    {expanded ? "Fewer" : `+${more}`}
+                  </button>
                 </li>
               ) : null}
             </ul>

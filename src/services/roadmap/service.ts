@@ -41,7 +41,7 @@ const MAX_STAGES = 200;
 
 export class RoadmapError extends Error {
   constructor(
-    public readonly status: 400 | 404,
+    public readonly status: 400 | 404 | 409,
     public readonly code: string,
     message: string
   ) {
@@ -294,6 +294,7 @@ async function projectStages(
           status: true,
           projectId: true,
           isMilestone: true,
+          roadmapStageId: true,
         },
       },
     },
@@ -322,7 +323,18 @@ async function projectStages(
         t,
         t.parts,
         linkedTo.get(t.id) ?? [],
-        t.dependents.filter((d) => d.projectId === projectId && !d.isMilestone)
+        // An explicit link wins: a task linked to another stage of this
+        // project shows there only, even if it waits on this one.
+        t.dependents.filter(
+          (d) =>
+            d.projectId === projectId &&
+            !d.isMilestone &&
+            !(
+              d.roadmapStageId &&
+              d.roadmapStageId !== t.id &&
+              stageIds.has(d.roadmapStageId)
+            )
+        )
       );
       return milestoneInput(t, i, all.slice(0, MAX_PILLS), {
         done: all.filter((p) => p.done).length,
@@ -440,7 +452,10 @@ async function goalsStages(
     const ordered = [...linked].sort(
       (a, b) => Number(isDone(a)) - Number(isDone(b))
     );
-    return { ...input, pills: ordered.slice(0, MAX_PILLS).map((t) => pillOf(t)) };
+    return {
+      ...input,
+      pills: ordered.slice(0, MAX_PILLS).map((t) => pillOf(t)),
+    };
   });
 }
 
@@ -634,6 +649,14 @@ export interface StageGroupInput {
   taskIds: string[];
 }
 
+/** Another save got there first: nothing was written. */
+const changedUnderUs = () =>
+  new RoadmapError(
+    409,
+    "changed",
+    "The roadmap changed while you were working. Nothing was saved."
+  );
+
 export interface MakeStagesInput {
   projectId: string;
   /**
@@ -750,14 +773,28 @@ export async function makeStages(
           .filter((t) => t.isMilestone && t.roadmapOrder != null)
           .map((t) => t.roadmapOrder as number)
       ) + 1;
-    await prisma.$transaction(
-      fresh.map((id, i) =>
-        prisma.task.update({
-          where: { id },
-          data: { isMilestone: true, roadmapOrder: base + i },
-        })
-      )
-    );
+    // A stage is never a step: a task that becomes one leaves the stage it was
+    // linked to. Each write is guarded on what the task still is, inside the
+    // transaction, so two overlapping saves cannot both claim it.
+    await prisma.$transaction(async (tx) => {
+      for (const [i, id] of fresh.entries()) {
+        const done = await tx.task.updateMany({
+          where: {
+            id,
+            projectId: project.id,
+            isMilestone: false,
+            trashedAt: null,
+            isArchived: false,
+          },
+          data: {
+            isMilestone: true,
+            roadmapOrder: base + i,
+            roadmapStageId: null,
+          },
+        });
+        if (done.count !== 1) throw changedUnderUs();
+      }
+    });
   }
   logger.info(
     "Roadmap stages made",
@@ -814,6 +851,9 @@ async function makeGroupedStages(
     select: { id: true, status: true, isMilestone: true, roadmapStageId: true },
   });
   const byId = new Map(tasks.map((t) => [t.id, t]));
+  const liveStages = new Set(
+    rows.filter((t) => t.isMilestone).map((t) => t.id)
+  );
   for (const id of all) {
     const t = byId.get(id);
     if (!t || isDone(t)) {
@@ -830,7 +870,9 @@ async function makeGroupedStages(
         "A stage cannot be a step of a new stage"
       );
     }
-    if (t.roadmapStageId) {
+    // A link to a stage that is gone, trashed, archived or in another project
+    // is no link: the Roadmap never shows it, so it must not block either.
+    if (t.roadmapStageId && liveStages.has(t.roadmapStageId)) {
       throw new RoadmapError(
         400,
         "task_linked",
@@ -863,10 +905,34 @@ async function makeGroupedStages(
         },
         select: { id: true },
       });
-      await tx.task.updateMany({
-        where: { id: { in: g.taskIds } },
+      // Guarded inside the transaction on what the tasks are now: still open
+      // tasks of this project, not stages, and with no live link. A count that
+      // differs means another save got there first: roll the stage back too.
+      const linked = await tx.task.updateMany({
+        where: {
+          id: { in: g.taskIds },
+          projectId,
+          isMilestone: false,
+          trashedAt: null,
+          isArchived: false,
+          status: { not: TaskStatus.COMPLETED },
+          OR: [
+            { roadmapStageId: null },
+            {
+              roadmapStage: {
+                OR: [
+                  { isMilestone: false },
+                  { trashedAt: { not: null } },
+                  { isArchived: true },
+                  { projectId: { not: projectId } },
+                ],
+              },
+            },
+          ],
+        },
         data: { roadmapStageId: stage.id },
       });
+      if (linked.count !== g.taskIds.length) throw changedUnderUs();
     }
   });
   logger.info(

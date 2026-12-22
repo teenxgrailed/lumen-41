@@ -11,16 +11,19 @@ import { logger } from "@/lib/logger";
 const LOG_SOURCE = "roadmap-stages-route";
 const NO_STORE = { "Cache-Control": "private, no-store, max-age=0" } as const;
 
+/** As many as the Roadmap reads of a project: an "Overdue" group can be long. */
+const MAX_TASKS = 5000;
+
 const body = z
   .object({
     projectId: z.string().min(1),
-    taskIds: z.array(z.string().min(1)).min(1).max(200).optional(),
+    taskIds: z.array(z.string().min(1)).min(1).max(MAX_TASKS).optional(),
     groups: z
       .array(
         z
           .object({
             title: z.string().trim().min(1).max(160),
-            taskIds: z.array(z.string().min(1)).max(200),
+            taskIds: z.array(z.string().min(1)).max(MAX_TASKS),
           })
           .strict()
       )
@@ -31,14 +34,19 @@ const body = z
   .strict()
   .refine((v) => !(v.taskIds && v.groups), {
     message: "Send groups or taskIds, not both",
-  });
+  })
+  .refine(
+    (v) =>
+      (v.groups ?? []).reduce((n, g) => n + g.taskIds.length, 0) <= MAX_TASKS,
+    { message: "Too many tasks in one save" }
+  );
 
 /**
  * `POST /api/roadmap/stages` `{ projectId, taskIds? | groups? }`: make many tasks
  * of a project stages in one write (`isMilestone` on, `roadmapOrder` in the
  * order given). Without `taskIds`, the project's plan board is read: its chained
  * tasks become the stages, in chain order. With `groups` (`[{ title, taskIds }]`)
- * each group becomes a new stage and its tasks its steps (`roadmapStageId`).
+ * each group becomes a new stage with these tasks (`roadmapStageId`).
  * Answers `{ marked, created?, linked?, from, roadmap }`.
  * Behind the `project_roadmap` flag (404 while it is off).
  */

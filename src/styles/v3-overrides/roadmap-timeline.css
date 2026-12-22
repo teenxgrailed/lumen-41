@@ -139,6 +139,9 @@
 .needt-v3 .rt-pill[data-rt-done] { color: var(--text-tertiary); border-color: color-mix(in srgb, var(--rt-hue) 30%, transparent); }
 .needt-v3 .rt-pill[data-rt-done] .rt-pill-text { text-decoration: line-through; }
 .needt-v3 .rt-pill.is-more { color: var(--text-tertiary); }
+.needt-v3 .rt-pill.is-more .rt-pill-text { appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; }
+.needt-v3 .rt-pill.is-more .rt-pill-text:hover { color: var(--text-secondary); }
+.needt-v3 .rt-pill.is-more .rt-pill-text:focus-visible { outline: 2px solid var(--text-tertiary); outline-offset: 3px; border-radius: 4px; }
 .needt-v3 .rt-pill.is-button { cursor: pointer; }
 .needt-v3 .rt-pill.is-button:hover { background: var(--fill-4); color: var(--text-primary); }
 /* Taking a task out: the cross sits on the pill's end only while it is hovered or focused,
@@ -159,6 +162,7 @@
 
 /* an empty stage: its title and one quiet action */
 .needt-v3 .rt-quiet { margin: 0; }
+.needt-v3 .rt-pill-note { flex: none; margin-left: 6px; font: var(--type-meta); color: var(--text-tertiary); white-space: nowrap; }
 .needt-v3 .rt-quiet-add {
   display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 11px; box-sizing: border-box;
   border-radius: 13px; border: 1px dashed color-mix(in srgb, var(--rt-hue) 42%, transparent); background: transparent;

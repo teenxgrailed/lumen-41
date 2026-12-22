@@ -23,13 +23,20 @@ export function stageTaskCandidates(
   tasks: readonly V3Task[],
   projectId: string
 ): { id: string; title: string }[] {
+  // A link counts only while its stage is a live milestone of this project: a
+  // task linked to a trashed or archived stage is in no stage and can join one.
+  const live = new Set(
+    tasks
+      .filter((t) => t.projectId === projectId && t.isMilestone && !t.trashedAt)
+      .map((t) => t.id)
+  );
   return tasks
     .filter(
       (t) =>
         t.projectId === projectId &&
         !t.done &&
         !t.isMilestone &&
-        !t.roadmapStageId &&
+        !(t.roadmapStageId && live.has(t.roadmapStageId)) &&
         !t.trashedAt
     )
     .map((t) => ({ id: t.id, title: t.title }));

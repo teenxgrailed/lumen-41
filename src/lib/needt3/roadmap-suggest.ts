@@ -210,3 +210,54 @@ export function suggestRoadmap(
     rest: open.length - inGroups,
   };
 }
+
+/** What differs between the groups that were sent and the suggestion as it is now. */
+export interface SuggestionChange {
+  /** Tasks that left the suggestion (done, moved to a stage, deleted, no date any more). */
+  left: string[];
+  /** Tasks that are now in another group (their due week changed). */
+  moved: string[];
+}
+
+/**
+ * After a save was refused: which of the tasks the person saw are not where
+ * they were. `titles` names every task of the suggestion they saw.
+ */
+export function suggestionChanges(
+  sent: readonly { title: string; taskIds: readonly string[] }[],
+  titles: ReadonlyMap<string, string>,
+  fresh: RoadmapSuggestion
+): SuggestionChange {
+  const now = new Map<string, string>();
+  for (const stage of fresh.stages) {
+    for (const p of stage.pills) now.set(p.id, stage.title);
+  }
+  const out: SuggestionChange = { left: [], moved: [] };
+  for (const g of sent) {
+    for (const id of g.taskIds) {
+      const name = titles.get(id) ?? "A task";
+      const where = now.get(id);
+      if (where === undefined) out.left.push(name);
+      else if (where !== g.title) out.moved.push(name);
+    }
+  }
+  return out;
+}
+
+const names = (list: readonly string[]) => {
+  const shown = list.slice(0, 3).map((n) => `“${n}”`);
+  const more = list.length - shown.length;
+  return more > 0 ? `${shown.join(", ")} and ${more} more` : shown.join(", ");
+};
+
+/** The sentence for the notice that shows the corrected suggestion. */
+export function changeLine(change: SuggestionChange): string {
+  const parts: string[] = [];
+  if (change.left.length)
+    parts.push(`${names(change.left)} left the list (done, moved or deleted)`);
+  if (change.moved.length)
+    parts.push(`${names(change.moved)} moved to another group`);
+  if (!parts.length)
+    return "Something changed while you were looking. Nothing was saved. The list below is current: keep it again if it is right.";
+  return `${parts.join("; ")}. Nothing was saved. The list below is current: check it, then keep it.`;
+}

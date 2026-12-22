@@ -1,7 +1,9 @@
 import {
   type SuggestTask,
+  changeLine,
   groupsToKeep,
   suggestRoadmap,
+  suggestionChanges,
   weekLabel,
   weekStart,
 } from "../roadmap-suggest";
@@ -174,5 +176,45 @@ describe("suggestRoadmap, from the plan board", () => {
       today: TODAY,
     });
     expect(s.from).toBe("dates");
+  });
+});
+
+describe("a save that was refused: what changed", () => {
+  const sent = [
+    { title: "Overdue", taskIds: ["a", "b"] },
+    { title: "This week", taskIds: ["c", "d"] },
+  ];
+  const titles = new Map([
+    ["a", "Alpha"],
+    ["b", "Beta"],
+    ["c", "Gamma"],
+    ["d", "Delta"],
+  ]);
+
+  it("names the tasks that left the list and the ones that moved group", () => {
+    const fresh = suggestRoadmap(
+      [
+        task("a", { title: "Alpha", dueDate: "2026-12-01" }),
+        // b was completed meanwhile; c now falls next week; d is unchanged.
+        task("b", { title: "Beta", done: true, dueDate: "2026-12-02" }),
+        task("c", { title: "Gamma", dueDate: "2026-12-30" }),
+        task("d", { title: "Delta", dueDate: "2026-12-22" }),
+      ],
+      { hasBoard: false, today: TODAY }
+    );
+    const change = suggestionChanges(sent, titles, fresh);
+    expect(change).toEqual({ left: ["Beta"], moved: ["Gamma"] });
+    expect(changeLine(change)).toBe(
+      "“Beta” left the list (done, moved or deleted); “Gamma” moved to another group. Nothing was saved. The list below is current: check it, then keep it."
+    );
+  });
+
+  it("nothing differs: still says nothing was saved", () => {
+    expect(changeLine({ left: [], moved: [] })).toContain("Nothing was saved");
+  });
+
+  it("long lists are cut to three names", () => {
+    const line = changeLine({ left: ["1", "2", "3", "4", "5"], moved: [] });
+    expect(line).toContain("“1”, “2”, “3” and 2 more");
   });
 });

@@ -105,6 +105,38 @@ describe("task.update and the roadmap stage link", () => {
     expect(taskRow(db, step.id).roadmapStageId).toBe(stage.id);
   });
 
+  it("undo does not put the link back to a stage that was trashed or turned into a step since", async () => {
+    const { p2, stage, step } = await seedStage();
+    const moved = await runOp(
+      "task.update",
+      { taskId: step.id, projectId: p2.id },
+      opts()
+    );
+    // Moved back by hand to the first project, then the stage is trashed.
+    taskRow(db, stage.id).trashedAt = new Date();
+    await undoAction(moved.actionId!, OWNER_ID);
+    expect(taskRow(db, step.id)).toMatchObject({
+      projectId: expect.any(String),
+      roadmapStageId: null,
+    });
+  });
+
+  it("undo does not fail when the stage is gone for good", async () => {
+    const { p2, stage, step } = await seedStage();
+    const moved = await runOp(
+      "task.update",
+      { taskId: step.id, projectId: p2.id },
+      opts()
+    );
+    db.tables.task.splice(
+      db.tables.task.findIndex((r) => r.id === stage.id),
+      1
+    );
+    const undone = await undoAction(moved.actionId!, OWNER_ID);
+    expect(undone.status).toBe("undone");
+    expect(taskRow(db, step.id).roadmapStageId).toBeNull();
+  });
+
   it("a step that stays in its project keeps the link", async () => {
     const { p1, step, stage } = await seedStage();
     await runOp(

@@ -177,6 +177,76 @@ describe("getRoadmap, source project", () => {
     expect(view.stages[0].pills).toEqual([]);
   });
 
+  it("a task linked to stage B that waits on stage A shows under B only, and counts there only", async () => {
+    db.project.findFirst.mockResolvedValue({ id: "p1", name: "Launch" });
+    db.task.findMany.mockResolvedValue([
+      task("a", {
+        isMilestone: true,
+        createdAt: at(1),
+        dependents: [
+          // Linked to b: the link wins.
+          {
+            id: "t1",
+            title: "t1",
+            status: "todo",
+            projectId: "p1",
+            roadmapStageId: "b",
+          },
+          // No link: still shown under the stage it waits on.
+          { id: "t2", title: "t2", status: "todo", projectId: "p1" },
+          // Linked to a stage that is gone: no link, so it still waits here.
+          {
+            id: "t3",
+            title: "t3",
+            status: "todo",
+            projectId: "p1",
+            roadmapStageId: "trashed-stage",
+          },
+        ],
+      }),
+      task("b", { isMilestone: true, createdAt: at(2) }),
+      task("t1", { roadmapStageId: "b", dependsOnId: "a", createdAt: at(3) }),
+    ]);
+    const view = await getRoadmap("u1", workspace, {
+      source: "project",
+      projectId: "p1",
+    });
+    expect(view.stages[0].pills.map((p) => p.id)).toEqual(["t2", "t3"]);
+    expect(view.stages[0].totalCount).toBe(2);
+    expect(view.stages[1].pills.map((p) => [p.id, p.via])).toEqual([
+      ["t1", "linked"],
+    ]);
+    expect(view.stages[1].totalCount).toBe(1);
+  });
+
+  it("a link to a stage that is back from the trash shows again, unless the task was linked elsewhere since", async () => {
+    db.project.findFirst.mockResolvedValue({ id: "p1", name: "Launch" });
+    const rows = (stageLive: boolean) => [
+      task("m1", { isMilestone: true, createdAt: at(1) }),
+      ...(stageLive
+        ? [task("m2", { isMilestone: true, createdAt: at(2) })]
+        : []),
+      task("back", { roadmapStageId: "m2", createdAt: at(3) }),
+      task("moved", { roadmapStageId: "m1", createdAt: at(4) }),
+    ];
+    // m2 in the trash: the read does not return it, so its steps show nowhere.
+    db.task.findMany.mockResolvedValue(rows(false));
+    let view = await getRoadmap("u1", workspace, {
+      source: "project",
+      projectId: "p1",
+    });
+    expect(view.stages).toHaveLength(1);
+    expect(view.stages[0].pills.map((p) => p.id)).toEqual(["moved"]);
+    // Restored: the link was never cleared, so its task is back under it.
+    db.task.findMany.mockResolvedValue(rows(true));
+    view = await getRoadmap("u1", workspace, {
+      source: "project",
+      projectId: "p1",
+    });
+    expect(view.stages[1].pills.map((p) => p.id)).toEqual(["back"]);
+    expect(view.stages[0].pills.map((p) => p.id)).toEqual(["moved"]);
+  });
+
   it("a blocker that is done or trashed does not block", async () => {
     db.project.findFirst.mockResolvedValue({ id: "p1", name: "Launch" });
     db.task.findMany.mockResolvedValue([
@@ -679,6 +749,19 @@ describe("makeStages", () => {
   const project = (description: string | null) =>
     db.project.findFirst.mockResolvedValue({ id: "p1", description });
 
+  beforeEach(() => {
+    db.task.updateMany.mockResolvedValue({ count: 1 });
+    db.$transaction.mockImplementation(async (fn: unknown) =>
+      typeof fn === "function"
+        ? (fn as (tx: unknown) => unknown)({ task: db.task })
+        : []
+    );
+  });
+
+  /** What each guarded write sets, in order. */
+  const marked = () =>
+    db.task.updateMany.mock.calls.map(([a]) => [a.where.id, a.data]);
+
   it("board: the chained tasks become stages in chain order, in one transaction", async () => {
     project("goal\nplan-page: pg_12345678");
     // Reads: first the project's rows, then getRoadmap's own reads.
@@ -693,10 +776,10 @@ describe("makeStages", () => {
     expect(out.from).toBe("board");
     expect(out.marked).toBe(3);
     expect(db.$transaction).toHaveBeenCalledTimes(1);
-    expect(db.task.update.mock.calls.map(([a]) => a)).toEqual([
-      { where: { id: "a" }, data: { isMilestone: true, roadmapOrder: 0 } },
-      { where: { id: "b" }, data: { isMilestone: true, roadmapOrder: 1 } },
-      { where: { id: "c" }, data: { isMilestone: true, roadmapOrder: 2 } },
+    expect(marked()).toEqual([
+      ["a", { isMilestone: true, roadmapOrder: 0, roadmapStageId: null }],
+      ["b", { isMilestone: true, roadmapOrder: 1, roadmapStageId: null }],
+      ["c", { isMilestone: true, roadmapOrder: 2, roadmapStageId: null }],
     ]);
   });
 
@@ -726,10 +809,30 @@ describe("makeStages", () => {
       taskIds: ["y", "x", "m1", "y"],
     });
     expect(out).toMatchObject({ from: "picked", marked: 2 });
-    expect(db.task.update.mock.calls.map(([a]) => a)).toEqual([
-      { where: { id: "y" }, data: { isMilestone: true, roadmapOrder: 5 } },
-      { where: { id: "x" }, data: { isMilestone: true, roadmapOrder: 6 } },
+    // A task that becomes a stage leaves the stage it was linked to.
+    expect(marked()).toEqual([
+      ["y", { isMilestone: true, roadmapOrder: 5, roadmapStageId: null }],
+      ["x", { isMilestone: true, roadmapOrder: 6, roadmapStageId: null }],
     ]);
+  });
+
+  it("two overlapping saves: a task that is no longer free rolls the whole write back", async () => {
+    project(null);
+    db.task.findMany.mockResolvedValueOnce([row("x"), row("y")]);
+    db.task.updateMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
+    await expect(
+      makeStages("u1", workspace, { projectId: "p1", taskIds: ["x", "y"] })
+    ).rejects.toMatchObject({ status: 409, code: "changed" });
+    // The guard names what the task must still be.
+    expect(db.task.updateMany.mock.calls[0][0].where).toMatchObject({
+      id: "x",
+      projectId: "p1",
+      isMilestone: false,
+      trashedAt: null,
+      isArchived: false,
+    });
   });
 
   it("refuses a task that is not an open task of the project, and writes nothing", async () => {
@@ -782,6 +885,11 @@ describe("makeStages, groups", () => {
   };
 
   beforeEach(() => {
+    db.task.updateMany.mockImplementation(
+      async (a: { where: { id: { in: string[] } } }) => ({
+        count: a.where.id.in.length,
+      })
+    );
     db.$transaction.mockImplementation(async (fn: unknown) =>
       typeof fn === "function"
         ? (fn as (tx: unknown) => unknown)({ task: db.task })
@@ -820,13 +928,20 @@ describe("makeStages, groups", () => {
       workspaceId: "ws-1",
       isAutoScheduled: false,
     });
-    expect(db.task.updateMany.mock.calls.map(([a]) => a)).toEqual([
-      {
-        where: { id: { in: ["a", "b"] } },
-        data: { roadmapStageId: "stage-a" },
-      },
-      { where: { id: { in: ["c"] } }, data: { roadmapStageId: "stage-b" } },
+    const writes = db.task.updateMany.mock.calls.map(([a]) => a);
+    expect(writes.map((w) => [w.where.id.in, w.data])).toEqual([
+      [["a", "b"], { roadmapStageId: "stage-a" }],
+      [["c"], { roadmapStageId: "stage-b" }],
     ]);
+    // Guarded on what the tasks are now: open, this project, not a stage, no live link.
+    expect(writes[0].where).toMatchObject({
+      projectId: "p1",
+      isMilestone: false,
+      trashedAt: null,
+      isArchived: false,
+      status: { not: "completed" },
+    });
+    expect(JSON.stringify(writes[0].where.OR)).toContain("roadmapStageId");
   });
 
   it("refuses a task in two groups, a done or foreign task, a stage and a task that is already a step", async () => {
@@ -852,12 +967,45 @@ describe("makeStages, groups", () => {
     await expect(go([{ title: "A", taskIds: ["a"] }])).rejects.toMatchObject({
       code: "task_is_stage",
     });
-    reads([], [row("a", { roadmapStageId: "s1" })]);
+    reads(
+      [row("s1", { isMilestone: true })],
+      [row("a", { roadmapStageId: "s1" })]
+    );
     await expect(go([{ title: "A", taskIds: ["a"] }])).rejects.toMatchObject({
       code: "task_linked",
     });
     expect(db.task.create).not.toHaveBeenCalled();
     expect(db.task.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("a link to a stage that is trashed, archived, gone or in another project is no link", async () => {
+    project();
+    db.task.create.mockResolvedValue({ id: "stage-a" });
+    // "dead" is not among the project's live tasks, so it is not a live stage.
+    const stale = row("a", { roadmapStageId: "dead" });
+    reads([stale], [stale]);
+    const out = await makeStages("u1", workspace, {
+      projectId: "p1",
+      groups: [{ title: "A", taskIds: ["a"] }],
+    });
+    expect(out).toMatchObject({ created: 1, linked: 1 });
+    expect(db.task.updateMany.mock.calls[0][0].data).toEqual({
+      roadmapStageId: "stage-a",
+    });
+  });
+
+  it("two overlapping saves: a task taken meanwhile rolls back the stage as well", async () => {
+    project();
+    db.task.create.mockResolvedValue({ id: "stage-a" });
+    const t = row("a");
+    reads([t], [t]);
+    db.task.updateMany.mockResolvedValueOnce({ count: 0 });
+    await expect(
+      makeStages("u1", workspace, {
+        projectId: "p1",
+        groups: [{ title: "A", taskIds: ["a"] }],
+      })
+    ).rejects.toMatchObject({ status: 409, code: "changed" });
   });
 
   it("is not combined with taskIds", async () => {
