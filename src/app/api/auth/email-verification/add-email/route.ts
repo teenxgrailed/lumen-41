@@ -1,7 +1,6 @@
-import { getToken } from "next-auth/jwt";
 import { NextRequest, NextResponse } from "next/server";
 
-import { authSecret } from "@/lib/auth/auth-secret";
+import { authenticateAddEmailRequest } from "@/lib/auth/add-email-request-auth";
 import { requestAddEmail } from "@/lib/email/add-email";
 import { parseTypedEmail } from "@/lib/email/typed-email";
 import { logger } from "@/lib/logger";
@@ -11,6 +10,7 @@ import {
   enforceRateLimits,
   ipRule,
 } from "@/lib/security/rate-limit";
+import { normalizeTrialEmail } from "@/lib/trials/trial-service";
 
 const LOG_SOURCE = "AddEmailRequestAPI";
 
@@ -19,13 +19,13 @@ const LOG_SOURCE = "AddEmailRequestAPI";
  * `{ email }`; the session says who asks. Every well-formed address gets the
  * same `{ sent: true }`, whether it is new or already has an account, so the
  * page cannot be used to find out who has one. Only an account with no
- * address may use it (409 otherwise).
+ * address may use it (409 otherwise), on a current session that signed in
+ * recently (403 RECENT_AUTHENTICATION_REQUIRED otherwise).
  */
 export async function POST(request: NextRequest) {
-  const token = await getToken({ req: request, secret: authSecret() });
-  if (!token?.sub) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const auth = await authenticateAddEmailRequest(request);
+  if (auth.response) return auth.response;
+  const userId = auth.userId;
   const body = (await request.json().catch(() => null)) as {
     email?: unknown;
   } | null;
@@ -33,22 +33,31 @@ export async function POST(request: NextRequest) {
   if (!email) {
     return NextResponse.json({ error: "invalid-email" }, { status: 400 });
   }
+  /* Keyed on the address as the trial rules see it, so Gmail dots and +tags
+     do not make one inbox look like many. */
+  const address = normalizeTrialEmail(email);
   const limited = await enforceRateLimits(
     [
       ipRule(request, "add-email:ip", 10, 60 * 60),
-      accountRule(token.sub, "add-email:account", 3, 60 * 60),
+      accountRule(userId, "add-email:account", 3, 60 * 60),
       // One mail a minute, matching the screen's countdown.
-      accountRule(token.sub, "add-email:cooldown", 1, 60),
-      // A typed address is not mailed more than 3 times a day, whoever asks.
-      accountRule(email, "add-email:target", 3, 24 * 60 * 60),
+      accountRule(userId, "add-email:cooldown", 1, 60),
+      /* One account mails one inbox 3 times a day. It is per asker on purpose:
+         a limit on the address alone would let a stranger spend it and keep
+         the person who owns the inbox from adding it for a day. */
+      accountRule(`${userId}:${address}`, "add-email:pair", 3, 24 * 60 * 60),
+      /* A ceiling for many accounts aimed at one inbox. Its own namespace:
+         it never touches the sign-in, sign-up or password mails of that
+         address, which have rules of their own. */
+      accountRule(address, "add-email:target", 10, 24 * 60 * 60),
     ],
-    { route: request.nextUrl.pathname }
+    { route: request.nextUrl.pathname, userId }
   );
   if (limited) return limited;
 
   try {
     const result = await requestAddEmail({
-      userId: token.sub,
+      userId,
       email,
       baseUrl: publicRequestUrl(request).origin,
     });

@@ -1,9 +1,9 @@
-import { getToken } from "next-auth/jwt";
 import { NextRequest, NextResponse } from "next/server";
 
 import { POST as confirm } from "@/app/api/auth/email-verification/add-email/confirm/route";
 import { POST as request } from "@/app/api/auth/email-verification/add-email/route";
 
+import { authenticateAddEmailRequest } from "@/lib/auth/add-email-request-auth";
 import { confirmAddedEmail, requestAddEmail } from "@/lib/email/add-email";
 import {
   accountRule,
@@ -11,8 +11,9 @@ import {
   ipRule,
 } from "@/lib/security/rate-limit";
 
-jest.mock("next-auth/jwt", () => ({ getToken: jest.fn() }));
-jest.mock("@/lib/auth/auth-secret", () => ({ authSecret: () => "secret" }));
+jest.mock("@/lib/auth/add-email-request-auth", () => ({
+  authenticateAddEmailRequest: jest.fn(),
+}));
 jest.mock("@/lib/email/add-email", () => ({
   requestAddEmail: jest.fn(),
   confirmAddedEmail: jest.fn(),
@@ -50,14 +51,34 @@ beforeEach(() => {
   jest
     .mocked(confirmAddedEmail)
     .mockResolvedValue({ status: "verified", trial: true });
-  jest.mocked(getToken).mockResolvedValue({ sub: "x-user" });
+  jest
+    .mocked(authenticateAddEmailRequest)
+    .mockResolvedValue({ userId: "x-user" });
 });
 
+const refused = (status: number, body: object = { error: "Unauthorized" }) =>
+  ({ response: NextResponse.json(body, { status }) }) as never;
+
 describe("POST add-email", () => {
-  it("needs a session", async () => {
-    jest.mocked(getToken).mockResolvedValue(null);
+  it("needs a current session: a revoked or deactivated one is refused", async () => {
+    jest.mocked(authenticateAddEmailRequest).mockResolvedValue(refused(401));
     const res = await request(post("add-email", { email: "a@b.co" }));
     expect(res.status).toBe(401);
+    expect(requestAddEmail).not.toHaveBeenCalled();
+    expect(enforceRateLimits).not.toHaveBeenCalled();
+  });
+
+  it("needs a recent sign-in", async () => {
+    jest
+      .mocked(authenticateAddEmailRequest)
+      .mockResolvedValue(
+        refused(403, { code: "RECENT_AUTHENTICATION_REQUIRED" })
+      );
+    const res = await request(post("add-email", { email: "a@b.co" }));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      code: "RECENT_AUTHENTICATION_REQUIRED",
+    });
     expect(requestAddEmail).not.toHaveBeenCalled();
   });
 
@@ -100,12 +121,73 @@ describe("POST add-email", () => {
       1,
       60
     );
+    // One account mails one inbox 3 times a day; many accounts at one inbox
+    // meet a ceiling that is not the same count.
     expect(accountRule).toHaveBeenCalledWith(
-      "new@example.com",
-      "add-email:target",
+      "x-user:new@example.com",
+      "add-email:pair",
       3,
       86400
     );
+    expect(accountRule).toHaveBeenCalledWith(
+      "new@example.com",
+      "add-email:target",
+      10,
+      86400
+    );
+  });
+
+  it("keys the address limits on the normalised address (Gmail dots and +tags)", async () => {
+    await request(post("add-email", { email: "Ana.Banana+one@gmail.com" }));
+    await request(post("add-email", { email: "anabanana+two@googlemail.com" }));
+    const keys = (ns: string) =>
+      jest
+        .mocked(accountRule)
+        .mock.calls.filter(([, namespace]) => namespace === ns)
+        .map(([value]) => value);
+    const targets = keys("add-email:target");
+    expect(targets).toHaveLength(2);
+    expect(new Set(targets).size).toBe(1);
+    expect(new Set(keys("add-email:pair")).size).toBe(1);
+    // The typed spelling is still what is mailed.
+    expect(requestAddEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ email: "ana.banana+one@gmail.com" })
+    );
+  });
+
+  it("the limits of an address never sit in the namespaces of sign-in, sign-up or password mail", async () => {
+    await request(post("add-email", { email: "new@example.com" }));
+    const namespaces = jest
+      .mocked(accountRule)
+      .mock.calls.map(([, namespace]) => namespace);
+    const own = new Set(namespaces);
+    for (const used of namespaces) expect(used).toMatch(/^add-email:/);
+    for (const other of [
+      "email-code:account",
+      "email-code:account-day",
+      "credentials:account",
+      "email-verification:account",
+      "email-verification:cooldown",
+    ]) {
+      expect(own.has(other)).toBe(false);
+    }
+  });
+
+  it("a third party cannot spend the limit of the person who owns the inbox", async () => {
+    // Three different accounts mail the victim's inbox: each is its own pair.
+    for (const asker of ["a1", "a2", "a3", "a4"]) {
+      jest
+        .mocked(authenticateAddEmailRequest)
+        .mockResolvedValue({ userId: asker });
+      await request(post("add-email", { email: "victim@example.com" }));
+    }
+    const pairs = jest
+      .mocked(accountRule)
+      .mock.calls.filter(([, ns]) => ns === "add-email:pair")
+      .map(([value]) => value);
+    expect(new Set(pairs).size).toBe(4);
+    // The owner's own request has a pair key nobody else's counts against.
+    expect(pairs).not.toContain("victim:victim@example.com");
   });
 
   it("stops at the limit without mailing", async () => {
@@ -147,9 +229,21 @@ describe("POST add-email/confirm", () => {
   const link = { email: "new@example.com", token: "tok" };
 
   it("without a session the link is not spent", async () => {
-    jest.mocked(getToken).mockResolvedValue(null);
+    jest.mocked(authenticateAddEmailRequest).mockResolvedValue(refused(401));
     const res = await confirm(post("add-email/confirm", link));
     expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ status: "signin_required" });
+    expect(confirmAddedEmail).not.toHaveBeenCalled();
+  });
+
+  it("with a revoked, deactivated or too old session the link is not spent either", async () => {
+    jest
+      .mocked(authenticateAddEmailRequest)
+      .mockResolvedValue(
+        refused(403, { code: "RECENT_AUTHENTICATION_REQUIRED" })
+      );
+    const res = await confirm(post("add-email/confirm", link));
+    expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ status: "signin_required" });
     expect(confirmAddedEmail).not.toHaveBeenCalled();
   });

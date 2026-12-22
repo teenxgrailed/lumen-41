@@ -24,6 +24,7 @@ import {
   type AddEmailOutcome,
   addEmailFieldProblem,
   addEmailOutcome,
+  addEmailSentLine,
 } from "./add-email-logic";
 import { validMail } from "./auth-logic";
 
@@ -101,6 +102,8 @@ export function AddEmailScreen({
         sending={busy}
         cooldown={cooldown}
         onResend={() => void send(sentTo)}
+        line={addEmailSentLine(sentTo)}
+        note={failure ? ADD_EMAIL_NOTES[failure] : null}
         onUseAnother={() => {
           setSentTo(null);
           setFailure(null);

@@ -2,6 +2,8 @@
    (/auth/reset-password?token=…) and "Confirm your email"
    (/auth/confirm-email?email=…&token=…). Pure decisions only, so both faces
    (desktop, phone) and the tests read the same rules. */
+import { safeCallbackPath } from "@/lib/auth/callback-url";
+
 import { MIN_PASSWORD } from "./auth-logic";
 
 export type NewPasswordProblem = null | "short";
@@ -112,7 +114,7 @@ export const CONFIRM_COPY: Readonly<
     a: "Sign in",
     b: "first",
     line: () =>
-      "This link works in the browser where you signed in. Sign in, then open it again.",
+      "This link works for the account that asked for it. Sign in, and you come back here to confirm.",
   },
   confirmed: {
     a: "Email",
@@ -135,3 +137,13 @@ export const CONFIRM_COPY: Readonly<
     line: () => "Try again in a moment.",
   },
 };
+
+/**
+ * Where "Sign in" on the add-email link goes: the sign-in page, told to come
+ * back to this very link. The return path goes through `safeCallbackPath`, so
+ * it can only be an address on this site, never an outside one.
+ */
+export function signInReturningTo(returnPath: string): string {
+  const back = safeCallbackPath(returnPath);
+  return `/auth/signin?callbackUrl=${encodeURIComponent(back)}`;
+}

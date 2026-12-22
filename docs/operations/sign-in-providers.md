@@ -319,7 +319,15 @@ verified email, so an X sign-in always makes its own account, and that account
 has no address. It sees one step, "Add your email" (any provider that returns
 no email does): the typed address gets the normal confirmation mail, and only
 the confirmed address joins the account, starts the trial and sends the person
-on to onboarding. Code: `src/lib/email/add-email.ts`,
+on to onboarding. The step needs a current session (not revoked, active) and a
+sign-in within the last 30 minutes (`src/lib/auth/add-email-request-auth.ts`),
+the same recent-authentication idea as account deletion; a link opened later
+sends the person through sign-in and back to it. An earlier request stops
+working once a new mail went out, whether the new address was free or taken;
+a failed send keeps the earlier link. The address limits are keyed on the
+normalised address per asking account, with a ceiling per address in their
+own namespace. An account with no address can still be deleted. Code:
+`src/lib/email/add-email.ts`,
 `src/components/needt3/auth/AddEmailScreen.tsx`. Asking X for the email itself
 (`users.email` scope, "Request email from users" in the app's User
 authentication settings, needs Terms and Privacy URLs; checked 2026-12-22) is

@@ -24,15 +24,25 @@ export function getEmailVerificationTemplate(input: {
 }
 
 /**
- * Sent to an account that signed in without an email (X) once it types one:
- * the same mail as the normal confirmation, with the link that adds the
- * address to that account.
+ * Sent to the address typed by an account that signed in without an email
+ * (X). It names nobody and promises nothing: the display name on that account
+ * is whatever its owner chose and the mail goes to a stranger's inbox when the
+ * address is mistyped or mischievous, and whether a trial follows is decided
+ * on confirm, not by the mail.
  */
-export function getAddEmailTemplate(input: {
-  name: string;
-  verificationUrl: string;
-}) {
-  return getEmailVerificationTemplate(input);
+export function getAddEmailTemplate(input: { verificationUrl: string }) {
+  return renderEmail({
+    subject: `Confirm this email for ${APP_NAME}`,
+    preheader: "Confirm the address to add it to a Needt account.",
+    heading: "Confirm your email",
+    paragraphs: [
+      "Hello,",
+      `Someone asked to add this email to a ${APP_NAME} account. If that was you, confirm it to finish.`,
+    ],
+    button: { label: "Confirm email", url: input.verificationUrl },
+    note: "This one-time link expires in 24 hours. If you did not ask for this, you can ignore this email.",
+    kind: "security",
+  });
 }
 
 /**

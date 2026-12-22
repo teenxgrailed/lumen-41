@@ -43,6 +43,7 @@ import {
   newPasswordProblem,
   newPasswordText,
   resendOutcome,
+  signInReturningTo,
 } from "./link-logic";
 
 const LOG_SOURCE = "needt3-confirm-email";
@@ -210,7 +211,14 @@ export function V3ConfirmEmailRoute({
         face={face}
         primary
         icon={LuArrowRight}
-        onClick={() => window.location.assign("/auth/signin")}
+        onClick={() =>
+          /* Back to this link after signing in, as the account that asked. */
+          window.location.assign(
+            signInReturningTo(
+              `${window.location.pathname}${window.location.search}`
+            )
+          )
+        }
         data-auth-sign-in
       >
         Sign in

@@ -64,6 +64,8 @@ beforeEach(() => {
     configurable: true,
     value: {
       href: "http://localhost/today",
+      pathname: "/auth/confirm-email",
+      search: "?email=ana%40example.com&token=tok&add=1",
       origin: "http://localhost",
       host: "localhost",
       protocol: "http:",
@@ -156,7 +158,11 @@ describe.each(["desktop", "phone"] as const)("on the %s face", (ui) => {
       email: "Ana@Example.com",
     });
     expect(screen()).toBe("check-inbox");
-    expect(host.textContent).toContain("We sent a link to Ana@Example.com.");
+    // Same words whether or not the address could be used (point 11).
+    expect(host.textContent).toContain(
+      "If Ana@Example.com can be used, we sent a link to it."
+    );
+    expect(host.textContent).not.toContain("We sent a link");
     // "Send again" waits out the countdown the server enforces.
     expect(q<HTMLButtonElement>("[data-auth-resend-confirm]")!.disabled).toBe(
       true
@@ -183,6 +189,45 @@ describe.each(["desktop", "phone"] as const)("on the %s face", (ui) => {
     answers[ADD] = { status: 503 };
     await click("[data-auth-add-email-send]");
     expect(host.textContent).toContain("Couldn’t send the link");
+  });
+
+  it("shows a failed Send again on the check-inbox screen itself", async () => {
+    jest.useFakeTimers();
+    try {
+      answers[ADD] = { status: 200, body: { sent: true } };
+      await mount();
+      type(field(), "ana@example.com");
+      await click("[data-auth-add-email-send]");
+      expect(screen()).toBe("check-inbox");
+      expect(host.textContent).not.toContain("Couldn’t send the link");
+      // The countdown runs out, the resend fails: the person is told here.
+      for (let i = 0; i < 60; i += 1) {
+        await act(async () => {
+          jest.advanceTimersByTime(1000);
+        });
+      }
+      answers[ADD] = { status: 503 };
+      await click("[data-auth-resend-confirm]");
+      expect(screen()).toBe("check-inbox");
+      expect(host.textContent).toContain("Couldn’t send the link — try again");
+      answers[ADD] = { status: 429 };
+      await click("[data-auth-resend-confirm]");
+      expect(host.textContent).toContain("Too many requests, try again later");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("asks for a fresh sign-in when the last one is too old", async () => {
+    answers[ADD] = {
+      status: 403,
+      body: { code: "RECENT_AUTHENTICATION_REQUIRED" },
+    };
+    await mount();
+    type(field(), "ana@example.com");
+    await click("[data-auth-add-email-send]");
+    expect(screen()).toBe("add-email");
+    expect(host.textContent).toContain("sign out and sign in again");
   });
 
   it("an account that has an address by now moves on", async () => {
@@ -260,7 +305,20 @@ describe("the link of Add your email", () => {
     await click("[data-auth-confirm]");
     expect(screen()).toBe("confirm-signin");
     await click("[data-auth-sign-in]");
-    expect(assign).toHaveBeenCalledWith("/auth/signin");
+    // Sign-in returns to this very link (a same-origin callbackUrl).
+    expect(assign).toHaveBeenCalledWith(
+      "/auth/signin?callbackUrl=" +
+        encodeURIComponent(
+          "/auth/confirm-email?email=ana%40example.com&token=tok&add=1"
+        )
+    );
+  });
+
+  it("a sign-in that is too old is asked again with the same way back", async () => {
+    answers[ADD_CONFIRM] = { status: 403, body: { status: "signin_required" } };
+    await mountLink();
+    await click("[data-auth-confirm]");
+    expect(screen()).toBe("confirm-signin");
   });
 
   it("a dead link sends the person back to the app, not to a resend that cannot work", async () => {

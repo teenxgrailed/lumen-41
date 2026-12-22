@@ -5,6 +5,7 @@ import {
   newPasswordText,
   resendOutcome,
   resetOutcome,
+  signInReturningTo,
 } from "../link-logic";
 
 describe("a new password, judged as the server judges it", () => {
@@ -54,5 +55,26 @@ describe("the link of Add your email", () => {
   it("a missing session is its own step, and the link is not spent", () => {
     expect(confirmOutcome(false, "signin_required")).toBe("signin");
     expect(CONFIRM_COPY.signin.a).toBe("Sign in");
+  });
+});
+
+describe("signing in and coming back to the add-email link", () => {
+  it("carries the link through sign-in as a callbackUrl", () => {
+    const link = "/auth/confirm-email?email=a%40b.co&token=t&add=1";
+    expect(signInReturningTo(link)).toBe(
+      `/auth/signin?callbackUrl=${encodeURIComponent(link)}`
+    );
+  });
+
+  it.each([
+    "https://evil.example/steal",
+    "//evil.example/steal",
+    "/\\evil.example",
+    "javascript:alert(1)",
+  ])("never returns to somewhere else: %s", (bad) => {
+    // safeCallbackPath turns it into the bare home path.
+    expect(signInReturningTo(bad)).toBe(
+      `/auth/signin?callbackUrl=${encodeURIComponent("/")}`
+    );
   });
 });

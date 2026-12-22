@@ -79,17 +79,23 @@ const store = {
     deleteMany: async ({
       where,
     }: {
-      where: { identifier: string | { startsWith: string }; token?: string };
+      where: {
+        identifier: string | { startsWith: string };
+        token?: string | { not: string };
+      };
     }) => {
       db.tokens = db.tokens.filter((t) => {
         const byId =
           typeof where.identifier === "string"
             ? t.identifier === where.identifier
             : t.identifier.startsWith(where.identifier.startsWith);
-        return !(
-          byId &&
-          (where.token === undefined || t.token === where.token)
-        );
+        const byToken =
+          where.token === undefined
+            ? true
+            : typeof where.token === "string"
+              ? t.token === where.token
+              : t.token !== where.token.not;
+        return !(byId && byToken);
       });
     },
   },
@@ -258,6 +264,97 @@ describe("requestAddEmail", () => {
     ).toBe("not_eligible");
     expect(sendEmail).not.toHaveBeenCalled();
     expect(db.tokens).toEqual([]);
+  });
+
+  it("an earlier link stops working after any new request, taken or free", async () => {
+    // Free then free: the first link is gone.
+    await requestAddEmail({
+      userId: X_USER,
+      email: "a@example.com",
+      baseUrl: BASE,
+    });
+    const first = sentTokenFor("a@example.com");
+    sendEmail.mockClear();
+    await requestAddEmail({
+      userId: X_USER,
+      email: "b@example.com",
+      baseUrl: BASE,
+    });
+    expect((await confirmAddedEmail({ userId: X_USER, ...first })).status).toBe(
+      "invalid"
+    );
+
+    // Free then taken: the first link is gone too, so a link that still works
+    // cannot tell the asker that the second address has an account.
+    sendEmail.mockClear();
+    await requestAddEmail({
+      userId: "other-x",
+      email: "c@example.com",
+      baseUrl: BASE,
+    });
+    const second = sentTokenFor("c@example.com");
+    await requestAddEmail({
+      userId: "other-x",
+      email: "owner@example.com",
+      baseUrl: BASE,
+    });
+    expect(
+      (await confirmAddedEmail({ userId: "other-x", ...second })).status
+    ).toBe("invalid");
+    // Both branches leave the same state for the asker: nothing pending after
+    // "taken", only the newest request after "free".
+    expect(db.tokens.filter((t) => t.identifier.includes("other-x"))).toEqual(
+      []
+    );
+    expect(db.tokens.filter((t) => t.identifier.includes(X_USER))).toHaveLength(
+      1
+    );
+  });
+
+  it("a failed send keeps the link the person already has", async () => {
+    await requestAddEmail({
+      userId: X_USER,
+      email: "a@example.com",
+      baseUrl: BASE,
+    });
+    const first = sentTokenFor("a@example.com");
+
+    // A new address whose mail fails.
+    sendEmail.mockRejectedValueOnce(new Error("smtp down"));
+    await expect(
+      requestAddEmail({ userId: X_USER, email: "b@example.com", baseUrl: BASE })
+    ).rejects.toThrow("smtp down");
+    // An address that has an account whose mail fails.
+    sendEmail.mockRejectedValueOnce(new Error("smtp down"));
+    await expect(
+      requestAddEmail({
+        userId: X_USER,
+        email: "owner@example.com",
+        baseUrl: BASE,
+      })
+    ).rejects.toThrow("smtp down");
+
+    expect(db.tokens.map((t) => t.identifier)).toEqual([
+      `add-email:${X_USER}:a@example.com`,
+    ]);
+    expect((await confirmAddedEmail({ userId: X_USER, ...first })).status).toBe(
+      "verified"
+    );
+  });
+
+  it("the mail to the typed address names nobody and promises no trial", async () => {
+    db.users.find((u) => u.id === X_USER)!.name = "Totally <b>Evil</b> Name";
+    await requestAddEmail({
+      userId: X_USER,
+      email: "new@example.com",
+      baseUrl: BASE,
+    });
+    const mail = sendEmail.mock.calls[0][0];
+    expect(mail.subject).not.toMatch(/14 days|Pro|trial/i);
+    const body = `${mail.html ?? ""}${mail.text ?? ""}`;
+    expect(body).not.toContain("Evil");
+    expect(body).not.toContain("Xena");
+    expect(body).not.toMatch(/14 days|start .*Pro/i);
   });
 
   it("drops the pending request when the mail cannot be sent", async () => {

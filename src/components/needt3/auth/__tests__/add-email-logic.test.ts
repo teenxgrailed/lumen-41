@@ -2,6 +2,7 @@ import {
   ADD_EMAIL_NOTES,
   addEmailFieldProblem,
   addEmailOutcome,
+  addEmailSentLine,
 } from "../add-email-logic";
 
 describe("what the add-email request answered", () => {
@@ -9,6 +10,7 @@ describe("what the add-email request answered", () => {
     [200, "sent"],
     [400, "invalid"],
     [409, "set"],
+    [403, "recent"],
     [429, "limited"],
     [503, "error"],
     [500, "error"],
@@ -21,7 +23,16 @@ describe("what the add-email request answered", () => {
       "error",
       "invalid",
       "limited",
+      "recent",
     ]);
+  });
+});
+
+describe("the check-inbox line", () => {
+  it("is the same words whether or not the address could be used", () => {
+    expect(addEmailSentLine("ana@example.com")).toBe(
+      "If ana@example.com can be used, we sent a link to it."
+    );
   });
 });
 

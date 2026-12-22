@@ -48,15 +48,6 @@ function tokenHash(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-/** Whether this account may use the step: no address on it at all. */
-export async function canAddEmail(userId: string): Promise<boolean> {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { email: true },
-  });
-  return Boolean(user && !user.email);
-}
-
 const METHOD_LABELS: Record<string, string> = {
   credentials: "email and password",
   "email-code": "an email code",
@@ -90,11 +81,23 @@ export async function requestAddEmail(input: {
 }): Promise<AddEmailRequestResult> {
   const requester = await prisma.user.findUnique({
     where: { id: input.userId },
-    select: { email: true, name: true },
+    select: { email: true },
   });
   if (!requester || requester.email) return "not_eligible";
 
   const email = input.email;
+  /* An earlier request of this account stops working once a new mail went
+     out, whichever branch ran: a link that survived a "taken" answer would
+     tell the asker which addresses have an account. Never before the mail
+     went out: a failed send must not cost the person the link they have. */
+  const retireOthers = (keep?: string) =>
+    prisma.verificationToken.deleteMany({
+      where: {
+        identifier: { startsWith: `${PREFIX}${input.userId}:` },
+        ...(keep ? { token: { not: keep } } : {}),
+      },
+    });
+
   const owner = await prisma.user.findFirst({
     where: { email: { equals: email, mode: "insensitive" } },
     select: { id: true, name: true, email: true },
@@ -106,6 +109,7 @@ export async function requestAddEmail(input: {
       signInUrl: new URL("/auth/signin", input.baseUrl).toString(),
     });
     await EmailService.sendEmail({ to: owner.email, ...template });
+    await retireOthers();
     await logger.info(
       "Add-email requested for an address that has an account",
       { userId: input.userId },
@@ -116,10 +120,6 @@ export async function requestAddEmail(input: {
 
   const rawToken = randomBytes(32).toString("base64url");
   const hash = tokenHash(rawToken);
-  /* One open request per account: a new one replaces the old. */
-  await prisma.verificationToken.deleteMany({
-    where: { identifier: { startsWith: `${PREFIX}${input.userId}:` } },
-  });
   await prisma.verificationToken.create({
     data: {
       identifier: identifierFor(input.userId, email),
@@ -134,10 +134,7 @@ export async function requestAddEmail(input: {
   try {
     await EmailService.sendEmail({
       to: email,
-      ...getAddEmailTemplate({
-        name: requester.name || "there",
-        verificationUrl: url.toString(),
-      }),
+      ...getAddEmailTemplate({ verificationUrl: url.toString() }),
     });
   } catch (error) {
     await prisma.verificationToken.deleteMany({
@@ -145,6 +142,8 @@ export async function requestAddEmail(input: {
     });
     throw error;
   }
+  /* One open request per account: the new one replaces the old. */
+  await retireOthers(hash);
   await logger.info(
     "Add-email confirmation sent",
     { userId: input.userId },

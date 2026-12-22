@@ -28,6 +28,7 @@ import {
 } from "@/lib/auth/google-one-tap";
 import { touchLastActive } from "@/lib/auth/last-active";
 import { ensureNewAccountDefaults } from "@/lib/auth/new-account-defaults";
+import { pickUpAddedEmail } from "@/lib/auth/session-email";
 import {
   enforceSessionVersion,
   issueSessionVersion,
@@ -258,6 +259,8 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
         } else {
           // Throws once the person signed out everywhere; see session-version.
           token = await enforceSessionVersion(token);
+          // An address added after sign-in (the X "Add your email" step).
+          token = await pickUpAddedEmail(token);
         }
         // Win-back mail reads this; at most one write an hour.
         if (token.sub) await touchLastActive(token.sub);
