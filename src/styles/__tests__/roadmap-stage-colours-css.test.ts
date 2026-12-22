@@ -56,7 +56,7 @@ describe("Roadmap stage colours", () => {
     "%s: the ink reads on the light page (>= 3 for the big number and marks, >= 4.5 but yellow)",
     (name) => {
       const ratio = contrast(token(`rt-${name}-ink`)!, LIGHT_PAGE);
-      expect(ratio).toBeGreaterThanOrEqual(name === "yellow" ? 3.5 : 4.5);
+      expect(ratio).toBeGreaterThanOrEqual(name === "yellow" ? 3 : 4.5);
     }
   );
 

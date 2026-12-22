@@ -32,7 +32,7 @@
  *       on the dark page where it already holds contrast. */
 .needt-v3 {
   --rt-blue: var(--hue-blue);     --rt-blue-deep: #2a6af0;   --rt-blue-ink: #2563e0;
-  --rt-yellow: var(--hue-yellow); --rt-yellow-deep: #f5a700; --rt-yellow-ink: #a87800;
+  --rt-yellow: var(--hue-yellow); --rt-yellow-deep: #f0b400; --rt-yellow-ink: #b08e00;
   --rt-violet: var(--hue-violet); --rt-violet-deep: #8a4cf0; --rt-violet-ink: #7e3de6;
   --rt-green: var(--hue-green);   --rt-green-deep: #12b070;  --rt-green-ink: #0c7d4a;
   --rt-coral: var(--hue-orange);  --rt-coral-deep: #f2502a;  --rt-coral-ink: #cf4420;
@@ -165,11 +165,11 @@
   -webkit-backdrop-filter: none; backdrop-filter: none;
   box-shadow: var(--shadow-ring), var(--fl-vol-in), var(--fl-vol-out);
 }
-.needt-v3 .rt-folder .fl-v6 .fl-back { background: color-mix(in oklab, var(--rt-deep) 44%, #171a2c); }
+.needt-v3 .rt-folder .fl-v6 .fl-back { background: color-mix(in oklab, var(--rt-deep) 58%, #171a2c); }
 .needt-v3 .rt-folder .fl-v6 .fl-front {
   background:
     linear-gradient(180deg, color-mix(in oklab, white 22%, transparent), transparent 60%),
-    color-mix(in oklab, var(--rt-deep) 66%, #1a1d30);
+    color-mix(in oklab, var(--rt-deep) 84%, #1a1d30);
 }
 .needt-v3 .rt-folder .fl-sheet,
 .needt-v3 .rt-folder .fl-paper { background: var(--surface-raised); }
@@ -190,7 +190,7 @@
 .needt-v3 .rt-pill {
   position: relative; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 26px; padding: 0 11px;
   margin: 0 -1px -1px 0; box-sizing: border-box; border-radius: 13px; background: transparent;
-  border: 1px solid color-mix(in srgb, var(--rt-ink) 78%, transparent);
+  border: 1px solid var(--rt-ink);
   color: var(--text-secondary); font: var(--type-meta);
 }
 .needt-v3 .rt-stage[data-rt-side="left"] .rt-pill { margin: 0 0 -1px -1px; }
