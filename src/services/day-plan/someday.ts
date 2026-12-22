@@ -7,6 +7,7 @@ import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { openTaskWhere } from "@/lib/tasks/open-task";
 
+import { isInOpenPlan, latestPlanDates } from "./open-plan";
 import {
   type SomedayExclusion,
   cleanupCutoff,
@@ -228,16 +229,9 @@ export async function scanSomedayCandidates(
     }
     cursor = rows[rows.length - 1].id;
 
-    const inOpenPlan = new Set(
-      (
-        await db.dayPlanItem.findMany({
-          where: {
-            taskId: { in: rows.map((row) => row.id) },
-            plan: { status: { in: ["draft", "active"] } },
-          },
-          select: { taskId: true },
-        })
-      ).map((item) => item.taskId)
+    const latestPlan = await latestPlanDates(
+      db,
+      rows.map((row) => row.id)
     );
 
     const byUser = new Map<string, string[]>();
@@ -262,7 +256,12 @@ export async function scanSomedayCandidates(
         {
           ...row,
           lastActivityAt: row.activities[0]?.createdAt ?? null,
-          inOpenPlan: inOpenPlan.has(row.id),
+          inOpenPlan: isInOpenPlan(
+            latestPlan,
+            row.id,
+            now,
+            zones.get(userId) as string
+          ),
         },
         now,
         zones.get(userId) as string
