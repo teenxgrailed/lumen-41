@@ -184,7 +184,7 @@ function groupInput(
     blocked,
     // A goal waits when every open task in it waits: name the first blocker.
     blockedBy: blocked ? (blockerOf(sorted[0]) ?? null) : null,
-    pills: sorted.slice(0, MAX_PILLS).map(pillOf),
+    pills: sorted.slice(0, MAX_PILLS).map((t) => pillOf(t)),
     natural,
   };
 }
@@ -440,7 +440,7 @@ async function goalsStages(
     const ordered = [...linked].sort(
       (a, b) => Number(isDone(a)) - Number(isDone(b))
     );
-    return { ...input, pills: ordered.slice(0, MAX_PILLS).map(pillOf) };
+    return { ...input, pills: ordered.slice(0, MAX_PILLS).map((t) => pillOf(t)) };
   });
 }
 
