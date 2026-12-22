@@ -35,12 +35,22 @@ export class ClientError extends Error {
   }
 }
 
-export const clientMetadata = z.object({
+const clientMetadataShape = z.object({
   redirect_uris: z.array(z.string()).min(1).max(MAX_REDIRECT_URIS),
   client_name: z.string().trim().max(100).optional(),
   client_uri: z.string().url().optional(),
   logo_uri: z.string().url().optional(),
-  token_endpoint_auth_method: z.literal("none").optional(),
+  // Only public clients ("none") are served. A client may still list other
+  // methods it can use: ChatGPT's document says token_endpoint_auth_method
+  // "private_key_jwt" (its stated preference) next to
+  // token_endpoint_auth_methods_supported ["none", "private_key_jwt"], and
+  // picks from the overlap with our metadata, which is only "none". What
+  // matters is that the client can use "none", checked below.
+  token_endpoint_auth_method: z.string().max(100).optional(),
+  token_endpoint_auth_methods_supported: z
+    .array(z.string().max(100))
+    .max(10)
+    .optional(),
   // Clients list every grant they can use (Claude adds jwt-bearer). We only
   // issue authorization_code + refresh_token, so extra grants are ignored, but
   // a client that cannot do authorization_code cannot use this server at all.
@@ -52,6 +62,20 @@ export const clientMetadata = z.object({
     })
     .optional(),
   response_types: z.array(z.literal("code")).optional(),
+});
+
+/** The shared document rules: grants and a token auth method we serve. */
+export const clientMetadata = clientMetadataShape.superRefine((meta, ctx) => {
+  const canUseNone = meta.token_endpoint_auth_methods_supported
+    ? meta.token_endpoint_auth_methods_supported.includes("none")
+    : !meta.token_endpoint_auth_method ||
+      meta.token_endpoint_auth_method === "none";
+  if (!canUseNone) {
+    ctx.addIssue({
+      code: "custom",
+      message: 'token_endpoint_auth_method must allow "none"',
+    });
+  }
 });
 
 function checkRedirects(uris: string[]) {
@@ -160,7 +184,7 @@ async function fetchMetadataDocument(
     );
   }
   const parsed = clientMetadata
-    .extend({ client_id: z.string() })
+    .and(z.object({ client_id: z.string() }))
     .safeParse(doc);
   if (!parsed.success) {
     throw new ClientError(

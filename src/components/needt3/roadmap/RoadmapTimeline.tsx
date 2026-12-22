@@ -2,6 +2,8 @@
 
 import { useMemo } from "react";
 
+import Link from "next/link";
+
 import { useQueryClient } from "@tanstack/react-query";
 import { LuArrowDown, LuArrowUp, LuCheck, LuPin } from "react-icons/lu";
 
@@ -16,11 +18,14 @@ import {
   type RoadmapSource,
   type RoadmapStage,
   type StageStatus,
+  blockedLabel,
 } from "@/lib/needt3/roadmap-stages";
 
 import { Folder } from "../ui/Folder";
 import { PickList } from "./PickList";
-import { StageAdder, StageSetup } from "./StageAdder";
+import { RoadmapError, RoadmapSkeleton } from "./RoadmapStates";
+import { StageAdder } from "./StageAdder";
+import { SuggestedRoadmap } from "./SuggestedRoadmap";
 import { WhereWeAre } from "./WhereWeAre";
 
 const STATUS_WORD: Record<StageStatus, string> = {
@@ -132,8 +137,8 @@ function StageControls({
  * The Roadmap: a vertical timeline on the full screen. A dashed line runs down
  * the middle with a node per stage; the stages alternate left and right, each
  * with a big number, its folder (in the look it wears), and its tasks as pills.
- * The current stage glows; done ones are dimmed and ticked.
- * //todo phone layout (one column, the line on the left).
+ * The current stage glows; done ones are dimmed and ticked. A stage that
+ * waits says on which task. Under 720 px it is one column, the line on the left.
  */
 export function RoadmapTimeline({
   source,
@@ -176,13 +181,9 @@ export function RoadmapTimeline({
       />
     );
   }
-  if (query.isLoading) return <div className="rt-state">Loading…</div>;
-  if (query.isError) {
-    return (
-      <div className="rt-state" role="alert">
-        Could not load the roadmap.
-      </div>
-    );
+  if (query.isLoading) return <RoadmapSkeleton />;
+  if (query.isError && !query.data) {
+    return <RoadmapError onRetry={() => query.refetch()} />;
   }
 
   return (
@@ -218,6 +219,11 @@ export function RoadmapTimeline({
                       {stage.pinned ? " · pinned" : ""}
                     </span>
                   </div>
+                  {blockedLabel(stage) ? (
+                    <p className="rt-blocked" data-rt-blocked="">
+                      {blockedLabel(stage)}
+                    </p>
+                  ) : null}
                   <div className="rt-folder">
                     <Folder
                       label={stage.title}
@@ -260,6 +266,18 @@ export function RoadmapTimeline({
                       </button>
                     </div>
                   ) : null}
+                  {source === "goals" && stage.totalCount === 0 ? (
+                    <p className="rt-nolink" data-rt-no-tasks="">
+                      <span>No tasks linked</span>
+                      <Link
+                        href={`/goals?goal=${encodeURIComponent(stage.id)}`}
+                        className="nx-btn nx-btn-text nx-btn-sm"
+                        data-rt-link-tasks=""
+                      >
+                        Link tasks
+                      </Link>
+                    </p>
+                  ) : null}
                   {stage.pills.length ? (
                     <ul
                       className="rt-pills"
@@ -296,7 +314,7 @@ export function RoadmapTimeline({
           })}
         </ol>
       ) : source === "project" && projectId ? (
-        <StageSetup
+        <SuggestedRoadmap
           projectId={projectId}
           planPageId={query.data?.planPageId ?? null}
         />

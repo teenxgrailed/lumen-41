@@ -18,6 +18,18 @@ import { logger } from "@/lib/logger";
 
 const LOG_SOURCE = "CreemWebhookAPI";
 
+/**
+ * Reasons a billing event changes nothing and that is the right answer: a
+ * replay, a late event for an older state, or a plan the person already has.
+ */
+const HARMLESS_IGNORES = new Set([
+  "replayed_event",
+  "stale_event",
+  "equal_time_weaker_event",
+  "apple_active",
+  "lifetime_preserved",
+]);
+
 async function handleEvent(
   eventType: CreemBillingEventType,
   object: FlatCheckoutCompleted | FlatSubscriptionEvent<string>
@@ -29,13 +41,21 @@ async function handleEvent(
     object: object as unknown as Record<string, unknown>,
   });
   if (!result.processed) {
+    const reason = result.reason || "unknown";
+    /* A finished payment that granted nothing is a customer who paid for a
+       plan they do not have. That is an error, not a warning: errors are
+       always kept and alert the owner; the log level can hide warnings. */
+    if (eventType === "checkout.completed" && !HARMLESS_IGNORES.has(reason)) {
+      await logger.error(
+        "Creem payment completed but no plan was granted",
+        { eventType, reason, webhookId: object.webhookId },
+        LOG_SOURCE
+      );
+      return;
+    }
     await logger.warn(
       "Ignored Creem billing event",
-      {
-        eventType,
-        reason: result.reason || "unknown",
-        webhookId: object.webhookId,
-      },
+      { eventType, reason, webhookId: object.webhookId },
       LOG_SOURCE
     );
     return;
@@ -57,15 +77,22 @@ async function handleRevocation(
     eventType,
     object: object as unknown as Record<string, unknown>,
   });
-  await logger.warn(
-    "Handled Creem revocation event",
-    {
-      eventType,
-      outcome: result.outcome,
-      webhookId: object.webhookId,
-    },
-    LOG_SOURCE
-  );
+  /* A refund or chargeback that found no subscription revokes nothing: the
+     person keeps a plan they were paid back for. Same reason as above. */
+  const details = {
+    eventType,
+    outcome: result.outcome,
+    webhookId: object.webhookId,
+  };
+  if (result.outcome === "missing_subscription") {
+    await logger.error(
+      "Creem refund or dispute matched no subscription",
+      details,
+      LOG_SOURCE
+    );
+    return;
+  }
+  await logger.warn("Handled Creem revocation event", details, LOG_SOURCE);
 }
 
 export async function POST(request: NextRequest) {

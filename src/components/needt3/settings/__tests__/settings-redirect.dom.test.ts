@@ -6,9 +6,11 @@
  */
 import { act, createElement as h } from "react";
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type Root, createRoot } from "react-dom/client";
 
 import { startCheckout } from "@/lib/needt3/hooks/account";
+import { watchPlanAfterCheckout } from "@/lib/needt3/hooks/plan";
 
 import { useNeedt3Ui } from "@/store/needt3-ui";
 
@@ -25,6 +27,9 @@ jest.mock("next/navigation", () => ({
 jest.mock("@/lib/needt3/hooks/account", () => ({
   startCheckout: jest.fn(),
 }));
+jest.mock("@/lib/needt3/hooks/plan", () => ({
+  watchPlanAfterCheckout: jest.fn(),
+}));
 jest.mock("@/lib/notifications", () => ({
   notify: { success: jest.fn(), error: jest.fn() },
 }));
@@ -37,7 +42,9 @@ let root: Root;
 async function open(url: string) {
   window.history.replaceState({}, "", url);
   await act(async () => {
-    root.render(h(SettingsRedirect));
+    root.render(
+      h(QueryClientProvider, { client: new QueryClient() }, h(SettingsRedirect))
+    );
   });
 }
 
@@ -54,6 +61,16 @@ afterEach(() => {
 });
 
 describe("SettingsRedirect", () => {
+  it("?billing=success starts watching the plan for the webhook", async () => {
+    await open("/settings?billing=success#billing");
+    expect(watchPlanAfterCheckout).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not watch the plan on an ordinary Settings link", async () => {
+    await open("/settings?section=billing");
+    expect(watchPlanAfterCheckout).not.toHaveBeenCalled();
+  });
+
   it("opens Plan for ?section=billing and leaves for Today", async () => {
     await open("/settings?section=billing");
 

@@ -18,7 +18,7 @@ import { LuCircleAlert, LuCloudOff } from "react-icons/lu";
 
 import { logger } from "@/lib/logger";
 import { startTrial } from "@/lib/needt3/hooks/account";
-import { sendJson } from "@/lib/needt3/hooks/core";
+import { ApiError, sendJson } from "@/lib/needt3/hooks/core";
 import { usePlan } from "@/lib/needt3/hooks/plan";
 import {
   type PaywallPick,
@@ -80,6 +80,13 @@ function PurchasePaywall({
   /* Terms 5.5: unticked on every open; checkout stays off until it is ticked. */
   const [waiver, setWaiver] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  /* The server's own sentence when it refused the checkout (an unconfirmed
+     email, a plan already active, too many tries), and whether trying again
+     can help (only a server-side failure, not a refusal). */
+  const [refusal, setRefusal] = useState<{
+    text: string;
+    retry: boolean;
+  } | null>(null);
   /* What failed, so the card names the right thing. */
   const [failedWhat, setFailedWhat] = useState<"trial" | "checkout">(
     "checkout"
@@ -95,6 +102,7 @@ function PurchasePaywall({
       setShown(true);
       setLeaving(false);
       setFailed(null);
+      setRefusal(null);
       setBusy(false);
       setWaiver(false);
       if (cycle) setPick(paywallPick(cycle));
@@ -178,6 +186,7 @@ function PurchasePaywall({
     if (off) return;
     setBusy(true);
     setFailed(null);
+    setRefusal(null);
     setFailedWhat("checkout");
     try {
       const { url } = await sendJson<{ url?: string }>(
@@ -193,6 +202,9 @@ function PurchasePaywall({
         { error: error instanceof Error ? error.message : String(error) },
         LOG_SOURCE
       );
+      if (error instanceof ApiError && error.message) {
+        setRefusal({ text: error.message, retry: error.status >= 500 });
+      }
       setFailed(
         error instanceof Error ? error.message : "Checkout did not start"
       );
@@ -217,18 +229,21 @@ function PurchasePaywall({
           </>
         ) : (
           <>
-            <b>Checkout couldn’t start.</b> You haven’t been charged.
+            <b>Checkout couldn’t start.</b>{" "}
+            {refusal ? `${refusal.text} ` : null}You haven’t been charged.
           </>
         )}
       </span>
-      <button
-        type="button"
-        className="pw-btn is-secondary pw-state-btn"
-        data-pw-retry
-        onClick={go}
-      >
-        Retry
-      </button>
+      {failedWhat === "checkout" && refusal && !refusal.retry ? null : (
+        <button
+          type="button"
+          className="pw-btn is-secondary pw-state-btn"
+          data-pw-retry
+          onClick={go}
+        >
+          Retry
+        </button>
+      )}
     </div>
   ) : null;
   return (
