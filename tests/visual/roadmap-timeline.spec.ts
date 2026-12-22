@@ -141,6 +141,13 @@ const TASKS: Seed[] = [
     created: ago(18, 30),
   },
   {
+    id: "visual-rt-s9",
+    title: "Edit the lookbook",
+    project: P.stages,
+    stage: "visual-rt-m5",
+    created: ago(18, 10),
+  },
+  {
     id: "visual-rt-s7",
     title: "Pick the model",
     project: P.stages,
@@ -413,6 +420,68 @@ function scenarios(face: "desktop" | "phone") {
     await expect(empty.locator(".rt-quiet-add")).toBeVisible();
     await expect(empty).not.toContainText("Nothing here yet");
     await expect(empty.locator(".fl-count-chip, .fl-badge")).toHaveCount(0);
+    // A resting pill is symmetrical: the same room left and right of its text.
+    const gaps = await page
+      .locator("[data-rt-pill] .rt-pill-text")
+      .evaluateAll((els) =>
+        els.slice(0, 8).map((el) => {
+          const pill = el.closest("[data-rt-pill]")!.getBoundingClientRect();
+          const text = el.getBoundingClientRect();
+          return [text.left - pill.left, pill.right - text.right];
+        })
+      );
+    for (const [left, right] of gaps) {
+      // done pills carry a tick before the text, so only the right gap is exact
+      expect(right).toBeGreaterThanOrEqual(10);
+      expect(right).toBeLessThanOrEqual(12.5);
+      expect(left).toBeGreaterThanOrEqual(10);
+    }
+    // Every row of a stage's pills ends on the same edge: the line side (right for a
+    // left-hand stage, left for a right-hand one).
+    const edges = async (id: string, edge: "left" | "right") =>
+      page
+        .locator(`[data-rt-stage="${id}"] [data-rt-pill]`)
+        .evaluateAll((els, which) => {
+          const rows = new Map<number, number>();
+          for (const el of els) {
+            const r = el.getBoundingClientRect();
+            const key = Math.round(r.top / 10);
+            const at = which === "right" ? r.right : r.left;
+            const cur = rows.get(key);
+            rows.set(
+              key,
+              cur === undefined
+                ? at
+                : which === "right"
+                  ? Math.max(cur, at)
+                  : Math.min(cur, at)
+            );
+          }
+          return [...rows.values()];
+        }, edge);
+    if (face === "desktop") {
+      const left = await edges("visual-rt-m5", "right");
+      expect(left.length).toBeGreaterThan(1);
+      expect(Math.max(...left) - Math.min(...left)).toBeLessThan(1.5);
+      const right = await edges("visual-rt-m2", "left");
+      expect(Math.max(...right) - Math.min(...right)).toBeLessThan(1.5);
+    }
+    if (face === "phone") {
+      // A pill is one line: short titles do not wrap because of a cross.
+      const heights = await page
+        .locator("[data-rt-pill]")
+        .evaluateAll((els) =>
+          els.map((el) => el.getBoundingClientRect().height)
+        );
+      expect(Math.max(...heights)).toBeLessThanOrEqual(28);
+      // Taking a task out is in the stage menu, 44 px to press.
+      const stageEl = page.locator('[data-rt-stage="visual-rt-m5"]');
+      await stageEl.locator("[data-rt-menu] summary").click();
+      const take = stageEl.locator('[data-rt-menu-unlink="visual-rt-s7"]');
+      await expect(take).toBeVisible();
+      expect((await take.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await stageEl.locator("[data-rt-menu] summary").click();
+    }
     if (face === "phone") {
       // Controls sit behind one menu button per stage, 44 px to press.
       await expect(page.locator("[data-rt-controls]").first()).toBeHidden();
@@ -432,6 +501,17 @@ function scenarios(face: "desktop" | "phone") {
       await stage.hover();
       await expect(controls).toHaveCSS("opacity", "1");
       await page.mouse.move(0, 0);
+      // The cross on a pill shows on hover and moves nothing beside it.
+      const pills = stage.locator("[data-rt-pill]");
+      const before = await pills.nth(1).boundingBox();
+      const cross = pills.first().locator("[data-rt-unlink]");
+      await expect(cross).toHaveCSS("opacity", "0");
+      await pills.first().hover();
+      await expect(cross).toHaveCSS("opacity", "1");
+      const after = await pills.nth(1).boundingBox();
+      expect(after!.x).toBeCloseTo(before!.x, 0);
+      expect(after!.y).toBeCloseTo(before!.y, 0);
+      await page.mouse.move(0, 0);
     }
     await settle(page);
     await expect(page).toHaveScreenshot(shot("stages"), { fullPage: true });
@@ -447,6 +527,19 @@ function scenarios(face: "desktop" | "phone") {
     await expect(page.locator('[data-rt-suggest="dates"]')).toBeVisible();
     await expect(page.locator("[data-rt-suggest-stage]")).toHaveCount(4);
     await expect(page.locator("[data-rt-keep]")).toBeVisible();
+    // The timeline's language, lighter: each number in its stage colour, the pills
+    // outlined in it, and the cross showing without a hover.
+    const nums = await page
+      .locator(".rt-suggest-num")
+      .evaluateAll((els) => els.map((el) => getComputedStyle(el).color));
+    expect(new Set(nums).size).toBe(4);
+    await expect(page.locator("[data-rt-take-out]").first()).toHaveCSS(
+      "opacity",
+      "1"
+    );
+    await expect(page.locator(".rt-suggest-head")).toContainText(
+      "each group becomes a stage with these tasks"
+    );
     await settle(page);
     await expect(page).toHaveScreenshot(shot("suggested"), { fullPage: true });
   });
@@ -515,6 +608,18 @@ function scenarios(face: "desktop" | "phone") {
     await expect(
       page.locator(`[data-rt-lane-make="${P.suggest}"]`)
     ).toBeVisible();
+    // Each row wears its project's folder mark; a project with stages also shows its
+    // stages as dots (one now, one done, the rest next or waiting).
+    await expect(page.locator(".rt-lane-mark")).toHaveCount(3);
+    const dots = lanes.first().locator("[data-rt-dot]");
+    await expect(dots).toHaveCount(5);
+    await expect(lanes.first().locator('[data-rt-dot="current"]')).toHaveCount(
+      1
+    );
+    await expect(lanes.first().locator('[data-rt-dot="done"]')).toHaveCount(1);
+    await expect(
+      page.locator(`[data-rt-lane="${P.suggest}"] [data-rt-dot]`)
+    ).toHaveCount(0);
     await expect(
       page.locator(`[data-rt-lane="${P.suggest}"] [data-rt-lane-next]`)
     ).toContainText("Next:");

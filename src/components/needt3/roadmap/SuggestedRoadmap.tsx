@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { type CSSProperties, useMemo, useState } from "react";
 
 import { LuCheck, LuX } from "react-icons/lu";
 
@@ -8,6 +8,7 @@ import { useMakeStages } from "@/lib/needt3/hooks/roadmap";
 import { useTimeZone } from "@/lib/needt3/hooks/settings";
 import { useTasks } from "@/lib/needt3/hooks/tasks";
 import { isoToDay } from "@/lib/needt3/map";
+import { stageHue } from "@/lib/needt3/roadmap-stages";
 import {
   type RoadmapSuggestion,
   type SuggestTask,
@@ -22,7 +23,7 @@ export function suggestionLine(s: RoadmapSuggestion): string {
   if (s.from === "board")
     return "From the plan board: its chained tasks, in order.";
   if (s.from === "dates")
-    return "Your open tasks, grouped by the week they are due. Take out any that do not belong, then keep it: each group becomes a stage and its tasks its steps.";
+    return "Your open tasks, grouped by the week they are due. Take out any that do not belong, then keep it: each group becomes a stage with these tasks.";
   return "";
 }
 
@@ -113,6 +114,7 @@ export function SuggestedRoadmap({
             className="rt-suggest-stage"
             data-rt-suggest-stage={stage.key}
             data-rt-done={stage.done ? "" : undefined}
+            style={{ "--rt-hue": stageHue(i) } as CSSProperties}
           >
             <span className="rt-suggest-num wk-num">
               {String(i + 1).padStart(2, "0")}
@@ -142,6 +144,7 @@ export function SuggestedRoadmap({
                       <li
                         key={p.id}
                         className="rt-pill"
+                        data-rt-pill={p.id}
                         data-rt-done={p.done ? "" : undefined}
                       >
                         <span className="rt-pill-text" title={p.title}>

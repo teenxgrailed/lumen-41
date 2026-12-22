@@ -238,6 +238,7 @@ function Menu({
   onStyle,
   onMove,
   onToggleAdd,
+  onUnlink,
 }: Pick<
   StageBlockProps,
   | "stage"
@@ -249,7 +250,9 @@ function Menu({
   | "onStyle"
   | "onMove"
   | "onToggleAdd"
+  | "onUnlink"
 >) {
+  const linked = canAdd ? stage.pills.filter((p) => p.via === "linked") : [];
   const ref = useRef<HTMLDetailsElement>(null);
   const shut = () => {
     if (ref.current) ref.current.open = false;
@@ -318,6 +321,27 @@ function Menu({
             Move down
           </button>
         </li>
+        {linked.length ? (
+          <li role="presentation" className="rt-menu-head">
+            Take out of this stage
+          </li>
+        ) : null}
+        {linked.map((p) => (
+          <li role="none" key={p.id}>
+            <button
+              type="button"
+              role="menuitem"
+              className="rt-menu-take"
+              disabled={busy}
+              title={p.title}
+              onClick={act(() => onUnlink(p))}
+              data-rt-menu-unlink={p.id}
+            >
+              <LuX size={13} aria-hidden />
+              <span>{p.title}</span>
+            </button>
+          </li>
+        ))}
         <li role="presentation" className="rt-menu-head">
           Look
         </li>
@@ -412,20 +436,6 @@ export function StageBlock(props: StageBlockProps) {
               {more > 0 ? (
                 <li className="rt-pill is-more" data-rt-more="">
                   +{more}
-                </li>
-              ) : null}
-              {canAdd ? (
-                <li className="rt-pill-add-wrap">
-                  <button
-                    type="button"
-                    className="rt-pill rt-pill-add"
-                    aria-label="Add a task to this stage"
-                    aria-expanded={adding}
-                    onClick={onToggleAdd}
-                    data-rt-add-pill=""
-                  >
-                    <LuPlus size={12} aria-hidden />
-                  </button>
                 </li>
               ) : null}
             </ul>

@@ -19,6 +19,7 @@ const lane = (name: string, over: Partial<RoadmapLane> = {}): RoadmapLane => ({
   done: 0,
   total: 0,
   openTasks: 1,
+  dots: [],
   ...over,
 });
 const withCurrent = {

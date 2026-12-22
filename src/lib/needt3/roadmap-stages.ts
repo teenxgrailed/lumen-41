@@ -147,7 +147,20 @@ export interface RoadmapLane {
   total: number;
   /** Open tasks of the project (what shows when it has no stages). */
   openTasks: number;
+  /** One dot per stage, in order, in the stage's own colour (the row's small map). */
+  dots: LaneDot[];
 }
+
+/** A stage as a dot on an "All projects" row. */
+export interface LaneDot {
+  id: string;
+  hue: string;
+  status: StageStatus;
+  title: string;
+}
+
+/** Dots a row draws at most; a longer roadmap shows its first stages. */
+export const LANE_DOTS_MAX = 10;
 
 export interface BuiltRoadmap {
   stages: RoadmapStage[];
@@ -380,5 +393,11 @@ export function buildLane(args: {
     done: stages.filter((s) => s.status === "done").length,
     total: stages.length,
     openTasks: args.openTasks,
+    dots: stages.slice(0, LANE_DOTS_MAX).map((s) => ({
+      id: s.id,
+      hue: s.hue,
+      status: s.status,
+      title: s.title,
+    })),
   };
 }

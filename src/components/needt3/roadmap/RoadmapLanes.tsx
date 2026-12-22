@@ -1,8 +1,12 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { type CSSProperties, useMemo, useState } from "react";
 
+import { LuFolder } from "react-icons/lu";
+
+import { useProjects } from "@/lib/needt3/hooks/projects";
 import { useRoadmap } from "@/lib/needt3/hooks/roadmap";
+import { projectColor } from "@/lib/needt3/project-color";
 import { splitLanes } from "@/lib/needt3/roadmap-lanes";
 import type { RoadmapLane } from "@/lib/needt3/roadmap-stages";
 
@@ -29,6 +33,23 @@ export function laneProgress(lane: RoadmapLane): string {
     : `${lane.openTasks} open`;
 }
 
+/** A row's small map: one dot per stage in its own colour (done, now, next, waiting). */
+function LaneDots({ lane }: { lane: RoadmapLane }) {
+  if (!lane.dots.length) return null;
+  return (
+    <span className="rt-lane-dots" aria-hidden="true" data-rt-lane-dots="">
+      {lane.dots.map((d) => (
+        <span
+          key={d.id}
+          className="rt-dot"
+          data-rt-dot={d.status}
+          style={{ "--rt-hue": d.hue } as CSSProperties}
+        />
+      ))}
+    </span>
+  );
+}
+
 /**
  * "All projects": one row per project, each on its own. No numbers run
  * across projects and nothing blocks between them. Rows with a current stage
@@ -43,6 +64,11 @@ export function RoadmapLanes({
   onOpen: (projectId: string) => void;
 }) {
   const query = useRoadmap("projects");
+  const projects = useProjects();
+  const colourOf = useMemo(() => {
+    const byId = new Map((projects.data ?? []).map((p) => [p.id, p.color]));
+    return (id: string) => projectColor(id, byId.get(id));
+  }, [projects.data]);
   const [all, setAll] = useState(false);
   const lanes = useMemo(() => query.data?.lanes ?? [], [query.data]);
   const { shown, hidden } = useMemo(() => splitLanes(lanes), [lanes]);
@@ -89,7 +115,14 @@ export function RoadmapLanes({
                 aria-label={`${lane.name}: ${laneStageLine(lane)}, ${laneProgress(lane)}. Open its timeline`}
               >
                 <span className="rt-lane-name">
-                  {lane.name}
+                  <span
+                    className="rt-lane-mark"
+                    style={{ color: colourOf(lane.projectId) }}
+                    aria-hidden="true"
+                  >
+                    <LuFolder size={16} />
+                  </span>
+                  <span className="rt-lane-name-text">{lane.name}</span>
                   {lane.archived ? (
                     <span className="rt-lane-tag wk-meta">Archived</span>
                   ) : null}
@@ -101,7 +134,8 @@ export function RoadmapLanes({
                   {laneNextLine(lane)}
                 </span>
                 <span className="rt-lane-progress wk-num">
-                  {laneProgress(lane)}
+                  <LaneDots lane={lane} />
+                  <span className="rt-lane-count">{laneProgress(lane)}</span>
                 </span>
               </button>
               {!lane.hasStages && !lane.empty ? (

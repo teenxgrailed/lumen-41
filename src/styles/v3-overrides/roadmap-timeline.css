@@ -141,23 +141,21 @@
 .needt-v3 .rt-pill.is-more { color: var(--text-tertiary); }
 .needt-v3 .rt-pill.is-button { cursor: pointer; }
 .needt-v3 .rt-pill.is-button:hover { background: var(--fill-4); color: var(--text-primary); }
+/* Taking a task out: the cross sits on the pill's end only while it is hovered or focused,
+   over the last letters (which fade under it), so a resting pill is as wide on one side as
+   the other and nothing beside it moves. */
 .needt-v3 .rt-pill-x {
-  flex: none; display: grid; place-items: center; width: 16px; height: 16px; margin: 0 -6px 0 0; padding: 0; border: 0;
-  border-radius: 50%; background: transparent; color: var(--text-tertiary); cursor: pointer; opacity: 0;
-  transition: opacity var(--transition-hover, 120ms);
+  position: absolute; top: 50%; right: 4px; transform: translateY(-50%); display: grid; place-items: center;
+  width: 18px; height: 18px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent;
+  color: var(--text-secondary); cursor: pointer; opacity: 0; transition: opacity var(--transition-hover, 120ms);
 }
-.needt-v3 .rt-stage[data-rt-side="left"] .rt-pill-x { margin: 0 -6px 0 0; }
 .needt-v3 .rt-pill:hover .rt-pill-x,
 .needt-v3 .rt-pill:focus-within .rt-pill-x { opacity: 1; }
-.needt-v3 .rt-pill-x:hover { background: var(--fill-6); color: var(--text-primary); }
-.needt-v3 .rt-pill-add-wrap { display: inline-flex; }
-.needt-v3 .rt-pill-add {
-  width: 26px; padding: 0; justify-content: center; cursor: pointer; border-style: dashed;
-  color: var(--text-tertiary); opacity: 0; transition: opacity var(--transition-hover, 120ms);
+.needt-v3 .rt-pill:has(.rt-pill-x):is(:hover, :focus-within) .rt-pill-text {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 9px), transparent calc(100% - 7px));
+  mask-image: linear-gradient(to right, #000 calc(100% - 9px), transparent calc(100% - 7px));
 }
-.needt-v3 .rt-stage:hover .rt-pill-add,
-.needt-v3 .rt-stage:focus-within .rt-pill-add { opacity: 1; }
-.needt-v3 .rt-pill-add:hover { background: var(--fill-4); color: var(--text-primary); }
+.needt-v3 .rt-pill-x:hover { background: var(--fill-6); color: var(--text-primary); }
 
 /* an empty stage: its title and one quiet action */
 .needt-v3 .rt-quiet { margin: 0; }
@@ -181,7 +179,7 @@
 .needt-v3 .rt-menu { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  .needt-v3 .rt-controls, .needt-v3 .rt-pill-x, .needt-v3 .rt-pill-add { transition: none; }
+  .needt-v3 .rt-controls, .needt-v3 .rt-pill-x { transition: none; }
 }
 
 /* ---- where we are, adding stages, closing a stage, lanes ----------------- */
@@ -216,7 +214,7 @@
   .needt-v3 .rt-lane-make { width: 116px; justify-content: flex-end; }
   .needt-v3 .rt-lane-item:not(:has(.rt-lane-make))::after { content: ""; flex: none; width: 116px; }
 }
-.needt-v3 .rt-lane-tag { margin-left: 8px; font: var(--type-meta); color: var(--text-tertiary); }
+.needt-v3 .rt-lane-tag { font: var(--type-meta); color: var(--text-tertiary); }
 .needt-v3 .rt-show-all { display: flex; margin: 16px auto 0; }
 .needt-v3 .rt-lane {
   display: grid; grid-template-columns: minmax(120px, 1fr) minmax(120px, 1.4fr) minmax(0, 1.2fr) auto; align-items: center;
@@ -224,10 +222,22 @@
   background: transparent; cursor: pointer; font: var(--type-ui); color: var(--text-secondary);
 }
 .needt-v3 .rt-lane:hover { background: var(--fill-3); }
-.needt-v3 .rt-lane-name { color: var(--text-primary); font: var(--type-ui-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.needt-v3 .rt-lane-name { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text-primary); font: var(--type-ui-medium); }
+.needt-v3 .rt-lane-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.needt-v3 .rt-lane-mark { flex: none; display: grid; place-items: center; }
+.needt-v3 .rt-lane-item[data-rt-quiet] .rt-lane-mark { opacity: 0.55; }
+.needt-v3 .rt-lane-tag { flex: none; }
 .needt-v3 .rt-lane-stage { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .needt-v3 .rt-lane-next { font: var(--type-meta); color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.needt-v3 .rt-lane-progress { font: var(--type-meta); color: var(--text-tertiary); text-align: right; min-width: 48px; }
+.needt-v3 .rt-lane-progress { display: flex; align-items: center; justify-content: flex-end; gap: 10px; font: var(--type-meta); color: var(--text-tertiary); text-align: right; min-width: 48px; }
+/* the row's small map: a dot per stage in its own colour. Done is quiet and filled, now is filled
+   and ringed, next is an outline, one that waits is a dashed outline. */
+.needt-v3 .rt-lane-dots { display: inline-flex; align-items: center; gap: 5px; }
+.needt-v3 .rt-dot { width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; background: var(--rt-hue); }
+.needt-v3 .rt-dot[data-rt-dot="done"] { opacity: 0.4; }
+.needt-v3 .rt-dot[data-rt-dot="current"] { outline: 2px solid color-mix(in srgb, var(--rt-hue) 30%, transparent); outline-offset: 1px; }
+.needt-v3 .rt-dot[data-rt-dot="next"] { background: transparent; border: 1.5px solid var(--rt-hue); }
+.needt-v3 .rt-dot[data-rt-dot="blocked"] { background: transparent; border: 1.5px dashed color-mix(in srgb, var(--rt-hue) 60%, transparent); }
 
 /* ---- loading and error: bars where the stages will be ---------------------- */
 .needt-v3 .rt-skel .rt-line { gap: 48px; }
@@ -244,12 +254,21 @@
 .needt-v3 .rt-suggest-head .rt-setup-go { margin-top: 12px; }
 .needt-v3 .rt-suggest-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 20px; }
 .needt-v3 .rt-suggest-stage { display: flex; gap: 16px; align-items: flex-start; }
-.needt-v3 .rt-suggest-num { flex: none; width: 56px; font-size: 40px; line-height: 1; font-weight: 600; letter-spacing: -0.03em; color: rgba(var(--foreground-rgb), 0.25); font-variant-numeric: tabular-nums; }
+.needt-v3 .rt-suggest-num { flex: none; width: 56px; font-size: 40px; line-height: 1; font-weight: 600; letter-spacing: -0.03em; color: var(--rt-hue); font-variant-numeric: tabular-nums; }
 .needt-v3 .rt-suggest-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 auto; }
 .needt-v3 .rt-suggest-title { display: flex; align-items: center; gap: 8px; font: var(--type-ui-medium); color: var(--text-primary); min-width: 0; overflow-wrap: anywhere; }
 .needt-v3 .rt-suggest-count { margin-left: auto; font: var(--type-meta); color: var(--text-tertiary); white-space: nowrap; }
 .needt-v3 .rt-suggest-stage[data-rt-done] .rt-suggest-title,
 .needt-v3 .rt-suggest-stage[data-rt-done] .rt-pills { opacity: 0.6; }
+/* the timeline's pills, a lighter weight: here taking a task out is the point, so the cross stays */
+.needt-v3 .rt-suggest .rt-pills { padding: 0; }
+.needt-v3 .rt-suggest .rt-pill { padding-right: 6px; }
+.needt-v3 .rt-suggest .rt-pill-x {
+  position: relative; top: auto; right: auto; transform: none; opacity: 1; width: 18px; height: 18px; flex: none;
+  color: var(--text-tertiary); display: grid;
+}
+.needt-v3 .rt-suggest .rt-pill-x::before { content: ""; position: absolute; inset: -6px; }
+.needt-v3 .rt-suggest .rt-pill:has(.rt-pill-x):is(:hover, :focus-within) .rt-pill-text { -webkit-mask-image: none; mask-image: none; }
 .needt-v3 .rt-suggest-rest { margin: 0; text-align: center; font: var(--type-meta); color: var(--text-tertiary); }
 .needt-v3 .rt-empty .rt-add { margin-top: 24px; text-align: left; }
 .needt-v3 .rt-suggest .rt-add { margin-top: 0; }
@@ -291,11 +310,8 @@
   .needt-v3 .rt-stage[data-rt-side] .rt-close { justify-content: flex-start; }
   .needt-v3 .rt-pills { max-width: 100%; }
   .needt-v3 .rt-stage[data-rt-side] .rt-pill { margin: 0 -1px -1px 0; }
-  .needt-v3 .rt-pill { height: auto; min-height: 26px; padding-block: 3px; }
-  .needt-v3 .rt-pill-text { white-space: normal; overflow-wrap: anywhere; }
-  .needt-v3 .rt-pill-x { opacity: 1; width: 20px; height: 20px; position: relative; }
-  .needt-v3 .rt-pill-x::before { content: ""; position: absolute; inset: -12px -8px; }
-  .needt-v3 .rt-pill-add-wrap { display: none; }
+  /* one line each, cut with an ellipsis; removing is in the stage menu, not on the pill */
+  .needt-v3 .rt-pill-x { display: none; }
   .needt-v3 .rt-quiet-add { min-height: 44px; padding: 0 14px; border-radius: 22px; }
   .needt-v3 .rt-close button,
   .needt-v3 .rt-where a,
@@ -308,6 +324,8 @@
   .needt-v3 .rt-where { margin-bottom: 24px; }
   .needt-v3 .rt-pick-list { max-width: calc(100vw - 32px); }
 
+  .needt-v3 .rt-suggest .rt-pill-x { display: grid; }
+  .needt-v3 .rt-suggest .rt-pill-x::before { inset: -13px -10px; }
   .needt-v3 .rt-suggest-num { width: 40px; font-size: 32px; }
   .needt-v3 .rt-suggest-stage { gap: 12px; }
 
@@ -325,8 +343,7 @@
 /* ---- stage menu: one button for every control, where there is no hover ------ */
 @media (max-width: 720px), (hover: none) {
   .needt-v3 .rt-controls { display: none; }
-  .needt-v3 .rt-pill-add-wrap { display: none; }
-  .needt-v3 .rt-pill-x { opacity: 1; }
+  .needt-v3 .rt-pill-x { display: none; }
   .needt-v3 .rt-menu { display: block; position: absolute; top: -8px; right: -4px; z-index: 4; }
   .needt-v3 .rt-menu-trigger {
     list-style: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
@@ -345,5 +362,7 @@
   .needt-v3 .rt-menu-list button:hover:not(:disabled) { background: var(--fill-3); color: var(--text-primary); }
   .needt-v3 .rt-menu-list button:disabled { opacity: 0.4; cursor: default; }
   .needt-v3 .rt-menu-list button[aria-checked="true"] { color: var(--text-primary); background: var(--fill-4); }
+  .needt-v3 .rt-menu-list .rt-menu-take { display: flex; align-items: center; gap: 8px; }
+  .needt-v3 .rt-menu-take span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .needt-v3 .rt-menu-head { padding: 10px 12px 4px; font: var(--type-meta-medium); color: var(--text-tertiary); }
 }

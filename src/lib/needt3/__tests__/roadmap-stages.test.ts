@@ -436,6 +436,26 @@ describe("lane extras", () => {
     ).toEqual([]);
   });
 
+  it("a lane carries one dot per stage, in order, in the stage's own colour and status", () => {
+    const built = buildStages([
+      stage("a", { done: true }, 0),
+      stage("b", {}, 1),
+      stage("c", {}, 2),
+    ]);
+    const lane = buildLane({
+      ...base,
+      stages: built.stages,
+      currentId: built.currentId,
+    });
+    expect(lane.dots.map((d) => d.status)).toEqual([
+      "done",
+      "current",
+      expect.stringMatching(/next|blocked/),
+    ]);
+    expect(lane.dots.map((d) => d.hue)).toEqual(built.stages.map((s) => s.hue));
+    expect(buildLane(base).dots).toEqual([]);
+  });
+
   it("empty means no tasks at all; archived and activity pass through", () => {
     expect(buildLane({ ...base, openTasks: 0, allTasks: 0 }).empty).toBe(true);
     expect(buildLane({ ...base, openTasks: 0, allTasks: 4 }).empty).toBe(false);
