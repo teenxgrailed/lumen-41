@@ -193,6 +193,7 @@ jobs:
       - run: npm run check:branding
       - run: npm run check:ui-contracts
       - run: npm run check:worker-bundle
+      - run: npm run check:sanitizer-runtime
       - run: npm run test:unit -- --runInBand
         env:
           LIFETIME_CAP_INTEGRATION: "1"
