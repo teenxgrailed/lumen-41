@@ -72,6 +72,39 @@ export async function moveTasksToSomeday(
   return prisma.$transaction((tx) => run(tx as unknown as SomedayWriter));
 }
 
+/**
+ * Parks the tasks a person (or their AI) names. Only their own open tasks that
+ * are not repeating, not a habit and not already parked go; the rest come back
+ * as `skipped`. The filter runs before the move because the move clears the
+ * schedule blocks of every id it is given.
+ */
+export async function sendToSomeday(
+  userId: string,
+  taskIds: string[],
+  now: Date = newDate()
+): Promise<{ moved: string[]; skipped: string[] }> {
+  const ids = [...new Set(taskIds)];
+  const rows = await prisma.task.findMany({
+    where: {
+      id: { in: ids },
+      userId,
+      ...openTaskWhere(),
+      status: { not: "completed" },
+      isArchived: false,
+      trashedAt: null,
+      somedayAt: null,
+      isRecurring: false,
+      recurrenceMasterId: null,
+      habitId: null,
+    },
+    select: { id: true },
+  });
+  const movable = new Set(rows.map((row) => row.id));
+  const moved = ids.filter((id) => movable.has(id));
+  await moveTasksToSomeday(userId, moved, { reason: "manual", now });
+  return { moved, skipped: ids.filter((id) => !movable.has(id)) };
+}
+
 export interface SweepResult {
   /** Why nothing ran, when nothing did. */
   skipped: "flag_off" | null;
