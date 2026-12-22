@@ -72,6 +72,7 @@ import {
   listSomeday,
   planSettingsPatchSchema,
   restoreSomeday,
+  sendToSomeday,
   suggestLimit,
   updateDayPlan,
   updatePlanSettings,
@@ -781,6 +782,7 @@ const DAY_PLAN_TOOL_NAMES: ReadonlySet<string> = new Set([
   "needt_day_plan_close",
   "needt_day_plan_settings",
   "needt_someday",
+  "needt_someday_move",
   "needt_someday_restore",
   "needt_someday_cleanup",
 ]);
@@ -2992,7 +2994,7 @@ MCP_TOOLS.push(
   defineTool({
     name: "needt_someday",
     description:
-      "The tasks in Someday: open tasks nobody touched for 14 days, or that were sent there in an evening review. Each carries when it moved, why, and cleanupDue when it has been there a week and the weekly cleanup would archive it. archived: true lists what the cleanup archived instead (restorable). Someday tasks stay in search and needt_list.",
+      "The tasks in Someday: open tasks nobody touched for 14 days, or that were sent there in an evening review. Each carries when it moved, why, and cleanupDue when it has been there a week and the weekly cleanup would archive it. archived: true lists what the cleanup archived instead (restorable). Someday tasks stay in search and needt_list. This tool only reads: needt_someday_move puts tasks there.",
     annotations: {
       title: "Someday",
       readOnlyHint: true,
@@ -3009,6 +3011,29 @@ MCP_TOOLS.push(
       );
     },
   }),
+  defineTool(
+    {
+      name: "needt_someday_move",
+      description:
+        "Put open tasks into Someday, for example a duplicate or something untouched for a month. They leave the calendar and the daily lists but are not deleted; needt_someday_restore brings them back. Repeating tasks and habits stay where they are. The answer lists moved and skipped task ids.",
+      annotations: {
+        title: "Move to Someday",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      input: z
+        .object({ taskIds: z.array(z.string().min(1)).min(1).max(100) })
+        .strict(),
+      async invoke(ctx, args) {
+        const denied = await dayPlanGate(ctx, "write");
+        if (denied) return denied;
+        return toolResult(await sendToSomeday(ctx.userId, args.taskIds));
+      },
+    },
+    ["tasks-updated"]
+  ),
   defineTool(
     {
       name: "needt_someday_restore",
