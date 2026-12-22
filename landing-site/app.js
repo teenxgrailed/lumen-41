@@ -42,7 +42,8 @@ if (/[?&]edgedebug\b/.test(location.search)) { const s = document.createElement(
   $$('a[href^="#"]').forEach((a) => a.addEventListener("click", (e) => {
     const id = a.getAttribute("href"); if (id.length < 2) return;
     const t = $(id); if (!t) return; e.preventDefault(); closeMenus();
-    glide(t.getBoundingClientRect().top + scrollY + (id === "#tour" ? 0 : -90));
+    glide(t.getBoundingClientRect().top + scrollY + (id === "#tour" || t.classList.contains("ps") ? 0 : -90));
+    if (!t.hasAttribute("tabindex")) t.tabIndex = -1; t.focus({ preventScroll: true });  /* the keyboard follows the jump */
   }));
 
   /* Phones: a sticky "Try it free" once the hero is gone, hidden again at the final call. */

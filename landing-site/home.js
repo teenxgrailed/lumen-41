@@ -1,5 +1,5 @@
 /* home.js: the working demos of the home page (22.12.26). Vanilla, no requests, nothing leaves the page.
-   Every demo is readable without JavaScript; this file only makes it move. */
+   Without JavaScript the empty demos are hidden (noscript in index.html) and the copy stands alone. */
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -42,18 +42,19 @@
     }
     const status = (card, who, text) => { const s = $(".tk-s", card); s.textContent = ""; const i = el("img"); i.src = LOGO(who); i.alt = AG[who]; s.append(i, el("span", "", text)); };
     const say = (t) => { log.textContent = t; };
+    const hold = (n) => { if (n.tagName === "ARTICLE") n.tabIndex = -1; n.focus({ preventScroll: true }); };  /* the pressed button is gone: keep the keyboard where it was */
     function give(card, who) {
       const job = JOB[card.dataset.k], id = run, name = AG[who], title = $("b", card).textContent; track("agents"); hop("#agents");
       $(".tk-a", card).remove(); status(card, who, job.work);
       const bar = el("div", "tk-bar"); bar.style.setProperty("--t", job.t + "ms"); bar.append(el("i")); card.append(bar);
-      move(card, "work"); say(`${name} took “${title}”.`); again.hidden = false;
+      move(card, "work"); hold(card); say(`${name} took “${title}”.`); again.hidden = false;
       setTimeout(() => {
         if (id !== run) return;
         bar.remove(); status(card, who, job.ask);
         const act = el("div", "tk-a"), yes = el("button", "tk-ok", job.yes), no = el("button", "tk-no", "Not yet"); yes.type = no.type = "button"; act.append(yes, no); card.append(act);
         move(card, "ask"); say(`${name} stopped and needs your yes.`);
-        yes.onclick = () => { act.remove(); status(card, who, job.done); move(card, "done"); hop("#agents"); say(`You approved. ${name} finished “${title}”.`); };
-        no.onclick = () => { act.remove(); status(card, who, "Waiting. Nothing goes out."); say(`${name} keeps the work and waits.`); const back = el("div", "tk-a"), b = el("button", "tk-ok", job.yes); b.type = "button"; b.onclick = yes.onclick; back.append(b); card.append(back); b.onclick = () => { back.remove(); yes.onclick(); }; };
+        yes.onclick = () => { act.remove(); status(card, who, job.done); move(card, "done"); hold(card); hop("#agents"); say(`You approved. ${name} finished “${title}”.`); };
+        no.onclick = () => { act.remove(); status(card, who, "Waiting. Nothing goes out."); say(`${name} keeps the work and waits.`); const back = el("div", "tk-a"), b = el("button", "tk-ok", job.yes); b.type = "button"; b.onclick = yes.onclick; back.append(b); card.append(back); hold(b); b.onclick = () => { back.remove(); yes.onclick(); }; };
       }, job.t);
     }
     function init() {
@@ -61,7 +62,7 @@
         Object.keys(AG).forEach((who) => { const b = el("button"), i = el("img"); b.type = "button"; b.setAttribute("aria-label", `Hand to ${AG[who]}`); b.title = AG[who]; i.src = LOGO(who); i.alt = ""; b.append(i); b.onclick = () => give(card, who); box.append(b); }); });
       count();
     }
-    again.onclick = () => { run++; $$(".htk", board).forEach((t) => t.remove()); col("todo").innerHTML = first; again.hidden = true; say("Every step is kept in the activity log."); init(); };
+    again.onclick = () => { run++; $$(".htk", board).forEach((t) => t.remove()); col("todo").innerHTML = first; again.hidden = true; say("Every step is kept in the activity log."); init(); hold($("[data-col=todo] button", board)); };
     init();
   })();
 
@@ -114,7 +115,7 @@
     const hm = (h) => `${Math.floor(h)}:${String(Math.round(h % 1 * 60)).padStart(2, "0")}`;
     for (let h = 9; h < 18; h++) { const s = el("span", "", h + ":00"); s.style.setProperty("--h", h - 9); $(".day-h", day).append(s); }
     const nodes = {};
-    [...E.map((e) => [e[0], e[1], "hev" + (e[0] === "call" ? " new gone" : "")]), ...T.map((t) => [t[0], t[1], "", t[3]])].forEach(([k, name, cls, c]) => { const b = el("div", "hblk " + cls); b.append(el("b", "", name), el("em")); if (c) b.style.setProperty("--b", c); lane.append(b); nodes[k] = b; });
+    [...E.map((e) => [e[0], e[1], "hev" + (e[0] === "call" ? " new gone" : "")]), ...T.map((t) => [t[0], t[1], "", t[3]])].forEach(([k, name, cls, c]) => { const b = el("div", "hblk " + cls); b.append(el("b", "", name), el("em")); if (c) b.style.setProperty("--b", c); if (k === "photos") b.classList.add("dark"); lane.append(b); nodes[k] = b; });
     const place = (k, s, l) => { const b = nodes[k]; b.style.setProperty("--s", s - 9); b.style.setProperty("--l", l); $("em", b).textContent = `${hm(s)} to ${hm(s + l)}`; b.classList.toggle("tiny", l < 1); };
     let was = {};
     function plan(quiet) {
@@ -139,10 +140,10 @@
     const LEN = 25 * 60e3; let end = 0, tm, ctx, gain, veil;
     const show = (ms) => { const s = Math.max(0, Math.ceil(ms / 1000)); out.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
     const quiet = (v) => { if (v && !veil) { veil = el("div", "quiet"); veil.onclick = stop; document.body.append(veil); void veil.offsetWidth; } document.body.classList.toggle("is-quiet", v); };
-    function stop() { clearInterval(tm); end = 0; go.textContent = "Start 25 minutes"; show(LEN); quiet(false); }
+    function stop() { clearInterval(tm); end = 0; go.textContent = "Start 25 minutes"; show(LEN); quiet(false); if (snd.getAttribute("aria-pressed") === "true") snd.click(); }
     go.onclick = () => { if (end) return stop(); track("focus"); hop("#focus"); end = Date.now() + LEN; go.textContent = "Stop"; show(LEN); quiet(true); sec.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" }); tm = setInterval(() => { const l = end - Date.now(); show(l); if (l <= 0) stop(); }, 250); };
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && end) stop(); });
-    new IntersectionObserver((es) => { if (!es[0].isIntersecting && end) stop(); }).observe(sec);
+    new IntersectionObserver((es) => { if (!es[0].isIntersecting && (end || snd.getAttribute("aria-pressed") === "true")) stop(); }).observe(sec);
     snd.onclick = () => {
       const on = snd.getAttribute("aria-pressed") !== "true"; snd.setAttribute("aria-pressed", String(on)); track("focus");
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -160,9 +161,9 @@
     cuts.forEach(([name, v]) => { const b = el("button", "", `${name}, ${money(v)}`); b.type = "button"; b.setAttribute("aria-pressed", "false"); b.onclick = () => { off.has(name) ? off.delete(name) : off.add(name); b.setAttribute("aria-pressed", String(off.has(name))); draw(); hop("#budget"); }; $(".bu-c").append(b); });
     function draw(first) {
       if (!first) track("budget");
-      const spend = +s.value - cuts.reduce((a, [n, v]) => a + (off.has(n) ? v : 0), 0), days = Math.round(HAVE / spend * 30), months = clamp(Math.floor(HAVE / spend), 1, 9);
+      const spend = +s.value - cuts.reduce((a, [n, v]) => a + (off.has(n) ? v : 0), 0), days = Math.round(HAVE / spend * 30), months = clamp(Math.floor(HAVE / spend), 1, 11);
       $("#bu-o").textContent = money(+s.value); $("#bu-d").textContent = `${money(HAVE)} at ${money(spend)} a month.`; s.setAttribute("aria-valuetext", `${money(+s.value)}, lasts ${days} days`);
-      if (months !== n0) { while (coins.children.length > months) coins.lastChild.remove(); while (coins.children.length < months) { const c = el("i", "coin"), i = coins.children.length; c.style.setProperty("--dx", [3, -5, 4, -2, 6, -4, 2, -6, 3][i] + "px"); c.style.zIndex = 20 - i; coins.append(c); } n0 = months; }
+      if (months !== n0) { while (coins.children.length > months) coins.lastChild.remove(); while (coins.children.length < months) { const c = el("i", "coin"), i = coins.children.length; c.style.setProperty("--dx", [3, -5, 4, -2, 6, -4, 2, -6, 3, -3, 5][i] + "px"); c.style.zIndex = 20 - i; coins.append(c); } n0 = months; }
       cancelAnimationFrame(raf); if (calm || first) { shown = days; out.textContent = days; return; }
       const from = shown, t0 = performance.now(), step = (t) => { const p = clamp((t - t0) / 380, 0, 1), e = 1 - (1 - p) ** 3; shown = Math.round(from + (days - from) * e); out.textContent = shown; if (p < 1) raf = requestAnimationFrame(step); }; raf = requestAnimationFrame(step);
     }
@@ -201,10 +202,10 @@
 
   /* ── Devices: one list, two screens ── */
   (() => {
-    const lists = $$(".lst"); if (!lists.length) return;
+    const lists = $$(".lst"), wait = {}; if (!lists.length) return;
     const D = [["Write the proposal", "9:00", 1], ["Send final photos", "14:00", 0], ["Confirm appointment", "16:15", 0], ["Run", "18:00", 0]];
     const draw = () => lists.forEach((ul) => D.forEach(([name, time, on], i) => { const li = el("li"), b = el("button"); b.type = "button"; b.setAttribute("role", "checkbox"); b.dataset.i = i; b.setAttribute("aria-checked", String(!!on)); b.innerHTML = '<i><svg viewBox="0 0 14 14" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 7.5 5.7 10.7 11.5 3.8"/></svg></i>'; b.append(el("span", "", name), el("em", "", time));
-      b.onclick = () => { track("devices"); const v = b.getAttribute("aria-checked") !== "true"; b.setAttribute("aria-checked", String(v)); const twin = lists.find((x) => x !== ul).querySelector(`[data-i="${i}"]`); setTimeout(() => { twin.setAttribute("aria-checked", String(v)); twin.classList.remove("echo"); void twin.offsetWidth; twin.classList.add("echo"); }, calm ? 0 : 420); };
+      b.onclick = () => { track("devices"); const v = b.getAttribute("aria-checked") !== "true"; b.setAttribute("aria-checked", String(v)); const twin = lists.find((x) => x !== ul).querySelector(`[data-i="${i}"]`); clearTimeout(wait[i]); wait[i] = setTimeout(() => { twin.setAttribute("aria-checked", String(v)); twin.classList.remove("echo"); void twin.offsetWidth; twin.classList.add("echo"); }, calm ? 0 : 420); };
       li.append(b); ul.append(li); }));
     draw();
   })();

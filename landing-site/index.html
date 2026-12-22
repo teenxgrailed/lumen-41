@@ -36,7 +36,8 @@
 <a class="skip-link" href="#main">Skip to content</a>
 
 <!-- Where every "Log in" goes. Sign-up lives on the sign-in page. -->
-<script>/* sections that moved to /features/ keep their old addresses */(function(h){if(/^#(tour|one-place|more-needt|features|details|agents-flow|agents-map)$/.test(h))location.replace("features/"+h)})(location.hash);</script>
+<script>/* sections that moved to /features/ keep their old addresses */(function(h){if(/^#(tour|one-place|more-needt|features|details|agents-flow|agents-map)$/.test(h))location.replace("features/"+location.search+h)})(location.hash);</script>
+<noscript><style>#ag-board, .ag-log, #me-ask, .cn-pick, .pl-act, #pl-day, .pl-sum, .fo-ctl, .bu-r, .bu-c, #ma-in, .dv2 { display: none !important; }</style></noscript>
 <script>window.NEEDT_SIGNUP = "https://use.needt.app/auth/signin";</script>
 
 <!-- ── Header: one glass pill ─────────────────────────── -->
@@ -318,7 +319,7 @@
           <div class="md" data-d="1"><p>Wednesday</p><div class="ms-in"></div></div>
           <div class="md" data-d="2"><p>Thursday</p><div class="ms-in"></div></div>
         </div>
-        <p class="ma-tip" id="ma-tip" aria-live="polite">Pick an email. It lands in today’s plan.</p>
+        <p class="ma-tip" id="ma-tip" aria-live="polite">Pick an email. It lands in today’s plan. Mail is part of Pro.</p>
         <img class="ma-plane" id="ma-plane" src="assets/hero/plane.webp" alt="" width="720" height="540" loading="lazy" decoding="async">
       </div>
     </div>
