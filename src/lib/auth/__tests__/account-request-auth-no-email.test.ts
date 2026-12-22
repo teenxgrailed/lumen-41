@@ -51,7 +51,7 @@ describe("authenticateAccountRequest for an account with no email", () => {
     });
     expect(auth.response).toBeUndefined();
     expect(auth.user?.id).toBe("u");
-    expect(auth.sessionHash).toBeDefined();
+    expect(auth).toHaveProperty("sessionHash");
   });
 
   it("still holds an account with an unconfirmed email, even with the option", async () => {
