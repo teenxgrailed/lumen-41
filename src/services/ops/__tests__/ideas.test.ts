@@ -342,12 +342,71 @@ describe("a task and an idea convert in both directions", () => {
     const plan = await db.seed("dayPlan", {
       userId: OWNER_ID,
       status: "active",
+      date: new Date("2026-11-23T00:00:00.000Z"),
     });
     await db.seed("dayPlanItem", { planId: plan.id, taskId: task.id });
     await expect(
       run("idea.convert", { taskId: task.id, to: "idea" })
     ).rejects.toMatchObject({ code: "CONFLICT" });
   });
+
+  it("does not count a plan from a day that is over", async () => {
+    const task = await seedTask(db);
+    // The review of the 21st was skipped, so its plan is still active.
+    const plan = await db.seed("dayPlan", {
+      userId: OWNER_ID,
+      status: "active",
+      date: new Date("2026-11-21T00:00:00.000Z"),
+    });
+    await db.seed("dayPlanItem", { planId: plan.id, taskId: task.id });
+    await run("idea.convert", { taskId: task.id, to: "idea" });
+    expect(taskRow(db, task.id).kind).toBe("IDEA");
+  });
+
+  it("refuses when an old and today's plan both hold the task", async () => {
+    const task = await seedTask(db);
+    for (const date of ["2026-11-21", "2026-11-23"]) {
+      const plan = await db.seed("dayPlan", {
+        userId: OWNER_ID,
+        status: "draft",
+        date: new Date(`${date}T00:00:00.000Z`),
+      });
+      await db.seed("dayPlanItem", { planId: plan.id, taskId: task.id });
+    }
+    await expect(
+      run("idea.convert", { taskId: task.id, to: "idea" })
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  it.each([
+    // [zone, now, plan date, plan still open]
+    ["Europe/Zurich", "2026-11-23T03:00:00Z", "2026-11-22", false],
+    ["America/Los_Angeles", "2026-11-23T03:00:00Z", "2026-11-22", true],
+    ["America/Los_Angeles", "2026-11-23T23:30:00Z", "2026-11-23", true],
+    ["Europe/Zurich", "2026-11-23T23:30:00Z", "2026-11-23", false],
+    ["Pacific/Auckland", "2026-11-23T23:30:00Z", "2026-11-23", false],
+  ])(
+    "reads today in %s at %s (plan %s open: %s)",
+    async (timeZone, at, planDate, open) => {
+      setClock(new Date(at));
+      db.tables.userSettings.find((row) => row.userId === OWNER_ID)!.timeZone =
+        timeZone;
+      const task = await seedTask(db);
+      const plan = await db.seed("dayPlan", {
+        userId: OWNER_ID,
+        status: "active",
+        date: new Date(`${planDate}T00:00:00.000Z`),
+      });
+      await db.seed("dayPlanItem", { planId: plan.id, taskId: task.id });
+      const attempt = run("idea.convert", { taskId: task.id, to: "idea" });
+      if (open) {
+        await expect(attempt).rejects.toMatchObject({ code: "CONFLICT" });
+      } else {
+        await attempt;
+        expect(taskRow(db, task.id).kind).toBe("IDEA");
+      }
+    }
+  );
 
   it("an idea made a task has no placement, is open, and Undo makes it an idea", async () => {
     const idea = await seedIdea({

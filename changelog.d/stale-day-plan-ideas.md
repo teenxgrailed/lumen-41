@@ -1,0 +1,1 @@
+- A task left in a day plan you never reviewed no longer counts as planned once that day is over: the overdue-task sweep can turn it into an idea, and you can convert it by hand.
