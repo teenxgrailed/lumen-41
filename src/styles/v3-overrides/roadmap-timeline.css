@@ -32,7 +32,7 @@
  *       on the dark page where it already holds contrast. */
 .needt-v3 {
   --rt-blue: var(--hue-blue);     --rt-blue-deep: #2a6af0;   --rt-blue-ink: #2563e0;
-  --rt-yellow: var(--hue-yellow); --rt-yellow-deep: #f0b400; --rt-yellow-ink: #b08e00;
+  --rt-yellow: var(--hue-yellow); --rt-yellow-deep: #f0b400; --rt-yellow-ink: #b58900;
   --rt-violet: var(--hue-violet); --rt-violet-deep: #8a4cf0; --rt-violet-ink: #7e3de6;
   --rt-green: var(--hue-green);   --rt-green-deep: #12b070;  --rt-green-ink: #0c7d4a;
   --rt-coral: var(--hue-orange);  --rt-coral-deep: #f2502a;  --rt-coral-ink: #cf4420;
@@ -148,7 +148,7 @@
 .needt-v3 .rt-folder .fl { padding: 4px 4px 2px; }
 .needt-v3 .rt-folder .fl-foot { display: none; }
 .needt-v3 .rt-folder .fl-card { display: none; }
-.needt-v3 .rt-folder .fl { --fl-glow-a: 0.3; cursor: default; }
+.needt-v3 .rt-folder .fl { --fl-glow-a: 0.3; --fl-grain-a: 0.05; cursor: default; }
 .needt-v3 .rt-stage[data-rt-status="current"] .rt-folder .fl { --fl-glow-a: 1; }
 
 
