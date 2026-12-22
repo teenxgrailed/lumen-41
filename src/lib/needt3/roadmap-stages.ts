@@ -8,7 +8,9 @@
  *   - `blocked` - it waits on an open task (`Task.dependsOnId`);
  *   - `current` - the pinned stage when the person pinned one that is not
  *                 done (the pin wins over a blocker too), else the FIRST stage
- *                 that is neither done nor blocked. At most one;
+ *                 that is neither done nor blocked, else (every open stage
+ *                 waits) the first open one, so a roadmap that still has work
+ *                 always has a stage that glows. At most one;
  *   - `next`    - every other open, unblocked stage.
  *
  * Order (automatic until the person reorders):
@@ -35,6 +37,12 @@ export type RoadmapSource = (typeof ROADMAP_SOURCES)[number];
 
 export type StageStatus = "done" | "current" | "next" | "blocked";
 
+/** The open task a stage waits on. */
+export interface BlockedBy {
+  id: string;
+  title: string;
+}
+
 export interface StagePill {
   id: string;
   title: string;
@@ -48,6 +56,8 @@ export interface StageInput {
   done: boolean;
   /** It waits on an open task (`dependsOnId`), or every open task in it does. */
   blocked: boolean;
+  /** The open task it waits on (what `blocked` is about); null when none. */
+  blockedBy?: BlockedBy | null;
   /** The task it waits on (`dependsOnId`), whatever its state: orders the stages. */
   after?: string | null;
   pills: readonly StagePill[];
@@ -93,6 +103,8 @@ export interface RoadmapStage {
   totalCount: number;
   /** Open stage whose steps are all done: offer "close stage". */
   stepsDone: boolean;
+  /** The open task it waits on, whatever its status (a pinned or fallback current stage can wait too). */
+  blockedBy: BlockedBy | null;
 }
 
 /** One project as a row of "All projects": where it is, not a chain. */
@@ -101,6 +113,14 @@ export interface RoadmapLane {
   name: string;
   /** The project has milestone stages; false = only its open task count shows. */
   hasStages: boolean;
+  /** The project is archived (listed behind "Show all"). */
+  archived: boolean;
+  /** The project has no tasks at all (listed behind "Show all"). */
+  empty: boolean;
+  /** ISO time of the project's latest change (a task or the project itself). */
+  lastActivity: string | null;
+  /** Without stages: its next 1-3 open tasks (due first, then oldest). Else empty. */
+  nextTasks: { id: string; title: string }[];
   current: {
     id: string;
     title: string;
@@ -191,7 +211,23 @@ export function currentStageId(
     const pinned = ordered.find((s) => s.id === pinnedId);
     if (pinned && !pinned.done) return pinned.id;
   }
-  return ordered.find((s) => !s.done && !s.blocked)?.id ?? null;
+  return (
+    ordered.find((s) => !s.done && !s.blocked)?.id ??
+    ordered.find((s) => !s.done)?.id ??
+    null
+  );
+}
+
+/**
+ * Why a stage waits, one line: the title of the open task it waits on.
+ * Null when it waits on nothing (or is done).
+ */
+export function blockedLabel(
+  stage: Pick<RoadmapStage, "status" | "blockedBy">
+): string | null {
+  if (stage.status === "done" || !stage.blockedBy) return null;
+  const title = stage.blockedBy.title.trim();
+  return title ? `Waits on \u201c${title}\u201d` : "Waits on another task";
 }
 
 export function stageStatus(
@@ -238,6 +274,7 @@ export function buildStages(
       doneCount,
       totalCount,
       stepsDone: !s.done && totalCount > 0 && doneCount === totalCount,
+      blockedBy: !s.done ? (s.blockedBy ?? null) : null,
     };
   });
   return { stages, currentId };
@@ -273,6 +310,11 @@ export function buildLane(args: {
   /** When the current stage became current (see `RoadmapLane.current.since`). */
   since: Date | null;
   now: Date;
+  archived?: boolean;
+  /** Tasks the project has, done or not (0 = an empty project). */
+  allTasks?: number;
+  lastActivity?: Date | null;
+  nextTasks?: { id: string; title: string }[];
 }): RoadmapLane {
   const { stages, currentId } = args;
   const cur = stages.find((s) => s.id === currentId) ?? null;
@@ -283,6 +325,10 @@ export function buildLane(args: {
     projectId: args.projectId,
     name: args.name,
     hasStages: stages.length > 0,
+    archived: args.archived ?? false,
+    empty: stages.length === 0 && (args.allTasks ?? args.openTasks) === 0,
+    lastActivity: args.lastActivity ? args.lastActivity.toISOString() : null,
+    nextTasks: stages.length > 0 ? [] : (args.nextTasks ?? []).slice(0, 3),
     current: cur
       ? {
           id: cur.id,

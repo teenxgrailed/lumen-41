@@ -1,0 +1,1 @@
+- The Roadmap no longer shows an empty screen: a project without stages offers a suggested roadmap from its plan board or its dated tasks (one tap to keep it), "All projects" lists projects with a current stage first and each project's next tasks, a stage that waits says which task it waits on, and the task editor can make a task a roadmap stage.

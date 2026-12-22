@@ -137,6 +137,60 @@ describe("getRoadmap, source project", () => {
     expect(view.stages.map((s) => s.status)).toEqual(["current", "next"]);
   });
 
+  it("a blocked stage says which open task it waits on", async () => {
+    db.project.findFirst.mockResolvedValue({ id: "p1", name: "Launch" });
+    db.task.findMany.mockResolvedValue([
+      task("m1", {
+        isMilestone: true,
+        dependsOnId: "x",
+        dependsOn: {
+          id: "x",
+          title: "Sign the lease",
+          status: "in_progress",
+          trashedAt: null,
+        },
+      }),
+      task("m2", {
+        isMilestone: true,
+        createdAt: at(2),
+        dependsOnId: "m1",
+        dependsOn: { id: "m1", title: "m1", status: "todo", trashedAt: null },
+      }),
+    ]);
+    const view = await getRoadmap("u1", workspace, {
+      source: "project",
+      projectId: "p1",
+    });
+    // Every open stage waits: the first one still glows, and says why.
+    expect(view.stages.map((s) => s.status)).toEqual(["current", "blocked"]);
+    expect(view.stages[0].blockedBy).toEqual({
+      id: "x",
+      title: "Sign the lease",
+    });
+    expect(view.stages[1].blockedBy).toEqual({ id: "m1", title: "m1" });
+  });
+
+  it("a stage whose blocker is done says nothing", async () => {
+    db.project.findFirst.mockResolvedValue({ id: "p1", name: "Launch" });
+    db.task.findMany.mockResolvedValue([
+      task("m1", {
+        isMilestone: true,
+        dependsOnId: "x",
+        dependsOn: {
+          id: "x",
+          title: "X",
+          status: "completed",
+          trashedAt: null,
+        },
+      }),
+    ]);
+    const view = await getRoadmap("u1", workspace, {
+      source: "project",
+      projectId: "p1",
+    });
+    expect(view.stages[0].blockedBy).toBeNull();
+  });
+
   it("needs a project, and a project of another workspace is not found", async () => {
     await expect(
       getRoadmap("u1", workspace, { source: "project" })
@@ -390,6 +444,56 @@ describe("getRoadmap, source projects: lanes", () => {
     const view = await getRoadmap("u1", workspace, { source: "projects" });
     expect(view.lanes[0].current?.id).toBe("a2");
     expect(view.lanes[0].next).toEqual({ id: "a1", title: "a1" });
+  });
+
+  it("orders lanes with a current stage first, then by latest activity; flags archived and empty ones", async () => {
+    db.project.findMany.mockResolvedValue([
+      { id: "pa", name: "Quiet", status: "active", updatedAt: at(2) },
+      { id: "pb", name: "Busy", status: "active", updatedAt: at(3) },
+      { id: "pc", name: "Staged", status: "active", updatedAt: at(1) },
+      { id: "pd", name: "Old", status: "archived", updatedAt: at(1) },
+      { id: "pe", name: "Blank", status: "active", updatedAt: at(5) },
+    ]);
+    db.task.findMany.mockResolvedValue([
+      task("a1", { projectId: "pa", updatedAt: at(4) }),
+      task("b1", { projectId: "pb", updatedAt: at(9) }),
+      task("c1", {
+        projectId: "pc",
+        isMilestone: true,
+        updatedAt: at(1),
+      }),
+      task("d1", { projectId: "pd", updatedAt: at(1) }),
+    ]);
+    const view = await getRoadmap("u1", workspace, { source: "projects" });
+    expect(view.lanes.map((l) => l.name)).toEqual([
+      "Staged",
+      "Busy",
+      "Blank",
+      "Quiet",
+      "Old",
+    ]);
+    const by = (name: string) => view.lanes.find((l) => l.name === name)!;
+    expect(by("Old").archived).toBe(true);
+    expect(by("Blank")).toMatchObject({ empty: true, archived: false });
+    expect(by("Busy").empty).toBe(false);
+    expect(by("Busy").lastActivity).toBe(at(9).toISOString());
+  });
+
+  it("a project without stages shows its next 1-3 open tasks, due soonest first", async () => {
+    db.project.findMany.mockResolvedValue([
+      { id: "pa", name: "A", status: "active", updatedAt: at(1) },
+    ]);
+    db.task.findMany.mockResolvedValue([
+      task("a1", { projectId: "pa", createdAt: at(1) }),
+      task("a2", { projectId: "pa", createdAt: at(2), dueDate: at(20) }),
+      task("a3", { projectId: "pa", createdAt: at(3), dueDate: at(10) }),
+      task("a4", { projectId: "pa", createdAt: at(4), dueDate: at(15) }),
+      task("a5", { projectId: "pa", status: "completed", dueDate: at(2) }),
+    ]);
+    const [lane] = (await getRoadmap("u1", workspace, { source: "projects" }))
+      .lanes;
+    expect(lane.nextTasks.map((t) => t.id)).toEqual(["a3", "a4", "a2"]);
+    expect(lane.openTasks).toBe(4);
   });
 
   it("no projects, no lanes", async () => {

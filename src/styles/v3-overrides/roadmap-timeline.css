@@ -114,18 +114,6 @@
 .needt-v3 .rt-stage[data-rt-side="left"] .rt-controls { justify-content: flex-end; }
 
 
-@media (max-width: 720px) {
-  .needt-v3 .rt { padding: 16px 12px 72px; }
-  .needt-v3 .rt-line::before { left: 11px; }
-  .needt-v3 .rt-stage { grid-template-columns: 1fr; }
-  .needt-v3 .rt-node { left: 11px; }
-  .needt-v3 .rt-stage[data-rt-side] .rt-card { grid-column: 1; padding: 0 0 0 40px; align-items: flex-start; text-align: left; }
-  .needt-v3 .rt-stage[data-rt-side="left"] .rt-head { flex-direction: row; }
-  .needt-v3 .rt-stage[data-rt-side="left"] .rt-pills,
-  .needt-v3 .rt-stage[data-rt-side="left"] .rt-controls { justify-content: flex-start; }
-  .needt-v3 .rt-controls { opacity: 1; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .needt-v3 .rt-controls { transition: none; }
 }
@@ -151,6 +139,19 @@
 .needt-v3 .rt-pill[aria-pressed="true"] { background: var(--fill-6); color: var(--text-primary); }
 
 .needt-v3 .rt-lanes { list-style: none; margin: 0 auto; padding: 0; max-width: 880px; display: flex; flex-direction: column; gap: 4px; }
+.needt-v3 .rt-lane-item { position: relative; display: flex; align-items: center; gap: 4px; border-radius: 10px; }
+.needt-v3 .rt-lane-item .rt-lane { flex: 1 1 auto; min-width: 0; width: auto; }
+.needt-v3 .rt-lane-item[data-rt-quiet] .rt-lane-name,
+.needt-v3 .rt-lane-item[data-rt-quiet] .rt-lane-stage { color: var(--text-tertiary); }
+.needt-v3 .rt-lane-make { flex: none; }
+/* One trailing column for every row, so the columns line up whether or not a
+   row has "Make roadmap". */
+@media (min-width: 721px) {
+  .needt-v3 .rt-lane-make { width: 116px; justify-content: flex-end; }
+  .needt-v3 .rt-lane-item:not(:has(.rt-lane-make))::after { content: ""; flex: none; width: 116px; }
+}
+.needt-v3 .rt-lane-tag { margin-left: 8px; font: var(--type-meta); color: var(--text-tertiary); }
+.needt-v3 .rt-show-all { display: flex; margin: 16px auto 0; }
 .needt-v3 .rt-lane {
   display: grid; grid-template-columns: minmax(120px, 1fr) minmax(120px, 1.4fr) minmax(0, 1.2fr) auto; align-items: center;
   gap: 4px 16px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 10px; text-align: left;
@@ -162,9 +163,95 @@
 .needt-v3 .rt-lane-next { font: var(--type-meta); color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .needt-v3 .rt-lane-progress { font: var(--type-meta); color: var(--text-tertiary); text-align: right; min-width: 48px; }
 
+/* ---- what a stage says about itself: waiting, no tasks linked ------------ */
+.needt-v3 .rt-blocked { margin: 0; font: var(--type-meta); color: var(--text-tertiary); overflow-wrap: anywhere; max-width: 100%; }
+.needt-v3 .rt-nolink { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0; font: var(--type-meta); color: var(--text-tertiary); }
+.needt-v3 .rt-stage[data-rt-side="left"] .rt-nolink { justify-content: flex-end; }
+
+/* ---- loading and error: bars where the stages will be ---------------------- */
+.needt-v3 .rt-skel .rt-line { gap: 48px; }
+.needt-v3 .rt-skel-stage { min-height: 150px; }
+.needt-v3 .rt-skel-num { width: 72px; height: 48px; border-radius: 10px; }
+.needt-v3 .rt-skel-folder { width: min(260px, 100%); height: 96px; border-radius: 12px; }
+.needt-v3 .rt-skel-bar { height: 10px; border-radius: 5px; }
+.needt-v3 .rt-skel-lane { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; padding: 8px 12px; }
+.needt-v3 .rt-state-box { display: flex; justify-content: center; padding-top: 64px; }
+
+/* ---- a project with no stages: the roadmap it could have ------------------ */
+.needt-v3 .rt-suggest { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
+.needt-v3 .rt-suggest-head { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.needt-v3 .rt-suggest-head .rt-setup-go { margin-top: 12px; }
+.needt-v3 .rt-suggest-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 20px; }
+.needt-v3 .rt-suggest-stage { display: flex; gap: 16px; align-items: flex-start; }
+.needt-v3 .rt-suggest-num { flex: none; width: 56px; font-size: 40px; line-height: 1; font-weight: 600; letter-spacing: -0.03em; color: rgba(var(--foreground-rgb), 0.25); font-variant-numeric: tabular-nums; }
+.needt-v3 .rt-suggest-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 auto; }
+.needt-v3 .rt-suggest-title { display: flex; align-items: center; gap: 8px; font: var(--type-ui-medium); color: var(--text-primary); min-width: 0; overflow-wrap: anywhere; }
+.needt-v3 .rt-suggest-count { margin-left: auto; font: var(--type-meta); color: var(--text-tertiary); white-space: nowrap; }
+.needt-v3 .rt-suggest-stage[data-rt-done] .rt-suggest-title,
+.needt-v3 .rt-suggest-stage[data-rt-done] .rt-pills { opacity: 0.6; }
+.needt-v3 .rt-suggest-rest { margin: 0; text-align: center; font: var(--type-meta); color: var(--text-tertiary); }
+.needt-v3 .rt-empty .rt-add { margin-top: 24px; text-align: left; }
+.needt-v3 .rt-suggest .rt-add { margin-top: 0; }
+
+/* ---- phone: one column --------------------------------------------------
+ * Under 720 px (and inside the phone screen scaffold) the line runs down the
+ * left edge, every stage takes the full width, pills wrap, and everything you
+ * press is at least 44 px to hit. The look is the same marks as the desktop.
+ */
+.needt-v3 .rt-phone { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.needt-v3 .rt-phone .rt { padding: 8px 16px 24px; }
+.needt-v3 .rt-top.is-phone { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 0 16px; }
+.needt-v3 .rt-top.is-phone .rt-source { width: 100%; }
+.needt-v3 .rt-top.is-phone .rt-project,
+.needt-v3 .rt-top.is-phone .rt-pick-summary { width: 100%; max-width: 100%; }
+.needt-v3 .rt-top.is-phone .rt-pick-summary { height: 44px; }
+
 @media (max-width: 720px) {
-  .needt-v3 .rt-lane { grid-template-columns: 1fr auto; }
-  .needt-v3 .rt-lane-stage { grid-column: 1; }
-  .needt-v3 .rt-lane-next { grid-column: 1; }
+  .needt-v3 .rt { padding: 16px 16px 72px; }
+  .needt-v3 .rt-top { gap: 8px; }
+  .needt-v3 .rt-source { width: 100%; }
+  .needt-v3 .rt-line { gap: 32px; }
+  .needt-v3 .rt-line::before { left: 11px; }
+  .needt-v3 .rt-stage { grid-template-columns: 1fr; }
+  .needt-v3 .rt-node { left: 11px; }
+  .needt-v3 .rt-stage[data-rt-side] .rt-card { grid-column: 1; padding: 0 0 0 40px; align-items: flex-start; text-align: left; }
+  .needt-v3 .rt-stage[data-rt-side="left"] .rt-head { flex-direction: row; }
+  .needt-v3 .rt-stage[data-rt-side="left"] :is(.rt-pills, .rt-controls, .rt-close, .rt-nolink) { justify-content: flex-start; }
+  .needt-v3 .rt-folder { width: min(320px, 100%); }
+  .needt-v3 .rt-pills { max-width: 100%; }
+  .needt-v3 .rt-pill-text { white-space: normal; }
+  .needt-v3 .rt-pill { height: auto; min-height: 24px; padding-block: 3px; }
+  .needt-v3 .rt-pill.is-button { position: relative; }
+  .needt-v3 .rt-pill.is-button::before { content: ""; position: absolute; inset: -10px -4px; }
+  .needt-v3 .rt-controls { opacity: 1; gap: 8px; }
+  /* Pin on its own line; the look control and both arrows share the next one. */
+  .needt-v3 .rt-controls > button[aria-pressed] { flex: 0 0 100%; justify-content: flex-start; }
+  .needt-v3 .rt-controls .rt-pick { flex: 1 1 0; }
+  .needt-v3 .rt-controls .rt-pick-summary { width: 100%; }
+  .needt-v3 .rt-controls > button:not([aria-pressed]) { flex: none; }
+  .needt-v3 .rt-controls :is(button, .rt-pick-summary) { min-height: 44px; min-width: 44px; }
+  .needt-v3 .rt-close button,
+  .needt-v3 .rt-nolink a,
+  .needt-v3 .rt-where a,
+  .needt-v3 .rt-add-all,
+  .needt-v3 .rt-setup-go,
+  .needt-v3 .rt-show-all,
+  .needt-v3 .rt-lane-make { min-height: 44px; }
+  .needt-v3 .rt-add { margin-top: 32px; max-width: 100%; }
+  .needt-v3 .rt-add .wk-padd { min-height: 44px; }
+  .needt-v3 .rt-where { margin-bottom: 24px; }
+  .needt-v3 .rt-pick-list { max-width: calc(100vw - 32px); }
+
+  .needt-v3 .rt-suggest-num { width: 40px; font-size: 32px; }
+  .needt-v3 .rt-suggest-stage { gap: 12px; }
+
+  .needt-v3 .rt-lanes { gap: 8px; }
+  .needt-v3 .rt-lane-item { flex-direction: column; align-items: stretch; gap: 0; }
+  .needt-v3 .rt-lane { grid-template-columns: minmax(0, 1fr) auto; min-height: 56px; padding: 10px 12px; }
+  .needt-v3 .rt-lane-name { grid-column: 1; }
   .needt-v3 .rt-lane-progress { grid-row: 1; grid-column: 2; }
+  .needt-v3 .rt-lane-stage { grid-column: 1 / -1; }
+  .needt-v3 .rt-lane-next { grid-column: 1 / -1; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .needt-v3 .rt-lane-next:empty { display: none; }
+  .needt-v3 .rt-lane-make { align-self: flex-start; margin-left: 4px; }
 }
