@@ -410,7 +410,7 @@ function scenarios(face: "desktop" | "phone") {
     await expect(page.locator('[data-rt-pill="visual-rt-s4"]')).toHaveCount(0);
     const empty = page.locator('[data-rt-stage="visual-rt-m4"]');
     await expect(empty.locator("[data-rt-pill]")).toHaveCount(0);
-    await expect(empty.locator("[data-rt-add-task]")).toBeVisible();
+    await expect(empty.locator(".rt-quiet-add")).toBeVisible();
     await expect(empty).not.toContainText("Nothing here yet");
     await expect(empty.locator(".fl-count-chip, .fl-badge")).toHaveCount(0);
     if (face === "phone") {
