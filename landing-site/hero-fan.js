@@ -16,8 +16,7 @@
 
   /* ── Rail: a fast section switcher. Every section's name is always visible, the current one is filled and bold ── */
   (() => {
-    const items = [["top", "Top"], ["one-place", "One place"], ["more-needt", "More tools"], ["features", "Features"], ["tour", "Tour"], ["details", "Details"],
-      ["integrations", "Integrations"], ["devices", "Devices"], ["agents-flow", "Agents"], ["agents-map", "Agent map"], ["start", "Start"]]
+    const items = [["top", "Top"], ["agents", "Agents"], ["memory", "Memory"], ["connect", "Connect"], ["planner", "Planner"], ["budget", "Budget"], ["mail", "Mail"], ["integrations", "Integrations"], ["devices", "Devices"], ["start", "Start"]]
       .map(([id, label]) => ({ id, label, el: document.getElementById(id) })).filter((x) => x.el);
     if (items.length < 3 || !("IntersectionObserver" in window)) return;
     const nav = document.createElement("nav");
@@ -45,7 +44,7 @@
       const a = e.target.closest("a"); if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button) return;
       e.preventDefault(); const t = document.getElementById(a.dataset.id); if (!t) return;
       mark(items.find((x) => x.a === a));
-      glide(a.dataset.id === "top" ? 0 : t.getBoundingClientRect().top + scrollY - (a.dataset.id === "tour" ? 0 : 90));
+      glide(a.dataset.id === "top" ? 0 : t.getBoundingClientRect().top + scrollY - (t.classList.contains("ps") ? 0 : 60));
     });
     const live = new Map();
     const pick = () => { let best = null; items.forEach((x) => { if (live.get(x.el)) best = x; }); if (best) mark(best); };
@@ -140,9 +139,11 @@
   }
   const spawnFx = (now, g) => {
     const W = hero.clientWidth, H = hero.clientHeight;
+    /* papers stay under the headline block: 34 is the widest sway, 48 half a turned paper */
+    const intro = $(".hf-in", hero), top = Math.max(H * .3, intro.offsetTop + intro.offsetHeight + 34 + 48);
     let n = 0;
     bits.forEach((b) => { if (b.on || n >= 3) return; n++;
-      Object.assign(b, { on: true, g, dir: g.dir, t0: now + rnd(80, 1000), speed: g.speed * rnd(.8, 1.05), x0: g.dir > 0 ? -90 : W + 90, y0: H * rnd(.3, .62), amp: rnd(14, 34), rate: rnd(2.2, 3.6), ph: rnd(0, 6.28),
+      Object.assign(b, { on: true, g, dir: g.dir, t0: now + rnd(80, 1000), speed: g.speed * rnd(.8, 1.05), x0: g.dir > 0 ? -90 : W + 90, y0: rnd(top, Math.max(top, H * .62)), amp: rnd(14, 34), rate: rnd(2.2, 3.6), ph: rnd(0, 6.28),
         rot0: rnd(-30, 30), spin: rnd(90, 230), fr: rnd(2.5, 4.5), sc: rnd(1.25, 1.65), W });
     });
     streaks.forEach((s, i) => { if (s.on) return;

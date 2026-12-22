@@ -42,7 +42,8 @@ if (/[?&]edgedebug\b/.test(location.search)) { const s = document.createElement(
   $$('a[href^="#"]').forEach((a) => a.addEventListener("click", (e) => {
     const id = a.getAttribute("href"); if (id.length < 2) return;
     const t = $(id); if (!t) return; e.preventDefault(); closeMenus();
-    glide(t.getBoundingClientRect().top + scrollY + (id === "#tour" ? 0 : -90));
+    glide(t.getBoundingClientRect().top + scrollY + (id === "#tour" || t.classList.contains("ps") ? 0 : -90));
+    if (!t.hasAttribute("tabindex")) t.tabIndex = -1; t.focus({ preventScroll: true });  /* the keyboard follows the jump */
   }));
 
   /* Phones: a sticky "Try it free" once the hero is gone, hidden again at the final call. */
@@ -122,7 +123,9 @@ if (/[?&]edgedebug\b/.test(location.search)) { const s = document.createElement(
     addEventListener("scroll", () => { if (vis.size && !raf) raf = requestAnimationFrame(tick); }, { passive: true });
   })();
   /* ── Tour ──────────────────────────────────────────── */
-  const tour = $("#tour"), items = $$(".rail-item"), shots = $$(".shot", $("#frame")), frame = $("#frame"), cap = $("#cap");
+  const tour = $("#tour"); let onTour = () => {};
+  if (tour) (() => {
+  const items = $$(".rail-item"), shots = $$(".shot", $("#frame")), frame = $("#frame"), cap = $("#cap");
   const CAPS = [
     ["Home starts with one thing.", "Next up, what’s overdue, and the day as it really is."],
     ["Calendar holds tasks and events.", "One week, one grid — drag anything to a new time."],
@@ -138,14 +141,16 @@ if (/[?&]edgedebug\b/.test(location.search)) { const s = document.createElement(
     frame.style.setProperty("--tone", items[i].style.getPropertyValue("--tone"));
     cap.innerHTML = `<b>${CAPS[i][0]}</b> <span>${CAPS[i][1]}</span>`;
   }
-  const onTour = () => { const r = tour.getBoundingClientRect(), p = clamp(-r.top / (r.height - innerHeight), 0, .999); setStage(Math.floor(p * items.length)); };
+  onTour = () => { const r = tour.getBoundingClientRect(), p = clamp(-r.top / (r.height - innerHeight), 0, .999); setStage(Math.floor(p * items.length)); };
   items.forEach((b, k) => b.addEventListener("click", () => {
     const top = tour.getBoundingClientRect().top + scrollY + (tour.offsetHeight - innerHeight) * ((k + .5) / items.length);
     glide(top);
   }));
   setStage(0);
+  })();
 
   /* ── Bento: drag with quarter-hour snap ─────────────── */
+  if ($("#lane")) (() => {
   const lane = $("#lane"), blk = $("#dblk"), tip = $("#dtip"), dtime = $("#dtime");
   const hm = (h) => `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
   const hourH = () => lane.clientHeight / 4;
@@ -162,6 +167,7 @@ if (/[?&]edgedebug\b/.test(location.search)) { const s = document.createElement(
   });
   const end = () => { drag = null; blk.classList.remove("grab"); };
   blk.addEventListener("pointerup", end); blk.addEventListener("pointercancel", end);
+  })();
   const streak = $("#streak");
   $$(".hb").forEach((b) => b.addEventListener("click", () => { b.classList.toggle("on"); streak.firstChild.textContent = $$(".hb.on").length; }));
 
@@ -170,9 +176,10 @@ if (/[?&]edgedebug\b/.test(location.search)) { const s = document.createElement(
   const B = [["claude", "Claude", "Plans your day over MCP", "integrations/claude/"], ["chatgpt", "ChatGPT", "Tasks from chat", "integrations/chatgpt/"], ["cursor", "Cursor", "MCP in your editor", "resources/mcp/"], ["api", "API", "Read & write your data", "resources/api/"], ["claudecode", "Claude Code", "MCP from the terminal", "resources/mcp/"], ["gemini", "Gemini", "Over MCP", "resources/mcp/"], ["webhooks", "Webhooks", "Push changes out", "resources/api/"], ["raycast", "Raycast", "Quick add over MCP", "resources/mcp/"]];
   const card = ([f, n, s, h]) => `<a class="int" href="${h}" draggable="false"><img src="assets/logos/${f}.svg" alt="" draggable="false"><span><b>${n}</b><small>${s}</small></span><i class="int-go" aria-hidden="true">→</i></a>`;
   const row = (a) => { const one = a.map(card).join(""); return one + one; };
-  $("#mq1").innerHTML = row(A); $("#mq2").innerHTML = row(B);
+  if ($("#mq1")) { $("#mq1").innerHTML = row(A); $("#mq2").innerHTML = row(B); }
   /* Marquee: drifts on its own, and you can grab it and throw it either way. */
   (() => {
+    if (!$(".marquee")) return;
     const box = $(".marquee"), rows = [{ el: $("#mq1"), dir: -1, x: 0 }, { el: $("#mq2"), dir: 1, x: 0 }];
     let drag = null, vel = 0, last = 0, hover = false;
     const SPEED = 28; // px/s

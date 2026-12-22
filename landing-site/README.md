@@ -7,7 +7,8 @@ so the folder also opens from disk (`site.js` rewrites folder links to `index.ht
 ## Pages
 | Path | What |
 |---|---|
-| `/` | Home (`index.html` + `app.js`) |
+| `/` | Home (`index.html` + `app.js`; hero `hero-fan.*`, product sections and their demos `home.css` + `home.js`, integrations arch `ribbon.js`) |
+| `/features/` | Feature sections moved off Home (`features.css` + `features.js`; loads `site.js`, never `app.js`) |
 | `/resources/` | Hub: ideas, MCP clients, API, blog, more |
 | `/resources/mcp/` | Remote MCP setup for Claude, ChatGPT, Claude Code, Cursor, Codex, VS Code, Gemini CLI, Windsurf, Raycast, other |
 | `/resources/api/` | Connector API reference + Shortcuts / n8n / Zapier / Make recipes |

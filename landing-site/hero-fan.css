@@ -35,7 +35,6 @@
 .slot:nth-child(1), .slot:nth-child(5) { --d: 2; }
 .slot.is-up { z-index: 12; }
 /* the card right of the middle is covered a little on its left: its words start further in */
-.slot:nth-child(4) .cface { padding-left: calc(var(--W) * .2); }
 @keyframes hfDeal { from { opacity: 0; transform: translateX(0) rotate(0deg) translateY(calc(var(--Wb) * .5)); } 22% { opacity: 1; } to { opacity: 1; transform: var(--tf); } }
 
 .hcard { --c: #2f5bff; position: absolute; inset: 0; display: block; color: var(--ink); text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
@@ -48,8 +47,8 @@
 .c-planner { --c: #2f5bff; --tc: #fff; --tp: rgba(255,255,255,.8); } .c-agents { --c: #ff7a1a; --tc: #fff; --tp: rgba(255,255,255,.86); }
 .c-memory { --c: #ffc42e; --tc: var(--ink); --tp: rgba(23,20,15,.72); } .c-budget { --c: #16a34a; --tc: #fff; --tp: rgba(255,255,255,.86); } .c-focus { --c: #7c3aed; --tc: #fff; --tp: rgba(255,255,255,.8); }
 .cface { position: absolute; inset: 0; display: block; border-radius: calc(var(--W) * .11); background: var(--c); padding: calc(var(--W) * .09); box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
-.cn { display: block; color: var(--tc, var(--ink)); font-family: var(--sans); font-weight: 700; font-size: max(22px, calc(var(--W) * .111)); letter-spacing: -.02em; line-height: 1.1; }
-.cp { display: block; margin-top: 4px; font-size: max(13px, calc(var(--W) * .052)); line-height: 1.3; font-weight: 500; color: var(--tp, rgba(23,20,15,.62)); }
+.cn { display: block; color: var(--tc, var(--ink)); font-family: var(--sans); font-weight: 700; font-size: max(18px, calc(var(--W) * .111)); letter-spacing: -.02em; line-height: 1.1; }
+.cp { display: block; margin-top: min(4px, calc(var(--W) * .012)); font-size: max(min(13px, max(11px, calc(var(--W) * .068))), calc(var(--W) * .052)); line-height: 1.3; white-space: nowrap; font-weight: 500; color: var(--tp, rgba(23,20,15,.62)); }
 
 /* ── The drawn mini-UI: a white strip over the character, a few chunky elements, each loops a little ── */
 .ui { position: absolute; left: calc(var(--u) * 9); right: calc(var(--u) * 9); top: calc(var(--W) * .34); height: calc(var(--u) * 22.2); display: block; border-radius: calc(var(--u) * 6); background: #fff; font-weight: 700; color: var(--ink);
@@ -130,7 +129,7 @@
 .fl .asset { position: relative; left: auto; top: auto; width: 100%; margin: 0; transform: none; }
 .fl .sh { opacity: .4; bottom: -10%; }
 .fl .bob { animation-duration: 6.4s; }
-.fl-mega { --x: -1.5; --y: 1.33; --s: .48; --r0: -8deg; } .fl-plane { --x: 1.63; --y: 1.56; --s: .44; --r0: 6deg; } .fl-check { --x: .7; --y: 1.42; --s: .28; z-index: 6; }
+.fl-mega { --x: -1.5; --y: 1.33; --s: .48; --r0: -8deg; } .fl-plane { --x: 1.63; --y: 1.56; --s: .44; --r0: 6deg; } .fl-check { --x: 1.02; --y: 1.62; --s: .28; z-index: 6; }
 .fl-plane .bob { animation-delay: -2s; } .fl-check .bob { animation-delay: -4s; }
 @keyframes hfFloatIn { from { opacity: 0; transform: translateY(30px) scale(.8); } to { opacity: var(--fo, 1); } }
 
