@@ -1,0 +1,1 @@
+- Signing in with X (or any provider that shares no email) now ends in one step, "Add your email": type it, confirm the link we send, and carry on like any new account with the trial, onboarding and checkout. Resend no longer says "sent" when there is no address to send to.

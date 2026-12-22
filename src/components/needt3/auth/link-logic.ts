@@ -38,6 +38,7 @@ export type ConfirmStep =
   | "ready"
   | "confirming"
   | "password"
+  | "signin"
   | "confirmed"
   | "expired"
   | "invalid"
@@ -49,8 +50,11 @@ export function confirmOutcome(
   status: unknown
 ): Extract<
   ConfirmStep,
-  "confirmed" | "password" | "expired" | "invalid" | "error"
+  "confirmed" | "password" | "signin" | "expired" | "invalid" | "error"
 > {
+  /* "Add your email" links only work signed in as the account that asked;
+     the link is not spent without that session. */
+  if (status === "signin_required") return "signin";
   if (ok && status === "verified") return "confirmed";
   /* Not the browser that signed up: the server wants a new password first and
      has not spent the link. */
@@ -103,6 +107,12 @@ export const CONFIRM_COPY: Readonly<
     a: "Set a",
     b: "password",
     line: (mail) => `Choose a password for ${mail}.`,
+  },
+  signin: {
+    a: "Sign in",
+    b: "first",
+    line: () =>
+      "This link works in the browser where you signed in. Sign in, then open it again.",
   },
   confirmed: {
     a: "Email",

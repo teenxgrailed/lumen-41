@@ -84,3 +84,24 @@ describe("POST /api/auth/email-verification/request", () => {
     expect(sendEmailVerification).not.toHaveBeenCalled();
   });
 });
+
+describe("a signed-in account with no email (X sign-in)", () => {
+  it("is told nothing was sent instead of {sent:true}", async () => {
+    jest.mocked(getToken).mockResolvedValue({ sub: "x-user" });
+    jest
+      .mocked(prisma.user.findFirst)
+      .mockResolvedValue({ id: "x-user", email: null } as never);
+    const res = await call();
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ sent: false, error: "no-email" });
+    expect(sendEmailVerification).not.toHaveBeenCalled();
+  });
+
+  it("a typed address that matches nobody keeps the neutral answer", async () => {
+    jest.mocked(getToken).mockResolvedValue({ sub: "x-user" });
+    jest.mocked(prisma.user.findFirst).mockResolvedValue(null);
+    const res = await call({ email: "nobody@x.test" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ sent: true });
+  });
+});

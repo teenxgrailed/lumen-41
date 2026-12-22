@@ -27,6 +27,7 @@ import {
   signInWithGoogleCredential,
 } from "@/lib/auth/google-one-tap";
 import { touchLastActive } from "@/lib/auth/last-active";
+import { ensureNewAccountDefaults } from "@/lib/auth/new-account-defaults";
 import {
   enforceSessionVersion,
   issueSessionVersion,
@@ -329,22 +330,7 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
                 email: user.email,
               });
             }
-            await prisma.userSettings.upsert({
-              where: { userId: user.id },
-              update: {},
-              create: { userId: user.id, theme: "dark", timeZone: "UTC" },
-            });
-            await prisma.autoScheduleSettings.upsert({
-              where: { userId: user.id },
-              update: {},
-              create: {
-                userId: user.id,
-                workDays: "[1,2,3,4,5]",
-                workHourStart: 9,
-                workHourEnd: 17,
-                bufferMinutes: 15,
-              },
-            });
+            await ensureNewAccountDefaults(user.id);
           }
         }
 

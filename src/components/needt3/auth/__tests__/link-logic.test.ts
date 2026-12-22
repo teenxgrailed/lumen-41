@@ -1,4 +1,5 @@
 import {
+  CONFIRM_COPY,
   confirmOutcome,
   newPasswordProblem,
   newPasswordText,
@@ -46,5 +47,12 @@ describe("what the server answered", () => {
     expect(resendOutcome(200)).toBe("sent");
     expect(resendOutcome(429)).toBe("limited");
     expect(resendOutcome(503)).toBe("error");
+  });
+});
+
+describe("the link of Add your email", () => {
+  it("a missing session is its own step, and the link is not spent", () => {
+    expect(confirmOutcome(false, "signin_required")).toBe("signin");
+    expect(CONFIRM_COPY.signin.a).toBe("Sign in");
   });
 });

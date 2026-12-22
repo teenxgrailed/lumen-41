@@ -22,3 +22,46 @@ export function getEmailVerificationTemplate(input: {
     kind: "security",
   });
 }
+
+/**
+ * Sent to an account that signed in without an email (X) once it types one:
+ * the same mail as the normal confirmation, with the link that adds the
+ * address to that account.
+ */
+export function getAddEmailTemplate(input: {
+  name: string;
+  verificationUrl: string;
+}) {
+  return getEmailVerificationTemplate(input);
+}
+
+/**
+ * Sent instead of the confirmation when the typed address already belongs to
+ * another account. Nothing is linked or merged; it says how to sign in to the
+ * account that owns the address. The page that asked shows the same answer as
+ * for any address, so it cannot be used to find out who has an account.
+ */
+export function getAddEmailTakenTemplate(input: {
+  name: string;
+  /** How that account signs in, e.g. ["Google", "an email code"]. */
+  methods: string[];
+  signInUrl: string;
+}) {
+  const how =
+    input.methods.length > 0
+      ? `Sign in the way you did before: ${input.methods.join(", ")}.`
+      : "Sign in the way you did when you created it.";
+  return renderEmail({
+    subject: `Sign in to your ${APP_NAME} account`,
+    preheader: "Someone asked to use your email on another account.",
+    heading: "This email already has an account",
+    paragraphs: [
+      `Hi ${input.name},`,
+      `Someone who signed in to ${APP_NAME} without an email asked to use this address. Nothing was linked or changed, and your account was not touched.`,
+      `If that was you, sign in to the account you already have. ${how}`,
+    ],
+    button: { label: "Sign in", url: input.signInUrl },
+    note: "If it was not you, you can ignore this email.",
+    kind: "security",
+  });
+}

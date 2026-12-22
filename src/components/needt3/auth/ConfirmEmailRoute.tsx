@@ -52,11 +52,16 @@ const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 export function V3ConfirmEmailRoute({
   email,
   token,
+  add = false,
   initialUi = "desktop",
   uiForced = false,
 }: {
   email: string;
   token: string;
+  /** The link of "Add your email" (an account that signed in without an
+      address): confirmed through its own route, only when signed in as that
+      account. */
+  add?: boolean;
   initialUi?: PhoneUi;
   uiForced?: boolean;
 }) {
@@ -87,15 +92,20 @@ export function V3ConfirmEmailRoute({
     }
     setStep("confirming");
     try {
-      const response = await fetch("/api/auth/email-verification/confirm", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          settingPassword
-            ? { email, token, newPassword: pass }
-            : { email, token }
-        ),
-      });
+      const response = await fetch(
+        add
+          ? "/api/auth/email-verification/add-email/confirm"
+          : "/api/auth/email-verification/confirm",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            settingPassword
+              ? { email, token, newPassword: pass }
+              : { email, token }
+          ),
+        }
+      );
       const body = (await response.json().catch(() => ({}))) as {
         status?: unknown;
       };
@@ -160,7 +170,11 @@ export function V3ConfirmEmailRoute({
         primary
         icon={LuArrowRight}
         onClick={() =>
-          window.location.assign(confirmedNext(takePostAuthPath()))
+          /* A new account that added its address goes on to Today, which
+             sends it to onboarding once, like any other new account. */
+          window.location.assign(
+            add ? "/today" : confirmedNext(takePostAuthPath())
+          )
         }
         data-auth-continue
       >
@@ -189,6 +203,31 @@ export function V3ConfirmEmailRoute({
           Save password and confirm
         </LinkButton>
       </>
+    );
+  } else if (step === "signin") {
+    actions = (
+      <LinkButton
+        face={face}
+        primary
+        icon={LuArrowRight}
+        onClick={() => window.location.assign("/auth/signin")}
+        data-auth-sign-in
+      >
+        Sign in
+      </LinkButton>
+    );
+  } else if (dead && add) {
+    /* A new link comes from the account itself: the screen that asked. */
+    actions = (
+      <LinkButton
+        face={face}
+        primary
+        icon={LuArrowRight}
+        onClick={() => window.location.assign("/")}
+        data-auth-open-needt
+      >
+        Open Needt
+      </LinkButton>
     );
   } else if (dead) {
     actions = email ? (

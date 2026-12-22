@@ -315,8 +315,15 @@ Env fallback: `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`.
    secret**.
 
 Scopes: `users.read tweet.read` (X's minimum for `/2/users/me`). X gives no
-verified email, so an X sign-in always makes its own account. Button: "Sign
-in with X".
+verified email, so an X sign-in always makes its own account, and that account
+has no address. It sees one step, "Add your email" (any provider that returns
+no email does): the typed address gets the normal confirmation mail, and only
+the confirmed address joins the account, starts the trial and sends the person
+on to onboarding. Code: `src/lib/email/add-email.ts`,
+`src/components/needt3/auth/AddEmailScreen.tsx`. Asking X for the email itself
+(`users.email` scope, "Request email from users" in the app's User
+authentication settings, needs Terms and Privacy URLs; checked 2026-12-22) is
+not switched on. Button: "Sign in with X".
 
 Env fallback: `TWITTER_CLIENT_ID`, `TWITTER_CLIENT_SECRET`.
 
