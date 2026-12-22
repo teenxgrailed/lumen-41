@@ -40,7 +40,8 @@ jest.mock("@/lib/auth/client-sign-out", () => ({
 
 type Answer = { status: number; body?: unknown } | "throw";
 let answers: Record<string, Answer> = {};
-const fetchMock = jest.fn(async (url: string, _init?: RequestInit) => {
+const fetchMock = jest.fn(async (url: string, init?: RequestInit) => {
+  void init;
   const answer = answers[url] ?? { status: 404 };
   if (answer === "throw") throw new Error("offline");
   return {
