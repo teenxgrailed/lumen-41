@@ -47,6 +47,12 @@ export interface StagePill {
   id: string;
   title: string;
   done: boolean;
+  /**
+   * True on a task the stage borrowed at read time (a stage with no steps and
+   * no linked task shows the open tasks due in its week). Absent on a step or
+   * a task that waits on the stage. See `roadmap-borrow.ts`.
+   */
+  borrowed?: true;
 }
 
 /** What the service reads for one stage. */

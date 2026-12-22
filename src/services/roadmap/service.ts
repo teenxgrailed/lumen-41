@@ -5,13 +5,16 @@ import {
   workspaceDataScopeWhere,
 } from "@/lib/auth/workspace-auth";
 import { newDate } from "@/lib/date-utils";
+import { normalizeUserTimeZone } from "@/lib/habit-completion-date";
 import { logger } from "@/lib/logger";
 import { isFolderStyle } from "@/lib/needt3/folder-style";
+import { isoToDay } from "@/lib/needt3/map";
 import {
   boardMilestoneIds,
   planPageIdOf,
   whereWeAre,
 } from "@/lib/needt3/roadmap-board";
+import { borrowStageTasks } from "@/lib/needt3/roadmap-borrow";
 import { pickNextTasks, sortLanes } from "@/lib/needt3/roadmap-lanes";
 import {
   type BlockedBy,
@@ -218,6 +221,57 @@ async function readPlanPage(
   }
 }
 
+/**
+ * What the stages with nothing under them borrow: the project's open tasks due
+ * in the same week as the stage's own task (read only, see `roadmap-borrow.ts`).
+ */
+async function borrowedPills(
+  userId: string,
+  rows: readonly TaskRow[],
+  milestones: readonly TaskRow[],
+  own: ReadonlyMap<string, readonly StagePill[]>
+): Promise<Map<string, StagePill[]>> {
+  // Only an open stage with nothing under it and a due date can borrow.
+  const empty = milestones.filter(
+    (t) => !isDone(t) && !own.get(t.id)?.length && t.dueDate
+  );
+  if (!empty.length) return new Map();
+  const settings = await prisma.userSettings.findUnique({
+    where: { userId },
+    select: { timeZone: true },
+  });
+  const tz = normalizeUserTimeZone(settings?.timeZone);
+  const day = (d: Date | null) => (d ? isoToDay(d.toISOString(), tz) : null);
+  const today = day(newDate());
+  if (!today) return new Map();
+  // Stages hand out tasks in the order they are laid out: roadmapOrder, then age.
+  const ordered = milestones
+    .map((t, i) => ({ t, i }))
+    .sort(
+      (a, b) =>
+        (a.t.roadmapOrder ?? Number.POSITIVE_INFINITY) -
+          (b.t.roadmapOrder ?? Number.POSITIVE_INFINITY) || a.i - b.i
+    )
+    .map(({ t }) => t);
+  return borrowStageTasks(
+    ordered.map((t) => ({
+      id: t.id,
+      done: isDone(t),
+      dueDate: day(t.dueDate),
+      hasContent: !!own.get(t.id)?.length,
+    })),
+    rows.map((t) => ({
+      id: t.id,
+      title: t.title,
+      done: isDone(t),
+      isMilestone: t.isMilestone,
+      dueDate: day(t.dueDate),
+      dependsOnId: t.dependsOnId,
+    })),
+    today
+  );
+}
+
 async function projectStages(
   userId: string,
   workspace: WorkspaceAccess,
@@ -261,23 +315,28 @@ async function projectStages(
     orderBy: { createdAt: "asc" },
     take: TASK_READ_CAP,
   });
-  const inputs = rows
-    .filter((t) => t.isMilestone)
-    .slice(0, MAX_STAGES)
-    .map((t, i): StageInput => {
-      // The milestone's own steps, then the tasks that wait on it (another
-      // stage that waits on it is the next stage, not a step of this one).
-      const all: StagePill[] = [
+  const milestones = rows.filter((t) => t.isMilestone).slice(0, MAX_STAGES);
+  // The milestone's own steps, then the tasks that wait on it (another stage
+  // that waits on it is the next stage, not a step of this one).
+  const own = new Map(
+    milestones.map((t) => [
+      t.id,
+      [
         ...t.parts.map((p) => ({ id: p.id, title: p.title, done: p.done })),
         ...t.dependents
           .filter((d) => d.projectId === projectId && !d.isMilestone)
           .map(pillOf),
-      ];
-      return milestoneInput(t, i, all.slice(0, MAX_PILLS), {
-        done: all.filter((p) => p.done).length,
-        total: all.length,
-      });
+      ] as StagePill[],
+    ])
+  );
+  const borrowed = await borrowedPills(userId, rows, milestones, own);
+  const inputs = milestones.map((t, i): StageInput => {
+    const all = [...(own.get(t.id) ?? []), ...(borrowed.get(t.id) ?? [])];
+    return milestoneInput(t, i, all.slice(0, MAX_PILLS), {
+      done: all.filter((p) => p.done).length,
+      total: all.length,
     });
+  });
   return {
     title: project.name,
     inputs,

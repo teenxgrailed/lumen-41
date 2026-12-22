@@ -1,5 +1,7 @@
 import { WorkspaceKind, WorkspaceRole } from "@prisma/client";
 
+import { suggestRoadmap } from "@/lib/needt3/roadmap-suggest";
+
 import {
   RoadmapError,
   getRoadmap,
@@ -12,6 +14,7 @@ const db = {
   project: { findFirst: jest.fn(), findMany: jest.fn() },
   task: { findMany: jest.fn(), update: jest.fn((a: unknown) => a) },
   goal: { findMany: jest.fn() },
+  userSettings: { findUnique: jest.fn() },
   page: { findFirst: jest.fn() },
   userRoadmapPref: {
     findUnique: jest.fn(),
@@ -357,6 +360,195 @@ describe("getRoadmap, source project: board, order, steps", () => {
     expect(broken.planPageId).toBe("pg_12345678");
     expect(broken.whereWeAre).toBeNull();
     expect(broken.stages).toHaveLength(1);
+  });
+});
+
+describe("getRoadmap, source project: tasks borrowed by an empty stage", () => {
+  // Monday 21 Dec 2026, 10:30 in Zurich.
+  const NOW = new Date("2026-12-21T09:30:00Z");
+  const due = (day: string) => new Date(`${day}T00:00:00Z`);
+  const read = async () => {
+    db.project.findFirst.mockResolvedValue({ id: "p1", name: "Launch" });
+    return getRoadmap("u1", workspace, { source: "project", projectId: "p1" });
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: NOW, doNotFake: ["nextTick", "setImmediate"] });
+    db.userSettings.findUnique.mockResolvedValue({ timeZone: "Europe/Zurich" });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it("shows the open tasks due in the stage's week, marked borrowed, and counts them", async () => {
+    db.task.findMany.mockResolvedValue([
+      task("m1", { isMilestone: true, dueDate: due("2026-12-24") }),
+      task("a", { dueDate: due("2026-12-22"), createdAt: at(2) }),
+      task("b", { dueDate: due("2026-12-23"), createdAt: at(3) }),
+      task("later", { dueDate: due("2026-12-30"), createdAt: at(4) }),
+      task("done", {
+        dueDate: due("2026-12-22"),
+        status: "completed",
+        createdAt: at(5),
+      }),
+    ]);
+    const view = await read();
+    expect(view.stages[0].pills).toEqual([
+      { id: "a", title: "a", done: false, borrowed: true },
+      { id: "b", title: "b", done: false, borrowed: true },
+    ]);
+    expect(view.stages[0].totalCount).toBe(2);
+    expect(view.stages[0].doneCount).toBe(0);
+  });
+
+  it("changes nothing: no write, no dependsOnId", async () => {
+    db.task.findMany.mockResolvedValue([
+      task("m1", { isMilestone: true, dueDate: due("2026-12-24") }),
+      task("a", { dueDate: due("2026-12-22"), createdAt: at(2) }),
+    ]);
+    await read();
+    expect(db.task.update).not.toHaveBeenCalled();
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(db.userRoadmapPref.upsert).not.toHaveBeenCalled();
+  });
+
+  it("a stage with steps or linked tasks keeps its own and borrows nothing", async () => {
+    db.task.findMany.mockResolvedValue([
+      task("m1", {
+        isMilestone: true,
+        dueDate: due("2026-12-24"),
+        parts: [{ id: "s1", title: "Draft", done: false }],
+      }),
+      task("m2", {
+        isMilestone: true,
+        dueDate: due("2026-12-24"),
+        createdAt: at(2),
+        dependents: [
+          { id: "d1", title: "Review", status: "todo", projectId: "p1" },
+        ],
+      }),
+      task("d1", {
+        dueDate: due("2026-12-22"),
+        dependsOnId: "m2",
+        createdAt: at(3),
+      }),
+      task("a", { dueDate: due("2026-12-22"), createdAt: at(4) }),
+    ]);
+    const view = await read();
+    const pills = (id: string) =>
+      view.stages.find((s) => s.id === id)?.pills.map((p) => p.id);
+    expect(pills("m1")).toEqual(["s1"]);
+    expect(pills("m2")).toEqual(["d1"]);
+    expect(view.stages.flatMap((s) => s.pills).some((p) => p.borrowed)).toBe(
+      false
+    );
+  });
+
+  it("a done stage and a stage without a due date borrow nothing", async () => {
+    db.task.findMany.mockResolvedValue([
+      task("m1", {
+        isMilestone: true,
+        status: "completed",
+        dueDate: due("2026-12-24"),
+      }),
+      task("m2", { isMilestone: true, createdAt: at(2) }),
+      task("a", { dueDate: due("2026-12-22"), createdAt: at(3) }),
+    ]);
+    const view = await read();
+    expect(view.stages.map((s) => s.pills.length)).toEqual([0, 0]);
+  });
+
+  it("an archived stage is not read, so it lends and takes nothing", async () => {
+    // The read filters archived tasks out (baseTaskWhere): only m2 comes back.
+    db.task.findMany.mockResolvedValue([
+      task("m2", { isMilestone: true, dueDate: due("2026-12-24") }),
+      task("a", { dueDate: due("2026-12-22"), createdAt: at(3) }),
+    ]);
+    const view = await read();
+    expect(db.task.findMany.mock.calls[0][0].where).toMatchObject({
+      isArchived: false,
+    });
+    expect(view.stages.map((s) => s.id)).toEqual(["m2"]);
+    expect(view.stages[0].pills.map((p) => p.id)).toEqual(["a"]);
+  });
+
+  it("two stages in one week: the task goes under the first stage only", async () => {
+    db.task.findMany.mockResolvedValue([
+      task("m1", { isMilestone: true, dueDate: due("2026-12-23") }),
+      task("m2", {
+        isMilestone: true,
+        dueDate: due("2026-12-24"),
+        createdAt: at(2),
+      }),
+      task("a", { dueDate: due("2026-12-22"), createdAt: at(3) }),
+    ]);
+    const view = await read();
+    expect(view.stages.map((s) => s.pills.map((p) => p.id))).toEqual([
+      ["a"],
+      [],
+    ]);
+  });
+
+  it("reads the week in the person's zone, not in UTC", async () => {
+    // Sun 27 Dec 23:30 in New York is already Monday 28 Dec in UTC.
+    jest.setSystemTime(new Date("2026-12-28T04:30:00Z"));
+    db.userSettings.findUnique.mockResolvedValue({
+      timeZone: "America/New_York",
+    });
+    db.task.findMany.mockResolvedValue([
+      task("m1", { isMilestone: true, dueDate: due("2026-12-27") }),
+      task("a", { dueDate: due("2026-12-24"), createdAt: at(2) }),
+      // Last Sunday: overdue there. Read in UTC (Monday 28 Dec) the stage
+      // would be overdue too and take this task along.
+      task("b", { dueDate: due("2026-12-20"), createdAt: at(3) }),
+    ]);
+    const view = await read();
+    // Today is Sunday 27 Dec there: the stage is this week and so is "a".
+    expect(view.stages[0].pills.map((p) => p.id)).toEqual(["a"]);
+  });
+
+  it("suggestion -> keep -> timeline: the stages list the tasks the suggestion listed", async () => {
+    const dated = [
+      ["x1", "2026-12-02"],
+      ["x2", "2026-12-17"],
+      ["t1", "2026-12-22"],
+      ["t2", "2026-12-23"],
+      ["t3", "2026-12-25"],
+      ["n1", "2026-12-29"],
+      ["n2", "2026-12-31"],
+      ["w1", "2027-01-05"],
+      ["w2", "2027-01-07"],
+    ] as const;
+    const suggestion = suggestRoadmap(
+      dated.map(([id, day], i) => ({
+        id,
+        title: id,
+        done: false,
+        dueDate: day,
+        blockedBy: null,
+        createdAt: new Date(2026, 11, 1, 0, 0, i).toISOString(),
+      })),
+      { hasBoard: false, today: "2026-12-21" }
+    );
+    const leads = new Set(suggestion.taskIds);
+    // "Keep as roadmap": the lead of each group becomes a stage; nothing else changes.
+    db.task.findMany.mockResolvedValue(
+      dated.map(([id, day], i) =>
+        task(id, {
+          isMilestone: leads.has(id),
+          dueDate: due(day),
+          createdAt: new Date(2026, 11, 1, 0, 0, i),
+        })
+      )
+    );
+    const view = await read();
+    expect(view.stages.map((s) => s.id)).toEqual(
+      suggestion.stages.map((s) => s.leadId)
+    );
+    for (const s of suggestion.stages) {
+      const shown = s.pills.map((p) => p.id).filter((id) => id !== s.leadId);
+      const got = view.stages.find((v) => v.id === s.leadId);
+      expect(got?.pills.map((p) => p.id)).toEqual(shown);
+      expect(got?.pills.every((p) => p.borrowed)).toBe(true);
+    }
   });
 });
 

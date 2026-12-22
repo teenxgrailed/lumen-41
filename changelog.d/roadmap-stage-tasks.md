@@ -1,0 +1,1 @@
+- A roadmap stage with no steps and no linked tasks now shows the project's open tasks due in the same week as the stage, so a roadmap kept from the suggestion no longer looks empty. Nothing is saved and the scheduler is not affected.
