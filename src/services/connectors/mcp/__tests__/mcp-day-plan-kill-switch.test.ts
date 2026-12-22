@@ -17,12 +17,13 @@ const DAY_PLAN_TOOLS = [
   "needt_day_plan_close",
   "needt_day_plan_settings",
   "needt_someday",
+  "needt_someday_move",
   "needt_someday_restore",
   "needt_someday_cleanup",
 ];
 
 describe("day plan kill switch in MCP", () => {
-  it("covers exactly the eight day plan and Someday tools", () => {
+  it("covers exactly the nine day plan and Someday tools", () => {
     expect(MCP_TOOLS.filter(isDayPlanTool).map((t) => t.name)).toEqual(
       DAY_PLAN_TOOLS
     );

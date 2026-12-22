@@ -9,6 +9,7 @@ import {
   cleanupSomeday,
   listSomeday,
   restoreSomeday,
+  sendToSomeday,
   sweepSomeday,
 } from "../someday";
 import { createDayPlanDb } from "./fake-db";
@@ -143,6 +144,29 @@ describe("Someday leaves the calendar", () => {
     expect(row?.somedayAt).toBeNull();
     expect(row?.scheduleLocked).toBe(false);
     expect(row?.isFrozen).toBe(false);
+  });
+
+  it("parks named tasks and leaves repeating, done and other people's ones", async () => {
+    const duplicate = scheduled("Duplicate");
+    const repeating = scheduled("Repeating", { isRecurring: true });
+    const done = scheduled("Done", { status: "completed" });
+    const foreign = seedTask(db(), { title: "Foreign", userId: OTHER });
+    const ids = [duplicate, repeating, done, foreign].map((t) => String(t.id));
+
+    const result = await sendToSomeday(USER, [...ids, ids[0]], NOW);
+
+    expect(result).toEqual({ moved: [ids[0]], skipped: ids.slice(1) });
+    expect(taskOf(ids[0])?.somedayAt).toEqual(NOW);
+    expect(taskOf(ids[0])?.somedayReason).toBe("manual");
+    expect(taskOf(ids[0])?.scheduledStart).toBeNull();
+    // The skipped tasks keep their place in the calendar.
+    expect(blocksOf()).toEqual([repeating.id, done.id]);
+    expect(taskOf(ids[3])?.somedayAt ?? null).toBeNull();
+
+    expect(await sendToSomeday(USER, [ids[0]], NOW)).toEqual({
+      moved: [],
+      skipped: [ids[0]],
+    });
   });
 
   it("clears the schedule when the nightly sweep parks a task too", async () => {
