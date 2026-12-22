@@ -21,17 +21,6 @@ export const SIGN_IN_PROVIDERS = [
   { id: "linkedin", label: "LinkedIn", main: false },
 ] as const;
 
-/**
- * Providers the server may still configure but no screen offers. X returns no
- * email, so an X sign-in stalls at "check inbox" with no trial and no checkout
- * (funnel audit 2026-12-21; no existing account signs in with X, checked
- * 2026-12-21). The provider code stays; only the buttons go.
- */
-//todo: re-enable X when it returns an email or an add-email step exists.
-export const HIDDEN_SIGN_IN_PROVIDER_IDS: ReadonlySet<string> = new Set([
-  "twitter",
-]);
-
 export type SignInProviderId = (typeof SIGN_IN_PROVIDERS)[number]["id"];
 
 export const SIGN_IN_PROVIDER_IDS: readonly SignInProviderId[] =

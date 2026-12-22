@@ -23,7 +23,6 @@ import {
   takePostAuthPath,
 } from "@/lib/auth/post-auth-path";
 import {
-  HIDDEN_SIGN_IN_PROVIDER_IDS,
   SIGN_IN_PROVIDERS,
   type SignInProviderId,
 } from "@/lib/auth/sign-in-provider-ids";
@@ -76,9 +75,7 @@ export function configuredSignInProviders(
   available: Record<string, unknown> | null | undefined
 ): AuthProvider[] {
   if (!available) return [];
-  return SIGN_IN_PROVIDERS.filter(
-    (p) => available[p.id] && !HIDDEN_SIGN_IN_PROVIDER_IDS.has(p.id)
-  ).map((p) => ({
+  return SIGN_IN_PROVIDERS.filter((p) => available[p.id]).map((p) => ({
     id: p.id,
     label: p.label,
     icon: ICONS[p.id],
