@@ -8,9 +8,13 @@
  *
  * One stage = one block beside its node: number and title hug the line, the
  * tasks are pills under them, the folder sits on the far side. The stage's
- * colour (--rt-hue, a project-palette colour) is on the number, the node, the
- * pill outlines and the folder. The current stage is the brightest (a halo on
- * the node and a glow behind the block); done stages are quiet but coloured.
+ * colour is on the number, the node, the pill outlines and the folder, from
+ * the stage tokens below (clean blue, yellow, violet, green, coral, pink; built on
+ * the product's --hue-* set): the folder wears the FILL (--rt-fill, with --rt-deep
+ * for the shaded side); text and thin marks wear the INK (--rt-hue = --rt-ink), a
+ * deeper shade of the same colour that holds contrast on the page. The current stage
+ * is the brightest (a halo on the node and a glow behind the block); every other
+ * stage keeps its full colour, a done one is quiet through its tick and struck pills.
  *
  * Rules kept (PORT.md section 0): greys are the text colour at a ladder alpha
  * (--text-*, --fill-*); chrome type is 13px and 12px; the accent is a mark
@@ -18,6 +22,40 @@
  * Exceptions, listed in the PR: the big stage number (owner, 20.12.2026) and
  * the stage title, which takes the design system's card-title step (15/600).
  */
+
+/* ---- the stage colours -------------------------------------------------------
+ * fill  the folder's colour (the product's --hue-* tokens), saturated and clean
+ * deep  the shaded side of the same colour (folder gradients, glow edge)
+ * ink   the same colour as text and thin marks: darker on the light page so the
+ *       number, the node and the outlines read (>= 3:1 for the big number and
+ *       marks, most >= 4.5:1; see the PR for the measured ratios), the fill itself
+ *       on the dark page where it already holds contrast. */
+.needt-v3 {
+  --rt-blue: var(--hue-blue);     --rt-blue-deep: #2a6af0;   --rt-blue-ink: #2563e0;
+  --rt-yellow: var(--hue-yellow); --rt-yellow-deep: #f5a700; --rt-yellow-ink: #a87800;
+  --rt-violet: var(--hue-violet); --rt-violet-deep: #8a4cf0; --rt-violet-ink: #7e3de6;
+  --rt-green: var(--hue-green);   --rt-green-deep: #12b070;  --rt-green-ink: #0c7d4a;
+  --rt-coral: var(--hue-orange);  --rt-coral-deep: #f2502a;  --rt-coral-ink: #cf4420;
+  --rt-pink: var(--hue-pink);     --rt-pink-deep: #ef3a6a;   --rt-pink-ink: #c4224f;
+}
+.needt-v3[data-theme="dark"] {
+  --rt-blue-ink: var(--hue-blue);
+  --rt-yellow-ink: var(--hue-yellow);
+  --rt-violet-ink: var(--hue-violet);
+  --rt-green-ink: var(--hue-green);
+  --rt-coral-ink: var(--hue-orange);
+  --rt-pink-ink: var(--hue-pink);
+}
+.needt-v3 :is(.rt-stage, .rt-suggest-stage, .rt-dot) {
+  --rt-fill: var(--accent); --rt-deep: var(--accent); --rt-ink: var(--accent);
+  --rt-hue: var(--rt-ink);
+}
+.needt-v3 [data-rt-hue="blue"] { --rt-fill: var(--rt-blue); --rt-deep: var(--rt-blue-deep); --rt-ink: var(--rt-blue-ink); }
+.needt-v3 [data-rt-hue="yellow"] { --rt-fill: var(--rt-yellow); --rt-deep: var(--rt-yellow-deep); --rt-ink: var(--rt-yellow-ink); }
+.needt-v3 [data-rt-hue="violet"] { --rt-fill: var(--rt-violet); --rt-deep: var(--rt-violet-deep); --rt-ink: var(--rt-violet-ink); }
+.needt-v3 [data-rt-hue="green"] { --rt-fill: var(--rt-green); --rt-deep: var(--rt-green-deep); --rt-ink: var(--rt-green-ink); }
+.needt-v3 [data-rt-hue="coral"] { --rt-fill: var(--rt-coral); --rt-deep: var(--rt-coral-deep); --rt-ink: var(--rt-coral-ink); }
+.needt-v3 [data-rt-hue="pink"] { --rt-fill: var(--rt-pink); --rt-deep: var(--rt-pink-deep); --rt-ink: var(--rt-pink-ink); }
 
 .needt-v3 .rt-screen { max-width: none; }
 .needt-v3 .rt-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
@@ -61,7 +99,6 @@
   transform: translateX(-0.75px);
 }
 .needt-v3 .rt-stage {
-  --rt-hue: var(--accent);
   position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 1fr; min-width: 0;
 }
 .needt-v3 .rt-stage[data-rt-side="left"] .rt-card { grid-column: 1; padding-right: 44px; flex-direction: row-reverse; text-align: right; }
@@ -75,13 +112,13 @@
   box-shadow: 0 0 0 4px var(--background);
   color: var(--rt-hue);
 }
-.needt-v3 .rt-stage[data-rt-status="current"] .rt-node { background: var(--rt-hue); color: transparent; }
+.needt-v3 .rt-stage[data-rt-status="current"] .rt-node { background: var(--rt-ink); color: transparent; }
 /* The glow is a halo mark behind the node, not a shadow and not a panel. */
 .needt-v3 .rt-stage[data-rt-status="current"] .rt-node::after {
   content: ""; position: absolute; inset: -26px; z-index: -1; pointer-events: none; border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--rt-hue) 60%, transparent), transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--rt-fill) 70%, transparent), transparent);
 }
-.needt-v3 .rt-stage[data-rt-status="done"] .rt-node { background: color-mix(in srgb, var(--rt-hue) 22%, var(--background)); }
+.needt-v3 .rt-stage[data-rt-status="done"] .rt-node { background: color-mix(in srgb, var(--rt-ink) 22%, var(--background)); }
 .needt-v3 .rt-stage[data-rt-status="blocked"] .rt-node { border-style: dashed; }
 
 .needt-v3 .rt-card { position: relative; display: flex; align-items: flex-start; gap: 22px; min-width: 0; }
@@ -98,15 +135,12 @@
 .needt-v3 .rt-meta { margin: 0; font: var(--type-meta); color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .needt-v3 .rt-stage[data-rt-status="current"] .rt-meta { color: var(--text-secondary); }
 
-/* what each state looks like: the current one is the brightest */
-.needt-v3 .rt-stage[data-rt-status="done"] :is(.rt-num, .rt-titles) { opacity: 0.55; }
-.needt-v3 .rt-stage[data-rt-status="done"] .rt-pills { opacity: 0.6; }
-.needt-v3 .rt-stage[data-rt-status="done"] .rt-folder { opacity: 0.6; }
-.needt-v3 .rt-stage[data-rt-status="blocked"] .rt-num { opacity: 0.8; }
-.needt-v3 .rt-stage[data-rt-status="blocked"] .rt-folder { opacity: 0.85; }
+/* what each state looks like: the current one is the brightest; every colour stays full,
+   a done stage is quiet through its tick, its struck pills and a calmer title */
+.needt-v3 .rt-stage[data-rt-status="done"] .rt-stage-title { color: var(--text-secondary); }
 .needt-v3 .rt-stage[data-rt-status="current"] .rt-card::before {
   content: ""; position: absolute; z-index: -1; pointer-events: none; inset: -34px -20px; border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--rt-hue) 24%, transparent), transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--rt-fill) 34%, transparent), transparent);
 }
 
 /* the folder: its own colour and look, no title under it (the title is beside the number) */
@@ -116,7 +150,32 @@
 .needt-v3 .rt-folder .fl-card { display: none; }
 .needt-v3 .rt-folder .fl { --fl-glow-a: 0.3; cursor: default; }
 .needt-v3 .rt-stage[data-rt-status="current"] .rt-folder .fl { --fl-glow-a: 1; }
-.needt-v3 .rt-stage[data-rt-status="done"] .rt-folder .fl { --fl-glow-a: 0.12; }
+
+
+/* the folders carry the stage colour themselves (back and front), saturated and clean as in the
+   reference: a gradient of the fill into its deep shade, a gloss on top, never a pale tint of it
+   and never a mix with a dark neutral (that is what made brown and olive). Papers stay paper. */
+.needt-v3 .rt-folder .fl-back {
+  background: linear-gradient(165deg, var(--rt-fill), var(--rt-deep));
+}
+.needt-v3 .rt-folder :is(.fl-v1, .fl-v2, .fl-v3, .fl-v4) .fl-front {
+  background:
+    linear-gradient(160deg, color-mix(in oklab, white 42%, transparent), transparent 46%),
+    linear-gradient(180deg, var(--rt-fill), color-mix(in oklab, var(--rt-deep) 70%, var(--rt-fill)));
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+  box-shadow: var(--shadow-ring), var(--fl-vol-in), var(--fl-vol-out);
+}
+.needt-v3 .rt-folder .fl-v6 .fl-back { background: color-mix(in oklab, var(--rt-deep) 44%, #171a2c); }
+.needt-v3 .rt-folder .fl-v6 .fl-front {
+  background:
+    linear-gradient(180deg, color-mix(in oklab, white 22%, transparent), transparent 60%),
+    color-mix(in oklab, var(--rt-deep) 66%, #1a1d30);
+}
+.needt-v3 .rt-folder .fl-sheet,
+.needt-v3 .rt-folder .fl-paper { background: var(--surface-raised); }
+.needt-v3 .rt-folder .fl-v4 .fl-front::after { border-color: color-mix(in oklab, white 60%, transparent); }
+.needt-v3 .rt-folder .fl-v2 .fl-emboss { color: color-mix(in oklab, white 70%, transparent); filter: drop-shadow(0 1px 0 color-mix(in oklab, var(--rt-deep) 60%, transparent)); opacity: 1; }
+.needt-v3 .rt-folder .fl-v2 [class~="fl-count-chip"] { background: var(--surface-raised); color: var(--text-primary); box-shadow: var(--shadow-ring); text-shadow: none; }
 /* papers without text: marks and quiet lines, so the tasks are not shown twice */
 .needt-v3 .rt-folder .fl-sheet-title:empty::after,
 .needt-v3 .rt-folder .fl-paper-title:empty::after {
@@ -131,12 +190,12 @@
 .needt-v3 .rt-pill {
   position: relative; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 26px; padding: 0 11px;
   margin: 0 -1px -1px 0; box-sizing: border-box; border-radius: 13px; background: transparent;
-  border: 1px solid color-mix(in srgb, var(--rt-hue) 52%, transparent);
+  border: 1px solid color-mix(in srgb, var(--rt-ink) 78%, transparent);
   color: var(--text-secondary); font: var(--type-meta);
 }
 .needt-v3 .rt-stage[data-rt-side="left"] .rt-pill { margin: 0 0 -1px -1px; }
 .needt-v3 .rt-pill-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.needt-v3 .rt-pill[data-rt-done] { color: var(--text-tertiary); border-color: color-mix(in srgb, var(--rt-hue) 30%, transparent); }
+.needt-v3 .rt-pill[data-rt-done] { color: var(--text-tertiary); border-color: color-mix(in srgb, var(--rt-ink) 50%, transparent); }
 .needt-v3 .rt-pill[data-rt-done] .rt-pill-text { text-decoration: line-through; }
 .needt-v3 .rt-pill.is-more { color: var(--text-tertiary); }
 .needt-v3 .rt-pill.is-more .rt-pill-text { appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; }
@@ -165,7 +224,7 @@
 .needt-v3 .rt-pill-note { flex: none; margin-left: 6px; font: var(--type-meta); color: var(--text-tertiary); white-space: nowrap; }
 .needt-v3 .rt-quiet-add {
   display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 11px; box-sizing: border-box;
-  border-radius: 13px; border: 1px dashed color-mix(in srgb, var(--rt-hue) 42%, transparent); background: transparent;
+  border-radius: 13px; border: 1px dashed color-mix(in srgb, var(--rt-ink) 60%, transparent); background: transparent;
   color: var(--text-tertiary); font: var(--type-meta); cursor: pointer; text-decoration: none;
 }
 .needt-v3 .rt-quiet-add:hover { color: var(--text-primary); background: var(--fill-3); }
@@ -238,10 +297,9 @@
    and ringed, next is an outline, one that waits is a dashed outline. */
 .needt-v3 .rt-lane-dots { display: inline-flex; align-items: center; gap: 5px; }
 .needt-v3 .rt-dot { width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; background: var(--rt-hue); }
-.needt-v3 .rt-dot[data-rt-dot="done"] { opacity: 0.4; }
-.needt-v3 .rt-dot[data-rt-dot="current"] { outline: 2px solid color-mix(in srgb, var(--rt-hue) 30%, transparent); outline-offset: 1px; }
+.needt-v3 .rt-dot[data-rt-dot="current"] { outline: 2px solid color-mix(in srgb, var(--rt-fill) 45%, transparent); outline-offset: 1px; }
 .needt-v3 .rt-dot[data-rt-dot="next"] { background: transparent; border: 1.5px solid var(--rt-hue); }
-.needt-v3 .rt-dot[data-rt-dot="blocked"] { background: transparent; border: 1.5px dashed color-mix(in srgb, var(--rt-hue) 60%, transparent); }
+.needt-v3 .rt-dot[data-rt-dot="blocked"] { background: transparent; border: 1.5px dashed var(--rt-ink); }
 
 /* ---- loading and error: bars where the stages will be ---------------------- */
 .needt-v3 .rt-skel .rt-line { gap: 48px; }

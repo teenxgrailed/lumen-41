@@ -1,4 +1,3 @@
-import { PROJECT_PALETTE } from "@/lib/needt3/project-color";
 import {
   STAGE_HUES,
   STAGE_LOOKS,
@@ -186,10 +185,10 @@ describe("roadmap folder looks", () => {
     expect(new Set(STAGE_LOOKS.slice(0, 5)).size).toBe(5);
   });
 
-  it("gives each stage its own project-palette colour, in turn", () => {
+  it("gives each stage its own clean colour, in turn: blue, yellow, violet, green, coral", () => {
     const hues = Array.from({ length: 5 }, (_, i) => stageHue(i));
-    expect(new Set(hues).size).toBe(5);
-    for (const h of hues) expect(PROJECT_PALETTE).toContain(h);
+    expect(hues).toEqual(["blue", "yellow", "violet", "green", "coral"]);
+    expect(new Set(STAGE_HUES).size).toBe(STAGE_HUES.length);
     expect(stageHue(STAGE_HUES.length)).toBe(stageHue(0));
   });
 

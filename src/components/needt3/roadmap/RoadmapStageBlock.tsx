@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
   useEffect,
@@ -617,7 +616,7 @@ export function StageBlock(props: StageBlockProps) {
       data-rt-status={stage.status}
       data-rt-side={side}
       data-rt-empty-stage={empty ? "" : undefined}
-      style={{ "--rt-hue": stage.hue } as CSSProperties}
+      data-rt-hue={stage.hue}
     >
       <span className="rt-node" aria-hidden="true">
         {stage.status === "done" ? <LuCheck size={11} /> : null}
@@ -727,7 +726,7 @@ export function StageBlock(props: StageBlockProps) {
             count={open > 0 ? open : undefined}
             unit="open"
             folderStyle={stage.style}
-            hue={stage.hue}
+            hue="var(--rt-fill)"
             glyph={GLYPH[stage.status]}
             peeks={papers(stage)}
             ariaLabel={`${stage.title}, ${STATUS_WORD[stage.status]}`}

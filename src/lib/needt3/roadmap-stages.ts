@@ -25,11 +25,11 @@
  *
  * Each stage wears one of the six folder looks (`folder-style.ts`): the one
  * the person set, else the looks in turn by position (see `STAGE_LOOKS`), and
- * a colour of its own (`stageHue`) taken from the product's project palette:
- * the number, the node, the pills and the folder all wear it.
+ * a colour of its own (`stageHue`, a name from the Roadmap's stage tokens in
+ * roadmap-timeline.css): the number, the node, the pills and the folder all
+ * wear it.
  */
 import { type FolderStyleId, isFolderStyle } from "@/lib/needt3/folder-style";
-import { PROJECT_PALETTE } from "@/lib/needt3/project-color";
 
 export const ROADMAP_SOURCES = ["project", "projects", "goals"] as const;
 export type RoadmapSource = (typeof ROADMAP_SOURCES)[number];
@@ -98,7 +98,7 @@ export interface RoadmapStage {
   id: string;
   /** 1-based position. */
   index: number;
-  /** The colour of the stage (a project-palette colour): number, node, pills, folder. */
+  /** The colour of the stage (a `STAGE_HUES` name): number, node, pills, folder. */
   hue: string;
   /** "01", "02" ... */
   number: string;
@@ -266,16 +266,23 @@ export function stageStatus(
 }
 
 /**
- * The colour of each stage by position. Orange, amber, lime, violet and blue
- * come first (a neighbour never looks like the one before it), then the rest
- * of the project palette; no grey and no alarm red.
+ * The colour of each stage by position, as the names of the stage tokens
+ * (`--rt-<name>`, `--rt-<name>-deep`, `--rt-<name>-ink` in roadmap-timeline.css,
+ * built on the product's `--hue-*` set): blue, yellow, violet, green, coral, pink,
+ * then over again. Clean and saturated, no brown, olive or beige, and no grey.
  */
-export const STAGE_HUES: readonly string[] = [5, 4, 8, 1, 0, 6, 2, 3, 7, 9].map(
-  (i) => PROJECT_PALETTE[i]
-);
+export const STAGE_HUES = [
+  "blue",
+  "yellow",
+  "violet",
+  "green",
+  "coral",
+  "pink",
+] as const;
+export type StageHue = (typeof STAGE_HUES)[number];
 
 /** The colour of the stage at a 0-based position. */
-export function stageHue(position: number): string {
+export function stageHue(position: number): StageHue {
   return STAGE_HUES[position % STAGE_HUES.length];
 }
 

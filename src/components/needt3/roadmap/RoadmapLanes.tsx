@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { LuFolder } from "react-icons/lu";
 
@@ -43,7 +43,7 @@ function LaneDots({ lane }: { lane: RoadmapLane }) {
           key={d.id}
           className="rt-dot"
           data-rt-dot={d.status}
-          style={{ "--rt-hue": d.hue } as CSSProperties}
+          data-rt-hue={d.hue}
         />
       ))}
     </span>

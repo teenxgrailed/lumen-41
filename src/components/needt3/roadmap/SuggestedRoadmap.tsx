@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { LuCheck, LuX } from "react-icons/lu";
 
@@ -164,7 +164,7 @@ export function SuggestedRoadmap({
             className="rt-suggest-stage"
             data-rt-suggest-stage={stage.key}
             data-rt-done={stage.done ? "" : undefined}
-            style={{ "--rt-hue": stageHue(i) } as CSSProperties}
+            data-rt-hue={stageHue(i)}
           >
             <span className="rt-suggest-num wk-num">
               {String(i + 1).padStart(2, "0")}
