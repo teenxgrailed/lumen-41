@@ -193,25 +193,89 @@ describe("removing a pill", () => {
 
 describe("+N", () => {
   const many = Array.from({ length: 12 }, (_, i) => pill(`p${i}`));
+  const row = (id: string, over: object = {}) => ({
+    id,
+    title: id,
+    done: false,
+    projectId: "p1",
+    isMilestone: false,
+    roadmapStageId: null,
+    blockedBy: null,
+    trashedAt: null,
+    ...over,
+  });
+  const ids = () =>
+    Array.from(host.querySelectorAll("[data-rt-pill]")).map((el) =>
+      el.getAttribute("data-rt-pill")
+    );
 
-  it("opens the tasks past the ones the roadmap carries", () => {
+  it("opens the tasks past the ones the roadmap carries, of the stage's own project only", () => {
     tasks.data = [
-      { id: "extra", title: "Extra", done: false, roadmapStageId: "s1" },
-      { id: "wait", title: "Waiter", done: false, blockedBy: "s1" },
-      { id: "elsewhere", title: "Else", done: false, roadmapStageId: "s2" },
+      row("s1", { isMilestone: true }),
+      row("extra", { roadmapStageId: "s1" }),
+      row("wait", { blockedBy: "s1" }),
+      row("elsewhere", { roadmapStageId: "s2" }),
+      // Same stage id, other project (a stale link) and a trashed one: not counted.
+      row("stale", { roadmapStageId: "s1", projectId: "other" }),
+      row("gone", { roadmapStageId: "s1", trashedAt: "2026-12-01" }),
+      // Waits on the stage but is a step of another live stage: not here.
+      row("s2", { isMilestone: true }),
+      row("moved", { blockedBy: "s1", roadmapStageId: "s2" }),
     ];
+    // The roadmap counted 14: its 12 pills and the two tasks above.
     render(stage({ pills: many, totalCount: 14 }));
-    expect(host.querySelectorAll("[data-rt-pill]")).toHaveLength(8);
+    expect(ids()).toHaveLength(8);
     const more = host.querySelector<HTMLElement>("[data-rt-more-toggle]")!;
     expect(more.textContent).toBe("+6");
     act(() => more.click());
-    const ids = Array.from(host.querySelectorAll("[data-rt-pill]")).map((el) =>
-      el.getAttribute("data-rt-pill")
-    );
-    expect(ids).toEqual(expect.arrayContaining(["p11", "extra", "wait"]));
-    expect(ids).not.toContain("elsewhere");
+    expect(ids()).toEqual(expect.arrayContaining(["p11", "extra", "wait"]));
+    for (const no of ["elsewhere", "stale", "gone", "moved"])
+      expect(ids()).not.toContain(no);
+    // What is shown adds up to the stage's own count.
+    expect(ids()).toHaveLength(14);
     expect(more.textContent).toBe("Fewer");
     act(() => more.click());
-    expect(host.querySelectorAll("[data-rt-pill]")).toHaveLength(8);
+    expect(ids()).toHaveLength(8);
+  });
+
+  it("the menu (the phone's only way out) lists the linked ones past the dozen once +N is open", () => {
+    tasks.data = [
+      row("s1", { isMilestone: true }),
+      row("extra", { roadmapStageId: "s1" }),
+      row("wait", { blockedBy: "s1" }),
+    ];
+    render(stage({ pills: many, totalCount: 14 }));
+    const taken = () =>
+      Array.from(host.querySelectorAll("[data-rt-menu-unlink]")).map((el) =>
+        el.getAttribute("data-rt-menu-unlink")
+      );
+    expect(taken()).toContain("p0");
+    expect(taken()).not.toContain("extra");
+    act(() =>
+      host.querySelector<HTMLElement>("[data-rt-more-toggle]")!.click()
+    );
+    expect(taken()).toContain("extra");
+    // A task that only waits has nothing to take out.
+    expect(taken()).not.toContain("wait");
+    act(() =>
+      host.querySelector<HTMLElement>('[data-rt-menu-unlink="extra"]')!.click()
+    );
+    expect(onUnlink).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "extra", via: "linked" })
+    );
+  });
+
+  it("the menu has the heading even when only the extra ones are linked", () => {
+    tasks.data = [
+      row("s1", { isMilestone: true }),
+      row("extra", { roadmapStageId: "s1" }),
+    ];
+    const waits = Array.from({ length: 12 }, (_, i) => pill(`w${i}`, "waits"));
+    render(stage({ pills: waits, totalCount: 13 }));
+    act(() =>
+      host.querySelector<HTMLElement>("[data-rt-more-toggle]")!.click()
+    );
+    expect(host.textContent).toContain("Take out of this stage");
+    expect(host.querySelector('[data-rt-menu-unlink="extra"]')).not.toBeNull();
   });
 });

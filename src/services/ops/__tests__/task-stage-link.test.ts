@@ -121,6 +121,31 @@ describe("task.update and the roadmap stage link", () => {
     });
   });
 
+  it("undoing a project move leaves no link to a stage of the project it leaves", async () => {
+    const { p1, p2, step } = await seedStage();
+    // A task with no link moves from the first project to the second ...
+    taskRow(db, step.id).roadmapStageId = null;
+    const moved = await runOp(
+      "task.update",
+      { taskId: step.id, projectId: p2.id },
+      opts()
+    );
+    // ... gets linked to a stage there ...
+    const other = await seedTask(db, {
+      title: "Other stage",
+      projectId: p2.id,
+      isMilestone: true,
+      roadmapOrder: 0,
+    });
+    taskRow(db, step.id).roadmapStageId = other.id;
+    // ... and the move is undone.
+    await undoAction(moved.actionId!, OWNER_ID);
+    expect(taskRow(db, step.id)).toMatchObject({
+      projectId: p1.id,
+      roadmapStageId: null,
+    });
+  });
+
   it("undo does not fail when the stage is gone for good", async () => {
     const { p2, stage, step } = await seedStage();
     const moved = await runOp(

@@ -4,6 +4,7 @@ import { type CSSProperties, useMemo, useState } from "react";
 
 import { LuCheck, LuX } from "react-icons/lu";
 
+import { ApiError } from "@/lib/needt3/hooks/core";
 import { useMakeStages } from "@/lib/needt3/hooks/roadmap";
 import { useTimeZone } from "@/lib/needt3/hooks/settings";
 import { useTasks } from "@/lib/needt3/hooks/tasks";
@@ -44,7 +45,7 @@ export function SuggestedRoadmap({
 }) {
   const tasksQ = useTasks();
   const tz = useTimeZone();
-  const make = useMakeStages(projectId);
+  const make = useMakeStages(projectId, { saysChanged: true });
   // Tasks the person took out of a group before keeping the roadmap.
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
   const build = (data: readonly V3Task[] | undefined) =>
@@ -94,7 +95,10 @@ export function SuggestedRoadmap({
         ? { groups: sent }
         : shown.stages.flatMap((s) => (s.leadId ? [s.leadId] : [])),
       {
-        onError: async () => {
+        onError: async (error) => {
+          // Only a 409 means "the list changed": say what. Any other failure
+          // is the one plain error the hook already showed.
+          if (!(error instanceof ApiError && error.status === 409)) return;
           const fresh = await tasksQ.refetch();
           const next = build(fresh.data);
           setNotice(

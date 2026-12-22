@@ -1071,6 +1071,16 @@ export const taskRestore = defineOp({
         restoring = { ...restoring, roadmapStageId: null };
       }
     }
+    // Undoing a project move puts the task back in its old project: a link it took
+    // since (to a stage of the project it is leaving) must not outlive the move.
+    if (
+      restoring.projectId !== undefined &&
+      restoring.projectId !== task.projectId &&
+      restoring.roadmapStageId === undefined &&
+      task.roadmapStageId
+    ) {
+      restoring = { ...restoring, roadmapStageId: null };
+    }
     const keys = Object.keys(restoring) as (keyof RestorableFields)[];
     const current = pickRestorable(task, keys);
     const currentBlocks = input.blocks

@@ -11,13 +11,15 @@ import { logger } from "@/lib/logger";
 const LOG_SOURCE = "roadmap-stages-route";
 const NO_STORE = { "Cache-Control": "private, no-store, max-age=0" } as const;
 
-/** As many as the Roadmap reads of a project: an "Overdue" group can be long. */
+/** Stages made from a list of tasks (each becomes a stage): as many as a roadmap holds. */
+const MAX_STAGES = 200;
+/** The members of a group (one stage): as many as the Roadmap reads of a project. */
 const MAX_TASKS = 5000;
 
 const body = z
   .object({
     projectId: z.string().min(1),
-    taskIds: z.array(z.string().min(1)).min(1).max(MAX_TASKS).optional(),
+    taskIds: z.array(z.string().min(1)).min(1).max(MAX_STAGES).optional(),
     groups: z
       .array(
         z

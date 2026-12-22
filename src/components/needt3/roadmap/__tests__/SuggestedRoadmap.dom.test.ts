@@ -9,6 +9,8 @@ import { act, createElement as h } from "react";
 
 import { type Root, createRoot } from "react-dom/client";
 
+import { ApiError } from "@/lib/needt3/hooks/core";
+
 import { SuggestedRoadmap } from "../SuggestedRoadmap";
 
 (
@@ -106,13 +108,25 @@ describe("Keep as roadmap", () => {
       ],
     });
     await act(async () => {
-      await make.mutate.mock.calls[0][1].onError(new Error("409"));
+      await make.mutate.mock.calls[0][1].onError(new ApiError(409, "changed"));
     });
     const notice = host.querySelector("[data-rt-suggest-notice]");
     expect(notice?.textContent).toContain("“a” left the list");
     expect(notice?.textContent).toContain("Nothing was saved");
     // Nothing was sent again by itself.
     expect(make.mutate).toHaveBeenCalledTimes(1);
+  });
+
+  it("any other failure says nothing more here: the one plain error is the toast", async () => {
+    tasks.data = [dated("a", "2026-12-01")];
+    render();
+    keep();
+    await act(async () => {
+      await make.mutate.mock.calls[0][1].onError(new ApiError(500, "boom"));
+      await make.mutate.mock.calls[0][1].onError(new Error("offline"));
+    });
+    expect(tasks.refetch).not.toHaveBeenCalled();
+    expect(host.querySelector("[data-rt-suggest-notice]")).toBeNull();
   });
 
   it("a board suggestion sends the stages it showed, not the whole board", () => {

@@ -31,6 +31,7 @@ import {
   type FolderStyleId,
 } from "@/lib/needt3/folder-style";
 import { useTasks } from "@/lib/needt3/hooks/tasks";
+import type { V3Task } from "@/lib/needt3/map";
 import {
   type RoadmapSource,
   type RoadmapStage,
@@ -261,9 +262,59 @@ function Controls({
 
 /** The same actions behind one button: what a phone (or any screen without hover) shows. */
 /**
- * The tasks of a stage past the ones the roadmap carries (a dozen): read from the
- * tasks list, only once "+N" is opened, so the screen asks for them on demand.
+ * The tasks of a stage past the ones the roadmap carries (a dozen), from the
+ * tasks list. The same rules the roadmap counts by: same project as the stage,
+ * live, not a stage; linked to this stage, or waiting on it with no live link to
+ * another stage of the project. So the shown list adds up to the stage's count.
  */
+export function restPills(
+  stage: Pick<RoadmapStage, "id" | "pills">,
+  all: readonly V3Task[]
+): StagePill[] {
+  const self = all.find((t) => t.id === stage.id);
+  if (!self?.projectId) return [];
+  const project = self.projectId;
+  const carried = new Set(stage.pills.map((p) => p.id));
+  const liveStages = new Set(
+    all
+      .filter((t) => t.isMilestone && t.projectId === project && !t.trashedAt)
+      .map((t) => t.id)
+  );
+  return all
+    .filter(
+      (t) =>
+        t.projectId === project &&
+        !t.trashedAt &&
+        !carried.has(t.id) &&
+        !t.isMilestone &&
+        t.id !== stage.id &&
+        (t.roadmapStageId === stage.id ||
+          (t.blockedBy === stage.id &&
+            !(t.roadmapStageId && liveStages.has(t.roadmapStageId))))
+    )
+    .map(
+      (t): StagePill =>
+        t.roadmapStageId === stage.id
+          ? {
+              id: t.id,
+              title: t.title,
+              done: t.done,
+              via: "linked",
+              roadmapStageId: stage.id,
+            }
+          : { id: t.id, title: t.title, done: t.done, via: "waits" }
+    );
+}
+
+/** The tasks list read once "+N" is open (mounted only then), as pills. */
+function useRest(stage: RoadmapStage): StagePill[] {
+  const tasksQ = useTasks();
+  return useMemo(
+    () => restPills(stage, tasksQ.data ?? []),
+    [stage, tasksQ.data]
+  );
+}
+
 function MorePills({
   stage,
   canAdd,
@@ -275,36 +326,7 @@ function MorePills({
   busy: boolean;
   onUnlink: (pill: StagePill) => void;
 }) {
-  const tasksQ = useTasks();
-  const rest = useMemo(() => {
-    const carried = new Set(stage.pills.map((p) => p.id));
-    const all = tasksQ.data ?? [];
-    const liveStages = new Set(
-      all.filter((t) => t.isMilestone && !t.trashedAt).map((t) => t.id)
-    );
-    return all
-      .filter(
-        (t) =>
-          !carried.has(t.id) &&
-          !t.isMilestone &&
-          t.id !== stage.id &&
-          // A link to this stage; or waiting on it with no live link elsewhere.
-          (t.roadmapStageId === stage.id ||
-            (t.blockedBy === stage.id &&
-              !(t.roadmapStageId && liveStages.has(t.roadmapStageId))))
-      )
-      .map(
-        (t): StagePill => ({
-          id: t.id,
-          title: t.title,
-          done: t.done,
-          via: t.roadmapStageId === stage.id ? "linked" : "waits",
-          ...(t.roadmapStageId === stage.id
-            ? { roadmapStageId: stage.id }
-            : {}),
-        })
-      );
-  }, [stage.id, stage.pills, tasksQ.data]);
+  const rest = useRest(stage);
   return (
     <>
       {rest.map((p) => (
@@ -315,6 +337,52 @@ function MorePills({
           busy={busy}
           onUnlink={onUnlink}
         />
+      ))}
+    </>
+  );
+}
+
+/**
+ * The menu's "Take out of this stage" entries for the tasks past the dozen, once
+ * "+N" is open: the same list the cluster shows, so a phone (no crosses) can
+ * take them out too.
+ */
+function MenuRest({
+  stage,
+  busy,
+  head,
+  onUnlink,
+  act,
+}: {
+  stage: RoadmapStage;
+  busy: boolean;
+  head: boolean;
+  onUnlink: (pill: StagePill) => void;
+  act: (fn: () => void) => () => void;
+}) {
+  const linked = useRest(stage).filter((p) => p.via === "linked");
+  return (
+    <>
+      {linked.length && !head ? (
+        <li role="presentation" className="rt-menu-head">
+          Take out of this stage
+        </li>
+      ) : null}
+      {linked.map((p) => (
+        <li role="none" key={p.id}>
+          <button
+            type="button"
+            role="menuitem"
+            className="rt-menu-take"
+            disabled={busy}
+            title={p.title}
+            onClick={act(() => onUnlink(p))}
+            data-rt-menu-unlink={p.id}
+          >
+            <LuX size={13} aria-hidden />
+            <span>{p.title}</span>
+          </button>
+        </li>
       ))}
     </>
   );
@@ -331,6 +399,7 @@ function Menu({
   onMove,
   onToggleAdd,
   onUnlink,
+  expanded,
 }: Pick<
   StageBlockProps,
   | "stage"
@@ -343,7 +412,7 @@ function Menu({
   | "onMove"
   | "onToggleAdd"
   | "onUnlink"
->) {
+> & { expanded: boolean }) {
   const linked = canAdd ? stage.pills.filter((p) => p.via === "linked") : [];
   const ref = useRef<HTMLDetailsElement>(null);
   const trigger = () =>
@@ -475,6 +544,15 @@ function Menu({
             </button>
           </li>
         ))}
+        {canAdd && expanded ? (
+          <MenuRest
+            stage={stage}
+            busy={busy}
+            head={linked.length > 0}
+            onUnlink={onUnlink}
+            act={act}
+          />
+        ) : null}
         <li role="presentation" className="rt-menu-head">
           Look
         </li>
@@ -657,7 +735,7 @@ export function StageBlock(props: StageBlockProps) {
           />
         </div>
         <Controls {...props} />
-        <Menu {...props} />
+        <Menu {...props} expanded={expanded} />
       </div>
     </li>
   );

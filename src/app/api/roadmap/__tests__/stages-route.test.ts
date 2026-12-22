@@ -82,6 +82,21 @@ describe("POST /api/roadmap/stages", () => {
     });
   });
 
+  it("caps top-level taskIds at 200 (each is a stage) but lets a group hold 5000", async () => {
+    const ids = (n: number) => Array.from({ length: n }, (_, i) => `t${i}`);
+    makeStages.mockResolvedValue({ marked: 0, from: "picked", roadmap: {} });
+    expect((await post({ projectId: "p1", taskIds: ids(200) })).status).toBe(
+      200
+    );
+    expect((await post({ projectId: "p1", taskIds: ids(201) })).status).toBe(
+      400
+    );
+    const groups = [{ title: "Overdue", taskIds: ids(5000) }];
+    expect((await post({ projectId: "p1", groups })).status).toBe(200);
+    const tooMany = [{ title: "Overdue", taskIds: ids(5001) }];
+    expect((await post({ projectId: "p1", groups: tooMany })).status).toBe(400);
+  });
+
   it("is 404 while the flag is off, and writes nothing", async () => {
     flag.on = false;
     const res = await post({ projectId: "p1" });
