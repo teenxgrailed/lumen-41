@@ -39,7 +39,6 @@ function stage(over: Partial<RoadmapStage> = {}): RoadmapStage {
   return {
     id: "s1",
     index: 1,
-    hue: "#aaa",
     number: "01",
     title: "Launch",
     status: "current",

@@ -1,5 +1,4 @@
 import {
-  STAGE_HUES,
   STAGE_LOOKS,
   type StageInput,
   blockedLabel,
@@ -10,7 +9,6 @@ import {
   isRoadmapSource,
   orderStages,
   roadmapScope,
-  stageHue,
   stageStyle,
 } from "@/lib/needt3/roadmap-stages";
 
@@ -183,13 +181,6 @@ describe("roadmap folder looks", () => {
     );
     expect(looks).toEqual([...STAGE_LOOKS, STAGE_LOOKS[0], STAGE_LOOKS[1]]);
     expect(new Set(STAGE_LOOKS.slice(0, 5)).size).toBe(5);
-  });
-
-  it("gives each stage its own clean colour, in turn: blue, yellow, violet, green, coral", () => {
-    const hues = Array.from({ length: 5 }, (_, i) => stageHue(i));
-    expect(hues).toEqual(["blue", "yellow", "violet", "green", "coral"]);
-    expect(new Set(STAGE_HUES).size).toBe(STAGE_HUES.length);
-    expect(stageHue(STAGE_HUES.length)).toBe(stageHue(0));
   });
 
   it("a saved look wins and is marked as set; a bad one is ignored", () => {
@@ -451,7 +442,6 @@ describe("lane extras", () => {
       "current",
       expect.stringMatching(/next|blocked/),
     ]);
-    expect(lane.dots.map((d) => d.hue)).toEqual(built.stages.map((s) => s.hue));
     expect(buildLane(base).dots).toEqual([]);
   });
 

@@ -4,8 +4,11 @@ import { useMemo, useState } from "react";
 
 import { useQueryClient } from "@tanstack/react-query";
 
+import { useProjects } from "@/lib/needt3/hooks/projects";
 import { useRoadmap, useSetRoadmap } from "@/lib/needt3/hooks/roadmap";
 import { useUpdateTask } from "@/lib/needt3/hooks/tasks";
+import { projectColor } from "@/lib/needt3/project-color";
+import { roadmapPaletteStyle } from "@/lib/needt3/roadmap-palette";
 import type {
   RoadmapSource,
   RoadmapStage,
@@ -60,6 +63,7 @@ export function RoadmapTimeline({
   projectId?: string | null;
 }) {
   const query = useRoadmap(source, projectId);
+  const projects = useProjects();
   const set = useSetRoadmap(source, projectId);
   const stages = useMemo(() => query.data?.stages ?? [], [query.data]);
   const client = useQueryClient();
@@ -111,8 +115,23 @@ export function RoadmapTimeline({
     return <RoadmapError onRetry={() => query.refetch()} />;
   }
 
+  // one roadmap, one colour: the project's own; goals, which belong to no project, take the accent
+  const project =
+    source === "project" && projectId
+      ? (projects.data ?? []).find((p) => p.id === projectId)
+      : undefined;
+  const colour =
+    source === "project" && projectId
+      ? projectColor(projectId, project?.color)
+      : "var(--accent)";
+
   return (
-    <div className="rt" data-rt={source} data-rt-count={stages.length}>
+    <div
+      className="rt"
+      data-rt={source}
+      data-rt-count={stages.length}
+      style={roadmapPaletteStyle(colour)}
+    >
       {source === "project" ? (
         <WhereWeAre
           text={query.data?.whereWeAre ?? null}

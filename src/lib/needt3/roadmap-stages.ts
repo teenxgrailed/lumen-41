@@ -24,10 +24,9 @@
  * itself.
  *
  * Each stage wears one of the six folder looks (`folder-style.ts`): the one
- * the person set, else the looks in turn by position (see `STAGE_LOOKS`), and
- * a colour of its own (`stageHue`, a name from the Roadmap's stage tokens in
- * roadmap-timeline.css): the number, the node, the pills and the folder all
- * wear it.
+ * the person set, else the looks in turn by position (see `STAGE_LOOKS`). The
+ * colour is not per stage: a roadmap has one colour, the project's, and its
+ * state (done, current, next, waiting) sets the tone (`roadmap-palette.ts`).
  */
 import { type FolderStyleId, isFolderStyle } from "@/lib/needt3/folder-style";
 
@@ -98,8 +97,6 @@ export interface RoadmapStage {
   id: string;
   /** 1-based position. */
   index: number;
-  /** The colour of the stage (a `STAGE_HUES` name): number, node, pills, folder. */
-  hue: string;
   /** "01", "02" ... */
   number: string;
   title: string;
@@ -147,14 +144,13 @@ export interface RoadmapLane {
   total: number;
   /** Open tasks of the project (what shows when it has no stages). */
   openTasks: number;
-  /** One dot per stage, in order, in the stage's own colour (the row's small map). */
+  /** One dot per stage, in order (the row's small map; the dot wears the project's colour). */
   dots: LaneDot[];
 }
 
 /** A stage as a dot on an "All projects" row. */
 export interface LaneDot {
   id: string;
-  hue: string;
   status: StageStatus;
   title: string;
 }
@@ -266,27 +262,6 @@ export function stageStatus(
 }
 
 /**
- * The colour of each stage by position, as the names of the stage tokens
- * (`--rt-<name>`, `--rt-<name>-deep`, `--rt-<name>-ink` in roadmap-timeline.css,
- * built on the product's `--hue-*` set): blue, yellow, violet, green, coral, pink,
- * then over again. Clean and saturated, no brown, olive or beige, and no grey.
- */
-export const STAGE_HUES = [
-  "blue",
-  "yellow",
-  "violet",
-  "green",
-  "coral",
-  "pink",
-] as const;
-export type StageHue = (typeof STAGE_HUES)[number];
-
-/** The colour of the stage at a 0-based position. */
-export function stageHue(position: number): StageHue {
-  return STAGE_HUES[position % STAGE_HUES.length];
-}
-
-/**
  * The looks in turn, for a stage the person has not styled. Five different
  * ones come before any repeats (the sixth look, App icons, needs connected
  * apps and falls back to Frosted white on a stage, so it is not in the turn).
@@ -317,7 +292,6 @@ export function buildStages(
     return {
       id: s.id,
       index: i + 1,
-      hue: stageHue(i),
       number: pad(i + 1),
       title: s.title,
       status: stageStatus(s, currentId),
@@ -402,7 +376,6 @@ export function buildLane(args: {
     openTasks: args.openTasks,
     dots: stages.slice(0, LANE_DOTS_MAX).map((s) => ({
       id: s.id,
-      hue: s.hue,
       status: s.status,
       title: s.title,
     })),

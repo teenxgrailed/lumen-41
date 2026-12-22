@@ -2,429 +2,1298 @@
  *
  * Built from the owner's two references (20.12.2026, marketing/refs-library/
  * roadmap): the STRUCTURE of a dashed centre line with ringed nodes and stages
- * alternating left and right, each a big coloured number, a title and a cluster
- * of outlined pills that touch; and the TEXTURE of rich folders, each its own
- * colour and material (roadmap/RoadmapStageBlock.tsx, folder-lab.css looks 1-6).
+ * alternating left and right, each a number, a title and a cluster of outlined
+ * pills that touch; and the TEXTURE of rich folders, each its own material
+ * (roadmap/RoadmapStageBlock.tsx, folder-lab.css looks 1-6).
  *
  * One stage = one block beside its node: number and title hug the line, the
- * tasks are pills under them, the folder sits on the far side. The stage's
- * colour is on the number, the node, the pill outlines and the folder, from
- * the stage tokens below (clean blue, yellow, violet, green, coral, pink; built on
- * the product's --hue-* set): the folder wears the FILL (--rt-fill, with --rt-deep
- * for the shaded side); text and thin marks wear the INK (--rt-hue = --rt-ink), a
- * deeper shade of the same colour that holds contrast on the page. The current stage
- * is the brightest (a halo on the node and a glow behind the block); every other
- * stage keeps its full colour, a done one is quiet through its tick and struck pills.
+ * tasks are pills under them, the folder sits on the far side.
+ *
+ * ONE ROADMAP, ONE COLOUR (owner, 22.12.2026): the project's own colour, never two
+ * hues side by side. lib/needt3/roadmap-palette.ts turns it into calm steps in OKLCH
+ * (only the hue is the project's) and sets them as custom properties on `.rt` (and on
+ * each lane row): the current stage is the fullest tone, every other stage a light
+ * tint of the same hue, a waiting or empty one nearly white (nearly black in the dark
+ * theme) with a trace of the hue. The folders differ by material, not by hue. Numbers,
+ * pills and the line are neutral greys (the text colour at a ladder alpha); the only
+ * coloured marks are the current number, the node, the tick and the dots, in `ink` /
+ * `mark`, which the palette solves for contrast (>= 4.5:1 text, >= 3:1 marks).
  *
  * Rules kept (PORT.md section 0): greys are the text colour at a ladder alpha
- * (--text-*, --fill-*); chrome type is 13px and 12px; the accent is a mark
- * only (the stage colours are palette marks, never a fill under text).
- * Exceptions, listed in the PR: the big stage number (owner, 20.12.2026) and
- * the stage title, which takes the design system's card-title step (15/600).
+ * (--text-*, --fill-*); chrome type is 13px and 12px; the accent is a mark only
+ * (the project tones are palette marks, never a fill under text).
+ * Exceptions, listed in the PR: the stage number (owner, 20.12.2026) and the stage
+ * title, which takes the design system's card-title step (15/600).
  */
 
-/* ---- the stage colours -------------------------------------------------------
- * fill  the folder's colour (the product's --hue-* tokens), saturated and clean
- * deep  the shaded side of the same colour (folder gradients, glow edge)
- * ink   the same colour as text and thin marks: darker on the light page so the
- *       number, the node and the outlines read (>= 3:1 for the big number and
- *       marks, most >= 4.5:1; see the PR for the measured ratios), the fill itself
- *       on the dark page where it already holds contrast. */
-.needt-v3 {
-  --rt-blue: var(--hue-blue);     --rt-blue-deep: #2a6af0;   --rt-blue-ink: #2563e0;
-  --rt-yellow: var(--hue-yellow); --rt-yellow-deep: #f0b400; --rt-yellow-ink: #b58900;
-  --rt-violet: var(--hue-violet); --rt-violet-deep: #8a4cf0; --rt-violet-ink: #7e3de6;
-  --rt-green: var(--hue-green);   --rt-green-deep: #12b070;  --rt-green-ink: #0c7d4a;
-  --rt-coral: var(--hue-orange);  --rt-coral-deep: #f2502a;  --rt-coral-ink: #cf4420;
-  --rt-pink: var(--hue-pink);     --rt-pink-deep: #ef3a6a;   --rt-pink-ink: #c4224f;
+/* ---- the project's tones ------------------------------------------------------
+ * roadmapPaletteStyle() sets --rt-l-* (light page) and --rt-d-* (dark page) inline on
+ * `.rt` and on a lane row; these rules pick the side, then each stage picks its state.
+ *   cur / nxt / done / wait  the folder's fill and its shaded back wall, per state
+ *   ink   text and marks (>= 4.5:1)       mark  essential marks (>= 3:1) */
+.needt-v3 :is(.rt, .rt-lane-item) {
+  --rt-cur-fill: var(--rt-l-cur-fill, var(--fill-6));
+  --rt-cur-deep: var(--rt-l-cur-deep, var(--fill-6));
+  --rt-nxt-fill: var(--rt-l-nxt-fill, var(--fill-5));
+  --rt-nxt-deep: var(--rt-l-nxt-deep, var(--fill-5));
+  --rt-done-fill: var(--rt-l-done-fill, var(--fill-4));
+  --rt-done-deep: var(--rt-l-done-deep, var(--fill-4));
+  --rt-wait-fill: var(--rt-l-wait-fill, var(--fill-3));
+  --rt-wait-deep: var(--rt-l-wait-deep, var(--fill-3));
+  --rt-ink: var(--rt-l-ink, var(--text-primary));
+  --rt-mark: var(--rt-l-mark, var(--text-secondary));
 }
-.needt-v3[data-theme="dark"] {
-  --rt-blue-ink: var(--hue-blue);
-  --rt-yellow-ink: var(--hue-yellow);
-  --rt-violet-ink: var(--hue-violet);
-  --rt-green-ink: var(--hue-green);
-  --rt-coral-ink: var(--hue-orange);
-  --rt-pink-ink: var(--hue-pink);
+.needt-v3[data-theme="dark"] :is(.rt, .rt-lane-item) {
+  --rt-cur-fill: var(--rt-d-cur-fill, var(--fill-6));
+  --rt-cur-deep: var(--rt-d-cur-deep, var(--fill-6));
+  --rt-nxt-fill: var(--rt-d-nxt-fill, var(--fill-5));
+  --rt-nxt-deep: var(--rt-d-nxt-deep, var(--fill-5));
+  --rt-done-fill: var(--rt-d-done-fill, var(--fill-4));
+  --rt-done-deep: var(--rt-d-done-deep, var(--fill-4));
+  --rt-wait-fill: var(--rt-d-wait-fill, var(--fill-3));
+  --rt-wait-deep: var(--rt-d-wait-deep, var(--fill-3));
+  --rt-ink: var(--rt-d-ink, var(--text-primary));
+  --rt-mark: var(--rt-d-mark, var(--text-secondary));
 }
-.needt-v3 :is(.rt-stage, .rt-suggest-stage, .rt-dot) {
-  --rt-fill: var(--accent); --rt-deep: var(--accent); --rt-ink: var(--accent);
-  --rt-hue: var(--rt-ink);
+/* a stage's state: its folder tones. Waiting and empty stages are the quietest. */
+.needt-v3 :is(.rt-stage, .rt-suggest-stage) {
+  --rt-fill: var(--rt-wait-fill);
+  --rt-deep: var(--rt-wait-deep);
 }
-.needt-v3 [data-rt-hue="blue"] { --rt-fill: var(--rt-blue); --rt-deep: var(--rt-blue-deep); --rt-ink: var(--rt-blue-ink); }
-.needt-v3 [data-rt-hue="yellow"] { --rt-fill: var(--rt-yellow); --rt-deep: var(--rt-yellow-deep); --rt-ink: var(--rt-yellow-ink); }
-.needt-v3 [data-rt-hue="violet"] { --rt-fill: var(--rt-violet); --rt-deep: var(--rt-violet-deep); --rt-ink: var(--rt-violet-ink); }
-.needt-v3 [data-rt-hue="green"] { --rt-fill: var(--rt-green); --rt-deep: var(--rt-green-deep); --rt-ink: var(--rt-green-ink); }
-.needt-v3 [data-rt-hue="coral"] { --rt-fill: var(--rt-coral); --rt-deep: var(--rt-coral-deep); --rt-ink: var(--rt-coral-ink); }
-.needt-v3 [data-rt-hue="pink"] { --rt-fill: var(--rt-pink); --rt-deep: var(--rt-pink-deep); --rt-ink: var(--rt-pink-ink); }
+.needt-v3 :is(.rt-stage[data-rt-status="next"], .rt-suggest-stage) {
+  --rt-fill: var(--rt-nxt-fill);
+  --rt-deep: var(--rt-nxt-deep);
+}
+.needt-v3
+  :is(.rt-stage[data-rt-status="done"], .rt-suggest-stage[data-rt-done]) {
+  --rt-fill: var(--rt-done-fill);
+  --rt-deep: var(--rt-done-deep);
+}
+.needt-v3
+  :is(
+    .rt-stage[data-rt-status="current"],
+    .rt-suggest-stage[data-rt-status="current"]
+  ) {
+  --rt-fill: var(--rt-cur-fill);
+  --rt-deep: var(--rt-cur-deep);
+}
+.needt-v3 .rt-stage[data-rt-empty-stage]:not([data-rt-status="current"]) {
+  --rt-fill: var(--rt-wait-fill);
+  --rt-deep: var(--rt-wait-deep);
+}
 
-.needt-v3 .rt-screen { max-width: none; }
-.needt-v3 .rt-top { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
-.needt-v3 .rt-title { margin: 0; }
-.needt-v3 .rt-source { width: 320px; max-width: 100%; }
-.needt-v3 .rt-pick { position: relative; min-width: 0; }
+.needt-v3 .rt-screen {
+  max-width: none;
+}
+.needt-v3 .rt-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+.needt-v3 .rt-title {
+  margin: 0;
+}
+.needt-v3 .rt-source {
+  width: 320px;
+  max-width: 100%;
+}
+.needt-v3 .rt-pick {
+  position: relative;
+  min-width: 0;
+}
 .needt-v3 .rt-pick-summary {
-  list-style: none; display: inline-flex; align-items: center; height: 28px; padding: 0 10px; max-width: 240px;
-  border-radius: 8px; cursor: pointer; font: var(--type-meta); color: var(--text-secondary);
-  background: var(--fill-3); box-shadow: var(--shadow-ring);
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  max-width: 240px;
+  border-radius: 8px;
+  cursor: pointer;
+  font: var(--type-meta);
+  color: var(--text-secondary);
+  background: var(--fill-3);
+  box-shadow: var(--shadow-ring);
 }
-.needt-v3 .rt-pick-summary::-webkit-details-marker { display: none; }
-.needt-v3 .rt-pick-summary:hover { background: var(--fill-4); }
-.needt-v3 .rt-pick[aria-disabled] .rt-pick-summary { opacity: 0.55; cursor: default; }
-.needt-v3 .rt-pick-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.needt-v3 .rt-pick-summary::-webkit-details-marker {
+  display: none;
+}
+.needt-v3 .rt-pick-summary:hover {
+  background: var(--fill-4);
+}
+.needt-v3 .rt-pick[aria-disabled] .rt-pick-summary {
+  opacity: 0.55;
+  cursor: default;
+}
+.needt-v3 .rt-pick-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .needt-v3 .rt-pick-list {
-  position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; margin: 0; padding: 4px; list-style: none;
-  min-width: 100%; width: max-content; max-width: 280px; max-height: 280px; overflow: auto;
-  border-radius: 10px; background: var(--surface-raised); box-shadow: var(--shadow-ring);
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  min-width: 100%;
+  width: max-content;
+  max-width: 280px;
+  max-height: 280px;
+  overflow: auto;
+  border-radius: 10px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-ring);
 }
-.needt-v3 .rt-stage[data-rt-side="left"] .rt-pick-list { left: auto; right: 0; }
+.needt-v3 .rt-stage[data-rt-side="left"] .rt-pick-list {
+  left: auto;
+  right: 0;
+}
 .needt-v3 .rt-pick-item {
-  display: block; width: 100%; height: 28px; padding: 0 8px; border: 0; border-radius: 6px; text-align: left;
-  background: transparent; color: var(--text-secondary); font: var(--type-meta); cursor: pointer;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  display: block;
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  text-align: left;
+  background: transparent;
+  color: var(--text-secondary);
+  font: var(--type-meta);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.needt-v3 .rt-pick-item:hover { background: var(--fill-3); color: var(--text-primary); }
-.needt-v3 .rt-pick-item[aria-selected="true"] { color: var(--text-primary); background: var(--fill-4); }
+.needt-v3 .rt-pick-item:hover {
+  background: var(--fill-3);
+  color: var(--text-primary);
+}
+.needt-v3 .rt-pick-item[aria-selected="true"] {
+  color: var(--text-primary);
+  background: var(--fill-4);
+}
 
-.needt-v3 .rt { position: relative; width: 100%; max-width: 1240px; margin: 0 auto; padding: 24px 24px 96px; }
-.needt-v3 .rt-state { padding: 48px 0; text-align: center; font: var(--type-ui); color: var(--text-tertiary); }
-.needt-v3 .rt-empty { padding: 64px 0; text-align: center; }
-.needt-v3 .rt-empty-title { margin: 0 0 4px; font: var(--type-ui-medium); color: var(--text-primary); }
-.needt-v3 .rt-empty-line { margin: 0 auto; max-width: 420px; font: var(--type-meta); color: var(--text-tertiary); }
+.needt-v3 .rt {
+  position: relative;
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 24px 96px;
+}
+.needt-v3 .rt-state {
+  padding: 48px 0;
+  text-align: center;
+  font: var(--type-ui);
+  color: var(--text-tertiary);
+}
+.needt-v3 .rt-empty {
+  padding: 64px 0;
+  text-align: center;
+}
+.needt-v3 .rt-empty-title {
+  margin: 0 0 4px;
+  font: var(--type-ui-medium);
+  color: var(--text-primary);
+}
+.needt-v3 .rt-empty-line {
+  margin: 0 auto;
+  max-width: 420px;
+  font: var(--type-meta);
+  color: var(--text-tertiary);
+}
 
 /* ---- the line and the stages ------------------------------------------- */
-.needt-v3 .rt-line { list-style: none; margin: 0; padding: 0; position: relative; display: flex; flex-direction: column; gap: 36px; }
+.needt-v3 .rt-line {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
 .needt-v3 .rt-line::before {
-  content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 0;
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 0;
   border-left: 1.5px dashed rgba(var(--foreground-rgb), 0.25);
   transform: translateX(-0.75px);
 }
 .needt-v3 .rt-stage {
-  position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 1fr; min-width: 0;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-width: 0;
 }
-.needt-v3 .rt-stage[data-rt-side="left"] .rt-card { grid-column: 1; padding-right: 44px; flex-direction: row-reverse; text-align: right; }
-.needt-v3 .rt-stage[data-rt-side="right"] .rt-card { grid-column: 2; padding-left: 44px; text-align: left; }
+.needt-v3 .rt-stage[data-rt-side="left"] .rt-card {
+  grid-column: 1;
+  padding-right: 44px;
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.needt-v3 .rt-stage[data-rt-side="right"] .rt-card {
+  grid-column: 2;
+  padding-left: 44px;
+  text-align: left;
+}
 
-/* the node: a ringed mark on the line, level with the number */
+/* the node: a small ringed mark on the line, level with the number. Neutral; the current one is
+   the project's mark colour, a done one holds its tick in it. */
 .needt-v3 .rt-node {
-  position: absolute; left: 50%; top: 19px; width: 18px; height: 18px; margin-left: -9px;
-  box-sizing: border-box; border-radius: 50%; display: grid; place-items: center; z-index: 1;
-  background: var(--background); border: 2px solid var(--rt-hue);
+  position: absolute;
+  left: 50%;
+  top: 7px;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  z-index: 1;
+  background: var(--background);
+  border: 2px solid rgba(var(--foreground-rgb), 0.25);
   box-shadow: 0 0 0 4px var(--background);
-  color: var(--rt-hue);
+  color: var(--text-tertiary);
 }
-.needt-v3 .rt-stage[data-rt-status="current"] .rt-node { background: var(--rt-ink); color: transparent; }
-/* The glow is a halo mark behind the node, not a shadow and not a panel. */
-.needt-v3 .rt-stage[data-rt-status="current"] .rt-node::after {
-  content: ""; position: absolute; inset: -26px; z-index: -1; pointer-events: none; border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--rt-fill) 70%, transparent), transparent);
+.needt-v3 .rt-stage[data-rt-status="current"] .rt-node {
+  background: var(--rt-mark);
+  border-color: var(--rt-mark);
+  color: transparent;
 }
-.needt-v3 .rt-stage[data-rt-status="done"] .rt-node { background: color-mix(in srgb, var(--rt-ink) 22%, var(--background)); }
-.needt-v3 .rt-stage[data-rt-status="blocked"] .rt-node { border-style: dashed; }
+.needt-v3 .rt-stage[data-rt-status="done"] .rt-node {
+  background: var(--rt-done-fill);
+  border-color: rgba(var(--foreground-rgb), 0.12);
+  color: var(--rt-mark);
+}
+.needt-v3 .rt-stage[data-rt-status="blocked"] .rt-node {
+  border-style: dashed;
+}
 
-.needt-v3 .rt-card { position: relative; display: flex; align-items: flex-start; gap: 22px; min-width: 0; }
-.needt-v3 .rt-copy { flex: 0 1 400px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-.needt-v3 .rt-stage[data-rt-side="left"] .rt-copy { align-items: flex-end; }
-.needt-v3 .rt-head { display: flex; align-items: center; gap: 14px; max-width: 100%; }
-.needt-v3 .rt-stage[data-rt-side="left"] .rt-head { flex-direction: row-reverse; }
+.needt-v3 .rt-card {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 22px;
+  min-width: 0;
+}
+.needt-v3 .rt-copy {
+  flex: 0 1 400px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.needt-v3 .rt-stage[data-rt-side="left"] .rt-copy {
+  align-items: flex-end;
+}
+.needt-v3 .rt-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 100%;
+}
+.needt-v3 .rt-stage[data-rt-side="left"] .rt-head {
+  flex-direction: row-reverse;
+}
 .needt-v3 .rt-num {
-  flex: none; font-size: 56px; line-height: 56px; font-weight: 600; letter-spacing: -0.03em;
-  color: var(--rt-hue); font-variant-numeric: tabular-nums;
+  flex: none;
+  font-size: 30px;
+  line-height: 30px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
 }
-.needt-v3 .rt-titles { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.needt-v3 .rt-stage-title { margin: 0; font: var(--type-card-title); color: var(--text-primary); overflow-wrap: anywhere; }
-.needt-v3 .rt-meta { margin: 0; font: var(--type-meta); color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.needt-v3 .rt-stage[data-rt-status="current"] .rt-meta { color: var(--text-secondary); }
+.needt-v3 .rt-stage[data-rt-status="current"] .rt-num {
+  color: var(--rt-ink);
+}
+.needt-v3 .rt-titles {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.needt-v3 .rt-stage-title {
+  margin: 0;
+  font: var(--type-card-title);
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.needt-v3 .rt-meta {
+  margin: 0;
+  font: var(--type-meta);
+  color: var(--text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.needt-v3 .rt-stage[data-rt-status="current"] .rt-meta {
+  color: var(--text-secondary);
+}
 
-/* what each state looks like: the current one is the brightest; every colour stays full,
-   a done stage is quiet through its tick, its struck pills and a calmer title */
-.needt-v3 .rt-stage[data-rt-status="done"] .rt-stage-title { color: var(--text-secondary); }
+/* what each state looks like: the current one is the fullest and the only one that glows (one soft
+   wash behind its block); a done stage is quiet through its tick, its struck pills and a calmer title */
+.needt-v3 .rt-stage[data-rt-status="done"] .rt-stage-title {
+  color: var(--text-secondary);
+}
 .needt-v3 .rt-stage[data-rt-status="current"] .rt-card::before {
-  content: ""; position: absolute; z-index: -1; pointer-events: none; inset: -34px -20px; border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--rt-fill) 34%, transparent), transparent);
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: -30px -20px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--rt-cur-fill) 22%, transparent),
+    transparent
+  );
 }
 
 /* the folder: its own colour and look, no title under it (the title is beside the number) */
-.needt-v3 .rt-folder { flex: none; width: 136px; margin-top: -4px; }
-.needt-v3 .rt-folder .fl { padding: 4px 4px 2px; }
-.needt-v3 .rt-folder .fl-foot { display: none; }
-.needt-v3 .rt-folder .fl-card { display: none; }
-.needt-v3 .rt-folder .fl { --fl-glow-a: 0.3; --fl-grain-a: 0.05; cursor: default; }
-.needt-v3 .rt-stage[data-rt-status="current"] .rt-folder .fl { --fl-glow-a: 1; }
+.needt-v3 .rt-folder {
+  flex: none;
+  width: 136px;
+  margin-top: -4px;
+}
+.needt-v3 .rt-folder .fl {
+  padding: 4px 4px 2px;
+}
+.needt-v3 .rt-folder .fl-foot {
+  display: none;
+}
+.needt-v3 .rt-folder .fl-card {
+  display: none;
+}
+.needt-v3 .rt-folder .fl {
+  --fl-glow-a: 0.08;
+  --fl-grain-a: 0.04;
+  cursor: default;
+}
+.needt-v3 .rt-stage[data-rt-status="current"] .rt-folder .fl {
+  --fl-glow-a: 0.3;
+}
 
-
-/* the folders carry the stage colour themselves (back and front), saturated and clean as in the
-   reference: a gradient of the fill into its deep shade, a gloss on top, never a pale tint of it
-   and never a mix with a dark neutral (that is what made brown and olive). Papers stay paper. */
+/* The folders wear the stage's tone as a flat, matte material: the shaded tone behind, the fill
+   in front (glass, paper, plain or stitched by look), a fine edge and a soft shadow. No gloss and
+   no gradient between the two; the look is the texture, never another hue. Papers stay paper.
+   The dark frosted look (6) takes the same tones, so no folder is dark on the light page. */
 .needt-v3 .rt-folder .fl-back {
-  background: linear-gradient(165deg, var(--rt-fill), var(--rt-deep));
+  background: var(--rt-deep);
 }
-.needt-v3 .rt-folder :is(.fl-v1, .fl-v2, .fl-v3, .fl-v4) .fl-front {
-  background:
-    linear-gradient(160deg, color-mix(in oklab, white 42%, transparent), transparent 46%),
-    linear-gradient(180deg, var(--rt-fill), color-mix(in oklab, var(--rt-deep) 70%, var(--rt-fill)));
-  -webkit-backdrop-filter: none; backdrop-filter: none;
-  box-shadow: var(--shadow-ring), var(--fl-vol-in), var(--fl-vol-out);
+.needt-v3 .rt-folder :is(.fl-v3, .fl-v4, .fl-v6) .fl-front {
+  background: var(--rt-fill);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow:
+    var(--shadow-ring),
+    inset 0 1px 0 var(--fl-edge),
+    var(--fl-vol-in),
+    var(--fl-vol-out);
 }
-.needt-v3 .rt-folder .fl-v6 .fl-back { background: color-mix(in oklab, var(--rt-deep) 58%, #171a2c); }
-.needt-v3 .rt-folder .fl-v6 .fl-front {
-  background:
-    linear-gradient(180deg, color-mix(in oklab, white 22%, transparent), transparent 60%),
-    color-mix(in oklab, var(--rt-deep) 84%, #1a1d30);
+.needt-v3 .rt-folder :is(.fl-v1, .fl-v2) .fl-front {
+  background: color-mix(in oklab, var(--rt-fill) 80%, transparent);
+  box-shadow:
+    var(--shadow-ring),
+    inset 0 1px 0 var(--fl-edge),
+    var(--fl-vol-in),
+    var(--fl-vol-out);
+}
+.needt-v3 .rt-folder .fl-v6 .fl-back {
+  box-shadow:
+    var(--shadow-ring),
+    inset 0 1px 0 var(--fl-edge),
+    var(--fl-vol-in),
+    var(--fl-vol-out);
 }
 .needt-v3 .rt-folder .fl-sheet,
-.needt-v3 .rt-folder .fl-paper { background: var(--surface-raised); }
-.needt-v3 .rt-folder .fl-v4 .fl-front::after { border-color: color-mix(in oklab, white 60%, transparent); }
-.needt-v3 .rt-folder .fl-v2 .fl-emboss { color: color-mix(in oklab, white 70%, transparent); filter: drop-shadow(0 1px 0 color-mix(in oklab, var(--rt-deep) 60%, transparent)); opacity: 1; }
-.needt-v3 .rt-folder .fl-v2 [class~="fl-count-chip"] { background: var(--surface-raised); color: var(--text-primary); box-shadow: var(--shadow-ring); text-shadow: none; }
+.needt-v3 .rt-folder .fl-paper {
+  background: var(--surface-raised);
+}
+.needt-v3 .rt-folder .fl-v4 .fl-front::after {
+  border-color: color-mix(in oklab, white 55%, transparent);
+}
+/* the stamp is paper: on the dark page it takes the folder's own tone, so it does not stand out */
+.needt-v3[data-theme="dark"] .rt-folder .fl-stamp-shape path {
+  fill: color-mix(in oklab, white 38%, var(--rt-fill));
+}
+.needt-v3[data-theme="dark"] .rt-folder .fl-stamp-face {
+  background: color-mix(in oklab, var(--rt-fill) 70%, white 12%);
+}
+.needt-v3 .rt-folder .fl-v2 .fl-emboss {
+  color: var(--text-tertiary);
+  filter: none;
+  opacity: 0.8;
+}
+.needt-v3 .rt-folder :is(.fl-v2, .fl-v6) [class~="fl-count-chip"] {
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  box-shadow: var(--shadow-ring);
+  text-shadow: none;
+}
+.needt-v3 .rt-folder .fl-v6 .fl-updated {
+  display: none;
+}
 /* papers without text: marks and quiet lines, so the tasks are not shown twice */
 .needt-v3 .rt-folder .fl-sheet-title:empty::after,
 .needt-v3 .rt-folder .fl-paper-title:empty::after {
-  content: ""; display: block; height: 5px; margin-top: 5px; border-radius: 3px;
+  content: "";
+  display: block;
+  height: 5px;
+  margin-top: 5px;
+  border-radius: 3px;
   background: rgba(var(--foreground-rgb), 0.12);
 }
-.needt-v3 .rt-folder .fl-sheet-title:empty::after { width: 62%; }
+.needt-v3 .rt-folder .fl-sheet-title:empty::after {
+  width: 62%;
+}
 
 /* the tasks: outlined pills that touch, packed against the line */
-.needt-v3 .rt-pills { list-style: none; margin: 0; padding: 1px; display: flex; flex-wrap: wrap; max-width: 100%; }
-.needt-v3 .rt-stage[data-rt-side="left"] .rt-pills { justify-content: flex-end; }
-.needt-v3 .rt-pill {
-  position: relative; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; height: 26px; padding: 0 11px;
-  margin: 0 -1px -1px 0; box-sizing: border-box; border-radius: 13px; background: transparent;
-  border: 1px solid var(--rt-ink);
-  color: var(--text-secondary); font: var(--type-meta);
+.needt-v3 .rt-pills {
+  list-style: none;
+  margin: 0;
+  padding: 1px;
+  display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
 }
-.needt-v3 .rt-stage[data-rt-side="left"] .rt-pill { margin: 0 0 -1px -1px; }
-.needt-v3 .rt-pill-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.needt-v3 .rt-pill[data-rt-done] { color: var(--text-tertiary); border-color: color-mix(in srgb, var(--rt-ink) 50%, transparent); }
-.needt-v3 .rt-pill[data-rt-done] .rt-pill-text { text-decoration: line-through; }
-.needt-v3 .rt-pill.is-more { color: var(--text-tertiary); }
-.needt-v3 .rt-pill.is-more .rt-pill-text { appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; cursor: pointer; }
-.needt-v3 .rt-pill.is-more .rt-pill-text:hover { color: var(--text-secondary); }
-.needt-v3 .rt-pill.is-more .rt-pill-text:focus-visible { outline: 2px solid var(--text-tertiary); outline-offset: 3px; border-radius: 4px; }
-.needt-v3 .rt-pill.is-button { cursor: pointer; }
-.needt-v3 .rt-pill.is-button:hover { background: var(--fill-4); color: var(--text-primary); }
+.needt-v3 .rt-stage[data-rt-side="left"] .rt-pills {
+  justify-content: flex-end;
+}
+.needt-v3 .rt-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  height: 26px;
+  padding: 0 11px;
+  margin: 0 -1px -1px 0;
+  box-sizing: border-box;
+  border-radius: 13px;
+  background: transparent;
+  border: 1px solid rgba(var(--foreground-rgb), 0.12);
+  color: var(--text-secondary);
+  font: var(--type-meta);
+}
+.needt-v3 .rt-stage[data-rt-side="left"] .rt-pill {
+  margin: 0 0 -1px -1px;
+}
+.needt-v3 .rt-pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.needt-v3 .rt-pill[data-rt-done] {
+  color: var(--text-tertiary);
+  border-color: rgba(var(--foreground-rgb), 0.08);
+}
+.needt-v3 .rt-pill[data-rt-done] .rt-pill-text {
+  text-decoration: line-through;
+}
+.needt-v3 .rt-pill.is-more {
+  color: var(--text-tertiary);
+}
+.needt-v3 .rt-pill.is-more .rt-pill-text {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.needt-v3 .rt-pill.is-more .rt-pill-text:hover {
+  color: var(--text-secondary);
+}
+.needt-v3 .rt-pill.is-more .rt-pill-text:focus-visible {
+  outline: 2px solid var(--text-tertiary);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.needt-v3 .rt-pill.is-button {
+  cursor: pointer;
+}
+.needt-v3 .rt-pill.is-button:hover {
+  background: var(--fill-4);
+  color: var(--text-primary);
+}
 /* Taking a task out: the cross sits on the pill's end only while it is hovered or focused,
    over the last letters (which fade under it), so a resting pill is as wide on one side as
    the other and nothing beside it moves. */
 .needt-v3 .rt-pill-x {
-  position: absolute; top: 50%; right: 4px; transform: translateY(-50%); display: grid; place-items: center;
-  width: 18px; height: 18px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent;
-  color: var(--text-secondary); cursor: pointer; opacity: 0; transition: opacity var(--transition-hover, 120ms);
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--transition-hover, 120ms);
 }
 .needt-v3 .rt-pill:hover .rt-pill-x,
-.needt-v3 .rt-pill:focus-within .rt-pill-x { opacity: 1; }
-.needt-v3 .rt-pill:has(.rt-pill-x):is(:hover, :focus-within) .rt-pill-text {
-  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 9px), transparent calc(100% - 7px));
-  mask-image: linear-gradient(to right, #000 calc(100% - 9px), transparent calc(100% - 7px));
+.needt-v3 .rt-pill:focus-within .rt-pill-x {
+  opacity: 1;
 }
-.needt-v3 .rt-pill-x:hover { background: var(--fill-6); color: var(--text-primary); }
+.needt-v3 .rt-pill:has(.rt-pill-x):is(:hover, :focus-within) .rt-pill-text {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - 9px),
+    transparent calc(100% - 7px)
+  );
+  mask-image: linear-gradient(
+    to right,
+    #000 calc(100% - 9px),
+    transparent calc(100% - 7px)
+  );
+}
+.needt-v3 .rt-pill-x:hover {
+  background: var(--fill-6);
+  color: var(--text-primary);
+}
 
 /* an empty stage: its title and one quiet action */
-.needt-v3 .rt-quiet { margin: 0; }
-.needt-v3 .rt-pill-note { flex: none; margin-left: 6px; font: var(--type-meta); color: var(--text-tertiary); white-space: nowrap; }
-.needt-v3 .rt-quiet-add {
-  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 11px; box-sizing: border-box;
-  border-radius: 13px; border: 1px dashed color-mix(in srgb, var(--rt-ink) 60%, transparent); background: transparent;
-  color: var(--text-tertiary); font: var(--type-meta); cursor: pointer; text-decoration: none;
+.needt-v3 .rt-quiet {
+  margin: 0;
 }
-.needt-v3 .rt-quiet-add:hover { color: var(--text-primary); background: var(--fill-3); }
-.needt-v3 .rt-adder { width: min(100%, 360px); }
+.needt-v3 .rt-pill-note {
+  flex: none;
+  margin-left: 6px;
+  font: var(--type-meta);
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+.needt-v3 .rt-quiet-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 11px;
+  box-sizing: border-box;
+  border-radius: 13px;
+  border: 1px dashed rgba(var(--foreground-rgb), 0.25);
+  background: transparent;
+  color: var(--text-tertiary);
+  font: var(--type-meta);
+  cursor: pointer;
+  text-decoration: none;
+}
+.needt-v3 .rt-quiet-add:hover {
+  color: var(--text-primary);
+  background: var(--fill-3);
+}
+.needt-v3 .rt-adder {
+  width: min(100%, 360px);
+}
 
 /* stage controls: out of the way until the pointer or the keyboard is on the stage */
 .needt-v3 .rt-controls {
-  position: absolute; z-index: 3; top: calc(100% + 4px); display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
-  opacity: 0; pointer-events: none; transition: opacity var(--transition-hover, 120ms);
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 4px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--transition-hover, 120ms);
 }
-.needt-v3 .rt-stage[data-rt-side="right"] .rt-controls { left: 44px; }
-.needt-v3 .rt-stage[data-rt-side="left"] .rt-controls { right: 44px; justify-content: flex-end; }
+.needt-v3 .rt-stage[data-rt-side="right"] .rt-controls {
+  left: 44px;
+}
+.needt-v3 .rt-stage[data-rt-side="left"] .rt-controls {
+  right: 44px;
+  justify-content: flex-end;
+}
 .needt-v3 .rt-stage:hover .rt-controls,
-.needt-v3 .rt-stage:focus-within .rt-controls { opacity: 1; pointer-events: auto; }
-.needt-v3 .rt-menu { display: none; }
+.needt-v3 .rt-stage:focus-within .rt-controls {
+  opacity: 1;
+  pointer-events: auto;
+}
+.needt-v3 .rt-menu {
+  display: none;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .needt-v3 .rt-controls, .needt-v3 .rt-pill-x { transition: none; }
+  .needt-v3 .rt-controls,
+  .needt-v3 .rt-pill-x {
+    transition: none;
+  }
 }
 
 /* ---- where we are, adding stages, closing a stage, lanes ----------------- */
-.needt-v3 .rt-where { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0 0 32px; }
-.needt-v3 .rt-where-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin: 0; min-width: 0; flex: 1 1 320px; }
-.needt-v3 .rt-where-label { font: var(--type-meta-medium); color: var(--text-tertiary); }
-.needt-v3 .rt-where-text { font: var(--type-ui); color: var(--text-primary); min-width: 0; overflow-wrap: anywhere; }
+.needt-v3 .rt-where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0 0 32px;
+}
+.needt-v3 .rt-where-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+  flex: 1 1 320px;
+}
+.needt-v3 .rt-where-label {
+  font: var(--type-meta-medium);
+  color: var(--text-tertiary);
+}
+.needt-v3 .rt-where-text {
+  font: var(--type-ui);
+  color: var(--text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 
-.needt-v3 .rt-add { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; max-width: 560px; margin: 48px auto 0; }
-.needt-v3 .rt-add .wk-padd { width: 100%; }
-.needt-v3 .rt-add-list { max-width: 100%; }
-.needt-v3 .rt-add-all { align-self: flex-start; }
+.needt-v3 .rt-add {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: 560px;
+  margin: 48px auto 0;
+}
+.needt-v3 .rt-add .wk-padd {
+  width: 100%;
+}
+.needt-v3 .rt-add-list {
+  max-width: 100%;
+}
+.needt-v3 .rt-add-all {
+  align-self: flex-start;
+}
 
-.needt-v3 .rt-close { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.needt-v3 .rt-stage[data-rt-side="left"] .rt-close { justify-content: flex-end; }
-.needt-v3 .rt-close-text { font: var(--type-meta); color: var(--text-secondary); }
+.needt-v3 .rt-close {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.needt-v3 .rt-stage[data-rt-side="left"] .rt-close {
+  justify-content: flex-end;
+}
+.needt-v3 .rt-close-text {
+  font: var(--type-meta);
+  color: var(--text-secondary);
+}
 
-.needt-v3 .rt-setup-go { margin-top: 12px; }
-.needt-v3 .rt-checklist { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 12px; }
-.needt-v3 .rt-checklist-list { justify-content: center; max-width: 560px; }
-.needt-v3 .rt-pill[aria-pressed="true"] { background: var(--fill-6); color: var(--text-primary); }
+.needt-v3 .rt-setup-go {
+  margin-top: 12px;
+}
+.needt-v3 .rt-checklist {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-top: 12px;
+}
+.needt-v3 .rt-checklist-list {
+  justify-content: center;
+  max-width: 560px;
+}
+.needt-v3 .rt-pill[aria-pressed="true"] {
+  background: var(--fill-6);
+  color: var(--text-primary);
+}
 
-.needt-v3 .rt-lanes { list-style: none; margin: 0 auto; padding: 0; max-width: 880px; display: flex; flex-direction: column; gap: 4px; }
-.needt-v3 .rt-lane-item { position: relative; display: flex; align-items: center; gap: 4px; border-radius: 10px; }
-.needt-v3 .rt-lane-item .rt-lane { flex: 1 1 auto; min-width: 0; width: auto; }
+.needt-v3 .rt-lanes {
+  list-style: none;
+  margin: 0 auto;
+  padding: 0;
+  max-width: 880px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.needt-v3 .rt-lane-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 10px;
+}
+.needt-v3 .rt-lane-item .rt-lane {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+}
 .needt-v3 .rt-lane-item[data-rt-quiet] .rt-lane-name,
-.needt-v3 .rt-lane-item[data-rt-quiet] .rt-lane-stage { color: var(--text-tertiary); }
-.needt-v3 .rt-lane-make { flex: none; }
+.needt-v3 .rt-lane-item[data-rt-quiet] .rt-lane-stage {
+  color: var(--text-tertiary);
+}
+.needt-v3 .rt-lane-make {
+  flex: none;
+}
 /* One trailing column for every row, so the columns line up whether or not a
    row has "Make roadmap". */
 @media (min-width: 721px) {
-  .needt-v3 .rt-lane-make { width: 116px; justify-content: flex-end; }
-  .needt-v3 .rt-lane-item:not(:has(.rt-lane-make))::after { content: ""; flex: none; width: 116px; }
+  .needt-v3 .rt-lane-make {
+    width: 116px;
+    justify-content: flex-end;
+  }
+  .needt-v3 .rt-lane-item:not(:has(.rt-lane-make))::after {
+    content: "";
+    flex: none;
+    width: 116px;
+  }
 }
-.needt-v3 .rt-lane-tag { font: var(--type-meta); color: var(--text-tertiary); }
-.needt-v3 .rt-show-all { display: flex; margin: 16px auto 0; }
+.needt-v3 .rt-lane-tag {
+  font: var(--type-meta);
+  color: var(--text-tertiary);
+}
+.needt-v3 .rt-show-all {
+  display: flex;
+  margin: 16px auto 0;
+}
 .needt-v3 .rt-lane {
-  display: grid; grid-template-columns: minmax(120px, 1fr) minmax(120px, 1.4fr) minmax(0, 1.2fr) 144px; align-items: center;
-  gap: 4px 16px; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; border-radius: 10px; text-align: left;
-  background: transparent; cursor: pointer; font: var(--type-ui); color: var(--text-secondary);
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(120px, 1.4fr) minmax(
+      0,
+      1.2fr
+    ) 144px;
+  align-items: center;
+  gap: 4px 16px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  text-align: left;
+  background: transparent;
+  cursor: pointer;
+  font: var(--type-ui);
+  color: var(--text-secondary);
 }
-.needt-v3 .rt-lane:hover { background: var(--fill-3); }
-.needt-v3 .rt-lane-name { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--text-primary); font: var(--type-ui-medium); }
-.needt-v3 .rt-lane-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.needt-v3 .rt-lane-mark { flex: none; display: grid; place-items: center; }
-.needt-v3 .rt-lane-item[data-rt-quiet] .rt-lane-mark { opacity: 0.55; }
-.needt-v3 .rt-lane-tag { flex: none; }
-.needt-v3 .rt-lane-stage { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.needt-v3 .rt-lane-next { font: var(--type-meta); color: var(--text-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.needt-v3 .rt-lane-progress { display: flex; align-items: center; justify-content: flex-end; gap: 10px; font: var(--type-meta); color: var(--text-tertiary); text-align: right; min-width: 48px; }
+.needt-v3 .rt-lane:hover {
+  background: var(--fill-3);
+}
+.needt-v3 .rt-lane-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-primary);
+  font: var(--type-ui-medium);
+}
+.needt-v3 .rt-lane-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.needt-v3 .rt-lane-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  color: var(--rt-ink);
+}
+.needt-v3 .rt-lane-item[data-rt-quiet] .rt-lane-mark {
+  opacity: 0.55;
+}
+.needt-v3 .rt-lane-tag {
+  flex: none;
+}
+.needt-v3 .rt-lane-stage {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.needt-v3 .rt-lane-next {
+  font: var(--type-meta);
+  color: var(--text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.needt-v3 .rt-lane-progress {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  font: var(--type-meta);
+  color: var(--text-tertiary);
+  text-align: right;
+  min-width: 48px;
+}
 /* the row's small map: a dot per stage in its own colour. Done is quiet and filled, now is filled
    and ringed, next is an outline, one that waits is a dashed outline. */
-.needt-v3 .rt-lane-dots { display: inline-flex; align-items: center; gap: 5px; }
-.needt-v3 .rt-dot { width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; background: var(--rt-hue); }
-.needt-v3 .rt-dot[data-rt-dot="current"] { outline: 2px solid color-mix(in srgb, var(--rt-fill) 45%, transparent); outline-offset: 1px; }
-.needt-v3 .rt-dot[data-rt-dot="next"] { background: transparent; border: 1.5px solid var(--rt-hue); }
-.needt-v3 .rt-dot[data-rt-dot="blocked"] { background: transparent; border: 1.5px dashed var(--rt-ink); }
+.needt-v3 .rt-lane-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.needt-v3 .rt-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-sizing: border-box;
+  background: var(--rt-mark);
+}
+.needt-v3 .rt-dot[data-rt-dot="current"] {
+  background: var(--rt-ink);
+  outline: 2px solid color-mix(in srgb, var(--rt-mark) 35%, transparent);
+  outline-offset: 1px;
+}
+.needt-v3 .rt-dot[data-rt-dot="next"] {
+  background: transparent;
+  border: 1.5px solid var(--rt-mark);
+}
+.needt-v3 .rt-dot[data-rt-dot="blocked"] {
+  background: transparent;
+  border: 1.5px dashed rgba(var(--foreground-rgb), 0.4);
+}
 
 /* ---- loading and error: bars where the stages will be ---------------------- */
-.needt-v3 .rt-skel .rt-line { gap: 48px; }
-.needt-v3 .rt-skel-stage { min-height: 150px; }
-.needt-v3 .rt-skel-num { width: 72px; height: 48px; border-radius: 10px; }
-.needt-v3 .rt-skel-folder { width: min(260px, 100%); height: 96px; border-radius: 12px; }
-.needt-v3 .rt-skel-bar { height: 10px; border-radius: 5px; }
-.needt-v3 .rt-skel-lane { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; padding: 8px 12px; }
-.needt-v3 .rt-state-box { display: flex; justify-content: center; padding-top: 64px; }
+.needt-v3 .rt-skel .rt-line {
+  gap: 48px;
+}
+.needt-v3 .rt-skel-stage {
+  min-height: 150px;
+}
+.needt-v3 .rt-skel-num {
+  width: 72px;
+  height: 48px;
+  border-radius: 10px;
+}
+.needt-v3 .rt-skel-folder {
+  width: min(260px, 100%);
+  height: 96px;
+  border-radius: 12px;
+}
+.needt-v3 .rt-skel-bar {
+  height: 10px;
+  border-radius: 5px;
+}
+.needt-v3 .rt-skel-lane {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 44px;
+  padding: 8px 12px;
+}
+.needt-v3 .rt-state-box {
+  display: flex;
+  justify-content: center;
+  padding-top: 64px;
+}
 
 /* ---- a project with no stages: the roadmap it could have ------------------ */
-.needt-v3 .rt-suggest { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
-.needt-v3 .rt-suggest-head { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.needt-v3 .rt-suggest-head .rt-setup-go { margin-top: 12px; }
-.needt-v3 .rt-suggest-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 20px; }
-.needt-v3 .rt-suggest-stage { display: flex; gap: 16px; align-items: flex-start; }
-.needt-v3 .rt-suggest-num { flex: none; width: 56px; font-size: 40px; line-height: 1; font-weight: 600; letter-spacing: -0.03em; color: var(--rt-hue); font-variant-numeric: tabular-nums; }
-.needt-v3 .rt-suggest-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 auto; }
-.needt-v3 .rt-suggest-title { display: flex; align-items: center; gap: 8px; font: var(--type-ui-medium); color: var(--text-primary); min-width: 0; overflow-wrap: anywhere; }
-.needt-v3 .rt-suggest-count { margin-left: auto; font: var(--type-meta); color: var(--text-tertiary); white-space: nowrap; }
-.needt-v3 .rt-suggest-stage[data-rt-done] .rt-suggest-title,
-.needt-v3 .rt-suggest-stage[data-rt-done] .rt-pills { opacity: 0.6; }
-/* the timeline's pills, a lighter weight: here taking a task out is the point, so the cross stays */
-.needt-v3 .rt-suggest .rt-pills { padding: 0; }
-.needt-v3 .rt-suggest .rt-pill { padding-right: 6px; }
-.needt-v3 .rt-suggest .rt-pill-x {
-  position: relative; top: auto; right: auto; transform: none; opacity: 1; width: 18px; height: 18px; flex: none;
-  color: var(--text-tertiary); display: grid;
+.needt-v3 .rt-suggest {
+  max-width: 640px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
 }
-.needt-v3 .rt-suggest .rt-pill-x::before { content: ""; position: absolute; inset: -6px; }
-.needt-v3 .rt-suggest .rt-pill:has(.rt-pill-x):is(:hover, :focus-within) .rt-pill-text { -webkit-mask-image: none; mask-image: none; }
-.needt-v3 .rt-suggest-rest { margin: 0; text-align: center; font: var(--type-meta); color: var(--text-tertiary); }
-.needt-v3 .rt-empty .rt-add { margin-top: 24px; text-align: left; }
-.needt-v3 .rt-suggest .rt-add { margin-top: 0; }
+.needt-v3 .rt-suggest-head {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.needt-v3 .rt-suggest-head .rt-setup-go {
+  margin-top: 12px;
+}
+.needt-v3 .rt-suggest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.needt-v3 .rt-suggest-stage {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+}
+.needt-v3 .rt-suggest-num {
+  flex: none;
+  width: 40px;
+  font-size: 30px;
+  line-height: 30px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.needt-v3 .rt-suggest-stage[data-rt-status="current"] .rt-suggest-num {
+  color: var(--rt-ink);
+}
+.needt-v3 .rt-suggest-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.needt-v3 .rt-suggest-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: var(--type-ui-medium);
+  color: var(--text-primary);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.needt-v3 .rt-suggest-count {
+  margin-left: auto;
+  font: var(--type-meta);
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+.needt-v3 .rt-suggest-stage[data-rt-done] .rt-suggest-title,
+.needt-v3 .rt-suggest-stage[data-rt-done] .rt-pills {
+  opacity: 0.6;
+}
+/* the timeline's pills, a lighter weight: here taking a task out is the point, so the cross stays */
+.needt-v3 .rt-suggest .rt-pills {
+  padding: 0;
+}
+.needt-v3 .rt-suggest .rt-pill {
+  padding-right: 6px;
+}
+.needt-v3 .rt-suggest .rt-pill-x {
+  position: relative;
+  top: auto;
+  right: auto;
+  transform: none;
+  opacity: 1;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--text-tertiary);
+  display: grid;
+}
+.needt-v3 .rt-suggest .rt-pill-x::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+}
+.needt-v3
+  .rt-suggest
+  .rt-pill:has(.rt-pill-x):is(:hover, :focus-within)
+  .rt-pill-text {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.needt-v3 .rt-suggest-rest {
+  margin: 0;
+  text-align: center;
+  font: var(--type-meta);
+  color: var(--text-tertiary);
+}
+.needt-v3 .rt-empty .rt-add {
+  margin-top: 24px;
+  text-align: left;
+}
+.needt-v3 .rt-suggest .rt-add {
+  margin-top: 0;
+}
 
 /* ---- phone: one column --------------------------------------------------
  * Under 720 px (and inside the phone screen scaffold) the line runs down the
  * left edge, every stage takes the full width, pills wrap, and everything you
  * press is at least 44 px to hit. The look is the same marks as the desktop.
  */
-.needt-v3 .rt-phone { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.needt-v3 .rt-phone .rt { padding: 8px 16px 24px; }
-.needt-v3 .rt-top.is-phone { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 0 16px; }
-.needt-v3 .rt-top.is-phone .rt-source { width: 100%; }
+.needt-v3 .rt-phone {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.needt-v3 .rt-phone .rt {
+  padding: 8px 16px 24px;
+}
+.needt-v3 .rt-top.is-phone {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding: 0 16px;
+}
+.needt-v3 .rt-top.is-phone .rt-source {
+  width: 100%;
+}
 .needt-v3 .rt-top.is-phone .rt-project,
-.needt-v3 .rt-top.is-phone .rt-pick-summary { width: 100%; max-width: 100%; }
-.needt-v3 .rt-top.is-phone .rt-pick-summary { height: 44px; }
+.needt-v3 .rt-top.is-phone .rt-pick-summary {
+  width: 100%;
+  max-width: 100%;
+}
+.needt-v3 .rt-top.is-phone .rt-pick-summary {
+  height: 44px;
+}
 
 @media (max-width: 720px) {
-  .needt-v3 .rt { padding: 16px 16px 72px; }
-  .needt-v3 .rt-top { gap: 8px; }
-  .needt-v3 .rt-source { width: 100%; }
-  .needt-v3 .rt-line { gap: 28px; }
-  .needt-v3 .rt-line::before { left: 11px; }
-  .needt-v3 .rt-stage { grid-template-columns: 1fr; }
-  .needt-v3 .rt-node { left: 11px; top: 13px; }
+  .needt-v3 .rt {
+    padding: 16px 16px 72px;
+  }
+  .needt-v3 .rt-top {
+    gap: 8px;
+  }
+  .needt-v3 .rt-source {
+    width: 100%;
+  }
+  .needt-v3 .rt-line {
+    gap: 28px;
+  }
+  .needt-v3 .rt-line::before {
+    left: 11px;
+  }
+  .needt-v3 .rt-stage {
+    grid-template-columns: 1fr;
+  }
+  .needt-v3 .rt-node {
+    left: 11px;
+    top: 7px;
+  }
   .needt-v3 .rt-stage[data-rt-side] .rt-card {
-    grid-column: 1; padding: 0 0 0 40px; text-align: left;
-    display: grid; grid-template-columns: 104px minmax(0, 1fr); column-gap: 14px; row-gap: 10px;
+    grid-column: 1;
+    padding: 0 0 0 40px;
+    text-align: left;
+    display: grid;
+    grid-template-columns: 104px minmax(0, 1fr);
+    column-gap: 14px;
+    row-gap: 10px;
   }
   /* the copy's parts sit on the card's own grid: head across, folder beside the tasks */
-  .needt-v3 .rt-copy { display: contents; }
-  .needt-v3 .rt-stage[data-rt-side] .rt-head { grid-column: 1 / -1; grid-row: 1; flex-direction: row; padding-right: 44px; gap: 12px; }
-  .needt-v3 .rt-num { font-size: 44px; line-height: 44px; }
-  .needt-v3 .rt-meta { white-space: normal; }
-  .needt-v3 .rt-folder { grid-column: 1; grid-row: 2; width: 104px; margin-top: 0; }
+  .needt-v3 .rt-copy {
+    display: contents;
+  }
+  .needt-v3 .rt-stage[data-rt-side] .rt-head {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    flex-direction: row;
+    padding-right: 44px;
+    gap: 12px;
+  }
+  .needt-v3 .rt-meta {
+    white-space: normal;
+  }
+  .needt-v3 .rt-folder {
+    grid-column: 1;
+    grid-row: 2;
+    width: 104px;
+    margin-top: 0;
+  }
   .needt-v3 .rt-stage[data-rt-side] .rt-pills,
-  .needt-v3 .rt-stage[data-rt-side] .rt-quiet { grid-column: 2; grid-row: 2; align-self: center; justify-content: flex-start; }
-  .needt-v3 .rt-adder, .needt-v3 .rt-close { grid-column: 1 / -1; }
-  .needt-v3 .rt-stage[data-rt-side] .rt-close { justify-content: flex-start; }
-  .needt-v3 .rt-pills { max-width: 100%; }
-  .needt-v3 .rt-stage[data-rt-side] .rt-pill { margin: 0 -1px -1px 0; }
+  .needt-v3 .rt-stage[data-rt-side] .rt-quiet {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: center;
+    justify-content: flex-start;
+  }
+  .needt-v3 .rt-adder,
+  .needt-v3 .rt-close {
+    grid-column: 1 / -1;
+  }
+  .needt-v3 .rt-stage[data-rt-side] .rt-close {
+    justify-content: flex-start;
+  }
+  .needt-v3 .rt-pills {
+    max-width: 100%;
+  }
+  .needt-v3 .rt-stage[data-rt-side] .rt-pill {
+    margin: 0 -1px -1px 0;
+  }
   /* one line each, cut with an ellipsis; removing is in the stage menu, not on the pill */
-  .needt-v3 .rt-pill-x { display: none; }
-  .needt-v3 .rt-quiet-add { min-height: 44px; padding: 0 14px; border-radius: 22px; }
+  .needt-v3 .rt-pill-x {
+    display: none;
+  }
+  .needt-v3 .rt-quiet-add {
+    min-height: 44px;
+    padding: 0 14px;
+    border-radius: 22px;
+  }
   .needt-v3 .rt-close button,
   .needt-v3 .rt-where a,
   .needt-v3 .rt-add-all,
   .needt-v3 .rt-setup-go,
   .needt-v3 .rt-show-all,
-  .needt-v3 .rt-lane-make { min-height: 44px; }
-  .needt-v3 .rt-add { margin-top: 32px; max-width: 100%; }
-  .needt-v3 .rt-add .wk-padd { min-height: 44px; }
-  .needt-v3 .rt-where { margin-bottom: 24px; }
-  .needt-v3 .rt-pick-list { max-width: calc(100vw - 32px); }
+  .needt-v3 .rt-lane-make {
+    min-height: 44px;
+  }
+  .needt-v3 .rt-add {
+    margin-top: 32px;
+    max-width: 100%;
+  }
+  .needt-v3 .rt-add .wk-padd {
+    min-height: 44px;
+  }
+  .needt-v3 .rt-where {
+    margin-bottom: 24px;
+  }
+  .needt-v3 .rt-pick-list {
+    max-width: calc(100vw - 32px);
+  }
 
-  .needt-v3 .rt-suggest .rt-pill-x { display: grid; }
-  .needt-v3 .rt-suggest .rt-pill-x::before { inset: -13px -10px; }
-  .needt-v3 .rt-suggest-num { width: 40px; font-size: 32px; }
-  .needt-v3 .rt-suggest-stage { gap: 12px; }
+  .needt-v3 .rt-suggest .rt-pill-x {
+    display: grid;
+  }
+  .needt-v3 .rt-suggest .rt-pill-x::before {
+    inset: -13px -10px;
+  }
+  .needt-v3 .rt-suggest-num {
+    width: 32px;
+    font-size: 26px;
+    line-height: 26px;
+  }
+  .needt-v3 .rt-suggest-stage {
+    gap: 12px;
+  }
 
-  .needt-v3 .rt-lanes { gap: 8px; }
-  .needt-v3 .rt-lane-item { flex-direction: column; align-items: stretch; gap: 0; }
-  .needt-v3 .rt-lane { grid-template-columns: minmax(0, 1fr) auto; min-height: 56px; padding: 10px 12px; }
-  .needt-v3 .rt-lane-name { grid-column: 1; }
-  .needt-v3 .rt-lane-progress { grid-row: 1; grid-column: 2; }
-  .needt-v3 .rt-lane-stage { grid-column: 1 / -1; }
-  .needt-v3 .rt-lane-next { grid-column: 1 / -1; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .needt-v3 .rt-lane-next:empty { display: none; }
-  .needt-v3 .rt-lane-make { align-self: flex-start; margin-left: 4px; }
+  .needt-v3 .rt-lanes {
+    gap: 8px;
+  }
+  .needt-v3 .rt-lane-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+  .needt-v3 .rt-lane {
+    grid-template-columns: minmax(0, 1fr) auto;
+    min-height: 56px;
+    padding: 10px 12px;
+  }
+  .needt-v3 .rt-lane-name {
+    grid-column: 1;
+  }
+  .needt-v3 .rt-lane-progress {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .needt-v3 .rt-lane-stage {
+    grid-column: 1 / -1;
+  }
+  .needt-v3 .rt-lane-next {
+    grid-column: 1 / -1;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .needt-v3 .rt-lane-next:empty {
+    display: none;
+  }
+  .needt-v3 .rt-lane-make {
+    align-self: flex-start;
+    margin-left: 4px;
+  }
 }
 
 /* ---- stage menu: one button for every control, where there is no hover ------ */
 @media (max-width: 720px), (hover: none) {
-  .needt-v3 .rt-controls { display: none; }
-  .needt-v3 .rt-pill-x { display: none; }
-  .needt-v3 .rt-menu { display: block; position: absolute; top: -8px; right: -4px; z-index: 4; }
-  .needt-v3 .rt-menu-trigger {
-    list-style: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
-    cursor: pointer; color: var(--text-tertiary);
+  .needt-v3 .rt-controls {
+    display: none;
   }
-  .needt-v3 .rt-menu-trigger::-webkit-details-marker { display: none; }
-  .needt-v3 .rt-menu-trigger:hover { background: var(--fill-3); color: var(--text-primary); }
+  .needt-v3 .rt-pill-x {
+    display: none;
+  }
+  .needt-v3 .rt-menu {
+    display: block;
+    position: absolute;
+    top: -8px;
+    right: -4px;
+    z-index: 4;
+  }
+  .needt-v3 .rt-menu-trigger {
+    list-style: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    cursor: pointer;
+    color: var(--text-tertiary);
+  }
+  .needt-v3 .rt-menu-trigger::-webkit-details-marker {
+    display: none;
+  }
+  .needt-v3 .rt-menu-trigger:hover {
+    background: var(--fill-3);
+    color: var(--text-primary);
+  }
   .needt-v3 .rt-menu-list {
-    position: absolute; top: 44px; right: 0; margin: 0; padding: 4px; list-style: none; min-width: 200px; max-height: 60vh;
-    overflow: auto; border-radius: 10px; background: var(--surface-raised); box-shadow: var(--shadow-ring);
+    position: absolute;
+    top: 44px;
+    right: 0;
+    margin: 0;
+    padding: 4px;
+    list-style: none;
+    min-width: 200px;
+    max-height: 60vh;
+    overflow: auto;
+    border-radius: 10px;
+    background: var(--surface-raised);
+    box-shadow: var(--shadow-ring);
   }
   .needt-v3 .rt-menu-list button {
-    display: block; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 6px; text-align: left;
-    background: transparent; color: var(--text-secondary); font: var(--type-ui); cursor: pointer;
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 6px;
+    text-align: left;
+    background: transparent;
+    color: var(--text-secondary);
+    font: var(--type-ui);
+    cursor: pointer;
   }
-  .needt-v3 .rt-menu-list button:hover:not(:disabled) { background: var(--fill-3); color: var(--text-primary); }
-  .needt-v3 .rt-menu-list button:disabled { opacity: 0.4; cursor: default; }
-  .needt-v3 .rt-menu-list button[aria-checked="true"] { color: var(--text-primary); background: var(--fill-4); }
-  .needt-v3 .rt-menu-list .rt-menu-take { display: flex; align-items: center; gap: 8px; }
-  .needt-v3 .rt-menu-take span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .needt-v3 .rt-menu-head { padding: 10px 12px 4px; font: var(--type-meta-medium); color: var(--text-tertiary); }
+  .needt-v3 .rt-menu-list button:hover:not(:disabled) {
+    background: var(--fill-3);
+    color: var(--text-primary);
+  }
+  .needt-v3 .rt-menu-list button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .needt-v3 .rt-menu-list button[aria-checked="true"] {
+    color: var(--text-primary);
+    background: var(--fill-4);
+  }
+  .needt-v3 .rt-menu-list .rt-menu-take {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .needt-v3 .rt-menu-take span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .needt-v3 .rt-menu-head {
+    padding: 10px 12px 4px;
+    font: var(--type-meta-medium);
+    color: var(--text-tertiary);
+  }
 }

@@ -8,6 +8,7 @@ import { useProjects } from "@/lib/needt3/hooks/projects";
 import { useRoadmap } from "@/lib/needt3/hooks/roadmap";
 import { projectColor } from "@/lib/needt3/project-color";
 import { splitLanes } from "@/lib/needt3/roadmap-lanes";
+import { roadmapPaletteStyle } from "@/lib/needt3/roadmap-palette";
 import type { RoadmapLane } from "@/lib/needt3/roadmap-stages";
 
 import { RoadmapError, RoadmapSkeleton } from "./RoadmapStates";
@@ -39,12 +40,7 @@ function LaneDots({ lane }: { lane: RoadmapLane }) {
   return (
     <span className="rt-lane-dots" aria-hidden="true" data-rt-lane-dots="">
       {lane.dots.map((d) => (
-        <span
-          key={d.id}
-          className="rt-dot"
-          data-rt-dot={d.status}
-          data-rt-hue={d.hue}
-        />
+        <span key={d.id} className="rt-dot" data-rt-dot={d.status} />
       ))}
     </span>
   );
@@ -106,6 +102,7 @@ export function RoadmapLanes({
               key={lane.projectId}
               className="rt-lane-item"
               data-rt-quiet={lane.archived || lane.empty ? "" : undefined}
+              style={roadmapPaletteStyle(colourOf(lane.projectId))}
             >
               <button
                 type="button"
@@ -115,11 +112,7 @@ export function RoadmapLanes({
                 aria-label={`${lane.name}: ${laneStageLine(lane)}, ${laneProgress(lane)}. Open its timeline`}
               >
                 <span className="rt-lane-name">
-                  <span
-                    className="rt-lane-mark"
-                    style={{ color: colourOf(lane.projectId) }}
-                    aria-hidden="true"
-                  >
+                  <span className="rt-lane-mark" aria-hidden="true">
                     <LuFolder size={16} />
                   </span>
                   <span className="rt-lane-name-text">{lane.name}</span>

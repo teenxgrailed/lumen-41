@@ -10,7 +10,6 @@ import { useTimeZone } from "@/lib/needt3/hooks/settings";
 import { useTasks } from "@/lib/needt3/hooks/tasks";
 import { isoToDay } from "@/lib/needt3/map";
 import type { V3Task } from "@/lib/needt3/map";
-import { stageHue } from "@/lib/needt3/roadmap-stages";
 import {
   type RoadmapSuggestion,
   type SuggestTask,
@@ -115,6 +114,8 @@ export function SuggestedRoadmap({
 
   if (tasksQ.isLoading) return null;
   const kept = groupsToKeep(suggestion.stages, removed).length;
+  // the first stage still open is where the roadmap would start: it wears the colour
+  const firstOpen = suggestion.stages.findIndex((s) => !s.done);
 
   if (suggestion.from === "none") {
     return (
@@ -164,7 +165,7 @@ export function SuggestedRoadmap({
             className="rt-suggest-stage"
             data-rt-suggest-stage={stage.key}
             data-rt-done={stage.done ? "" : undefined}
-            data-rt-hue={stageHue(i)}
+            data-rt-status={i === firstOpen ? "current" : undefined}
           >
             <span className="rt-suggest-num wk-num">
               {String(i + 1).padStart(2, "0")}

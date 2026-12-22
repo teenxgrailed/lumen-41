@@ -616,7 +616,6 @@ export function StageBlock(props: StageBlockProps) {
       data-rt-status={stage.status}
       data-rt-side={side}
       data-rt-empty-stage={empty ? "" : undefined}
-      data-rt-hue={stage.hue}
     >
       <span className="rt-node" aria-hidden="true">
         {stage.status === "done" ? <LuCheck size={11} /> : null}
