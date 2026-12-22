@@ -21,6 +21,7 @@ const config = {
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/src/$1",
     "^marked$": markedUmd,
+    "^isomorphic-dompurify$": "<rootDir>/jest.dompurify-shim.cjs",
   },
   setupFiles: ["<rootDir>/jest.setup.cjs"],
   setupFilesAfterEnv: ["<rootDir>/jest.setup-after-env.cjs"],
