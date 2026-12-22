@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 
 import { habitDayKey } from "@/lib/habit-completion-date";
+import type { prisma } from "@/lib/prisma";
 
 import { dateFromKey, keyFromDate } from "./rules";
 
@@ -42,4 +43,41 @@ export function openPlanWhere(
     status: { in: [...statuses] },
     ...(today ? { date: { gte: today } } : {}),
   };
+}
+
+/**
+ * The latest date of each task's draft or active plan, for a batch of tasks
+ * read for many people at once. Whether that plan is still open depends on the
+ * person's time zone, so the caller judges each task with `isInOpenPlan`.
+ */
+export async function latestPlanDates(
+  db: Pick<typeof prisma, "dayPlanItem">,
+  taskIds: string[]
+): Promise<Map<string, Date>> {
+  const latest = new Map<string, Date>();
+  if (taskIds.length === 0) return latest;
+  const items = await db.dayPlanItem.findMany({
+    where: {
+      taskId: { in: taskIds },
+      plan: { status: { in: [...OPEN_PLAN_STATUSES] } },
+    },
+    select: { taskId: true, plan: { select: { date: true } } },
+  });
+  for (const item of items) {
+    const known = latest.get(item.taskId);
+    if (!known || item.plan.date > known)
+      latest.set(item.taskId, item.plan.date);
+  }
+  return latest;
+}
+
+/** True when the task's latest plan (from `latestPlanDates`) is still open. */
+export function isInOpenPlan(
+  latest: ReadonlyMap<string, Date>,
+  taskId: string,
+  now: Date,
+  timeZone: string
+): boolean {
+  const date = latest.get(taskId);
+  return date !== undefined && isPlanDateOpen(date, now, timeZone);
 }
