@@ -413,6 +413,54 @@ describe("client metadata", () => {
     expect(clientMetadata.safeParse(claude).success).toBe(true);
   });
 
+  // The document ChatGPT serves at its CIMD client_id (shape as posted in
+  // the Auth0 community thread 2026-09-30 and OpenAI's apps-sdk auth docs,
+  // checked 2026-12-21). It prefers private_key_jwt, and also lists "none".
+  const chatgpt = {
+    client_id: "https://chatgpt.com/oauth/BpZIpxL-aggt/client.json",
+    client_uri: "https://chatgpt.com/",
+    redirect_uris: ["https://chatgpt.com/connector/oauth/BpZIpxL-aggt"],
+    token_endpoint_auth_method: "private_key_jwt",
+    token_endpoint_auth_methods_supported: ["none", "private_key_jwt"],
+    grant_types: ["authorization_code", "refresh_token"],
+    response_types: ["code"],
+    client_name: "ChatGPT",
+    logo_uri: "https://persistent.oaistatic.com/sonic/misc/openai-logo.png",
+    token_endpoint_auth_signing_alg: "RS256",
+    jwks_uri: "https://chatgpt.com/oauth/jwks.json",
+  };
+
+  it("accepts ChatGPT's document, which prefers private_key_jwt but allows none", () => {
+    expect(clientMetadata.safeParse(chatgpt).success).toBe(true);
+  });
+
+  it("accepts the stable ChatGPT client with its fixed redirect", () => {
+    expect(
+      clientMetadata.safeParse({
+        ...chatgpt,
+        client_id: "https://chatgpt.com/oauth/client.json",
+        redirect_uris: [
+          "https://chatgpt.com/connector_platform_oauth_redirect",
+        ],
+      }).success
+    ).toBe(true);
+  });
+
+  it("rejects a client that cannot use the none auth method", () => {
+    expect(
+      clientMetadata.safeParse({
+        ...chatgpt,
+        token_endpoint_auth_methods_supported: ["private_key_jwt"],
+      }).success
+    ).toBe(false);
+    expect(
+      clientMetadata.safeParse({
+        redirect_uris: ["https://x.example/cb"],
+        token_endpoint_auth_method: "client_secret_basic",
+      }).success
+    ).toBe(false);
+  });
+
   it("rejects a client that cannot use authorization_code", () => {
     expect(
       clientMetadata.safeParse({ ...claude, grant_types: ["refresh_token"] })
