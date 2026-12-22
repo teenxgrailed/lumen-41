@@ -1,0 +1,1 @@
+- Connecting ChatGPT to the Needt connector no longer fails with "The client metadata document is not valid".
