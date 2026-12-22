@@ -7,6 +7,7 @@ import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { openTaskWhere } from "@/lib/tasks/open-task";
 
+import { OPEN_PLAN_STATUSES, isPlanDateOpen } from "./open-plan";
 import {
   type SomedayExclusion,
   cleanupCutoff,
@@ -228,17 +229,21 @@ export async function scanSomedayCandidates(
     }
     cursor = rows[rows.length - 1].id;
 
-    const inOpenPlan = new Set(
-      (
-        await db.dayPlanItem.findMany({
-          where: {
-            taskId: { in: rows.map((row) => row.id) },
-            plan: { status: { in: ["draft", "active"] } },
-          },
-          select: { taskId: true },
-        })
-      ).map((item) => item.taskId)
-    );
+    // The latest date of each task's draft or active plan. Whether that plan is
+    // still open depends on the person's time zone, so it is judged per row.
+    const latestPlanDate = new Map<string, Date>();
+    for (const item of await db.dayPlanItem.findMany({
+      where: {
+        taskId: { in: rows.map((row) => row.id) },
+        plan: { status: { in: [...OPEN_PLAN_STATUSES] } },
+      },
+      select: { taskId: true, plan: { select: { date: true } } },
+    })) {
+      const known = latestPlanDate.get(item.taskId);
+      if (!known || item.plan.date > known) {
+        latestPlanDate.set(item.taskId, item.plan.date);
+      }
+    }
 
     const byUser = new Map<string, string[]>();
     for (const row of rows) {
@@ -262,7 +267,13 @@ export async function scanSomedayCandidates(
         {
           ...row,
           lastActivityAt: row.activities[0]?.createdAt ?? null,
-          inOpenPlan: inOpenPlan.has(row.id),
+          inOpenPlan:
+            latestPlanDate.has(row.id) &&
+            isPlanDateOpen(
+              latestPlanDate.get(row.id) as Date,
+              now,
+              zones.get(userId) as string
+            ),
         },
         now,
         zones.get(userId) as string

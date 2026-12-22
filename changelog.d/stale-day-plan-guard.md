@@ -1,0 +1,1 @@
+- A day plan you never reviewed no longer pins its tasks: once its day is over, the scheduler places those tasks again and the nightly Someday sweep can move them, instead of treating the old plan as still open.

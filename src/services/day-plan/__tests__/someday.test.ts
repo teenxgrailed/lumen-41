@@ -269,6 +269,56 @@ describe("D3 Someday sweep", () => {
     expect(taskOf(longOverdue.id)?.somedayAt).toEqual(NOW);
   });
 
+  it("test_plan_from_a_skipped_review_does_not_keep_a_task_out_of_someday", async () => {
+    const forgotten = seedTask(db(), { createdAt: daysAgo(30) });
+    const today = seedTask(db(), { createdAt: daysAgo(30) });
+    const tomorrow = seedTask(db(), { createdAt: daysAgo(30) });
+    // The 12th was never reviewed, so its plan is still active.
+    seedPlan(db(), "2026-11-12", [String(forgotten.id)], { status: "active" });
+    seedPlan(db(), "2026-11-19", [String(today.id)], { status: "active" });
+    seedPlan(db(), "2026-11-20", [String(tomorrow.id)]);
+
+    await sweepSomeday(NOW);
+
+    expect(taskOf(forgotten.id)?.somedayAt).toEqual(NOW);
+    expect(taskOf(today.id)?.somedayAt).toBeNull();
+    expect(taskOf(tomorrow.id)?.somedayAt).toBeNull();
+  });
+
+  it("test_a_task_on_an_old_and_a_current_plan_stays_out", async () => {
+    const both = seedTask(db(), { createdAt: daysAgo(30) });
+    seedPlan(db(), "2026-11-12", [String(both.id)], { status: "active" });
+    seedPlan(db(), "2026-11-19", [String(both.id)], { status: "active" });
+
+    await sweepSomeday(NOW);
+
+    expect(taskOf(both.id)?.somedayAt).toBeNull();
+  });
+
+  it("reads each person's today in their own zone", async () => {
+    // 20:00Z on the 19th: still the 19th in Zurich, already the 20th in
+    // Auckland, so the same plan date is open for one and over for the other.
+    db().insert("userSettings", {
+      userId: OTHER,
+      timeZone: "Pacific/Auckland",
+    });
+    const zurich = seedTask(db(), { createdAt: daysAgo(30) });
+    const auckland = seedTask(db(), { createdAt: daysAgo(30), userId: OTHER });
+    seedPlan(db(), "2026-11-19", [String(zurich.id)], { status: "active" });
+    seedPlan(
+      db(),
+      "2026-11-19",
+      [String(auckland.id)],
+      { status: "active" },
+      OTHER
+    );
+
+    await sweepSomeday(NOW);
+
+    expect(taskOf(zurich.id)?.somedayAt).toBeNull();
+    expect(taskOf(auckland.id)?.somedayAt).toEqual(NOW);
+  });
+
   it("test_weekly_cleanup_archives_not_deletes", async () => {
     const week = seedTask(db(), {
       somedayAt: daysAgo(8),

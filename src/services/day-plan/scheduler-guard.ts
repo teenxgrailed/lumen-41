@@ -1,9 +1,11 @@
 import type { ScheduleResult } from "@/services/scheduling/engine";
 
-import { formatInTimeZone } from "@/lib/date-utils";
+import { formatInTimeZone, newDate } from "@/lib/date-utils";
 import { dayPlanEnabled } from "@/lib/feature-flags";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
+
+import { openPlanWhere } from "./open-plan";
 
 const LOG_SOURCE = "DayPlanSchedulerGuard";
 
@@ -35,13 +37,16 @@ export function dropBlocksPastPlanDate(
  * day plan is open (D4: nothing moves silently). While a plan is `active`, a
  * block placed after the plan's date is dropped, so the task is re-placed
  * within the day or left unscheduled; the person decides in the evening
- * review. Off with the `day_plan` kill switch; a failed read also means off,
- * so the scheduler behaves as it did before the plan existed.
+ * review. A plan dated before today no longer holds anything: a skipped
+ * review must not pin its tasks to a day that is over. Off with the
+ * `day_plan` kill switch; a failed read also means off, so the scheduler
+ * behaves as it did before the plan existed.
  */
 export async function guardActiveDayPlans(
   userId: string,
   timeZone: string,
-  result: ScheduleResult
+  result: ScheduleResult,
+  now: Date = newDate()
 ): Promise<ScheduleResult> {
   if (result.blocks.length === 0) return result;
   try {
@@ -52,7 +57,7 @@ export async function guardActiveDayPlans(
         taskId: {
           in: [...new Set(result.blocks.map((block) => block.taskId))],
         },
-        plan: { userId, status: "active" },
+        plan: { userId, ...openPlanWhere(now, timeZone, ["active"]) },
       },
       select: { taskId: true, plan: { select: { date: true } } },
     });
