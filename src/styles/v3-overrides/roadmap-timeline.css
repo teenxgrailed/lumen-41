@@ -9,29 +9,28 @@
  * One stage = one block beside its node: number and title hug the line, the
  * tasks are pills under them, the folder sits on the far side.
  *
- * ONE ROADMAP, ONE COLOUR (owner, 22.12.2026): the project's own colour, never two
- * hues side by side. lib/needt3/roadmap-palette.ts turns it into calm steps in OKLCH
- * (only the hue is the project's) and sets them as custom properties on `.rt` (and on
- * each lane row): the current stage is the fullest tone, every other stage a light
- * tint of the same hue, a waiting or empty one nearly white (nearly black in the dark
- * theme) with a trace of the hue. The folders differ by material, not by hue. Numbers,
- * pills and the line are neutral greys (the text colour at a ladder alpha); the only
- * coloured marks are the current number, the node, the tick and the dots, in `ink` /
- * `mark`, which the palette solves for contrast (>= 4.5:1 text, >= 3:1 marks).
+ * A COLOUR PER STAGE, MUTED (owner, 22.12.2026): different folders, not saturated.
+ * lib/needt3/roadmap-palette.ts gives each stage its hue by position (blue, yellow,
+ * violet, green, coral, pink) on the same calm OKLCH steps and sets the tones as custom
+ * properties on the stage. The current stage is the fullest, the others a step quieter,
+ * and every one keeps its colour; no folder is dark or grey. The number, the node, the
+ * tick and the pill outlines wear the stage's `ink` / `mark`, solved for contrast
+ * (>= 4.5:1 text, >= 3:1 marks). A project's row takes the project's colour for its
+ * mark and the stages' colours for its dots.
  *
  * Rules kept (PORT.md section 0): greys are the text colour at a ladder alpha
  * (--text-*, --fill-*); chrome type is 13px and 12px; the accent is a mark only
- * (the project tones are palette marks, never a fill under text).
+ * (the stage tones are palette marks, never a fill under text).
  * Exceptions, listed in the PR: the stage number (owner, 20.12.2026) and the stage
  * title, which takes the design system's card-title step (15/600).
  */
 
-/* ---- the project's tones ------------------------------------------------------
+/* ---- the tones ------------------------------------------------------
  * roadmapPaletteStyle() sets --rt-l-* (light page) and --rt-d-* (dark page) inline on
- * `.rt` and on a lane row; these rules pick the side, then each stage picks its state.
+ * a stage, a lane row and its dots; these rules pick the side, then each stage its state.
  *   cur / nxt / done / wait  the folder's fill and its shaded back wall, per state
  *   ink   text and marks (>= 4.5:1)       mark  essential marks (>= 3:1) */
-.needt-v3 :is(.rt, .rt-lane-item) {
+.needt-v3 :is(.rt-stage, .rt-suggest-stage, .rt-lane-item, .rt-dot) {
   --rt-cur-fill: var(--rt-l-cur-fill, var(--fill-6));
   --rt-cur-deep: var(--rt-l-cur-deep, var(--fill-6));
   --rt-nxt-fill: var(--rt-l-nxt-fill, var(--fill-5));
@@ -43,7 +42,8 @@
   --rt-ink: var(--rt-l-ink, var(--text-primary));
   --rt-mark: var(--rt-l-mark, var(--text-secondary));
 }
-.needt-v3[data-theme="dark"] :is(.rt, .rt-lane-item) {
+.needt-v3[data-theme="dark"]
+  :is(.rt-stage, .rt-suggest-stage, .rt-lane-item, .rt-dot) {
   --rt-cur-fill: var(--rt-d-cur-fill, var(--fill-6));
   --rt-cur-deep: var(--rt-d-cur-deep, var(--fill-6));
   --rt-nxt-fill: var(--rt-d-nxt-fill, var(--fill-5));
@@ -245,8 +245,8 @@
   text-align: left;
 }
 
-/* the node: a small ringed mark on the line, level with the number. Neutral; the current one is
-   the project's mark colour, a done one holds its tick in it. */
+/* the node: a small ringed mark on the line, level with the number. An outline in the
+   stage's mark colour; the current one is filled, a done one holds its tick. */
 .needt-v3 .rt-node {
   position: absolute;
   left: 50%;
@@ -260,7 +260,7 @@
   place-items: center;
   z-index: 1;
   background: var(--background);
-  border: 2px solid rgba(var(--foreground-rgb), 0.25);
+  border: 2px solid var(--rt-mark);
   box-shadow: 0 0 0 4px var(--background);
   color: var(--text-tertiary);
 }
@@ -270,8 +270,6 @@
   color: transparent;
 }
 .needt-v3 .rt-stage[data-rt-status="done"] .rt-node {
-  background: var(--rt-done-fill);
-  border-color: rgba(var(--foreground-rgb), 0.12);
   color: var(--rt-mark);
 }
 .needt-v3 .rt-stage[data-rt-status="blocked"] .rt-node {
@@ -310,11 +308,8 @@
   line-height: 30px;
   font-weight: 500;
   letter-spacing: -0.02em;
-  color: var(--text-tertiary);
-  font-variant-numeric: tabular-nums;
-}
-.needt-v3 .rt-stage[data-rt-status="current"] .rt-num {
   color: var(--rt-ink);
+  font-variant-numeric: tabular-nums;
 }
 .needt-v3 .rt-titles {
   min-width: 0;
@@ -481,7 +476,7 @@
   box-sizing: border-box;
   border-radius: 13px;
   background: transparent;
-  border: 1px solid rgba(var(--foreground-rgb), 0.12);
+  border: 1px solid color-mix(in srgb, var(--rt-mark) 55%, transparent);
   color: var(--text-secondary);
   font: var(--type-meta);
 }
@@ -496,7 +491,7 @@
 }
 .needt-v3 .rt-pill[data-rt-done] {
   color: var(--text-tertiary);
-  border-color: rgba(var(--foreground-rgb), 0.08);
+  border-color: color-mix(in srgb, var(--rt-mark) 32%, transparent);
 }
 .needt-v3 .rt-pill[data-rt-done] .rt-pill-text {
   text-decoration: line-through;
@@ -772,10 +767,9 @@
 }
 .needt-v3 .rt-lane {
   display: grid;
-  grid-template-columns: minmax(120px, 1fr) minmax(120px, 1.4fr) minmax(
-      0,
-      1.2fr
-    ) 144px;
+  grid-template-columns:
+    minmax(120px, 1fr) minmax(120px, 1.4fr) minmax(0, 1.2fr)
+    144px;
   align-items: center;
   gap: 4px 16px;
   width: 100%;
@@ -865,7 +859,7 @@
 }
 .needt-v3 .rt-dot[data-rt-dot="blocked"] {
   background: transparent;
-  border: 1.5px dashed rgba(var(--foreground-rgb), 0.4);
+  border: 1.5px dashed var(--rt-mark);
 }
 
 /* ---- loading and error: bars where the stages will be ---------------------- */
@@ -941,11 +935,8 @@
   line-height: 30px;
   font-weight: 500;
   letter-spacing: -0.02em;
-  color: var(--text-tertiary);
-  font-variant-numeric: tabular-nums;
-}
-.needt-v3 .rt-suggest-stage[data-rt-status="current"] .rt-suggest-num {
   color: var(--rt-ink);
+  font-variant-numeric: tabular-nums;
 }
 .needt-v3 .rt-suggest-body {
   display: flex;

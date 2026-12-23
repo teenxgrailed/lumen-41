@@ -1,17 +1,17 @@
 /**
- * The Roadmap's colour: ONE rule that turns a project's colour into every tone
- * the screen draws, for any colour a project can have. Pure.
+ * The Roadmap's colours: ONE rule that turns a colour into every tone the screen
+ * draws. Pure.
  *
- * A roadmap has one colour (the project's) and never two hues side by side.
- * Only the HUE is taken from the project; lightness and chroma are set per role
- * in OKLCH, so a pale yellow, an orange, a dark violet and a hot pink all land
- * on the same calm steps:
+ * Each stage has a colour of its own (`STAGE_COLOURS`, by position), muted: the
+ * owner wanted different folders, only less saturated (22.12.2026). A project's row
+ * in "All projects" takes the project's colour for its mark. Only the HUE is taken
+ * from the colour; lightness and chroma are set per role in OKLCH, so every hue lands
+ * on the same calm steps, and every state keeps its colour:
  *
  *   current  the fullest tone, still soft (chroma capped per hue)
- *   next     a light tint of it
- *   done     a paler, cleaner tint
- *   wait     nearly white (nearly black on the dark page) with a trace of the hue;
- *            also an empty stage
+ *   next     a step quieter
+ *   wait     quieter again; also an empty stage
+ *   done     the palest
  *   ink      the one dark (light page) or bright (dark page) tone that carries
  *            text and marks: the current number, node, tick and dots. Solved
  *            for contrast (>= 4.5:1 text), `mark` for essential marks (>= 3:1)
@@ -23,7 +23,7 @@
  * white, the muted swatch, anything unparseable) gets a cool slate hue at a low
  * chroma: neutrals always carry a trace of a hue, never plain grey.
  *
- * `roadmapPaletteStyle` returns the CSS custom properties (both themes) that
+ * `roadmapPaletteStyle` (and `stagePaletteStyle`, by position) returns the CSS custom properties (both themes) that
  * roadmap-timeline.css maps onto the stage states; the proof that every tone holds
  * contrast lives in __tests__/roadmap-palette.test.ts.
  */
@@ -221,12 +221,13 @@ const GREY_CHROMA = 0.03;
 const GREY_HUE = 255;
 const GREY_TONE_CHROMA = 0.03;
 
-/** The most chroma a tone of this hue may carry: pink, yellow and lime are held back. */
+/** The most chroma a tone of this hue may carry: pink and lime are held back; yellow gets
+ *  a little more, or it reads as tan. */
 function chromaCap(h: number): number {
   return (
     0.113 -
-    0.025 * bump(h, 350, 45) - // pink, magenta
-    0.018 * bump(h, 98, 35) - // yellow
+    0.02 * bump(h, 350, 45) + // pink, magenta
+    0.014 * bump(h, 92, 30) - // yellow
     0.018 * bump(h, 128, 30) // lime
   );
 }
@@ -256,7 +257,7 @@ export interface RoadmapTones {
   waitDeep: string;
   /** Text and marks: >= 4.5:1 on every page of this side. */
   ink: string;
-  /** Essential marks (tick, node, dots): >= 3:1 on every page and on the done tone. */
+  /** Essential marks (tick, node, dots): >= 3:1 on every page. */
   mark: string;
 }
 
@@ -273,19 +274,19 @@ const ROLES: Record<
 > = {
   light: {
     cur: { fill: { l: 0.745, c: 1 }, deep: { l: 0.675, c: 1 } },
-    nxt: { fill: { l: 0.885, c: 0.42 }, deep: { l: 0.835, c: 0.46 } },
-    done: { fill: { l: 0.935, c: 0.28 }, deep: { l: 0.895, c: 0.3 } },
-    wait: { fill: { l: 0.972, c: 0.1 }, deep: { l: 0.935, c: 0.12 } },
+    nxt: { fill: { l: 0.785, c: 0.88 }, deep: { l: 0.715, c: 0.9 } },
+    wait: { fill: { l: 0.82, c: 0.74 }, deep: { l: 0.755, c: 0.78 } },
+    done: { fill: { l: 0.855, c: 0.6 }, deep: { l: 0.795, c: 0.64 } },
   },
   dark: {
-    cur: { fill: { l: 0.64, c: 0.92 }, deep: { l: 0.57, c: 0.92 } },
-    nxt: { fill: { l: 0.42, c: 0.4 }, deep: { l: 0.36, c: 0.42 } },
-    done: { fill: { l: 0.35, c: 0.28 }, deep: { l: 0.3, c: 0.3 } },
-    wait: { fill: { l: 0.285, c: 0.12 }, deep: { l: 0.245, c: 0.14 } },
+    cur: { fill: { l: 0.7, c: 1 }, deep: { l: 0.62, c: 1 } },
+    nxt: { fill: { l: 0.655, c: 0.92 }, deep: { l: 0.58, c: 0.92 } },
+    wait: { fill: { l: 0.615, c: 0.82 }, deep: { l: 0.54, c: 0.82 } },
+    done: { fill: { l: 0.575, c: 0.68 }, deep: { l: 0.505, c: 0.68 } },
   },
 };
 
-/** Yellow and lime read olive as they darken: their current tone stays lighter. */
+/** Yellow and lime read olive as they darken: their tones stay lighter. */
 const lightBoost = (h: number) =>
   0.1 * bump(h, 98, 45) + 0.03 * bump(h, 128, 25);
 
@@ -323,38 +324,27 @@ export function roadmapTones(
   // a grey carries a small fixed trace of a hue instead
   const budget = grey ? GREY_TONE_CHROMA : chromaCap(hue);
 
-  const tone = (role: Role, boost = 0) => {
-    const l = clamp(role.l + boost, 0, 0.99);
-    // the quiet tones: pale yellow-green needs a little more chroma not to turn grey, and on the
-    // dark page warm tones need less, or they turn brown
-    const tint =
-      role.c >= 0.95
-        ? 1
-        : side === "light"
-          ? 1 + 0.3 * bump(hue, 108, 45)
-          : 1 - 0.45 * bump(hue, 85, 60);
-    const c = Math.max(
-      budget * role.c * (grey ? 1 : tint),
-      role.c < 0.2 ? 0.006 : 0
-    );
-    return lchToHex({ l, c, h: hueAt(hue, l) });
-  };
   const r = ROLES[side];
-  const boost = side === "light" ? lightBoost(hue) : lightBoost(hue) * 0.7;
-  const doneFill = tone(r.done.fill);
+  const boost = grey ? 0 : lightBoost(hue) * (side === "light" ? 1 : 1.2);
+  // the boost shrinks toward white, so a pale yellow keeps its step from the next one
+  const tone = (role: Role) => {
+    const room = side === "light" ? clamp((0.97 - role.l) / 0.225, 0, 1) : 1;
+    const l = clamp(role.l + boost * room, 0, 0.97);
+    return lchToHex({ l, c: budget * role.c, h: hueAt(hue, l) });
+  };
   const pages = PAGE_BACKGROUNDS[side];
   const inkChroma = budget * (side === "light" ? 0.95 : 0.85);
   return {
-    curFill: tone(r.cur.fill, boost),
-    curDeep: tone(r.cur.deep, boost),
+    curFill: tone(r.cur.fill),
+    curDeep: tone(r.cur.deep),
     nxtFill: tone(r.nxt.fill),
     nxtDeep: tone(r.nxt.deep),
-    doneFill,
+    doneFill: tone(r.done.fill),
     doneDeep: tone(r.done.deep),
     waitFill: tone(r.wait.fill),
     waitDeep: tone(r.wait.deep),
     ink: solveTone(side, hue, inkChroma, pages, 4.7),
-    mark: solveTone(side, hue, inkChroma, [...pages, doneFill], 3.2),
+    mark: solveTone(side, hue, inkChroma, pages, 3.2),
   };
 }
 
@@ -399,3 +389,21 @@ export function roadmapPaletteStyle(
 }
 
 const STYLE_CACHE = new Map<string, CSSProperties>();
+
+/**
+ * The colour of each stage by position: blue, yellow, violet, green, coral, pink, then
+ * over again. Only the hue counts; the rule above sets how strong each tone is.
+ */
+export const STAGE_COLOURS = [
+  "oklch(0.7 0.11 258)",
+  "oklch(0.8 0.11 88)",
+  "oklch(0.7 0.11 298)",
+  "oklch(0.7 0.11 158)",
+  "oklch(0.7 0.11 36)",
+  "oklch(0.7 0.11 352)",
+] as const;
+
+/** The custom properties for the stage at a 0-based position. */
+export function stagePaletteStyle(position: number): CSSProperties {
+  return roadmapPaletteStyle(STAGE_COLOURS[position % STAGE_COLOURS.length]);
+}

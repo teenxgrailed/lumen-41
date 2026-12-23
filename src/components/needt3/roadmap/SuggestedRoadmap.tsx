@@ -10,6 +10,7 @@ import { useTimeZone } from "@/lib/needt3/hooks/settings";
 import { useTasks } from "@/lib/needt3/hooks/tasks";
 import { isoToDay } from "@/lib/needt3/map";
 import type { V3Task } from "@/lib/needt3/map";
+import { stagePaletteStyle } from "@/lib/needt3/roadmap-palette";
 import {
   type RoadmapSuggestion,
   type SuggestTask,
@@ -166,6 +167,7 @@ export function SuggestedRoadmap({
             data-rt-suggest-stage={stage.key}
             data-rt-done={stage.done ? "" : undefined}
             data-rt-status={i === firstOpen ? "current" : undefined}
+            style={stagePaletteStyle(i)}
           >
             <span className="rt-suggest-num wk-num">
               {String(i + 1).padStart(2, "0")}

@@ -31,6 +31,7 @@ import {
 } from "@/lib/needt3/folder-style";
 import { useTasks } from "@/lib/needt3/hooks/tasks";
 import type { V3Task } from "@/lib/needt3/map";
+import { stagePaletteStyle } from "@/lib/needt3/roadmap-palette";
 import {
   type RoadmapSource,
   type RoadmapStage,
@@ -616,6 +617,7 @@ export function StageBlock(props: StageBlockProps) {
       data-rt-status={stage.status}
       data-rt-side={side}
       data-rt-empty-stage={empty ? "" : undefined}
+      style={stagePaletteStyle(stage.index - 1)}
     >
       <span className="rt-node" aria-hidden="true">
         {stage.status === "done" ? <LuCheck size={11} /> : null}

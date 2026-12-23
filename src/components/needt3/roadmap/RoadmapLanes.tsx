@@ -8,7 +8,10 @@ import { useProjects } from "@/lib/needt3/hooks/projects";
 import { useRoadmap } from "@/lib/needt3/hooks/roadmap";
 import { projectColor } from "@/lib/needt3/project-color";
 import { splitLanes } from "@/lib/needt3/roadmap-lanes";
-import { roadmapPaletteStyle } from "@/lib/needt3/roadmap-palette";
+import {
+  roadmapPaletteStyle,
+  stagePaletteStyle,
+} from "@/lib/needt3/roadmap-palette";
 import type { RoadmapLane } from "@/lib/needt3/roadmap-stages";
 
 import { RoadmapError, RoadmapSkeleton } from "./RoadmapStates";
@@ -39,8 +42,13 @@ function LaneDots({ lane }: { lane: RoadmapLane }) {
   if (!lane.dots.length) return null;
   return (
     <span className="rt-lane-dots" aria-hidden="true" data-rt-lane-dots="">
-      {lane.dots.map((d) => (
-        <span key={d.id} className="rt-dot" data-rt-dot={d.status} />
+      {lane.dots.map((d, i) => (
+        <span
+          key={d.id}
+          className="rt-dot"
+          data-rt-dot={d.status}
+          style={stagePaletteStyle(i)}
+        />
       ))}
     </span>
   );

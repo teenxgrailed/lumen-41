@@ -25,8 +25,8 @@
  *
  * Each stage wears one of the six folder looks (`folder-style.ts`): the one
  * the person set, else the looks in turn by position (see `STAGE_LOOKS`). The
- * colour is not per stage: a roadmap has one colour, the project's, and its
- * state (done, current, next, waiting) sets the tone (`roadmap-palette.ts`).
+ * colour also goes by position, and the state (done, current, next, waiting)
+ * sets how strong it is (`roadmap-palette.ts`).
  */
 import { type FolderStyleId, isFolderStyle } from "@/lib/needt3/folder-style";
 

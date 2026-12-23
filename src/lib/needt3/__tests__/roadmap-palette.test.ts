@@ -4,12 +4,14 @@ import { join } from "path";
 import { PROJECT_PALETTE } from "@/lib/needt3/project-color";
 import {
   PAGE_BACKGROUNDS,
+  STAGE_COLOURS,
   type ThemeSide,
   contrast,
   hexToLch,
   parseColour,
   roadmapPaletteStyle,
   roadmapTones,
+  stagePaletteStyle,
 } from "@/lib/needt3/roadmap-palette";
 
 /*
@@ -50,6 +52,7 @@ const ALL: (string | null | undefined)[] = [
   ...PROJECT_PALETTE,
   ...SWATCHES,
   ...EXTREMES,
+  ...STAGE_COLOURS,
 ];
 const SIDES: ThemeSide[] = ["light", "dark"];
 
@@ -71,11 +74,11 @@ describe("roadmapTones: contrast", () => {
   });
 
   it.each(SIDES)(
-    "keeps the essential marks >= 3:1 on the pages and the done tone (%s)",
+    "keeps the essential marks >= 3:1 on every page (%s)",
     (side) => {
       for (const colour of ALL) {
         const t = roadmapTones(colour, side);
-        for (const bg of [...PAGE_BACKGROUNDS[side], t.doneFill]) {
+        for (const bg of PAGE_BACKGROUNDS[side]) {
           expect({
             colour: label(colour),
             bg,
@@ -97,20 +100,20 @@ describe("roadmapTones: shape", () => {
   });
 
   it.each(SIDES)(
-    "orders the strength: current > next > done > waiting (%s)",
+    "orders the strength: current > next > waiting > done (%s)",
     (side) => {
       for (const colour of [...PROJECT_PALETTE, ...SWATCHES]) {
         const t = roadmapTones(colour, side);
         const c = (hex: string) => hexToLch(hex).c;
         expect(c(t.curFill)).toBeGreaterThan(c(t.nxtFill));
-        expect(c(t.nxtFill)).toBeGreaterThan(c(t.doneFill));
-        expect(c(t.doneFill)).toBeGreaterThanOrEqual(c(t.waitFill));
+        expect(c(t.nxtFill)).toBeGreaterThan(c(t.waitFill));
+        expect(c(t.waitFill)).toBeGreaterThan(c(t.doneFill));
         // lighter in the light theme, darker in the dark one, step by step
         const l = (hex: string) => hexToLch(hex).l;
         const dir = side === "light" ? 1 : -1;
         expect((l(t.nxtFill) - l(t.curFill)) * dir).toBeGreaterThan(0);
-        expect((l(t.doneFill) - l(t.nxtFill)) * dir).toBeGreaterThan(0);
-        expect((l(t.waitFill) - l(t.doneFill)) * dir).toBeGreaterThan(0);
+        expect((l(t.waitFill) - l(t.nxtFill)) * dir).toBeGreaterThan(0);
+        expect((l(t.doneFill) - l(t.waitFill)) * dir).toBeGreaterThan(0);
       }
     }
   );
@@ -135,7 +138,7 @@ describe("roadmapTones: shape", () => {
     }
   );
 
-  it("never shows two hues: every tone stays near the project's hue", () => {
+  it("keeps every tone near the hue it was given", () => {
     const diff = (a: number, b: number) => {
       const d = Math.abs(a - b) % 360;
       return Math.min(d, 360 - d);
@@ -187,6 +190,42 @@ describe("roadmapPaletteStyle", () => {
 
   it("hands back the same object for the same colour", () => {
     expect(roadmapPaletteStyle("#5b8def")).toBe(roadmapPaletteStyle("#5b8def"));
+  });
+});
+
+describe("stage colours", () => {
+  const diff = (a: number, b: number) => {
+    const d = Math.abs(a - b) % 360;
+    return Math.min(d, 360 - d);
+  };
+
+  it("gives neighbours clearly different hues and starts over after the last", () => {
+    const hues = STAGE_COLOURS.map((c) => parseColour(c)?.h ?? NaN);
+    hues.forEach((h, i) =>
+      expect(diff(h, hues[(i + 1) % hues.length])).toBeGreaterThan(40)
+    );
+    expect(stagePaletteStyle(STAGE_COLOURS.length)).toBe(stagePaletteStyle(0));
+    expect(stagePaletteStyle(1)).not.toBe(stagePaletteStyle(0));
+  });
+
+  it.each(SIDES)("stays coloured but muted in every state (%s)", (side) => {
+    for (const colour of STAGE_COLOURS) {
+      const t = roadmapTones(colour, side);
+      for (const hex of [t.curFill, t.nxtFill, t.waitFill, t.doneFill]) {
+        const { c } = hexToLch(hex);
+        expect(c).toBeGreaterThan(0.04);
+        expect(c).toBeLessThan(0.13);
+      }
+    }
+  });
+
+  it("has no dark folder on the light page", () => {
+    for (const colour of STAGE_COLOURS) {
+      const t = roadmapTones(colour, "light");
+      for (const hex of [t.curDeep, t.nxtDeep, t.waitDeep, t.doneDeep]) {
+        expect(hexToLch(hex).l).toBeGreaterThan(0.65);
+      }
+    }
   });
 });
 

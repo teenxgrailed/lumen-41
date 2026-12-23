@@ -2,7 +2,7 @@ import { readFileSync } from "fs";
 import { join } from "path";
 
 /*
- * The Roadmap wears one colour, the project's. The tones arrive as custom
+ * Each stage has its own muted colour. The tones arrive as custom
  * properties from roadmap-palette.ts; the stylesheet only maps them onto the
  * stage states. No fixed hue tokens remain.
  */
@@ -11,7 +11,7 @@ const css = readFileSync(
   "utf8"
 );
 
-describe("roadmap-timeline.css: one colour per roadmap", () => {
+describe("roadmap-timeline.css: stage tones", () => {
   it("maps the light and the dark tones", () => {
     expect(css).toContain("--rt-l-cur-fill");
     expect(css).toContain("--rt-d-cur-fill");
