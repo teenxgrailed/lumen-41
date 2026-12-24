@@ -107,6 +107,25 @@ export interface StatActivationRow {
   lastAt: Date;
 }
 
+export interface StatSignupSource {
+  userId: string;
+  source: string | null;
+  referrerHost: string | null;
+}
+
+/** One row of the per-source table: accounts, not events. */
+export interface SourceCount {
+  source: string;
+  signups: number;
+  /** Ever started a trial. */
+  trials: number;
+  /** Ever paid (the `paying` rule). */
+  paid: number;
+}
+
+/** The bucket for accounts with no stored source. */
+export const UNKNOWN_SOURCE = "not recorded";
+
 export interface StatsInput {
   now: Date;
   excludeInternal: boolean;
@@ -117,6 +136,10 @@ export interface StatsInput {
   paymentEvents: StatPaymentEvent[];
   /** Users inside a running trial. */
   trialUserIds: string[];
+  /** Everyone who ever had a trial; defaults to the running ones. */
+  everTrialUserIds?: string[];
+  /** Stored sign-up sources (flag `signup_source`). */
+  signupSources?: StatSignupSource[];
   /** Users with a Pro gift running now. */
   giftUserIds: string[];
   activation: StatActivationRow[];
@@ -154,6 +177,8 @@ export interface OverviewStats {
   free: number;
   waitlist: number;
   weeklyActives: number;
+  /** By campaign source, else referring host; most sign-ups first. */
+  signupSources: SourceCount[];
   funnel: FunnelStep[];
   sideEvents: {
     name: SideEventName;
@@ -312,6 +337,28 @@ export function computeOverviewStats(input: StatsInput): OverviewStats {
     }
   }
 
+  const sourceByUser = new Map(
+    (input.signupSources ?? []).map((row) => [
+      row.userId,
+      row.source?.toLowerCase() ?? row.referrerHost ?? UNKNOWN_SOURCE,
+    ])
+  );
+  const everTrial = new Set(input.everTrialUserIds ?? input.trialUserIds);
+  const bySource = new Map<string, SourceCount>();
+  for (const user of users) {
+    const source = sourceByUser.get(user.id) ?? UNKNOWN_SOURCE;
+    const row = bySource.get(source) ?? {
+      source,
+      signups: 0,
+      trials: 0,
+      paid: 0,
+    };
+    row.signups += 1;
+    if (everTrial.has(user.id)) row.trials += 1;
+    if (payer.has(user.id)) row.paid += 1;
+    bySource.set(source, row);
+  }
+
   const countedPayers = users.filter((u) => payer.has(u.id));
   const countedGranted = users.filter((u) => granted.has(u.id));
   const grantedOf = (kind: GrantedKind) =>
@@ -385,6 +432,9 @@ export function computeOverviewStats(input: StatsInput): OverviewStats {
     ).length,
     waitlist: input.waitlist,
     weeklyActives: users.filter(weeklyActive).length,
+    signupSources: [...bySource.values()].sort(
+      (a, b) => b.signups - a.signups || a.source.localeCompare(b.source)
+    ),
     funnel: FUNNEL_STEPS.map((name) => ({
       name,
       users7Days: didCount(name, since7),

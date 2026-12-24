@@ -32,6 +32,7 @@ export async function getOverviewStats(
     gifts,
     activation,
     waitlist,
+    signupSources,
     ...weekly
   ] = await Promise.all([
     prisma.user.findMany({
@@ -71,8 +72,8 @@ export async function getOverviewStats(
       select: { userId: true, eventType: true, outcome: true },
     }),
     prisma.trialGrant.findMany({
-      where: { endsAt: { gt: now }, userId: { not: null } },
-      select: { userId: true },
+      where: { userId: { not: null } },
+      select: { userId: true, endsAt: true },
     }),
     prisma.proGift.findMany({
       where: { revokedAt: null, startsAt: { lte: now }, endsAt: { gt: now } },
@@ -83,6 +84,9 @@ export async function getOverviewStats(
       _max: { createdAt: true },
     }),
     prisma.waitlist.count(),
+    prisma.signupSource.findMany({
+      select: { userId: true, source: true, referrerHost: true },
+    }),
     /* Real weekly activity: users with a product event other than the signup. */
     ...Array.from({ length: STATS_TREND_WEEKS }, (_, i) =>
       prisma.activationEvent.groupBy({
@@ -102,7 +106,11 @@ export async function getOverviewStats(
     users,
     subscriptions,
     paymentEvents,
-    trialUserIds: trials.flatMap((t) => (t.userId ? [t.userId] : [])),
+    trialUserIds: trials.flatMap((t) =>
+      t.userId && t.endsAt > now ? [t.userId] : []
+    ),
+    everTrialUserIds: trials.flatMap((t) => (t.userId ? [t.userId] : [])),
+    signupSources,
     giftUserIds: gifts.map((g) => g.userId),
     activation: activation.flatMap((row) =>
       row._max.createdAt

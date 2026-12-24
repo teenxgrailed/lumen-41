@@ -155,6 +155,16 @@ export async function collectAccountExport(userId: string) {
           updatedAt: true,
         },
       },
+      signupSource: {
+        select: {
+          source: true,
+          medium: true,
+          campaign: true,
+          content: true,
+          referrerHost: true,
+          createdAt: true,
+        },
+      },
       subscription: {
         select: {
           plan: true,

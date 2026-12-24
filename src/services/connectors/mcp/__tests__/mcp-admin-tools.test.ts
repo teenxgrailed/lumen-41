@@ -67,6 +67,11 @@ jest.mock("@/services/admin/overview", () => ({
     signupsOpen: false,
   }),
 }));
+jest.mock("@/services/admin/overview-stats-data", () => ({
+  getOverviewStats: jest.fn().mockResolvedValue({
+    signupSources: [{ source: "tiktok", signups: 2, trials: 1, paid: 0 }],
+  }),
+}));
 jest.mock("@/services/admin/growth", () => ({
   getAdminGrowth: jest.fn().mockResolvedValue({
     weeklyActives: 42,
@@ -324,6 +329,7 @@ describe("needt.admin.read scope and role", () => {
       plans: { pro: 1, lifetime: 1, free: 6 },
       signupsOpen: false,
       mrr: null,
+      signupSources: [{ source: "tiktok", signups: 2, trials: 1, paid: 0 }],
       growth: {
         weeklyActives: 42,
         paying: { total: 5, pro: 4, lifetime: 1 },

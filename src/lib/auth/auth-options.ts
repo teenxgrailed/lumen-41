@@ -42,6 +42,10 @@ import { newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
 import { ONBOARDING_RESUME_PATH } from "@/lib/onboarding/paths";
 import { prisma } from "@/lib/prisma";
+import {
+  recordSignupSource,
+  requestSignupSource,
+} from "@/lib/signup-source-server";
 import { markEmailVerifiedAndStartTrial } from "@/lib/trials/trial-service";
 import { sendUmamiSignupCompleted } from "@/lib/umami-server";
 
@@ -121,10 +125,15 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
       CredentialsProvider({
         id: ONE_TAP_PROVIDER_ID,
         name: "Google One Tap",
-        credentials: { credential: { label: "Credential", type: "text" } },
+        credentials: {
+          credential: { label: "Credential", type: "text" },
+          attribution: { label: "Attribution", type: "text" },
+        },
         async authorize(credentials) {
           try {
-            return await signInWithGoogleCredential(credentials?.credential);
+            return await signInWithGoogleCredential(credentials?.credential, {
+              attribution: credentials?.attribution,
+            });
           } catch (error) {
             if (error instanceof OneTapError) throw error;
             logger.error(
@@ -154,6 +163,7 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
         ageConfirmed: { label: "Age confirmed", type: "text" },
         timeZone: { label: "Time zone", type: "text" },
         locale: { label: "Locale", type: "text" },
+        attribution: { label: "Attribution", type: "text" },
       },
       async authorize(credentials) {
         try {
@@ -317,6 +327,10 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
               method: providerId,
             });
             void sendUmamiSignupCompleted(providerId, await requestUtm());
+            /* One Tap stored it where it created the row. */
+            if (!oneTap) {
+              void recordSignupSource(user.id, await requestSignupSource());
+            }
           }
           if (oauthLike && user?.id && user.email) {
             /* Confirmed only when the provider itself vouches for this very

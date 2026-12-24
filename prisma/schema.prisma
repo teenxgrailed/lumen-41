@@ -129,6 +129,7 @@ model User {
   emailFewer                   Boolean                    @default(false)
   emailPreferences             EmailPreference[]
   emailSends                   EmailSend[]
+  signupSource                 SignupSource?
   proGifts                     ProGift[]
   feedbackPrompts              FeedbackPrompt[]
   // Student price (docs/students.md). `studentEmail` is the university address
@@ -4731,6 +4732,21 @@ model ActivationEvent {
   @@index([name, createdAt])
   @@index([userId, name])
   @@index([createdAt])
+}
+
+/// Where an account came from, written once when it is created (flag
+/// `signup_source`, src/lib/signup-source-server.ts). Campaign labels and the
+/// referring site's host name only: never an address, a full URL, a search
+/// term or anything a person typed.
+model SignupSource {
+  userId       String   @id
+  source       String?
+  medium       String?
+  campaign     String?
+  content      String?
+  referrerHost String?
+  createdAt    DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// Learn (openspec module-blocks-and-learn, on for everybody): a topic the

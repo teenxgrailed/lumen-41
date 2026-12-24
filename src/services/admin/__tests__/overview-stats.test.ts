@@ -366,3 +366,32 @@ describe("goals", () => {
     expect(s.goals.may.paying).toMatchObject({ target: 100, value: 1 });
   });
 });
+
+describe("sign-up sources", () => {
+  it("counts sign-ups, trials and paid per source, without internal ones", () => {
+    const s = stats({
+      users: [
+        user("a"),
+        user("b"),
+        user("c"),
+        user("d"),
+        user("team", { internal: true }),
+      ],
+      subscriptions: [sub("a")],
+      paymentEvents: [paid("a")],
+      trialUserIds: [],
+      everTrialUserIds: ["a", "b"],
+      signupSources: [
+        { userId: "a", source: "TikTok", referrerHost: null },
+        { userId: "b", source: "tiktok", referrerHost: null },
+        { userId: "c", source: null, referrerHost: "reddit.com" },
+        { userId: "team", source: "tiktok", referrerHost: null },
+      ],
+    });
+    expect(s.signupSources).toEqual([
+      { source: "tiktok", signups: 2, trials: 2, paid: 1 },
+      { source: "not recorded", signups: 1, trials: 0, paid: 0 },
+      { source: "reddit.com", signups: 1, trials: 0, paid: 0 },
+    ]);
+  });
+});

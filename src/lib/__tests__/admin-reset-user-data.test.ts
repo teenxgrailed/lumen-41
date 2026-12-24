@@ -33,6 +33,7 @@ const KEPT = [
   "EmailSend",
   "ProGift",
   "ActivationEvent",
+  "SignupSource",
 ];
 
 function delegateName(model: string) {

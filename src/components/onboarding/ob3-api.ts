@@ -7,6 +7,7 @@ import { browserLocale } from "@/lib/needt3/locale-defaults";
 import type { OnboardingAnswers } from "@/lib/onboarding/answers";
 import type { WeekPlan } from "@/lib/onboarding/plan";
 import type { CommitResult } from "@/lib/onboarding/server";
+import { carriedAttribution } from "@/lib/signup-source";
 
 /* The onboarding talks to the same public API anyone can call. Nothing the
    screens know is kept anywhere an API client cannot reach. */
@@ -136,6 +137,7 @@ export async function registerEmail(
     email,
     password,
     ageConfirmed,
+    attribution: carriedAttribution(),
     ...(name ? { name } : {}),
     ...browserLocale(),
   });
