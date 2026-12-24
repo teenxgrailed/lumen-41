@@ -4,13 +4,13 @@ import { useState } from "react";
 
 import { LuChevronDown } from "react-icons/lu";
 
-import {
-  energyFromKey,
-  energyKey,
-  energyOptions,
-  highEnergyHours,
-} from "@/lib/needt3/energy";
 import { useSchedule, useUpdateSchedule } from "@/lib/needt3/hooks/account";
+import {
+  hasHandHours,
+  highEnergyChoice,
+  highEnergyColumns,
+  useHasChronotype,
+} from "@/lib/needt3/hooks/energy-curve";
 import {
   useSetPref,
   useSettings,
@@ -54,6 +54,7 @@ export function DayPage() {
   const [open, setOpen] = useState(false);
   const s = settings.data;
   const sch = schedule.data;
+  const energy = highEnergyChoice(sch, useHasChronotype());
   const week = sch?.weekHours ?? [];
   const weekends = plansWeekends(week.filter((e) => e.on).map((e) => e.day));
 
@@ -81,17 +82,15 @@ export function DayPage() {
         <PsPick
           title="High-energy hours"
           desc="Heavy tasks go here; lighter ones later."
-          value={energyKey(highEnergyHours(sch))}
-          options={energyOptions(highEnergyHours(sch))}
+          value={energy.value}
+          options={energy.options}
           disabled={!sch}
           onChange={(v) => {
-            const cols = energyFromKey(v);
+            const cols = highEnergyColumns(v);
             if (cols) saveSchedule(cols);
           }}
         />
-        <PhoneEnergyCurveRow
-          handSet={sch?.highEnergyStart != null && sch?.highEnergyEnd != null}
-        />
+        <PhoneEnergyCurveRow handSet={hasHandHours(sch)} />
         <PsRow
           title="Week starts"
           control={

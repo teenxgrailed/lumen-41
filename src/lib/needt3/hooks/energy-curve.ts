@@ -12,6 +12,13 @@ import {
   chronotypeCurve,
   isChronotype,
 } from "@/lib/needt3/chronotype";
+import {
+  ENERGY_PRESETS,
+  energyFromKey,
+  energyKey,
+  energyOptions,
+  highEnergyHours,
+} from "@/lib/needt3/energy";
 import { qk } from "@/lib/needt3/query-keys";
 
 import { ApiError, fetchJson, sendJson, useUndoableMutation } from "./core";
@@ -71,6 +78,54 @@ export function useEnergyCurve() {
       return true;
     },
   };
+}
+
+/* ---------- the High-energy hours row beside it ---------- */
+
+const UNSET = "unset";
+
+type SavedHours =
+  | { highEnergyStart?: number | null; highEnergyEnd?: number | null }
+  | null
+  | undefined;
+
+export const hasHandHours = (saved: SavedHours) =>
+  saved?.highEnergyStart != null && saved?.highEnergyEnd != null;
+
+/**
+ * What "High-energy hours" shows. Once a chronotype is chosen, hours set by
+ * hand override it, so the row has to tell "nothing saved" apart from the
+ * morning default and offer the way back to it. Without a choice it is the
+ * row it always was.
+ */
+export function highEnergyChoice(
+  saved: SavedHours,
+  chosen: boolean
+): { value: string; options: readonly (readonly [string, string])[] } {
+  const hours = highEnergyHours(saved);
+  if (!chosen)
+    return { value: energyKey(hours), options: energyOptions(hours) };
+  const byHand = hasHandHours(saved);
+  return {
+    value: byHand ? energyKey(hours) : UNSET,
+    options: [
+      [UNSET, "Not set"],
+      ...(byHand ? energyOptions(hours) : ENERGY_PRESETS),
+    ],
+  };
+}
+
+/** The columns a picked option writes, or null for an unknown one. */
+export function highEnergyColumns(key: string) {
+  return key === UNSET
+    ? { highEnergyStart: null, highEnergyEnd: null }
+    : energyFromKey(key);
+}
+
+/** A chronotype is saved and this account may use it. */
+export function useHasChronotype(): boolean {
+  const { state } = useEnergyCurve();
+  return state.gate === "on" && state.chronotype !== null;
 }
 
 /* ---------- words ---------- */

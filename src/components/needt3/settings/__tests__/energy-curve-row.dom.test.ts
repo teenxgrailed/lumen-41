@@ -6,6 +6,10 @@ import { act, createElement as h } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type Root, createRoot } from "react-dom/client";
 
+import {
+  highEnergyChoice,
+  highEnergyColumns,
+} from "@/lib/needt3/hooks/energy-curve";
 import { notify } from "@/lib/notifications";
 
 import { PhoneEnergyCurveRow } from "../../phone/settings/EnergyCurveRow";
@@ -148,6 +152,31 @@ async function choose(word: string) {
   act(() => item.click());
   await settle();
 }
+
+describe("high-energy hours beside the choice", () => {
+  const saved = { highEnergyStart: 13, highEnergyEnd: 16 };
+
+  it("is unchanged while nothing is chosen", () => {
+    const choice = highEnergyChoice({}, false);
+    expect(choice.value).toBe("9-12");
+    expect(choice.options.map((o) => o[0])).not.toContain("unset");
+  });
+
+  it("says Not set, not the morning, once a choice is made", () => {
+    const choice = highEnergyChoice({}, true);
+    expect(choice.value).toBe("unset");
+    expect(choice.options[0]).toEqual(["unset", "Not set"]);
+  });
+
+  it("lets hours set by hand be cleared again", () => {
+    expect(highEnergyChoice(saved, true).value).toBe("13-16");
+    expect(highEnergyColumns("unset")).toEqual({
+      highEnergyStart: null,
+      highEnergyEnd: null,
+    });
+    expect(highEnergyColumns("13-16")).toEqual(saved);
+  });
+});
 
 describe("chronotype row, desktop", () => {
   it("is not drawn while the flag is off (404)", async () => {
