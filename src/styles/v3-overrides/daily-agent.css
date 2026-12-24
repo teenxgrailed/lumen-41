@@ -31,6 +31,9 @@
   --ds-mark-wash-strong: var(--fill-accent-strong);
   --ds-raised-surface-bg: var(--surface-raised);
   --ds-flat-ring: var(--shadow-ring);
+  /* The panel also carries `.dark`, whose shadcn `--destructive` is a bare HSL
+     triple: the red dot and the red error text drew as nothing. */
+  --destructive: oklch(0.7 0.19 22);
   container-type: inline-size;
   container-name: dap;
   display: flex;

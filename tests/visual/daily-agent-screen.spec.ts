@@ -391,8 +391,12 @@ test.afterAll(async () => {
   });
 });
 
+// The Agents night is dark in both themes, so three states prove the light one.
+const LIGHT = ["healthy", "late", "paused"];
+
 for (const theme of ["dark", "light"] as const) {
   for (const [name, { daily, attr }] of Object.entries(STATES)) {
+    if (theme === "light" && !LIGHT.includes(name)) continue;
     test(`Daily agent ${name}, ${theme}`, async ({ page }) => {
       const width = page.viewportSize()?.width ?? 0;
       test.skip(width >= 768 && width < 1024, "Desktop and phone only.");
@@ -405,6 +409,13 @@ for (const theme of ["dark", "light"] as const) {
       await expect(panel).toBeVisible({ timeout: 45_000 });
       await expect(panel).toHaveAttribute("data-dap-state", attr);
       await settle(page);
+      // 8px is under the screenshot tolerance: a missing dot would pass.
+      if (attr === "green" || attr === "yellow" || attr === "red") {
+        await expect(panel.locator(".dap-hl > .dap-dot")).not.toHaveCSS(
+          "background-color",
+          "rgba(0, 0, 0, 0)"
+        );
+      }
       await expect(panel).toHaveScreenshot(
         `daily-agent-${name}-${phone ? "phone" : "desktop"}-${theme}.png`,
         { maxDiffPixelRatio: 0.01 }
