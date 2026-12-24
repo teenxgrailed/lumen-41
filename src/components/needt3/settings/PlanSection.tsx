@@ -440,7 +440,9 @@ function PurchasePlanSection() {
         hint={
           pro
             ? "Everything marked PRO across Needt."
-            : `Each one is marked PRO where it lives. Try them all free for ${P.trialDays} days.`
+            : offersTrial(b)
+              ? `Each one is marked PRO where it lives. Try them all free for ${P.trialDays} days.`
+              : `Each one is marked PRO where it lives. ${P.plansShort}.`
         }
       >
         {PRO_FEATURES.map(([title, desc]) => (

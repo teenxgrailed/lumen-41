@@ -44,6 +44,7 @@ import { usePersonTasks, useUpdateTask } from "@/lib/needt3/hooks/tasks";
 import { useWeather } from "@/lib/needt3/hooks/weather";
 import { useWeekFocus } from "@/lib/needt3/hooks/week-focus";
 import type { V3Task } from "@/lib/needt3/map";
+import { offersTrial } from "@/lib/needt3/paywall";
 import { projectColor } from "@/lib/needt3/project-color";
 import { todayLine } from "@/lib/needt3/today";
 import { weekStartOf } from "@/lib/needt3/week-focus";
@@ -924,6 +925,7 @@ export function PhoneHome({
             lines={haBrief.lines}
             note={haBrief.note}
             locked={haBrief.locked}
+            trial={offersTrial(plan.data)}
             onClose={haBrief.dismiss}
             onUpgrade={() => openPaywall("Morning brief")}
           />
