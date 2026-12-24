@@ -12,6 +12,7 @@ import {
   type Recorder,
   type Size,
   type Stage,
+  type StageOptions,
   beat,
   click,
   hover,
@@ -42,6 +43,15 @@ const WANT = (process.env.SCENES ?? "1,2,3,4,5,6,7,8,9").split(",").map(Number);
 const stills = MODE !== "video";
 const films = MODE !== "stills";
 
+// Phone films are shot twice: the app's 390x844, then 9:16 (1080x1920).
+const PASSES = [
+  { height: 844, suffix: "" },
+  { height: 694, suffix: "-9x16" },
+];
+let pass = PASSES[0];
+const PHONE_SCENES = [3, 4, 5];
+const phoneStills = () => stills && pass === PASSES[0];
+
 const log = (...parts: unknown[]) => {
   const line = parts
     .map((p) => (typeof p === "string" ? p : JSON.stringify(p)))
@@ -51,8 +61,8 @@ const log = (...parts: unknown[]) => {
 };
 
 let current: Stage | null = null;
-async function begin(size: Size, person: Person) {
-  current = await stage(size, person);
+async function begin(size: Size, person: Person, options: StageOptions = {}) {
+  current = await stage(size, person, { height: pass.height, ...options });
   return current;
 }
 async function end() {
@@ -70,7 +80,7 @@ async function film(
   seconds: number,
   play: (rec: Recorder) => Promise<void>
 ) {
-  const rec = await record(s, name);
+  const rec = await record(s, s.size === "phone" ? name + pass.suffix : name);
   const started = performance.now();
   await play(rec);
   const left = seconds * 1000 - (performance.now() - started);
@@ -82,8 +92,16 @@ async function film(
 
 async function plan() {
   const p = await createPerson();
-  await prisma.calendarFeed.create({
+  const feed = await prisma.calendarFeed.create({
     data: { userId: p.id, name: "Work", type: "LOCAL", enabled: true },
+  });
+  await prisma.calendarEvent.create({
+    data: {
+      feedId: feed.id,
+      title: "Client call",
+      start: at(day(2), "10:00"),
+      end: at(day(2), "11:00"),
+    },
   });
   const s = await begin("desktop", p);
   await open(s, "/calendar");
@@ -202,10 +220,12 @@ async function ideasStage() {
 
 async function ideas() {
   let s = await ideasStage();
-  if (stills) await still(s, "03-d1-ideas");
+  if (phoneStills()) await still(s, "03-d1-ideas");
   if (!films) return;
-  await end();
-  s = await ideasStage();
+  if (phoneStills()) {
+    await end();
+    s = await ideasStage();
+  }
   const { page } = s;
   await film(s, "03-d1-ideas", 20, async () => {
     await beat();
@@ -227,7 +247,7 @@ async function ideas() {
     await sleep(1800);
     await click(page, page.locator("[data-nva-open]").first(), false);
     await sleep(900);
-    await click(page, page.locator('[data-nva-row="profile"]').first());
+    await click(page, page.locator("[data-ntm-settings]").first(), false);
     await sleep(900);
     await click(page, page.locator('[data-ps-open="tasks"]').first());
     await sleep(900);
@@ -237,34 +257,42 @@ async function ideas() {
     await click(page, toggle);
     await sleep(1500);
   });
+  log(
+    "ideas after take/skip",
+    await prisma.task.findMany({
+      where: { title: { in: ["Read the AI news"] } },
+      orderBy: { createdAt: "desc" },
+      take: 1,
+      select: { kind: true, scheduledStart: true },
+    })
+  );
 }
 
 /* ---------- 4: habits on a Free account ---------- */
 
-async function habitsStage(plan: "FREE" | "PRO") {
+async function habitsStage(plan: "FREE" | "PRO", gymMissed: number[]) {
   const p = await createPerson(plan);
-  await seedHabits(p);
+  await seedHabits(p, gymMissed);
   const s = await begin("phone", p);
   await open(s, "/habits");
   return { p, s };
 }
 
 async function habits() {
-  if (stills) {
+  if (phoneStills()) {
     // The picture: a Pro account, so no upsell card sits above the habits.
-    const { s } = await habitsStage("PRO");
-    await s.page
-      .locator(".hc-today-body")
-      .first()
-      .evaluate((el) =>
-        el.closest("section")?.scrollIntoView({ block: "start" })
-      );
-    await sleep(800);
+    const { s } = await habitsStage("PRO", [3, 6]);
     await still(s, "04-d2-habits");
+    await s.page
+      .getByText("January", { exact: true })
+      .first()
+      .evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await sleep(800);
+    await still(s, "04-d2-habits-month");
     await end();
   }
   if (!films) return;
-  const { p, s } = await habitsStage("FREE");
+  const { p, s } = await habitsStage("FREE", [1, 3, 6]);
   const { page } = s;
   let started = 0;
   await film(s, "04-d2-habits", 20, async () => {
@@ -314,28 +342,24 @@ async function mail() {
   const s = await begin("phone", p);
   const { page } = s;
   await open(s, "/mail");
-  if (stills) await still(s, "05-d3-mail");
+  if (phoneStills()) await still(s, "05-d3-mail");
   if (!films) return;
   await film(s, "05-d3-mail", 15, async () => {
     await beat();
     await click(page, page.locator('[data-pml-row="mail-lena"] .pk-row-open'));
     await sleep(1600);
-    await click(page, page.locator('[data-pml-act="task"]'));
+    // Sheet footers sit at the screen's edge: scrolling to them moves the sheet.
+    await click(page, page.locator('[data-pml-act="task"]'), false);
     await sleep(900);
-    await click(page, page.locator('[data-pml-act="later"]'));
+    await click(page, page.locator('[data-pml-act="later"]'), false);
     await sleep(1600);
     await page.keyboard.press("Escape");
     await sleep(900);
     await click(page, page.locator("[data-nva-open]").first(), false);
     await sleep(900);
-    const places = page.locator("[data-ntm-places]");
-    if (await places.count()) {
-      await click(page, places.first());
-      await sleep(800);
-      await click(page, page.locator('[data-ntm-place="tasks"]').first());
-    } else {
-      await click(page, page.locator('[data-nva-row="tasks"]').first());
-    }
+    await click(page, page.locator("[data-ntm-places]").first(), false);
+    await sleep(800);
+    await click(page, page.locator('[data-ntm-place="tasks"]').first(), false);
     await sleep(1200);
     await click(page, page.locator('[data-ptk-tab="inbox"]'));
     await sleep(1800);
@@ -512,8 +536,7 @@ async function background(a: Awaited<ReturnType<typeof connectAgents>>) {
     context: "Only public prices, shipping included, compared in Swiss francs.",
     assignee: "Grok Bot",
   });
-  await claim(a.grok, prices);
-  await complete(a.grok, prices, "Five shops compared, prices in CHF.", 2);
+  await claim(a.grok, prices, "Comparing five shops");
   await create(a.claude, {
     title: "Resize the lookbook photos",
     goal: "Export the lookbook photos in the three sizes the shop needs.",
@@ -603,7 +626,7 @@ async function board() {
     await complete(
       a.claude,
       notes,
-      "Launch notes drafted: intro and four highlights.",
+      "Launch notes drafted: intro and four highlights",
       2
     );
     await seen(
@@ -666,7 +689,7 @@ async function recurring() {
     await complete(
       a.grok,
       made.item.id,
-      "3 done yesterday, 2 in progress, 1 waiting on you.",
+      "3 done yesterday, 2 in progress, 1 waiting on you",
       1
     );
     await seen(
@@ -715,7 +738,7 @@ async function recurring() {
         .filter({ hasText: title })
     );
     await sleep(1500);
-    await complete(a.grok, second.id, "2 done yesterday, 3 planned today.", 1);
+    await complete(a.grok, second.id, "2 done yesterday, 3 planned today", 1);
     await rec.cut(async () => {
       await page.waitForFunction(
         (t) =>
@@ -764,17 +787,16 @@ async function approval() {
     await sleep(1500);
     await click(page, tab(s, "chat"), false);
     await sleep(1200);
-    const bar = page.locator("[data-ag-pending-bar] button").first();
-    if (await bar.count()) {
-      await click(page, bar, false);
-      await sleep(900);
-    }
+    const bar = page.locator("[data-ag-pending-bar]").first();
+    await click(page, bar, false);
     const card = page.locator(`[data-ag-ask="${emails}"]`).first();
-    await reveal(card);
+    await card.waitFor({ state: "visible", timeout: 15_000 });
     await sleep(1500);
-    await click(page, card.getByRole("button", { name: "Answer" }));
+    await click(page, card.getByRole("button", { name: "Answer" }), false);
     await beat();
-    await click(page, card.locator("[data-ag-approve]"));
+    const approve = card.locator("[data-ag-approve]");
+    if (!(await approve.isVisible())) await click(page, bar, false);
+    await click(page, approve, false);
     await sleep(2500);
     await rec.cut(async () => {
       await sleep(4500);
@@ -794,12 +816,7 @@ async function approval() {
     );
     await reveal(row(s, EMAILS_WORK.title));
     await sleep(2500);
-    await complete(
-      a.codex,
-      emails,
-      "Three emails sent to the open clients.",
-      2
-    );
+    await complete(a.codex, emails, "Three emails sent to the open clients", 2);
     await seen(
       rec,
       page
@@ -863,6 +880,60 @@ async function remove() {
   );
 }
 
+/**
+ * Scene 0, "week after planning": 4-10 January seen on 2 January, 9:16. The
+ * week itself has to come from a real Claude run, so nothing is seeded and the
+ * scene is left out of run.env until that exists.
+ */
+async function week0() {
+  const p = await createPerson();
+  pass = PASSES[1];
+  const s = await begin("phone", p, {
+    now: new Date("2027-01-02T08:00:00Z"),
+  });
+  await open(s, "/calendar");
+  await still(s, "00-week");
+}
+
+/**
+ * Agent-hub rows take their createdAt/updatedAt from a clock libfaketime does
+ * not reach, so the board would date them today and call them stale. In this
+ * throwaway database a trigger moves those stamps onto the story clock.
+ */
+async function storyStamps() {
+  const offset = Math.round(Number(process.env.OFFSET_SEC ?? 0));
+  if (!offset) return;
+  await prisma.$executeRawUnsafe(`
+    CREATE OR REPLACE FUNCTION socials_story_time() RETURNS trigger AS $$
+    DECLARE
+      k text; v timestamp; j jsonb := to_jsonb(NEW); patch jsonb := '{}';
+      real_now timestamp := clock_timestamp() AT TIME ZONE 'utc';
+    BEGIN
+      FOREACH k IN ARRAY ARRAY['createdAt','updatedAt','closedAt','at'] LOOP
+        IF j->>k IS NOT NULL THEN
+          v := (j->>k)::timestamp;
+          IF abs(extract(epoch FROM v - real_now)) < 7200 THEN
+            patch := patch || jsonb_build_object(k, v + make_interval(secs => ${offset}));
+          END IF;
+        END IF;
+      END LOOP;
+      NEW := jsonb_populate_record(NEW, patch);
+      RETURN NEW;
+    END $$ LANGUAGE plpgsql`);
+  for (const table of [
+    "HubAgent",
+    "HubItem",
+    "HubItemEvent",
+    "HubMessage",
+    "HubNote",
+    "HubRecurrence",
+    "HubThread",
+  ])
+    await prisma.$executeRawUnsafe(
+      `CREATE OR REPLACE TRIGGER socials_story_time BEFORE INSERT OR UPDATE ON "${table}" FOR EACH ROW EXECUTE FUNCTION socials_story_time()`
+    );
+}
+
 const SCENES = [
   plan,
   week,
@@ -882,25 +953,32 @@ async function main() {
   execFileSync("ffmpeg", ["-version"], {
     env: { ...process.env, LD_PRELOAD: "" },
   });
+  await storyStamps();
   let failed = 0;
   for (const n of WANT) {
-    log(`--- scene ${n}`);
-    try {
-      await SCENES[n - 1]();
-    } catch (e) {
-      failed++;
-      log(`FAIL scene ${n}:`, (e as Error).message.slice(0, 1500));
-      if (current) {
-        const base = path.join(OUT, "debug", `scene-${n}`);
-        await current.page.screenshot({ path: `${base}.png` }).catch(() => {});
-        const tree = await current.page
-          .locator("body")
-          .ariaSnapshot({ timeout: 5000 })
-          .catch(() => "");
-        fs.writeFileSync(`${base}.txt`, tree);
+    const passes = films && PHONE_SCENES.includes(n) ? PASSES : [PASSES[0]];
+    for (const p of passes) {
+      pass = p;
+      log(`--- scene ${n}${p.suffix}`);
+      try {
+        await (n === 0 ? week0 : SCENES[n - 1])();
+      } catch (e) {
+        failed++;
+        log(`FAIL scene ${n}${p.suffix}:`, (e as Error).message.slice(0, 1500));
+        if (current) {
+          const base = path.join(OUT, "debug", `scene-${n}${p.suffix}`);
+          await current.page
+            .screenshot({ path: `${base}.png` })
+            .catch(() => {});
+          const tree = await current.page
+            .locator("body")
+            .ariaSnapshot({ timeout: 5000 })
+            .catch(() => "");
+          fs.writeFileSync(`${base}.txt`, tree);
+        }
+      } finally {
+        await end().catch(() => {});
       }
-    } finally {
-      await end().catch(() => {});
     }
   }
   await prisma.$disconnect();

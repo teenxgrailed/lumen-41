@@ -78,14 +78,25 @@ export interface Stage {
   errors: string[];
 }
 
-export async function stage(size: Size, person: Person): Promise<Stage> {
+export interface StageOptions {
+  /** Phone viewport height in CSS px; 844 unless the film is 9:16. */
+  height?: number;
+  /** Freeze the browser's clock here instead of following the story clock. */
+  now?: Date;
+}
+
+export async function stage(
+  size: Size,
+  person: Person,
+  options: StageOptions = {}
+): Promise<Stage> {
   const browser = await launch(size);
   const phone = size === "phone";
   const context = await browser.newContext({
     ...(phone
       ? {
           ...devices["iPhone 13"],
-          viewport: { width: 390, height: 844 },
+          viewport: { width: 390, height: options.height ?? 844 },
           deviceScaleFactor: DSF,
         }
       : { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 }),
@@ -94,7 +105,8 @@ export async function stage(size: Size, person: Person): Promise<Stage> {
     timezoneId: ZONE,
   });
   const offset = Number(process.env.OFFSET_SEC ?? 0) * 1000;
-  await context.addInitScript({ content: clockScript(offset) });
+  if (options.now) await context.clock.setFixedTime(options.now);
+  else await context.addInitScript({ content: clockScript(offset) });
   await context.addInitScript({ content: cursorScript(phone) });
   await context.addInitScript(() => {
     sessionStorage.setItem("needt-ai-companion-intro-seen", "1");
@@ -292,7 +304,8 @@ export async function record(s: Stage, name: string): Promise<Recorder> {
           "-i",
           path.join(dir, "list.txt"),
           "-vf",
-          "fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2:in_range=pc:out_range=tv,format=yuv420p",
+          (name.endsWith("-9x16") ? "crop=1080:1920:0:0," : "") +
+            "fps=30,scale=trunc(iw/2)*2:trunc(ih/2)*2:in_range=pc:out_range=tv,format=yuv420p",
           "-c:v",
           "libx264",
           "-preset",
@@ -301,6 +314,9 @@ export async function record(s: Stage, name: string): Promise<Recorder> {
           "17",
           "-movflags",
           "+faststart",
+          // The repeated last entry of the list would add its length twice.
+          "-t",
+          seconds.toFixed(3),
           out,
         ],
         { env: { ...process.env, LD_PRELOAD: "", FAKETIME: "" } }

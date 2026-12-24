@@ -237,6 +237,19 @@ export async function seedWeek(p: Person) {
 }
 
 export async function seedIdeas(p: Person) {
+  // Six finished days behind today: the app counts its own day streak from them.
+  const earlier = [
+    "Reply to the wholesale orders",
+    "Update the price list",
+    "Book the photo studio",
+    "Sort the fabric samples",
+    "Post the lookbook teaser",
+    "Count the stock",
+  ];
+  for (const [i, title] of earlier.entries())
+    await task(p, { title, date: day(-1 - i), time: "11:00", done: true });
+  // Room left in the day, so a taken idea is placed today.
+  await prisma.planSettings.create({ data: { userId: p.id, taskLimit: 10 } });
   const titles = [
     "Read the AI news",
     "Watch a breakdown of a good landing page",
@@ -257,17 +270,28 @@ export async function seedIdeas(p: Person) {
   }
 }
 
-/** Gym, Read 20 pages, Stretch with 20 days of history; Gym missed yesterday. */
-export async function seedHabits(p: Person) {
+/**
+ * Gym, Read 20 pages, Stretch with 20 days of history, each with its own
+ * misses (days ago). 3 and 6 are 8 and 5 January: two habits are missed on
+ * each, so those days stand out in the month grid.
+ */
+export async function seedHabits(p: Person, gymMissed: number[]) {
   const habits = [
-    { title: "Gym", icon: "🏋️", minutes: 60, skip: [1] },
-    { title: "Read 20 pages", icon: "📖", minutes: 30, skip: [] as number[] },
-    { title: "Stretch", icon: "🧘", minutes: 10, skip: [] },
+    { title: "Gym", icon: "🏋️", minutes: 60, missed: gymMissed },
+    {
+      title: "Read 20 pages",
+      icon: "📖",
+      minutes: 30,
+      missed: [2, 6, 11, 13],
+    },
+    { title: "Stretch", icon: "🧘", minutes: 10, missed: [3, 9, 12] },
   ];
   for (const [i, h] of habits.entries()) {
     const done = Array.from({ length: 20 }, (_, k) => k + 1).filter(
-      (ago) => !h.skip.includes(ago)
+      (ago) => !h.missed.includes(ago)
     );
+    // Stretch is already done this morning.
+    if (h.title === "Stretch") done.unshift(0);
     await prisma.habit.create({
       data: {
         ...owner(p),
