@@ -1,45 +1,20 @@
 name: Design shots
 
-# Screens of the signed-in app for design review: desktop 1440x1000 and iPhone 390x844.
-# Run by hand (Actions > Design shots > Run workflow), once on main for "before" and
-# once on a PR branch for "after". The app runs on a throwaway Postgres/Redis/Next
-# server on the runner (the same CI-only secrets as store-screenshots.yml). It is signed
-# in as the CI Pro account with the sample planner the App Review demo account gets.
-# Nothing touches production. The PNGs land in the artifact `design-shots-<ref>`.
+# THROWAWAY BRANCH shots/onboarding only: never merged. Shoots every onboarding
+# screen of any app ref on a throwaway database (.github/design-shots/onboarding.mjs):
+#   gh workflow run design-shots.yml --ref shots/onboarding -f ref=<app ref>
+# Artifacts: onboarding-<variant>.
 on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Branch, tag or SHA to shoot
+        description: App branch, tag or SHA to shoot
         required: false
         default: main
         type: string
-      screens:
-        description: "Comma list of name=path"
-        required: false
-        default: "home=/today,tasks=/tasks,calendar=/calendar,goals=/goals,projects=/projects,budget=/budget"
-        type: string
-      scheme:
-        description: Colour scheme
-        required: false
-        default: light
-        type: choice
-        options:
-          - light
-          - dark
-      rich:
-        description: Add the richer sample data (more projects, goals, tasks, habits)
-        required: false
-        default: true
-        type: boolean
-      flags:
-        description: "Feature flags to turn on for everyone in the throwaway database (comma list)"
-        required: false
-        default: "budget_module"
-        type: string
 
 concurrency:
-  group: needt-design-shots-${{ inputs.ref }}-${{ inputs.scheme }}
+  group: needt-onboarding-shots-${{ inputs.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -48,18 +23,39 @@ permissions:
 jobs:
   shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [desktop-light, desktop-dark, phone-light, phone-dark]
     env:
       CI: "true"
       DATABASE_URL: postgresql://needt:needt@localhost:5432/needt_test
       DIRECT_URL: postgresql://needt:needt@localhost:5432/needt_test
       REDIS_URL: redis://localhost:6379
       NEXTAUTH_URL: http://127.0.0.1:3000
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3000
       NEXTAUTH_SECRET: needt-ci-only-secret-not-valid-outside-github-actions
       RATE_LIMIT_HASH_SECRET: needt-ci-rate-limit-hash-secret
       NODE_OPTIONS: --max-old-space-size=6144
-      PROBE_EMAIL: ci-pro@needt.local
-      PROBE_PASSWORD: Needt-ci-Password1
+      # Dummy values: the buttons production shows, and a checkout that counts as
+      # configured. CREEM_API_URL points nowhere; no real Creem call is possible.
+      GOOGLE_CLIENT_ID: dummy.apps.googleusercontent.com
+      GOOGLE_CLIENT_SECRET: dummy
+      GITHUB_CLIENT_ID: dummy
+      GITHUB_CLIENT_SECRET: dummy
+      AZURE_AD_CLIENT_ID: dummy
+      AZURE_AD_CLIENT_SECRET: dummy
+      TWITTER_CLIENT_ID: dummy
+      TWITTER_CLIENT_SECRET: dummy
+      CREEM_API_KEY: creem_test_dummy
+      CREEM_API_URL: http://127.0.0.1:4999
+      CREEM_WEBHOOK_SECRET: creem_test_webhook_secret_for_local_e2e_only
+      CREEM_PRODUCT_PRO_MONTHLY: prod_dummy_m
+      CREEM_PRODUCT_PRO_YEARLY: prod_dummy_y
+      CREEM_PRODUCT_LIFETIME: prod_dummy_l
+      # Flags on in production (read 2026-12-24).
+      FLAGS: billing_checkout,onboarding_v3,first_replan_onboarding,signups_open,whats_new_v2,home_v2,design_v3,day_plan,day_plan_touches,day_focus,budget_module,budget_pro_access,agent_hub,daily_agent,daily_agent_screen,project_roadmap,folders_v1,habits_cards_v1,habits_quit,always_easy_start,idea_cards
     services:
       postgres:
         image: mirror.gcr.io/library/postgres:16-alpine
@@ -84,7 +80,6 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     steps:
-      # The shooting scripts come from this workflow's own commit, the app from `ref`.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           path: tools
@@ -102,7 +97,7 @@ jobs:
           cache: npm
           cache-dependency-path: app/package-lock.json
 
-      - name: Install and seed
+      - name: Install and migrate
         working-directory: app
         run: |
           set -euo pipefail
@@ -116,19 +111,18 @@ jobs:
           done
           exit 1
 
-      - name: Feature flags
-        if: ${{ inputs.flags != '' }}
-        env:
-          FLAGS: ${{ inputs.flags }}
+      - name: Feature flags and seeded users
+        working-directory: app
         run: |
           set -euo pipefail
           for f in $(echo "$FLAGS" | tr ',' ' '); do
-            case "$f" in *[!a-z0-9_]*) echo "bad flag name: $f"; exit 1;; esac
-            PGPASSWORD=needt psql -h localhost -U needt -d needt_test -v ON_ERROR_STOP=1 -c \
+            PGPASSWORD=needt psql -h localhost -U needt -d needt_test -v ON_ERROR_STOP=1 -q -c \
               "INSERT INTO \"FeatureFlag\" (key, enabled, \"rolloutPercentage\", \"updatedAt\") VALUES ('$f', true, 100, now())
                ON CONFLICT (key) DO UPDATE SET enabled = true, \"rolloutPercentage\" = 100, \"updatedAt\" = now();"
-            echo "flag $f on"
           done
+          mkdir -p .github/design-shots
+          cp ../tools/.github/design-shots/seed-funnel.ts .github/design-shots/
+          npx tsx .github/design-shots/seed-funnel.ts "$RUNNER_TEMP/users.json"
 
       - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
@@ -140,6 +134,9 @@ jobs:
         working-directory: app
         run: |
           set -euo pipefail
+          cp ../tools/.github/design-shots/fake-creem.mjs "$RUNNER_TEMP/"
+          nohup node "$RUNNER_TEMP/fake-creem.mjs" > "$RUNNER_TEMP/fake-creem.log" 2>&1 < /dev/null &
+          disown
           npm run build
           nohup npx next start -H 127.0.0.1 -p 3000 > "$RUNNER_TEMP/next.log" 2>&1 < /dev/null &
           disown
@@ -150,63 +147,18 @@ jobs:
           cat "$RUNNER_TEMP/next.log"
           exit 1
 
-      # What the sign-in form posts (same as store-screenshots.yml).
-      - name: Session
-        run: |
-          set -euo pipefail
-          HOST=http://127.0.0.1:3000
-          JAR="$RUNNER_TEMP/jar.txt"
-          curl -fsS -c "$JAR" -b "$JAR" -o "$RUNNER_TEMP/csrf.json" "$HOST/api/auth/csrf"
-          CSRF="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["csrfToken"])' "$RUNNER_TEMP/csrf.json")"
-          curl -sS -c "$JAR" -b "$JAR" -o /dev/null -w "callback %{http_code}\n" \
-            -X POST "$HOST/api/auth/callback/credentials" \
-            --data-urlencode "csrfToken=$CSRF" \
-            --data-urlencode "email=$PROBE_EMAIL" \
-            --data-urlencode "password=$PROBE_PASSWORD" \
-            --data-urlencode "callbackUrl=$HOST/today" \
-            --data-urlencode "json=true"
-          curl -fsS -b "$JAR" -o "$RUNNER_TEMP/session.json" "$HOST/api/auth/session"
-          python3 -c "import json,sys; u=(json.load(open(sys.argv[1])).get('user') or {}); print('session for', u.get('email')); sys.exit(0 if u.get('email')==sys.argv[2] else 1)" "$RUNNER_TEMP/session.json" "$PROBE_EMAIL"
-          awk -F'\t' '$6 ~ /^next-auth\.session-token/ {print $6"="$7}' "$JAR" | head -n 1 > "$RUNNER_TEMP/cookie.txt"
-          test -s "$RUNNER_TEMP/cookie.txt"
-          # The first signed-in API request creates the personal workspace the seeded rows belong to.
-          curl -fsS -b "$JAR" -o /dev/null -w "tasks %{http_code}\n" "$HOST/api/tasks"
-
-      - name: The sample planner (what the App Review demo account gets)
-        working-directory: app
-        env:
-          STORE_IDS_FILE: ${{ runner.temp }}/ids.json
-        run: npx tsx .github/store-screenshots/seed.ts all
-
-      - name: Richer sample data (projects, goals, a full day, overdue, habits)
-        if: ${{ inputs.rich }}
-        working-directory: app
-        run: |
-          mkdir -p .github/design-shots
-          cp ../tools/.github/design-shots/seed-rich.ts .github/design-shots/seed-rich.ts
-          npx tsx .github/design-shots/seed-rich.ts
-
       - name: Shots
         working-directory: app
         env:
-          SCREENS: ${{ inputs.screens }}
-          SCHEME: ${{ inputs.scheme }}
+          VARIANT: ${{ matrix.variant }}
         run: |
-          cp ../tools/.github/design-shots/shots.mjs ./design-shots.mjs
-          node ./design-shots.mjs "$RUNNER_TEMP/cookie.txt" "$RUNNER_TEMP/shots" "$SCREENS" "$SCHEME"
-
-      - name: Artifact name
-        if: ${{ always() }}
-        id: name
-        env:
-          REF: ${{ inputs.ref }}
-          SCHEME: ${{ inputs.scheme }}
-        run: echo "value=design-shots-$(echo "$REF" | tr -c 'A-Za-z0-9._-' '-' | cut -c1-60)-$SCHEME" >> "$GITHUB_OUTPUT"
+          cp ../tools/.github/design-shots/onboarding.mjs ./onboarding.mjs
+          node ./onboarding.mjs "$VARIANT" "$RUNNER_TEMP/users.json" "$RUNNER_TEMP/shots"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() }}
         with:
-          name: ${{ steps.name.outputs.value }}
+          name: onboarding-${{ matrix.variant }}
           path: |
             ${{ runner.temp }}/shots
             ${{ runner.temp }}/next.log
