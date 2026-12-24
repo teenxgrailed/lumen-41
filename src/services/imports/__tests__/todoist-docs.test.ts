@@ -308,6 +308,40 @@ describe("Todoist import on the documented data", () => {
     expect(result.tasks[0].description).toContain("https://example.com/b");
   });
 
+  it("keeps a whole address that has brackets in it", () => {
+    const result = plan({
+      items: [
+        item("link", {
+          content:
+            "Read [Mercury](https://en.wikipedia.org/wiki/Mercury_(planet)) today",
+        }),
+      ],
+    });
+    expect(result.tasks[0].title).toBe("Read Mercury today");
+    expect(result.tasks[0].description).toContain(
+      "https://en.wikipedia.org/wiki/Mercury_(planet)"
+    );
+  });
+
+  it("keeps a sub-task's link on the task it becomes a part of", () => {
+    const result = plan({
+      items: [
+        item("top"),
+        item("sub", {
+          parent_id: "top",
+          content: "[Buy this](https://example.com/shoe)",
+        }),
+      ],
+    });
+    expect(result.parts[0].title).toBe("Buy this");
+    expect(result.tasks[0].description).toContain(
+      "Links from sub-tasks:\nBuy this: https://example.com/shoe"
+    );
+    expect(result.warnings.map((w) => w.code)).not.toContain(
+      "subtask_details_dropped"
+    );
+  });
+
   it("leaves out completed and deleted objects and counts them", () => {
     const result = plan({
       items: [

@@ -1,6 +1,7 @@
 import { newDate } from "@/lib/date-utils";
 import { publicAppUrl } from "@/lib/public-url";
 
+import { ImportCancelledError } from "../types";
 import type {
   NotionBlock,
   NotionList,
@@ -36,8 +37,8 @@ const SERVER_ERROR_RETRIES = 2;
 const MAX_BACKOFF_SECONDS = 30;
 /** A workspace limit can ask for minutes; past this the wait is retried. */
 const MAX_RETRY_AFTER_SECONDS = 300;
-/** A long wait is cut into pieces so the run can show it is still alive. */
-const WAIT_SLICE_MS = 60_000;
+/** A long wait is cut into pieces, to notice a cancel and to show life. */
+const WAIT_SLICE_MS = 5_000;
 const JITTER_MS = 250;
 
 export type NotionErrorCode =
@@ -289,6 +290,8 @@ export interface NotionClientOptions {
   random?: () => number;
   /** Called during long rate-limit waits, so the run is not taken for dead. */
   onWait?: () => Promise<void>;
+  /** Asked during those waits: the imports queue runs one run at a time. */
+  isCancelled?: () => Promise<boolean>;
 }
 
 function errorForStatus(status: number): NotionApiError {
@@ -341,6 +344,7 @@ export class NotionClient {
   private readonly clock: Clock;
   private readonly random: () => number;
   private readonly onWait: (() => Promise<void>) | null;
+  private readonly isCancelled: (() => Promise<boolean>) | null;
   private readonly bucket: TokenBucket;
   private refreshing: Promise<void> | null = null;
 
@@ -351,6 +355,7 @@ export class NotionClient {
     this.clock = options.clock ?? systemClock;
     this.random = options.random ?? Math.random;
     this.onWait = options.onWait ?? null;
+    this.isCancelled = options.isCancelled ?? null;
     this.bucket = new TokenBucket(this.clock);
   }
 
@@ -371,6 +376,7 @@ export class NotionClient {
 
   private async wait(ms: number): Promise<void> {
     for (let left = ms; left > 0; left -= WAIT_SLICE_MS) {
+      if (await this.isCancelled?.()) throw new ImportCancelledError();
       await this.onWait?.();
       await this.clock.sleep(Math.min(left, WAIT_SLICE_MS));
     }

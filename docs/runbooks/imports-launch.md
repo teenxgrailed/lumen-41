@@ -38,7 +38,7 @@ NOTION_CLIENT_SECRET
 4. Notion: share a few pages with a database, pictures and a nested page. Check paragraphs, lists, tables, files.
 5. Run each import a second time: no duplicates.
 6. Read the notes under each row. A failed run or anything odd: fix before step 7.
-7. Turn `imports` on for everyone. Off again = the buttons disappear; imported data stays.
+7. Add a `changelog.d/` fragment (no `chore-` prefix) so What's new announces it, then turn `imports` on for everyone. Off again = the buttons disappear; imported data stays.
 
 ## Later
 

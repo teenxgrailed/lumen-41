@@ -145,10 +145,10 @@ describe("NotionClient requests", () => {
     });
     await expect(client.getBlock("b")).resolves.toEqual({ ok: true });
     expect(fetchImpl).toHaveBeenCalledTimes(2);
-    expect(clock.slept).toContain(7_125);
+    expect(clock.slept).toEqual(expect.arrayContaining([5_000, 2_125]));
   });
 
-  it("backs off exponentially when there is no Retry-After, and caps Retry-After at five minutes, in one-minute pieces", async () => {
+  it("backs off exponentially when there is no Retry-After, and caps Retry-After at five minutes, in short pieces", async () => {
     const clock = fakeClock();
     const fetchImpl = jest
       .fn()
@@ -165,7 +165,8 @@ describe("NotionClient requests", () => {
     });
     await client.getBlock("b");
     expect(clock.slept.filter((ms) => ms >= 1_000)).toEqual([
-      1_000, 60_000, 60_000, 60_000, 60_000, 60_000,
+      1_000,
+      ...Array<number>(60).fill(5_000),
     ]);
   });
 

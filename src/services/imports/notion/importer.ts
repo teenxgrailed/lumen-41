@@ -520,6 +520,7 @@ export async function runNotionImport(
       try {
         parent = (await source.getBlock(current)).parent;
       } catch (error) {
+        if (error instanceof ImportCancelledError) throw error;
         if (error instanceof NotionApiError && error.code === "unauthorized")
           throw error;
         blockOwners.set(current, null);
@@ -908,6 +909,7 @@ export async function runNotionImport(
               };
             }
           } catch (error) {
+            if (error instanceof ImportCancelledError) throw error;
             if (
               error instanceof NotionApiError &&
               error.code === "unauthorized"

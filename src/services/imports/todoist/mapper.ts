@@ -108,7 +108,8 @@ function byOrder(a: Ordered, b: Ordered) {
   return position(a) - position(b);
 }
 
-const MARKDOWN_LINK = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
+/** An address may hold one level of brackets, as Wikipedia's often do. */
+const MARKDOWN_LINK = /\[([^\]]+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/g;
 
 /**
  * Todoist task text may hold markdown links. A Needt title is plain text, so
@@ -322,7 +323,19 @@ export function planTodoistImport(
 
   const tasks: PlannedTask[] = [];
   const parts: PlannedPart[] = [];
-  for (const item of [...snapshot.items].sort(byOrder)) {
+  const ordered = [...snapshot.items].sort(byOrder);
+  // A part has a title and nothing else, so a sub-task's links move up to
+  // the task it becomes a part of.
+  const partLinks = new Map<string, string[]>();
+  for (const item of ordered) {
+    if (!liveItem(item) || depth(item) !== 1) continue;
+    const { title, links } = splitContent(item.content);
+    if (!links.length) continue;
+    const lines = partLinks.get(item.parent_id!) ?? [];
+    lines.push(...links.map((url) => `${title}: ${url}`));
+    partLinks.set(item.parent_id!, lines);
+  }
+  for (const item of ordered) {
     if (!liveItem(item)) {
       skipped += 1;
       continue;
@@ -343,12 +356,11 @@ export function planTodoistImport(
         item.description?.trim() ||
         item.due ||
         item.labels.length ||
-        links.length ||
         notes.some((n) => n.content.trim())
       ) {
         addWarning(warnings, {
           code: "subtask_details_dropped",
-          message: `Sub-task "${title}" became a part of its task; its description, date, labels, links and comments were not kept.`,
+          message: `Sub-task "${title}" became a part of its task; its description, date, labels and comments were not kept.`,
           externalId: item.id,
         });
       }
@@ -403,6 +415,9 @@ export function planTodoistImport(
           : null,
         links.length ? links.join("\n") : null,
         item.description,
+        partLinks.has(item.id)
+          ? `Links from sub-tasks:\n${partLinks.get(item.id)!.join("\n")}`
+          : null,
         recurrenceText && !recurrenceRule
           ? `Repeats in Todoist: ${recurrenceText}`
           : null,

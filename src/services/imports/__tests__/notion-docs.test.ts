@@ -19,7 +19,7 @@ import {
 } from "../notion/markdown";
 import { FlattenTracker, mapPropertyValue } from "../notion/properties";
 import type { NotionList, NotionSource } from "../notion/types";
-import type { ImportLimitGuard } from "../types";
+import { ImportCancelledError, type ImportLimitGuard } from "../types";
 import { createMemoryDb } from "./memory-store";
 
 const allowAll: ImportLimitGuard = {
@@ -255,7 +255,21 @@ describe("Notion import against the documented answers", () => {
       .mockResolvedValueOnce(reply(429, {}, { "retry-after": "180" }))
       .mockResolvedValueOnce(reply(200, emptyList));
     await client(fetchImpl, { onWait }).search("page");
-    expect(onWait).toHaveBeenCalledTimes(3);
+    expect(onWait).toHaveBeenCalledTimes(36);
+  });
+
+  it("gives up a rate-limit wait as soon as the run is cancelled", async () => {
+    let asked = 0;
+    const isCancelled = async () => (asked += 1) > 2;
+    const fetchImpl = jest
+      .fn()
+      .mockImplementation(async () => reply(429, {}, { "retry-after": "300" }));
+    await expect(
+      run(client(fetchImpl, { isCancelled }))
+    ).rejects.toBeInstanceOf(ImportCancelledError);
+    // Two slices of the first wait, then nothing: no further request.
+    expect(asked).toBe(3);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
   it("asks again when search is still empty, then says why", async () => {
