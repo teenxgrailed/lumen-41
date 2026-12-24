@@ -21,11 +21,12 @@ function htmlFiles(dir) {
 }
 
 /** consent.js in a fake browser: a cookie jar, a page address, a recording Umami. */
-function browser({ cookie = "", search = "", store = new Map() } = {}) {
+function browser({ cookie = "", search = "", store = new Map(), referrer = "", source = (s) => s, navigator = {} } = {}) {
   const calls = [];
   const listeners = {};
   const doc = {
     cookie,
+    referrer,
     body: { insertBefore() {}, firstChild: null },
     head: { appendChild: (s) => { doc.script = s; } },
     currentScript: { getAttribute: () => "site-id" },
@@ -43,17 +44,19 @@ function browser({ cookie = "", search = "", store = new Map() } = {}) {
   };
   const win = {
     document: doc,
-    location: { hostname: "needt.app", protocol: "https:", search },
+    location: { hostname: "needt.app", protocol: "https:", origin: "https://needt.app", search },
+    navigator,
+    crypto: globalThis.crypto,
     localStorage: { setItem() {}, removeItem() {} },
     addEventListener() {},
     umami: undefined,
   };
   win.window = win;
-  const sessionStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)) };
-  const ctx = vm.createContext({ ...win, sessionStorage, document: doc, URL, URLSearchParams, requestAnimationFrame: (f) => f() });
+  const sessionStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) };
+  const ctx = vm.createContext({ ...win, sessionStorage, document: doc, URL, URLSearchParams, Uint8Array, requestAnimationFrame: (f) => f() });
   ctx.window = ctx;
   doc.currentScript = { getAttribute: () => "site-id" };
-  vm.runInContext(read("consent.js"), ctx, { filename: "consent.js" });
+  vm.runInContext(source(read("consent.js")), ctx, { filename: "consent.js" });
   return { ctx, doc, calls, listeners, loadUmami: () => { ctx.umami = { track: (n, d) => calls.push([n, d]) }; doc.script?.onload?.(); } };
 }
 
@@ -117,11 +120,11 @@ test("utm tags survive landing -> pricing -> sign-in (the hero button goes throu
   assert.equal(url.searchParams.get("utm_campaign"), "launch");
 });
 
-test("a tag in the address wins over a kept one, and a declined visitor keeps nothing", () => {
+test("the kept first tag wins over a later one, and a declined visitor keeps nothing", () => {
   const tab = new Map();
   browser({ search: "?utm_source=old", store: tab });
   const now = browser({ search: "?utm_source=new", store: tab });
-  assert.equal(new URL(now.ctx.NeedtConsent.signupUrl("https://use.needt.app/auth/signin")).searchParams.get("utm_source"), "new");
+  assert.equal(new URL(now.ctx.NeedtConsent.signupUrl("https://use.needt.app/auth/signin")).searchParams.get("utm_source"), "old");
 
   const declinedTab = new Map();
   browser({ cookie: "needt_consent=declined", search: "?utm_source=x", store: declinedTab });
@@ -196,4 +199,56 @@ test("a data-cta=signup link labelled 'Log in' still opens sign-up; a plain 'Log
   const plain = click(link({}, "Log in"));
   assert.equal(plain.searchParams.get("mode"), null);
   assert.equal(plain.searchParams.get("utm_source"), "ad");
+});
+
+const signin = "https://use.needt.app/auth/signin";
+const params = (b) => new URL(b.ctx.NeedtConsent.signupUrl(signin)).searchParams;
+
+test("without tags the referring host goes along, never an address", () => {
+  const from = (referrer, over = {}) => params(browser({ referrer, ...over })).get("ref_host");
+  assert.equal(from("https://www.google.com/search?q=private+words"), "google.com");
+  assert.equal(from("https://needt.app/pricing/"), null);
+  assert.equal(from(""), null);
+  assert.equal(from("https://reddit.com/r/x", { search: "?utm_source=a" }), null);
+  assert.equal(from("https://reddit.com/r/x", { cookie: "needt_consent=declined" }), null);
+  assert.equal(from("https://reddit.com/r/x", { navigator: { globalPrivacyControl: true } }), null);
+});
+
+test("the referring host is kept across pages only after Accept", () => {
+  for (const [cookie, expected] of [["", null], ["needt_consent=accepted", "t.co"]]) {
+    const store = new Map();
+    params(browser({ store, cookie, referrer: "https://t.co/abc" }));
+    assert.equal(params(browser({ store, cookie, referrer: "https://needt.app/" })).get("ref_host"), expected);
+  }
+});
+
+const on = (s) => s.replace("var COOKIELESS_BEFORE_CHOICE = false;", "var COOKIELESS_BEFORE_CHOICE = true;");
+
+test("counting before a choice is off: nothing loads until Accept", () => {
+  assert.match(read("consent.js"), /var COOKIELESS_BEFORE_CHOICE = false;/);
+  assert.equal(browser().doc.script, undefined);
+});
+
+test("switched on, it loads without a choice, never after Decline or with GPC or DNT", () => {
+  assert.ok(browser({ source: on }).doc.script);
+  assert.equal(browser({ source: on, cookie: "needt_consent=declined" }).doc.script, undefined);
+  assert.equal(browser({ source: on, navigator: { globalPrivacyControl: true } }).doc.script, undefined);
+  assert.equal(browser({ source: on, navigator: { doNotTrack: "1" } }).doc.script, undefined);
+});
+
+test("switched on, a payload gets a per-page random id, path, tags and referrer origin only", () => {
+  const payload = {
+    url: "https://needt.app/pricing/?utm_source=x&email=a%40b.c#frag",
+    referrer: "https://www.google.com/search?q=private",
+  };
+  const first = browser({ source: on });
+  const second = browser({ source: on });
+  const a = first.ctx.needtCookieless("event", payload);
+  assert.match(a.id, /^[0-9a-f]{32}$/);
+  assert.equal(a.url, "https://needt.app/pricing/?utm_source=x");
+  assert.equal(a.referrer, "https://www.google.com/");
+  assert.equal(first.ctx.needtCookieless("event", payload).id, a.id);
+  assert.notEqual(second.ctx.needtCookieless("event", payload).id, a.id);
+  first.doc.cookie = "needt_consent=declined";
+  assert.equal(first.ctx.needtCookieless("event", payload), null);
 });
