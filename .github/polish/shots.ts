@@ -349,7 +349,7 @@ async function agents() {
     title: LIVE,
     goal: "Check the signup page copy before the landing page ships.",
     doneCriteria: ["Headline checked"],
-    context: "The page goes live on Friday.",
+    context: "The page goes live on Friday. Keep every label short and clear.",
     risks: [],
     assignee: "Claude",
   });
@@ -429,9 +429,7 @@ async function main() {
     ["desktop", desktop],
     ["agents", agents],
   ];
-  for (const [name, scene] of scenes.filter(([n]) =>
-    ["phone-dark", "agents"].includes(n)
-  )) {
+  for (const [name, scene] of scenes.filter(([n]) => ["agents"].includes(n))) {
     console.log("--- scene", name);
     try {
       await scene();
