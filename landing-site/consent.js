@@ -14,6 +14,12 @@
      views link up, today or across days. Never after Decline, Do Not Track or
      Global Privacy Control. Turn on only after the privacy page says so. */
   var COOKIELESS_BEFORE_CHOICE = false;
+  /* First touch and the referring site (OFF). When on, the first tagged page of
+     a visit wins over later links, and a visit without tags puts the referring
+     host name on the sign-up link (ref_host). Off, links and storage are as
+     they were. The app's signup_source flag cannot be read here. Turn on only
+     after the privacy page says so. */
+  var REMEMBER_FIRST_SOURCE = false;
   var me = document.currentScript;
   var umamiId = (me && me.getAttribute("data-umami-id")) || "";
   var root = document.documentElement;
@@ -153,7 +159,7 @@
     } else {
       setUmamiDisabled(true);
       queue = [];
-      try {
+      if (REMEMBER_FIRST_SOURCE) try {
         sessionStorage.removeItem(STORE_KEY);
         sessionStorage.removeItem(HOST_KEY);
       } catch (e) {}
@@ -212,11 +218,10 @@
   var SIGNIN = /^https:\/\/use\.needt\.app\/auth\/signin(?:[?#]|$)/;
   var LOGIN_TEXT = /^\s*(log\s?in|sign\s?in)\b/i;
 
-  /* The tags of this visit, first touch: what the first page of the visit
-     arrived with wins, so a later tagged link does not replace it (and the hero
-     button going through /pricing/ keeps it). Kept per tab, never when
-     declined. With no tags at all, the referring site's host name goes along
-     instead (ref_host); it is kept across pages only after Accept. */
+  /* The tags of this visit: the address first, else what the first page of the
+     visit kept (the hero "Try it free" goes to /pricing/ before sign-up, and
+     the tags must survive that hop). Kept per tab, never when declined.
+     With REMEMBER_FIRST_SOURCE the kept ones come first instead. */
   var STORE_KEY = "needt_utm";
   var HOST_KEY = "needt_ref_host";
 
@@ -234,11 +239,20 @@
     } catch (e) {}
   }
 
-  function utmTags() {
+  function keptTags() {
     try {
       var kept = JSON.parse(stored(STORE_KEY) || "{}");
-      if (kept && typeof kept === "object" && Object.keys(kept).length) return kept;
-    } catch (e) {}
+      return kept && typeof kept === "object" ? kept : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function utmTags() {
+    if (REMEMBER_FIRST_SOURCE) {
+      var first = keptTags();
+      if (Object.keys(first).length) return first;
+    }
     var here = new URLSearchParams(location.search);
     var tags = {};
     var found = false;
@@ -249,13 +263,14 @@
         found = true;
       }
     }
-    if (found && read() !== "declined") store(STORE_KEY, JSON.stringify(tags));
+    if (!found) return keptTags();
+    if (read() !== "declined") store(STORE_KEY, JSON.stringify(tags));
     return tags;
   }
 
-  /* The host that sent the visitor here, or "" (our own pages, no referrer). */
+  /* The host that sent the visitor here, or "" (off, our own pages, no referrer). */
   function refHost() {
-    if (read() === "declined" || optedOut()) return "";
+    if (!REMEMBER_FIRST_SOURCE || read() === "declined" || optedOut()) return "";
     var kept = stored(HOST_KEY);
     if (kept) return kept;
     var host = "";
