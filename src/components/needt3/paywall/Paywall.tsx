@@ -43,6 +43,13 @@ import { WithdrawalWaiver } from "./WithdrawalWaiver";
 
 const LOG_SOURCE = "needt3-paywall";
 
+/** Checkout refusals where "You haven't been charged" would be untrue. */
+const MONEY_MAY_HAVE_MOVED: ReadonlySet<string> = new Set([
+  "PAYMENT_RECEIVED",
+  "PAYMENT_PROCESSING",
+  "CHECKOUT_UNCHECKED",
+]);
+
 /* The list comes from PLAN_LIMITS, the numbers the server enforces. */
 const ITEMS = keepProItems();
 
@@ -87,6 +94,8 @@ function PurchasePaywall({
   const [refusal, setRefusal] = useState<{
     text: string;
     retry: boolean;
+    /** Show the server's sentence with nothing around it. */
+    alone: boolean;
   } | null>(null);
   /* What failed, so the card names the right thing. */
   const [failedWhat, setFailedWhat] = useState<"trial" | "checkout">(
@@ -207,7 +216,11 @@ function PurchasePaywall({
         LOG_SOURCE
       );
       if (error instanceof ApiError && error.message) {
-        setRefusal({ text: error.message, retry: error.status >= 500 });
+        setRefusal({
+          text: error.message,
+          retry: error.status >= 500,
+          alone: MONEY_MAY_HAVE_MOVED.has(error.code ?? ""),
+        });
       }
       setFailed(
         error instanceof Error ? error.message : "Checkout did not start"
@@ -231,6 +244,8 @@ function PurchasePaywall({
           <>
             <b>The trial couldn’t start.</b> {failed}
           </>
+        ) : refusal?.alone ? (
+          refusal.text
         ) : (
           <>
             <b>Checkout couldn’t start.</b>{" "}

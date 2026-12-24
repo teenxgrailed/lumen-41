@@ -3958,6 +3958,8 @@ model CreemCheckoutAttempt {
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   checkoutUrl     String
   createdAt       DateTime @default(now())
+  // Set once the owner was told this one was paid and not granted.
+  alertedAt       DateTime?
 
   @@index([userId, createdAt])
 }

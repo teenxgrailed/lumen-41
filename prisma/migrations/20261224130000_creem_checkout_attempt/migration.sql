@@ -6,6 +6,7 @@ CREATE TABLE "CreemCheckoutAttempt" (
     "userId" TEXT NOT NULL,
     "checkoutUrl" TEXT NOT NULL,
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "alertedAt" TIMESTAMP(3),
 
     CONSTRAINT "CreemCheckoutAttempt_pkey" PRIMARY KEY ("creemCheckoutId")
 );

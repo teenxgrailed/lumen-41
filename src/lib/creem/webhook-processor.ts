@@ -5,13 +5,16 @@ import {
   type SubscriptionStatus,
 } from "@prisma/client";
 
-import { forgetCheckout } from "@/lib/creem/checkout-attempts";
 import {
   authorizeLifetimeCompletion,
   consumeLifetimeReservation,
 } from "@/lib/creem/lifetime-cap";
+import { reportPaidNotGranted } from "@/lib/creem/paid-not-granted";
 import { settlePendingCreemCancel } from "@/lib/creem/pending-cancel";
-import { mapCreemEventToSubscription } from "@/lib/creem/webhook-mapping";
+import {
+  HARMLESS_IGNORES,
+  mapCreemEventToSubscription,
+} from "@/lib/creem/webhook-mapping";
 import { newDate } from "@/lib/date-utils";
 import { effectiveSubscriptionPlan } from "@/lib/entitlements";
 import { logger } from "@/lib/logger";
@@ -24,11 +27,18 @@ const LOG_SOURCE = "CreemWebhookProcessor";
 
 const SERIALIZABLE_RETRIES = 3;
 
-/** Outcomes of a completed checkout after which the account holds what it paid for. */
-const ANSWERED_CHECKOUT = new Set([
+/**
+ * Receipt outcomes of a completed checkout after which the account holds what
+ * it paid for. Its `CreemCheckoutAttempt` row goes; any other outcome keeps
+ * it, so what was paid and not granted is not sold a second time.
+ */
+const SETTLED_OUTCOMES: ReadonlySet<string> = new Set([
+  "processed",
+  "processed_without_lifetime_reservation",
   "stale_event",
   "equal_time_weaker_event",
   "lifetime_preserved",
+  "apple_active",
 ]);
 
 type SubscriptionState = {
@@ -85,14 +95,19 @@ export async function processCreemBillingEvent(event: CreemBillingEvent) {
       result.supersededSubscriptionId
     );
   }
-  // A granted checkout stops being one to ask Creem about. A refused one
-  // (paid, nothing granted) stays, so it is not sold a second time.
   if (
     event.eventType === "checkout.completed" &&
-    (result.processed || ANSWERED_CHECKOUT.has(result.reason ?? ""))
+    !result.processed &&
+    !HARMLESS_IGNORES.has(result.reason ?? "")
   ) {
-    const checkoutId = mapCreemEventToSubscription(event)?.checkoutId;
-    if (checkoutId) await forgetCheckout(checkoutId);
+    const checkoutId = event.object.id;
+    if (typeof checkoutId === "string") {
+      // Not awaited: the answer to Creem must not wait for Redis or mail.
+      void reportPaidNotGranted({
+        checkoutId,
+        accountId: mapCreemEventToSubscription(event)?.userId ?? null,
+      });
+    }
   }
   // One `purchase` per payment: the completed checkout, once it has been
   // applied (a replay, a stale or a refused event answers processed: false).
@@ -325,6 +340,24 @@ async function applyCreemBillingEvent(event: CreemBillingEvent) {
       ],
       skipDuplicates: true,
     });
+    // The row goes in the grant's own transaction; a replay of a settled
+    // event clears one that is still there.
+    if (mutation.checkoutId) {
+      const settled =
+        receipt.count === 0
+          ? (
+              await transaction.creemWebhookEvent.findUnique({
+                where: { id: eventId },
+                select: { outcome: true },
+              })
+            )?.outcome
+          : outcome;
+      if (settled && SETTLED_OUTCOMES.has(settled)) {
+        await transaction.creemCheckoutAttempt.deleteMany({
+          where: { creemCheckoutId: mutation.checkoutId },
+        });
+      }
+    }
     if (receipt.count === 0) {
       return { processed: false, reason: "replayed_event" as const };
     }

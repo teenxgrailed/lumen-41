@@ -38,9 +38,14 @@ async function claimAlertSlot(key: string, level: AlertLevel) {
   }
 }
 
-async function emailOwner(level: AlertLevel, message: string) {
-  const to = alertRecipient();
-  if (!to) return;
+/** False only when a mail was due and could not be sent. */
+async function emailOwner(
+  level: AlertLevel,
+  message: string,
+  fallbackTo?: string
+) {
+  const to = alertRecipient() ?? fallbackTo;
+  if (!to) return true;
   try {
     const mail = getOpsAlertTemplate(level, message);
     const subject = mail.subject;
@@ -50,12 +55,14 @@ async function emailOwner(level: AlertLevel, message: string) {
       text: mail.text,
       html: mail.html,
     });
+    return true;
   } catch (error) {
     void logger.error(
       "Failed to deliver an operations alert by email",
       { error: error instanceof Error ? error.message : String(error) },
       LOG_SOURCE
     );
+    return false;
   }
 }
 
@@ -69,16 +76,23 @@ async function emailOwner(level: AlertLevel, message: string) {
  *
  * Deduplication is shared, so the web container and the worker observing the
  * same fault send one message between them, not two.
+ *
+ * `fallbackTo` is for the one kind of alert that must reach a person even
+ * without `NEEDT_ALERT_EMAIL`. With `requireDelivery` the answer is also false
+ * when the mail failed, so the caller can try again.
  */
 export async function raiseOperationsAlert(
   key: string,
   level: AlertLevel,
-  message: string
+  message: string,
+  options: { fallbackTo?: string; requireDelivery?: boolean } = {}
 ): Promise<boolean> {
   if (!(await claimAlertSlot(key, level))) return false;
 
   Sentry.captureMessage(message, level === "critical" ? "fatal" : "warning");
   void logger.warn("Operations alert", { key, level, message }, LOG_SOURCE);
-  if (level === "critical") await emailOwner(level, message);
-  return true;
+  const mailed =
+    level !== "critical" ||
+    (await emailOwner(level, message, options.fallbackTo));
+  return options.requireDelivery ? mailed : true;
 }

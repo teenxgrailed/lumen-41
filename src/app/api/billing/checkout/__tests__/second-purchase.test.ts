@@ -6,9 +6,11 @@
 import { NextRequest } from "next/server";
 
 import { POST } from "@/app/api/billing/checkout/route";
+import { raiseOperationsAlert } from "@/services/operations/alerts";
 
 import { getCreemClient } from "@/lib/creem/client";
 import { reserveLifetimeCheckout } from "@/lib/creem/lifetime-cap";
+import { reportPaidNotGranted } from "@/lib/creem/paid-not-granted";
 import { prisma } from "@/lib/prisma";
 
 jest.mock("@/lib/auth/api-auth", () => ({
@@ -42,6 +44,13 @@ jest.mock("@/lib/security/rate-limit", () => ({
   ipRule: jest.fn(),
 }));
 
+jest.mock("@/lib/creem/paid-not-granted", () => ({
+  reportPaidNotGranted: jest.fn(),
+}));
+jest.mock("@/services/operations/alerts", () => ({
+  raiseOperationsAlert: jest.fn().mockResolvedValue(true),
+}));
+
 type Attempt = {
   creemCheckoutId: string;
   userId: string;
@@ -57,7 +66,12 @@ jest.mock("@/lib/prisma", () => ({
     subscription: { findUnique: jest.fn() },
     creemSubscriptionCursor: { findUnique: jest.fn() },
     creemCheckoutAttempt: {
-      findMany: jest.fn(async () => [...attempts].reverse()),
+      findMany: jest.fn(async ({ where, take }) =>
+        attempts
+          .filter((a) => a.userId === where.userId)
+          .reverse()
+          .slice(0, take)
+      ),
       upsert: jest.fn(async ({ create }) => {
         attempts.push({ ...create, createdAt: new Date() });
       }),
@@ -107,6 +121,7 @@ beforeEach(() => {
   });
   retrieve.mockImplementation(async (id: string) => ({
     id,
+    product: "prod_1",
     ...atCreem.get(id),
   }));
   (getCreemClient as jest.Mock).mockReturnValue({
@@ -133,7 +148,8 @@ describe("a second purchase before the webhook lands", () => {
 
     expect(response!.status).toBe(409);
     expect(await response!.json()).toEqual({
-      error: "Your payment went through. Your plan will show up shortly.",
+      error:
+        "Your payment went through. Your plan will show up shortly. If it doesn't, write to hello@needt.app.",
       code: "PAYMENT_RECEIVED",
     });
     expect(create).toHaveBeenCalledTimes(1);
@@ -217,7 +233,7 @@ describe("trying again after not paying", () => {
     expect(await response!.json()).toEqual({
       url: "https://creem.test/ch_2",
     });
-    expect(retrieve).toHaveBeenCalledWith("ch_1");
+    expect(retrieve).toHaveBeenCalledWith("ch_1", { timeoutMs: 8_000 });
   });
 
   it("opens a new checkout after an expired one and forgets it", async () => {
@@ -262,13 +278,125 @@ describe("trying again after not paying", () => {
     expect(create).toHaveBeenCalledTimes(2);
   });
 
-  it("sells nothing while Creem cannot be asked", async () => {
+  it("does not stay stuck on a checkout id Creem rejects", async () => {
     await buy();
     retrieve.mockRejectedValue(
-      Object.assign(new Error("Creem is down"), { statusCode: 503 })
+      Object.assign(new Error("Bad request"), { statusCode: 400 })
     );
 
-    expect((await buy())!.status).toBe(502);
+    expect((await buy())!.status).toBe(200);
+    expect(attempts.map((a) => a.creemCheckoutId)).toEqual(["ch_2"]);
+  });
+});
+
+/* What the SDK throws when Creem answers with a shape it does not know. */
+const unparsed = (rawValue: unknown) =>
+  Object.assign(new Error("Response validation failed"), {
+    statusCode: 200,
+    rawValue,
+  });
+
+describe("a checkout Creem cannot report", () => {
+  it.each([
+    ["is down", { statusCode: 503 }],
+    ["times out", {}],
+  ])("sells nothing while Creem %s, and says where to write", async (_, e) => {
+    await buy();
+    retrieve.mockRejectedValue(Object.assign(new Error("no answer"), e));
+
+    const response = await buy();
+
+    expect(response!.status).toBe(502);
+    expect(await response!.json()).toEqual({
+      error:
+        "We couldn't check your last checkout. Try again, or write to hello@needt.app.",
+      code: "CHECKOUT_UNCHECKED",
+    });
     expect(create).toHaveBeenCalledTimes(1);
+    expect(raiseOperationsAlert).toHaveBeenCalledWith(
+      "checkout-unchecked:ch_1",
+      "warning",
+      "Creem cannot report a checkout, so no new one is sold. Account user_1, Creem checkout ch_1."
+    );
+  });
+
+  it("reads the status from an answer the SDK could not parse", async () => {
+    await buy();
+    retrieve.mockRejectedValue(
+      unparsed({ status: "pending", product: "prod_1" })
+    );
+
+    expect((await buy())!.status).toBe(200);
+  });
+
+  it("refuses on a completed answer the SDK could not parse", async () => {
+    await buy();
+    retrieve.mockRejectedValue(
+      unparsed({ status: "completed", subscription: "sub_1" })
+    );
+
+    expect((await (await buy())!.json()).code).toBe("PAYMENT_RECEIVED");
+  });
+
+  it("does not hide a paid checkout behind one that errors", async () => {
+    await buy();
+    await buy();
+    retrieve.mockImplementation(async (id: string) => {
+      if (id === "ch_2") throw new Error("no answer");
+      return { id, status: "completed", subscription: "sub_1" };
+    });
+
+    expect((await (await buy())!.json()).code).toBe("PAYMENT_RECEIVED");
+  });
+});
+
+describe("which checkouts are asked about", () => {
+  const row = (creemCheckoutId: string, userId: string): Attempt => ({
+    creemCheckoutId,
+    userId,
+    checkoutUrl: `https://creem.test/${creemCheckoutId}`,
+    createdAt: new Date(),
+  });
+
+  it("only this account's", async () => {
+    attempts.push(row("ch_other", "user_2"));
+    creemSays("ch_other", "completed", "sub_9");
+
+    expect((await buy())!.status).toBe(200);
+    expect(retrieve).not.toHaveBeenCalled();
+  });
+
+  it("all of them: an old paid one is found behind many unpaid", async () => {
+    attempts.push(row("ch_old", "user_1"));
+    creemSays("ch_old", "completed", "sub_9");
+    for (let i = 0; i < 40; i += 1) {
+      attempts.push(row(`ch_open_${i}`, "user_1"));
+      creemSays(`ch_open_${i}`, "pending");
+    }
+
+    expect((await buy())!.status).toBe(409);
+    expect(retrieve).toHaveBeenCalledTimes(41);
+  });
+});
+
+describe("telling the owner about a payment that granted nothing", () => {
+  async function paidSince(minutes: number) {
+    await buy();
+    creemSays("ch_1", "completed", "sub_1");
+    attempts[0].createdAt = new Date(Date.now() - minutes * 60_000);
+    await buy();
+  }
+
+  it("waits for the webhook first", async () => {
+    await paidSince(2);
+    expect(reportPaidNotGranted).not.toHaveBeenCalled();
+  });
+
+  it("reports one that is still not granted after ten minutes", async () => {
+    await paidSince(11);
+    expect(reportPaidNotGranted).toHaveBeenCalledWith({
+      checkoutId: "ch_1",
+      accountId: "user_1",
+    });
   });
 });

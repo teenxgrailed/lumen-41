@@ -221,18 +221,40 @@ export async function POST(request: NextRequest) {
 
     // Paid, but the webhook has not landed: the checks above cannot see it
     // yet, only Creem can. A closed, unpaid checkout passes straight through.
-    const earlier = await earlierCheckout(auth.userId);
+    const earlier = await earlierCheckout(auth.userId, productId);
     if (earlier?.outcome === "paid") {
       return NextResponse.json(
         {
-          error: "Your payment went through. Your plan will show up shortly.",
+          error:
+            "Your payment went through. Your plan will show up shortly. If it doesn't, write to hello@needt.app.",
           code: "PAYMENT_RECEIVED",
         },
         { status: 409 }
       );
     }
     if (earlier?.outcome === "processing") {
-      return NextResponse.json({ url: earlier.checkoutUrl });
+      if (earlier.checkoutUrl) {
+        return NextResponse.json({ url: earlier.checkoutUrl });
+      }
+      return NextResponse.json(
+        {
+          error:
+            "A payment is still being processed. If it doesn't finish, write to hello@needt.app.",
+          code: "PAYMENT_PROCESSING",
+        },
+        { status: 409 }
+      );
+    }
+    // Nothing is sold while a payment may exist that Creem cannot report.
+    if (earlier?.outcome === "unchecked") {
+      return NextResponse.json(
+        {
+          error:
+            "We couldn't check your last checkout. Try again, or write to hello@needt.app.",
+          code: "CHECKOUT_UNCHECKED",
+        },
+        { status: 502 }
+      );
     }
 
     // The acknowledgement is recorded before anything is reserved or created:

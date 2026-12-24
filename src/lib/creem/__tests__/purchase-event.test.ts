@@ -24,10 +24,19 @@ jest.mock("@/lib/prisma", () => ({
       update: jest.fn(),
     },
     creemSubscriptionCursor: { findUnique: jest.fn(), upsert: jest.fn() },
-    creemWebhookEvent: { createMany: jest.fn() },
-    creemCheckoutAttempt: { deleteMany: jest.fn() },
+    creemWebhookEvent: { createMany: jest.fn(), findUnique: jest.fn() },
+    creemCheckoutAttempt: {
+      deleteMany: jest.fn(),
+      findUnique: jest.fn(),
+      updateMany: jest.fn(),
+    },
     user: { findUnique: jest.fn() },
   },
+}));
+
+/* Alerts are tested in paid-not-granted.test.ts; here they would reach Redis. */
+jest.mock("@/services/operations/alerts", () => ({
+  raiseOperationsAlert: jest.fn().mockResolvedValue(true),
 }));
 
 const products = {
@@ -145,6 +154,7 @@ describe("the remembered checkout", () => {
   });
 
   it("stays when the payment granted nothing", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
     const result = await processCreemBillingEvent(
       checkout("evt_6", products.proYearly, { subscription: undefined })
     );

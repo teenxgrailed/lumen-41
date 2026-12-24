@@ -129,9 +129,18 @@ export async function processCreemRevocationEvent(
     revocation.returnedAmount < revocation.paidAmount;
 
   const eventCreatedAt = newDate(event.createdAt);
+  const checkoutId = entityId(event.object.checkout);
 
   return prisma.$transaction(
     async (tx) => {
+      // The money went back, so this account may buy again, whether or not
+      // that checkout was ever granted: Creem still calls it "completed".
+      if (checkoutId && !partial) {
+        await tx.creemCheckoutAttempt.deleteMany({
+          where: { creemCheckoutId: checkoutId },
+        });
+      }
+
       const existing = await tx.subscription.findFirst({
         where: {
           OR: [

@@ -24,6 +24,7 @@ const tx = {
   },
   creemSubscriptionCursor: { upsert: jest.fn(), findUnique: jest.fn() },
   lifetimeHold: { updateMany: jest.fn() },
+  creemCheckoutAttempt: { deleteMany: jest.fn() },
   creemWebhookEvent: { createMany: jest.fn() },
 };
 
