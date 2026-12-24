@@ -139,6 +139,8 @@ export const qk = {
   learn: () => [V3, "learn"] as const,
   learnTopic: (id: string) => [V3, "learn", "topic", id] as const,
   settings: () => [V3, "settings"] as const,
+  /** The chronotype choice and its gate (`GET /api/energy/profile`). */
+  energyCurve: () => [V3, "energy-curve"] as const,
   /** The phone app menu of this account (`GET /api/phone-menu`). */
   phoneMenu: () => [V3, "phone-menu"] as const,
   /** The changelog feed and what is unseen (`GET /api/whats-new`). */
