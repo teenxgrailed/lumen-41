@@ -1,0 +1,1 @@
+- Signing up with Google or another account from onboarding returns you to your planned week instead of the first screen.
