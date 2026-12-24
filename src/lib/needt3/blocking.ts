@@ -23,6 +23,10 @@ export interface BlockingProfileView {
 /** Everything the editor writes. */
 export type BlockingDraft = Omit<BlockingProfileView, "id">;
 
+/** A draft as it is sent. The desktop edit form leaves `enabled` out. */
+export type BlockingWrite = Omit<BlockingDraft, "enabled"> &
+  Partial<Pick<BlockingDraft, "enabled">>;
+
 export const emptyDraft = (): BlockingDraft => ({
   name: "",
   sites: [],

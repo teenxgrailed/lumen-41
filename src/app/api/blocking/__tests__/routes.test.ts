@@ -124,6 +124,10 @@ describe("profiles", () => {
       (await PATCH(request("PATCH", { enabled: false }), params)).status
     ).toBe(404);
     expect((await DELETE(request("DELETE"), params)).status).toBe(404);
+    expect(db.updateMany.mock.calls[0][0].where).toEqual({
+      id: "p1",
+      userId: "u1",
+    });
     expect(db.deleteMany.mock.calls[0][0].where).toEqual({
       id: "p1",
       userId: "u1",

@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { BLOCKING_PROFILES_MAX } from "@/lib/blocking-site";
 import {
-  type BlockingDraft,
   type BlockingProfileView,
+  type BlockingWrite,
   draftOf,
   hasPreset,
   presetDraft,
@@ -40,7 +40,7 @@ export function useBlockingPanel() {
   const profiles = query.data;
 
   // The hooks already tell the person when a write fails; the form stays.
-  const write = (vars: { id?: string; draft: BlockingDraft }) =>
+  const write = (vars: { id?: string; draft: BlockingWrite }) =>
     save.mutateAsync(vars).then(
       () => {
         mark();
@@ -48,6 +48,17 @@ export function useBlockingPanel() {
       },
       () => false
     );
+
+  // A second Enter or press lands before `isPending` reaches the screen (and a
+  // busy submit button does not stop Enter), so the guard is a ref.
+  const sending = useRef(false);
+  const writeOnce = (vars: { id?: string; draft: BlockingWrite }) => {
+    if (sending.current) return Promise.resolve(false);
+    sending.current = true;
+    return write(vars).finally(() => {
+      sending.current = false;
+    });
+  };
 
   return {
     access,
@@ -60,9 +71,9 @@ export function useBlockingPanel() {
     busy: save.isPending || remove.isPending,
     full: (profiles?.length ?? 0) >= BLOCKING_PROFILES_MAX,
     preset: !!profiles && !hasPreset(profiles),
-    addPreset: () => void write({ draft: presetDraft() }),
-    save: (id: string | undefined, draft: BlockingDraft) =>
-      void write({ id, draft }).then((ok) => ok && setOpen(null)),
+    addPreset: () => void writeOnce({ draft: presetDraft() }),
+    save: (id: string | undefined, draft: BlockingWrite) =>
+      void writeOnce({ id, draft }).then((ok) => ok && setOpen(null)),
     setEnabled: (id: string, enabled: boolean) =>
       void setEnabled.mutateAsync({ id, enabled }).then(mark, () => undefined),
     remove: (profile: BlockingProfileView) =>

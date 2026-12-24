@@ -17,6 +17,7 @@ import {
 } from "@/lib/needt3/blocking";
 
 import { PhoneBlockingGroup } from "../../phone/settings/BlockingGroup";
+import { PsProvider } from "../../phone/settings/parts";
 import { BlockingGroup } from "../blocking/BlockingGroup";
 
 (
@@ -126,7 +127,17 @@ describe.each([
   ["desktop", BlockingGroup],
   ["phone", PhoneBlockingGroup],
 ])("%s", (_face, Group) => {
-  const render = () => act(() => root.render(h(Group)));
+  // The phone's rows reach the paywall through their sheet's context.
+  const ps = {
+    pick: jest.fn(),
+    upgrade: (feature?: string) => openPaywall(feature),
+    leave: jest.fn(),
+    pill: null,
+    setPill: jest.fn(),
+    news: jest.fn(),
+  };
+  const render = () =>
+    act(() => root.render(h(PsProvider, { value: ps }, h(Group))));
 
   it("draws nothing while the flag is off", () => {
     access = "off";
@@ -138,10 +149,8 @@ describe.each([
     access = "upgrade";
     render();
     expect(host.textContent).not.toContain("New profile");
-    if (_face === "desktop") {
-      await click(byText("Focus blocking"));
-      expect(openPaywall).toHaveBeenCalledWith("Focus blocking");
-    }
+    await click(byText("Focus blocking"));
+    expect(openPaywall).toHaveBeenCalledWith("Focus blocking");
   });
 
   it("says who blocks, and nothing about Mac or iPhone blocking", () => {
@@ -219,6 +228,64 @@ describe.each([
     await type("Name", "Deep work");
     await click(byText("Create"));
     expect(host.querySelector("form")).not.toBeNull();
+  });
+
+  it("does not move the form when a box with text loses focus", async () => {
+    render();
+    await click(byText("New profile"));
+    await type("Sites", "youtube.com");
+    await act(async () => {
+      field("Sites").dispatchEvent(
+        new FocusEvent("focusout", { bubbles: true })
+      );
+    });
+    expect(field("Sites").value).toBe("youtube.com");
+    expect(host.querySelector('[aria-label="Remove youtube.com"]')).toBeNull();
+    // The typed line still counts.
+    expect(host.textContent).not.toContain("it blocks nothing");
+  });
+
+  it("creates one profile when Enter lands twice", async () => {
+    let finish = () => {};
+    save.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (finish = resolve))
+    );
+    render();
+    await click(byText("New profile"));
+    await type("Name", "Deep work");
+    const submit = () =>
+      host
+        .querySelector("form")!
+        .dispatchEvent(
+          new Event("submit", { bubbles: true, cancelable: true })
+        );
+    await act(async () => void submit());
+    await act(async () => void submit());
+    expect(save).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    expect(host.querySelector("form")).toBeNull();
+  });
+
+  it("does not switch a profile back on when its edit is saved", async () => {
+    query.data = [saved("1")];
+    render();
+    await click(byText("Profile 1"));
+    // Switched off elsewhere while the form is open: the row's own switch on
+    // the desktop, anything else on the phone.
+    query.data = [saved("1", { enabled: false })];
+    render();
+    await click(byText("Save"));
+    const { draft } = save.mock.calls[0][0];
+    if (_face === "desktop") expect(draft).not.toHaveProperty("enabled");
+    else expect(draft).toHaveProperty("enabled");
+  });
+
+  it("does not call an entry outside the list removed", async () => {
+    query.data = [saved("1", { calendarFeedIds: ["elsewhere"] })];
+    render();
+    await click(byText("Profile 1"));
+    expect(host.textContent).toContain("Other calendar");
+    expect(host.textContent).not.toContain("Removed");
   });
 
   it("adds the YouTube and X preset once", async () => {

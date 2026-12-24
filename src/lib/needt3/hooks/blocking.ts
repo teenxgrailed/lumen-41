@@ -4,8 +4,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type {
   BlockingAccessState,
-  BlockingDraft,
   BlockingProfileView,
+  BlockingWrite,
 } from "@/lib/needt3/blocking";
 import { qk } from "@/lib/needt3/query-keys";
 import { notify } from "@/lib/notifications";
@@ -45,7 +45,7 @@ export function useBlockingActions() {
     void notify.error(`Could not ${what}`, { description: error.message });
 
   const save = useMutation({
-    mutationFn: ({ id, draft }: { id?: string; draft: BlockingDraft }) =>
+    mutationFn: ({ id, draft }: { id?: string; draft: BlockingWrite }) =>
       sendJson<{ profile: BlockingProfileView }>(
         id ? `${PROFILES}/${id}` : PROFILES,
         id ? "PATCH" : "POST",

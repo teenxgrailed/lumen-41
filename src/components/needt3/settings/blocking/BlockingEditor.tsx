@@ -5,6 +5,7 @@ import { type ClipboardEvent, type KeyboardEvent, useState } from "react";
 import { BLOCKING_LIST_MAX } from "@/lib/blocking-site";
 import {
   type BlockingDraft,
+  type BlockingWrite,
   type ListKind,
   entryError,
   parseEntries,
@@ -17,7 +18,9 @@ import { Button, Chip, Field, Segmented, Switch } from "../../ds";
 import { PsSwitch } from "../../phone/settings/parts";
 
 /* The profile form, one for both faces of Settings. Typed text that was not
-   entered yet is part of what Save reads, so nothing typed is dropped. */
+   entered yet is part of what Save reads, so nothing typed is dropped. It is
+   not turned into a chip on blur: the new chip row would move the buttons
+   between mousedown and mouseup, and the first press on Create would be lost. */
 
 const KINDS: readonly ListKind[] = ["sites", "eventKeywords", "apps"];
 const EMPTY_TEXT: Record<ListKind, string> = {
@@ -55,20 +58,25 @@ interface Option {
   name: string;
 }
 
-/** Calendars or projects as chips to press. An id that no longer exists can be taken off. */
+/**
+ * Calendars or projects as chips to press. A saved id that is not in the list
+ * (deleted, but also archived, finished or in another workspace) keeps a chip
+ * that can take it off.
+ */
 function PickGroup({
   label,
   ids,
   options,
   failed,
-  gone,
+  other,
   onChange,
 }: {
   label: string;
   ids: string[];
   options: Option[] | undefined;
   failed: boolean;
-  gone: string;
+  /** What to call a saved id the list does not hold. */
+  other: string;
   onChange: (ids: string[]) => void;
 }) {
   const known = new Set(options?.map((o) => o.id));
@@ -100,9 +108,9 @@ function PickGroup({
               key={id}
               variant="wash"
               onRemove={() => toggle(id)}
-              removeLabel={gone}
+              removeLabel={`Remove ${other.toLowerCase()}`}
             >
-              {gone}
+              {other}
             </Chip>
           ))}
         </div>
@@ -154,7 +162,7 @@ export function BlockingEditor({
   busy: boolean;
   /** The phone's row has no switch of its own, so the form carries it. */
   phone?: boolean;
-  onSave: (draft: BlockingDraft) => void;
+  onSave: (draft: BlockingWrite) => void;
   onCancel: () => void;
   onRemove?: () => void;
 }) {
@@ -183,7 +191,10 @@ export function BlockingEditor({
     const name = r.next.name.trim();
     setNameError(name ? "" : "Give it a name.");
     if (!name || Object.keys(r.errors).length) return;
-    onSave({ ...r.next, name });
+    // On the desktop the row's own switch turns a profile on and off, and this
+    // form holds the value from when it opened: an edit must not write it back.
+    const { enabled, ...fields } = { ...r.next, name };
+    onSave(isNew || phone ? { ...fields, enabled } : fields);
   };
 
   const list = (
@@ -221,7 +232,6 @@ export function BlockingEditor({
           e.preventDefault();
           enter(kind, `${text[kind]}\n${pasted}`);
         }}
-        onBlur={() => text[kind].trim() && enter(kind)}
       />
       {draft[kind].length ? (
         <div className="bl-tags">
@@ -243,9 +253,11 @@ export function BlockingEditor({
   );
 
   const allow = draft.mode === "ALLOWLIST";
-  const warning = !whenText(draft)
+  // Judged on what Save would send, typed lines included.
+  const pending = commit(draft, text, KINDS).next;
+  const warning = !whenText(pending)
     ? "Nothing starts this profile yet. Choose when it applies."
-    : draft.sites.length === 0
+    : pending.sites.length === 0
       ? allow
         ? "With no sites, every site except Needt is blocked."
         : "Add a site, or it blocks nothing."
@@ -308,7 +320,7 @@ export function BlockingEditor({
         ids={draft.calendarFeedIds}
         options={calendars.data}
         failed={calendars.isError}
-        gone="Removed calendar"
+        other="Other calendar"
         onChange={(calendarFeedIds) => patch({ calendarFeedIds })}
       />
       <PickGroup
@@ -316,7 +328,7 @@ export function BlockingEditor({
         ids={draft.projectIds}
         options={projects.data}
         failed={projects.isError}
-        gone="Removed project"
+        other="Other project"
         onChange={(projectIds) => patch({ projectIds })}
       />
 
