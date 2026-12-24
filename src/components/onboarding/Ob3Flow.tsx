@@ -42,7 +42,7 @@ import {
 import { Ob3Sky } from "./Ob3Sky";
 import { DayList, Week } from "./Ob3Week";
 import {
-  checkoutAvailable,
+  checkoutState,
   commitWeek,
   confirmAge,
   emailVerified,
@@ -55,6 +55,14 @@ import {
   startCheckout,
   startGift,
 } from "./ob3-api";
+import {
+  REFUND_LINE,
+  type TrialDays,
+  cardLead,
+  firstChargeDate,
+  plansChargeLine,
+  renewalFor,
+} from "./ob3-money";
 import {
   COUNTED3,
   DARK_STEPS,
@@ -213,6 +221,10 @@ export function Ob3Flow({
   const [giftState, setGiftState] = useState<"on" | "used" | "none">("on");
   const [giftEnd, setGiftEnd] = useState<Date>(giftEndFromNow);
   const [payOpen, setPayOpen] = useState<boolean | null>(null);
+  const [trial, setTrial] = useState<{ month: TrialDays; year: TrialDays }>({
+    month: null,
+    year: null,
+  });
   const [paying, setPaying] = useState<"busy" | null>(null);
   const [payErr, setPayErr] = useState<string | null>(null);
   const [waiver, setWaiver] = useState(false);
@@ -465,13 +477,18 @@ export function Ob3Flow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
-  /* card: ask whether checkout is open before offering a card */
+  /* plans, card: ask whether checkout is open, and what Creem charges today,
+     before offering a card or saying what it costs */
   useEffect(() => {
     /* Not before the store answer is in, and never in a store build. */
-    if (step !== "card" || !storeKnown || store) return;
+    if ((step !== "plans" && step !== "card") || !storeKnown || store) return;
     let alive = true;
     setPayOpen(null);
-    void checkoutAvailable().then((o) => alive && setPayOpen(o));
+    void checkoutState().then((s) => {
+      if (!alive) return;
+      setPayOpen(s.available);
+      setTrial(s.trialDays);
+    });
     return () => {
       alive = false;
     };
@@ -663,7 +680,12 @@ export function Ob3Flow({
       planSel === "life" ? "Lifetime, *once*" : "Add a *card*",
       planSel === "life"
         ? "One payment. Pro forever, plus Needt Budget."
-        : `Nothing is charged today. Your gift runs until ${GIFT_END}, then Pro starts.`,
+        : payOpen === false
+          ? `Nothing is charged today. Your gift runs until ${GIFT_END}.`
+          : cardLead(
+              trial[billing],
+              longDate(firstChargeDate(trial[billing] ?? 0))
+            ),
     ],
     bar: [
       "Your *bottom bar*",
@@ -1720,7 +1742,7 @@ export function Ob3Flow({
             </b>
             <small>
               {giftState === "on"
-                ? "Whatever you pick, nothing is charged before then."
+                ? plansChargeLine(trial)
                 : "Pro starts when you add a card."}
             </small>
           </span>
@@ -1818,6 +1840,9 @@ export function Ob3Flow({
   } else if (step === "card" && !store) {
     const life = planSel === "life";
     const yr = billing === "year";
+    const days = life ? 0 : trial[billing];
+    const chargeOn = longDate(firstChargeDate(days ?? 0));
+    const price = yr ? PRICES.year : PRICES.month;
     cta =
       payOpen === false ? "Continue" : paying ? null : "Continue to checkout";
     alt = paying ? null : (
@@ -1842,17 +1867,19 @@ export function Ob3Flow({
                 : `Needt Pro · ${yr ? "yearly" : "monthly"}`}
             </b>
             <small>
-              {life
-                ? "One payment"
-                : `Then ${yr ? PRICES.year + " a year" : PRICES.month + " a month"}`}
+              {life ? "One payment" : `${price} ${yr ? "a year" : "a month"}`}
             </small>
           </span>
-          <span className="ob3-sum-r">
-            <small>Today</small>
-            <strong>{life ? PRICES.lifetime : "$0"}</strong>
-          </span>
+          {days === null ? null : (
+            <span className="ob3-sum-r">
+              <small>Today</small>
+              <strong>
+                {life ? PRICES.lifetime : days > 0 ? "$0" : price}
+              </strong>
+            </span>
+          )}
         </div>
-        {!life ? (
+        {!life && days !== null && days > 0 ? (
           <div className="ob3-sum-tl">
             <span>
               <i className="on" />
@@ -1860,7 +1887,7 @@ export function Ob3Flow({
             </span>
             <span>
               <i />
-              {GIFT_END} · {yr ? PRICES.year : PRICES.month}
+              {chargeOn} · {price}
             </span>
           </div>
         ) : null}
@@ -1899,14 +1926,18 @@ export function Ob3Flow({
         <p className="ob3-note">
           {life
             ? "Charged now. Refund terms are on the checkout page."
-            : `Cancel any time before ${GIFT_END} and nothing is charged.`}
+            : days !== null && days > 0
+              ? `Cancel any time before ${chargeOn} and nothing is charged.`
+              : REFUND_LINE}
         </p>
         <p className="ob3-note" data-ob3-renewal-terms="">
           {life
             ? RENEWAL.renewalLifetime
-            : yr
-              ? RENEWAL.renewalYearly
-              : RENEWAL.renewalMonthly}
+            : renewalFor(
+                yr ? RENEWAL.renewalYearly : RENEWAL.renewalMonthly,
+                days,
+                chargeOn
+              )}
         </p>
       </div>
     );
@@ -1923,7 +1954,7 @@ export function Ob3Flow({
           !store && planSel === "life"
             ? "Lifetime checkout done"
             : !store && planSel === "pro"
-              ? `Pro is set, first charge ${GIFT_END}`
+              ? "Pro checkout done"
               : giftState === "on"
                 ? `Gift on: Pro until ${GIFT_END}`
                 : "Free plan on",

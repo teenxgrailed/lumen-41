@@ -11,7 +11,7 @@ import { act, createElement as h } from "react";
 import { type Root, createRoot } from "react-dom/client";
 
 import { Ob3Flow } from "../Ob3Flow";
-import { checkoutAvailable, startCheckout } from "../ob3-api";
+import { checkoutState, startCheckout } from "../ob3-api";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -36,7 +36,10 @@ jest.mock("../ob3-api", () => ({
     ok: true,
     endsAt: "2099-01-01T00:00:00.000Z",
   })),
-  checkoutAvailable: jest.fn(async () => true),
+  checkoutState: jest.fn(async () => ({
+    available: true,
+    trialDays: { month: 14, year: 14 },
+  })),
   startCheckout: jest.fn(async () => ({ ok: true })),
   signInProviders: jest.fn(async () => []),
   publicSignupOpen: jest.fn(async () => true),
@@ -61,7 +64,7 @@ beforeEach(() => {
   document.body.appendChild(host);
   root = createRoot(host);
   window.sessionStorage.clear();
-  jest.mocked(checkoutAvailable).mockClear();
+  jest.mocked(checkoutState).mockClear();
   jest.mocked(startCheckout).mockClear();
 });
 
@@ -112,12 +115,12 @@ describe("Ob3Flow", () => {
   it("store build: the card step never asks whether checkout is open", async () => {
     asStore();
     await mount("card");
-    expect(checkoutAvailable).not.toHaveBeenCalled();
+    expect(checkoutState).not.toHaveBeenCalled();
   });
 
   it("browser: the card step does ask", async () => {
     await mount("card");
-    expect(checkoutAvailable).toHaveBeenCalled();
+    expect(checkoutState).toHaveBeenCalled();
   });
 
   it("store build: the gift screen says only what the gift is and continues", async () => {

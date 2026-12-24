@@ -18,6 +18,7 @@ import {
   attachLifetimeCheckout,
   reserveLifetimeCheckout,
 } from "@/lib/creem/lifetime-cap";
+import { proTrialDays } from "@/lib/creem/product-trial";
 import { newDate } from "@/lib/date-utils";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { BILLING_CHECKOUT } from "@/lib/feature-flags-keys";
@@ -62,7 +63,9 @@ const checkoutSchema = z.discriminatedUnion("plan", [
 /**
  * Whether checkout can open for this account right now (keys set and the
  * billing flag on). The onboarding's card step asks before it offers a card,
- * so a closed checkout reads as "opens soon", not as an error.
+ * so a closed checkout reads as "opens soon", not as an error. It also says
+ * how long Creem's own trial is on each Pro product, so the step can state
+ * what is charged today.
  */
 export async function GET(request: NextRequest) {
   const auth = await authenticateRequest(request, LOG_SOURCE);
@@ -70,7 +73,10 @@ export async function GET(request: NextRequest) {
   const available =
     isCreemConfigured() &&
     (await isFeatureEnabled(BILLING_CHECKOUT, auth.userId));
-  return NextResponse.json({ available });
+  return NextResponse.json({
+    available,
+    ...(available ? { trialDays: await proTrialDays() } : {}),
+  });
 }
 
 function checkoutRequestId(

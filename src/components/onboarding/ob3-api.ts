@@ -82,13 +82,27 @@ export async function startGift(): Promise<
   return { started: false, used: b.code === "TRIAL_USED" };
 }
 
-export async function checkoutAvailable(): Promise<boolean> {
+export interface CheckoutState {
+  available: boolean;
+  /** Creem's trial on Pro, in days; 0 = charged at checkout, null = unknown. */
+  trialDays: { month: number | null; year: number | null };
+}
+
+export async function checkoutState(): Promise<CheckoutState> {
+  const closed = {
+    available: false,
+    trialDays: { month: null, year: null },
+  };
   try {
     const res = await fetch("/api/billing/checkout");
-    if (!res.ok) return false;
-    return Boolean(((await res.json()) as { available?: boolean }).available);
+    if (!res.ok) return closed;
+    const body = (await res.json()) as Partial<CheckoutState>;
+    return {
+      available: Boolean(body.available),
+      trialDays: body.trialDays ?? closed.trialDays,
+    };
   } catch {
-    return false;
+    return closed;
   }
 }
 
