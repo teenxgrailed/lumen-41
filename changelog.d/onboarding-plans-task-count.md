@@ -1,0 +1,1 @@
+- The plan choice after a reload or a Google sign-in counts your real tasks again instead of showing 0.
