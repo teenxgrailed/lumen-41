@@ -1,1 +1,1 @@
-- Back from the payment page without paying, the checkout button works again, and onboarding opens on the card step with your answers kept.
+- Going back from the payment page no longer leaves the buy button stuck on "Opening checkout…", and onboarding returns to the card step with your answers.

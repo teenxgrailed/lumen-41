@@ -208,13 +208,14 @@ describe("Ob3Flow", () => {
       });
       expect(startCheckout).toHaveBeenCalled();
       expect(window.location.search).toBe("?step=card");
-      expect(pay().disabled).toBe(true);
+      // While it opens the checkout there is no button at all.
+      expect(pay()).toBeNull();
       const restored = new Event("pageshow");
       Object.defineProperty(restored, "persisted", { value: true });
       await act(async () => {
         window.dispatchEvent(restored);
       });
-      expect(pay().disabled).toBe(false);
+      expect(pay()).not.toBeNull();
     } finally {
       window.history.replaceState(null, "", "/");
     }

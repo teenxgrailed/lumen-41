@@ -489,11 +489,7 @@ export function Ob3Flow({
       );
       // Back from the payment page lands on this step with the answers kept,
       // not on the first screen.
-      window.history.replaceState(
-        window.history.state,
-        "",
-        "/start?step=card"
-      );
+      window.history.replaceState(window.history.state, "", "/start?step=card");
       window.location.assign(url);
     } catch (e) {
       setPaying(null);
