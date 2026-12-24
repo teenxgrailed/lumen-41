@@ -1,5 +1,6 @@
 "use client";
 
+import { SHOW_AGENT_HUB_TASKS_DESC } from "@/lib/agent-hub-task";
 import { BUDGET_SIDEBAR_PREF } from "@/lib/needt3/budget";
 import { type CityPlace, parseCityPlace } from "@/lib/needt3/city";
 import { useBudgetNav } from "@/lib/needt3/hooks/budget";
@@ -311,7 +312,7 @@ export function TasksSection() {
         </SRow>
         <SRow
           title="Show Agent Hub tasks and questions"
-          desc="Tasks handed to your bots, like [grok:Needt Social] Post, stay out of Home, Tasks and Calendar. On, they show with the bot's mark."
+          desc={SHOW_AGENT_HUB_TASKS_DESC}
         >
           <V3Switch
             label="Show Agent Hub tasks and questions"

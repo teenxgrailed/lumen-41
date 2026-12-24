@@ -14,6 +14,13 @@ export const AGENT_HUB_TAG_RE = /^\[[a-z][\w-]*:[^\]]*\]/i;
 /** The pref key that turns the hiding off. */
 export const SHOW_AGENT_HUB_TASKS_PREF = "showAgentHubTasks";
 
+/**
+ * The line under that switch, desktop and phone. Plain words only: the tag
+ * syntax is for bots, and a bot's name is the person's own.
+ */
+export const SHOW_AGENT_HUB_TASKS_DESC =
+  "Tasks handed to your bots stay out of Home, Tasks and Calendar. On, they show with the bot's mark.";
+
 /** The leading tag of a title (`[grok:Needt Social]`), or null for an ordinary task. */
 export function agentHubTag(title: string | null | undefined): string | null {
   if (!title) return null;
