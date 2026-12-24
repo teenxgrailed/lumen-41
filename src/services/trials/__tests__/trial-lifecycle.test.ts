@@ -46,6 +46,7 @@ describe("trial lifecycle worker", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     process.env.OPERATOR_POSTAL_ADDRESS = "1 Example Street, Kyiv, Ukraine";
+    process.env.TRIAL_EMAILS_SINCE = "2026-09-01";
     jest.mocked(prisma.trialGrant.updateMany).mockResolvedValue({ count: 1 });
     jest.mocked(prisma.trialGrant.update).mockResolvedValue({} as never);
     jest.mocked(EmailService.sendEmail).mockResolvedValue({ jobId: "email-1" });
@@ -181,6 +182,35 @@ describe("trial lifecycle worker", () => {
     expect(EmailService.sendEmail).toHaveBeenCalledWith(
       expect.objectContaining({ to: "person@example.com" })
     );
+  });
+
+  it.each([undefined, "", "yes", "2026-02-31", "2026-13-01", "01.09.2026"])(
+    "reads and mails nobody with an address but the start day %p",
+    async (day) => {
+      if (day === undefined) delete process.env.TRIAL_EMAILS_SINCE;
+      else process.env.TRIAL_EMAILS_SINCE = day;
+
+      await expect(
+        processTrialLifecycle(newDate("2026-09-16T12:00:00.000Z"))
+      ).resolves.toEqual({ day11: 0, day14: 0 });
+      expect(prisma.trialGrant.findMany).not.toHaveBeenCalled();
+      expect(EmailService.sendEmail).not.toHaveBeenCalled();
+    }
+  );
+
+  it("asks only for trials that started on or after the start day", async () => {
+    jest.mocked(prisma.trialGrant.findMany).mockResolvedValue([]);
+    await processTrialLifecycle(newDate("2026-09-16T12:00:00.000Z"));
+
+    const asked = jest
+      .mocked(prisma.trialGrant.findMany)
+      .mock.calls.map(([query]) => query?.where?.startedAt);
+    expect(asked).toHaveLength(2);
+    for (const startedAt of asked) {
+      expect(startedAt).toMatchObject({
+        gte: newDate("2026-09-01T00:00:00.000Z"),
+      });
+    }
   });
 
   it("sends nothing and claims nothing while the postal address is unset", async () => {
