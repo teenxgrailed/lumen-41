@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  type ClipboardEvent,
-  type KeyboardEvent,
-  useId,
-  useState,
-} from "react";
+import { type ClipboardEvent, type KeyboardEvent, useState } from "react";
 
 import { BLOCKING_LIST_MAX } from "@/lib/blocking-site";
 import {
@@ -19,6 +14,7 @@ import { useCalendars } from "@/lib/needt3/hooks/events";
 import { useProjects } from "@/lib/needt3/hooks/projects";
 
 import { Button, Chip, Field, Segmented, Switch } from "../../ds";
+import { PsSwitch } from "../../phone/settings/parts";
 
 /* The profile form, one for both faces of Settings. Typed text that was not
    entered yet is part of what Save reads, so nothing typed is dropped. */
@@ -115,11 +111,40 @@ function PickGroup({
   );
 }
 
+/** A switch line, with the switch each face's own settings rows use. */
+function ToggleLine({
+  label,
+  checked,
+  phone,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  phone?: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <div className="bl-line">
+      <span>{label}</span>
+      {phone ? (
+        <PsSwitch on={checked} label={label} onChange={onChange} />
+      ) : (
+        <Switch
+          size="sm"
+          checked={checked}
+          aria-label={label}
+          onChange={onChange}
+        />
+      )}
+    </div>
+  );
+}
+
 export function BlockingEditor({
   initial,
   isNew,
   busy,
-  showEnabled,
+  phone,
   onSave,
   onCancel,
   onRemove,
@@ -128,7 +153,7 @@ export function BlockingEditor({
   isNew: boolean;
   busy: boolean;
   /** The phone's row has no switch of its own, so the form carries it. */
-  showEnabled?: boolean;
+  phone?: boolean;
   onSave: (draft: BlockingDraft) => void;
   onCancel: () => void;
   onRemove?: () => void;
@@ -139,8 +164,6 @@ export function BlockingEditor({
   const [text, setText] = useState(EMPTY_TEXT);
   const [errors, setErrors] = useState<Partial<Record<ListKind, string>>>({});
   const [nameError, setNameError] = useState("");
-  const focusLabel = useId();
-  const onLabel = useId();
 
   const patch = (p: Partial<BlockingDraft>) =>
     setDraft((d) => ({ ...d, ...p }));
@@ -238,16 +261,13 @@ export function BlockingEditor({
         save();
       }}
     >
-      {showEnabled ? (
-        <div className="bl-line">
-          <span id={onLabel}>Turned on</span>
-          <Switch
-            size="sm"
-            checked={draft.enabled}
-            aria-labelledby={onLabel}
-            onChange={(enabled) => patch({ enabled })}
-          />
-        </div>
+      {phone ? (
+        <ToggleLine
+          label="Turned on"
+          checked={draft.enabled}
+          phone
+          onChange={(enabled) => patch({ enabled })}
+        />
       ) : null}
       <Field
         label="Name"
@@ -272,15 +292,12 @@ export function BlockingEditor({
       {list("sites", "Sites", "youtube.com, then Enter")}
 
       <span className="bl-head">When it applies</span>
-      <div className="bl-line">
-        <span id={focusLabel}>During a focus session</span>
-        <Switch
-          size="sm"
-          checked={draft.onFocusSession}
-          aria-labelledby={focusLabel}
-          onChange={(onFocusSession) => patch({ onFocusSession })}
-        />
-      </div>
+      <ToggleLine
+        label="During a focus session"
+        checked={draft.onFocusSession}
+        phone={phone}
+        onChange={(onFocusSession) => patch({ onFocusSession })}
+      />
       {list(
         "eventKeywords",
         "During events titled with",

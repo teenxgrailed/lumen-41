@@ -63,7 +63,7 @@ export function PhoneBlockingGroup() {
                   initial={draftOf(p)}
                   isNew={false}
                   busy={panel.busy}
-                  showEnabled
+                  phone
                   onSave={(draft) => panel.save(p.id, draft)}
                   onCancel={panel.close}
                   onRemove={() => panel.remove(p)}
@@ -98,6 +98,7 @@ export function PhoneBlockingGroup() {
             <BlockingEditor
               initial={emptyDraft()}
               isNew
+              phone
               busy={panel.busy}
               onSave={(draft) => panel.save(undefined, draft)}
               onCancel={panel.close}

@@ -17,6 +17,11 @@
 .needt-v3 .bl-editor > * {
   flex: none;
 }
+/* The field box already draws the ring; without this the app-wide
+   :focus-visible shadow draws a second one around the bare input. */
+.needt-v3 .bl-editor .ds-field-input:focus-visible {
+  box-shadow: none;
+}
 .needt-v3 .bl-block {
   display: flex;
   flex-direction: column;
