@@ -125,6 +125,12 @@ describe("what Sentry is told", () => {
     expect(names()).toEqual(["webhook-failed"]);
   });
 
+  it("names a webhook that lost its secret", async () => {
+    delete process.env.CREEM_WEBHOOK_SECRET;
+    expect((await POST(request())).status).toBe(503);
+    expect(names()).toEqual(["webhook-failed"]);
+  });
+
   it("says nothing about a wrong signature or a normal event", async () => {
     await POST(request());
     answer = 400;

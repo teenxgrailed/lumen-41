@@ -103,6 +103,7 @@ async function handleRevocation(
 export async function POST(request: NextRequest) {
   const webhookSecret = process.env.CREEM_WEBHOOK_SECRET?.trim();
   if (!webhookSecret) {
+    signal("webhook-failed");
     return NextResponse.json(
       { error: "Creem webhook is not configured." },
       { status: 503 }
