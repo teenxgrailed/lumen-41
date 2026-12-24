@@ -232,11 +232,12 @@ export function Ob3Flow({
   const step: Step3 = STEPS3[k];
   const GIFT_END = longDate(giftEnd);
 
-  /* A draft survives the sign-in redirect and the checkout return. */
+  /* A draft survives the sign-in redirect and the checkout return. The
+     answers also survive a reload: the flow starts over, already filled in. */
   useEffect(() => {
     const d = readDraft();
+    if (d?.a) setA(d.a);
     if (d && (isStep(startStep) ? STEPS3.indexOf(startStep) > 9 : false)) {
-      setA(d.a);
       setBilling(d.billing);
       setPlanSel(d.planSel);
       setAcct(d.acct);

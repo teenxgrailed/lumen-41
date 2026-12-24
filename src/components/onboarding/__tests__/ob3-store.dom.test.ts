@@ -115,6 +115,17 @@ describe("Ob3Flow", () => {
     expect(checkoutAvailable).not.toHaveBeenCalled();
   });
 
+  it("a reload keeps what was already answered", async () => {
+    await mount("name");
+    const draft = JSON.parse(window.sessionStorage.getItem("ob3-draft")!);
+    draft.a.name = "Sam";
+    act(() => root.unmount());
+    window.sessionStorage.setItem("ob3-draft", JSON.stringify(draft));
+    root = createRoot(host);
+    await mount("name");
+    expect(host.querySelector<HTMLInputElement>("input")?.value).toBe("Sam");
+  });
+
   it("browser: the card step does ask", async () => {
     await mount("card");
     expect(checkoutAvailable).toHaveBeenCalled();
