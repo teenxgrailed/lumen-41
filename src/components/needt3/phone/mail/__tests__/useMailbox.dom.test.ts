@@ -108,7 +108,7 @@ describe("makeTask", () => {
     expect(mocks.createTask.mock.calls[0][0].draft).toMatchObject({
       title: "Invoice 42",
       dueDate: null,
-      noSlot: true,
+      noSlot: false,
       source: { kind: "mail", id: "m1", quote: null },
     });
     // while it is on its way the row already counts as made
