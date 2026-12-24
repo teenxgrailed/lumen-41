@@ -94,6 +94,7 @@ describe.each([
     await click("Switch to yearly");
     expect(view()).toBe("confirm");
     expect(host.textContent).toContain("You pay $7 a month now.");
+    expect(host.textContent).toContain("renews every year until you cancel");
     expect(host.textContent).toContain("Right away");
     expect(host.textContent).toContain("prorated");
     expect(host.textContent).toContain("can't show the exact charge");
@@ -111,7 +112,30 @@ describe.each([
     });
     expect(mockPortal).toHaveBeenCalledTimes(1);
     expect(view()).toBe("opening");
-    expect(window.sessionStorage.getItem(SWITCH_MARKER)).not.toBeNull();
+  });
+
+  it("keeps the error when the tab is seen again before the link arrives", async () => {
+    let answer: (r: { ok: false; error: string }) => void = () => undefined;
+    mockPortal.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      })
+    );
+    render();
+    await click("Switch to yearly");
+    await click("Continue to Creem");
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(view()).toBe("opening");
+
+    await act(async () => {
+      answer({ ok: false, error: "Could not open billing management." });
+    });
+    expect(view()).toBe("confirm");
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(
+      "Could not open billing management."
+    );
   });
 
   it("shows the server's error and lets the person retry", async () => {
@@ -146,6 +170,7 @@ describe.each([
     render();
     await click("Switch to yearly");
     await click("Continue to Creem");
+    expect(window.sessionStorage.getItem(SWITCH_MARKER)).not.toBeNull();
     await act(async () => {
       document.dispatchEvent(new Event("visibilitychange"));
     });
@@ -168,13 +193,6 @@ describe.each([
     render();
     expect(host.textContent).toContain(line);
     expect(host.querySelector("button")).toBeNull();
-  });
-
-  it("warns a discounted account to check the price", async () => {
-    planData = { ...monthly, discountApplied: true };
-    render();
-    await click("Switch to yearly");
-    expect(host.textContent).toContain("discount still applies");
   });
 
   it("renders nothing with no offer (yearly, trial, Lifetime, App Store)", () => {

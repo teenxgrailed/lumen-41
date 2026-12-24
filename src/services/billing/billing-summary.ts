@@ -53,6 +53,23 @@ async function trialEligibility(input: {
 }
 
 /**
+ * Whether a Creem free trial is still running. The row cannot say: a `trialing`
+ * subscription is stored as ACTIVE. Creem sends `subscription.paid` at the
+ * first charge, so a trial with no charge after it has not ended.
+ */
+async function inCreemTrial(userId: string): Promise<boolean> {
+  const last = await prisma.creemWebhookEvent.findFirst({
+    where: {
+      userId,
+      eventType: { in: ["subscription.trialing", "subscription.paid"] },
+    },
+    orderBy: { eventCreatedAt: "desc" },
+    select: { eventType: true },
+  });
+  return last?.eventType === "subscription.trialing";
+}
+
+/**
  * The billing summary `GET /api/billing` returns. The Apple transactions route
  * answers with the same shape, so the native app reads one model.
  */
@@ -121,6 +138,18 @@ export async function getBillingSummary(userId: string) {
 
   const source = billingSource(subscription);
 
+  // The switch quotes list prices, so a student price rules it out as well as
+  // a discount Creem has already reported on the subscription.
+  const switchState = yearlySwitchState(
+    subscription,
+    isCreemConfigured() &&
+      checkoutEnabled &&
+      planSwitchEnabled &&
+      !student?.priceApplies
+  );
+  const yearlySwitch =
+    switchState && !(await inCreemTrial(userId)) ? switchState : null;
+
   return {
     configured: isCreemConfigured(),
     plan,
@@ -159,10 +188,7 @@ export async function getBillingSummary(userId: string) {
     lifetimeLeft: lifetime.left,
     checkoutEnabled,
     /** What a monthly Pro can do about yearly; null hides the whole thing. */
-    yearlySwitch: yearlySwitchState(
-      subscription,
-      isCreemConfigured() && checkoutEnabled && planSwitchEnabled
-    ),
+    yearlySwitch,
     trialEligible,
     student,
     usage: {

@@ -121,10 +121,12 @@ export function useYearlySwitch() {
     going.current = true;
     setStep("opening");
     setError(null);
-    setMarker(true);
     const r = await openBillingPortal();
-    if (!r.ok) {
-      setMarker(false);
+    if (r.ok) {
+      // Only now: looking away while the link is still on its way must not
+      // count as coming back, or a failure would be hidden behind "waiting".
+      setMarker(true);
+    } else {
       going.current = false;
       setError(r.error);
       setStep("confirm");
@@ -155,10 +157,9 @@ export function useYearlySwitch() {
       confirm: [
         [
           "Price",
-          b?.discountApplied
-            ? `${prices.yearly} a year is the list price. Check on Creem's page that your discount still applies.`
-            : `${prices.yearly} a year. You pay ${prices.monthly} a month now.`,
+          `${prices.yearly} a year. You pay ${prices.monthly} a month now.`,
         ],
+        ["Renewal", "The yearly plan renews every year until you cancel."],
         ["When you pay", "Right away, once you confirm on Creem's page."],
         [
           "Days already paid",

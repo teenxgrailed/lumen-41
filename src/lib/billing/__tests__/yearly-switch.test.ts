@@ -15,6 +15,7 @@ const monthly = {
   creemSubscriptionId: "sub_1",
   provider: "CREEM" as const,
   appleConflictSince: null,
+  discountApplied: false,
 };
 
 const state = (over: object = {}, enabled = true) =>
@@ -28,8 +29,9 @@ describe("yearlySwitchState", () => {
 
   it.each([
     ["already yearly", { interval: "year" }],
+    ["a discounted plan", { discountApplied: true }],
     ["Lifetime", { plan: "LIFETIME", interval: null }],
-    ["Free or a trial (no paid row)", { plan: "FREE", interval: null }],
+    ["Free or Needt's trial (no paid row)", { plan: "FREE", interval: null }],
     ["an App Store subscription", { provider: "APPLE" }],
     ["a second bill from the App Store", { appleConflictSince: EARLIER }],
     ["a manual grant with no Creem customer", { creemCustomerId: null }],

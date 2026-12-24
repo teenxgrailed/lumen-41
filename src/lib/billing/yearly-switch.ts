@@ -25,12 +25,17 @@ type SwitchSubscription = {
   creemSubscriptionId: string | null;
   provider: BillingProvider | null;
   appleConflictSince: Date | null;
+  discountApplied: boolean;
 };
 
 /**
- * Null means show nothing: the switch is off, or the row is not a monthly Pro
- * that Creem bills (Free, trial, yearly, Lifetime, App Store, a manual grant,
- * or an account the App Store is still billing as well).
+ * Null means show nothing: the switch is off, the plan carries a discount (the
+ * copy quotes list prices), or the row is not a monthly Pro that Creem bills
+ * (Free, Needt's own trial, yearly, Lifetime, App Store, a manual grant, or an
+ * account the App Store is still billing as well).
+ *
+ * A Creem trial looks like a running plan here (`ACTIVE`); the caller has to
+ * rule it out from the webhook history.
  */
 export function yearlySwitchState(
   subscription: SwitchSubscription | null,
@@ -41,6 +46,7 @@ export function yearlySwitchState(
   if (
     subscription.plan !== "PRO" ||
     subscription.interval !== "month" ||
+    subscription.discountApplied ||
     subscription.provider === "APPLE" ||
     subscription.appleConflictSince ||
     !subscription.creemCustomerId ||
