@@ -7,6 +7,7 @@ import { resolveCategories } from "@/lib/email/preferences";
 import { getTrialEmailTemplate } from "@/lib/email/templates/trial";
 import { unsubscribeUrl } from "@/lib/email/unsubscribe";
 import { effectiveSubscriptionPlan } from "@/lib/entitlements";
+import { TRIAL_ENDING_EMAIL } from "@/lib/feature-flags-keys";
 import { operatorPostalAddress } from "@/lib/legal/operator";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
@@ -70,14 +71,20 @@ async function processMilestone(milestone: Milestone, now: Date) {
       orderBy: milestone === "day11" ? { startedAt: "asc" } : { endsAt: "asc" },
     });
 
-    /* People on the email programme get their trial mails from it (the
-       lifecycle engine), so these are left alone for them. The claim keeps
-       them out of this pass without marking anything sent. */
-    const programme = await flagStates(
-      grants.flatMap((grant) => (grant.user ? [grant.user.id] : []))
+    /* People on the email programme, or with the trial-ending reminder on,
+       get their trial mail from the lifecycle engine, so these are left alone
+       for them. The claim keeps them out of this pass without marking
+       anything sent. */
+    const userIds = grants.flatMap((grant) =>
+      grant.user ? [grant.user.id] : []
     );
+    const programme = await flagStates(userIds);
+    const reminder = await flagStates(userIds, TRIAL_ENDING_EMAIL);
     for (const grant of grants) {
-      if (grant.user && programme.get(grant.user.id)) {
+      if (
+        grant.user &&
+        (programme.get(grant.user.id) || reminder.get(grant.user.id))
+      ) {
         await prisma.trialGrant.update({
           where: { id: grant.id },
           data: { [claimedField]: now },

@@ -168,6 +168,9 @@ COPY scripts/admin ./scripts/admin
 # The Someday launch migration, bundled from scripts/someday-migration.ts so it
 # shares the sweep's rules: `node scripts/someday-migration.cjs --dry-run`.
 COPY --from=builder /app/dist/scripts/someday-migration.cjs ./scripts/someday-migration.cjs
+# Counts who the trial-ending reminder flag would mail, read only:
+# `node scripts/trial-mail-dry-run.cjs`.
+COPY --from=builder /app/dist/scripts/trial-mail-dry-run.cjs ./scripts/trial-mail-dry-run.cjs
 COPY entrypoint.sh .
 RUN chmod +x /app/entrypoint.sh
 # Next's image optimiser keeps its disk cache in .next/cache and creates it on

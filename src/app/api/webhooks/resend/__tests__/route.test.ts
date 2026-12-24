@@ -192,7 +192,11 @@ describe("Resend webhook", () => {
     expect(sources).toHaveLength(4);
     expect(new Set(sources)).toEqual(new Set(["complaint"]));
     expect(prisma.emailSend.updateMany).toHaveBeenCalledWith({
-      where: { resendId: "re_1", status: "sent", reason: null },
+      where: {
+        resendId: "re_1",
+        status: "sent",
+        OR: [{ reason: null }, { reason: "trial-reminder-only" }],
+      },
       data: { reason: "complained" },
     });
   });

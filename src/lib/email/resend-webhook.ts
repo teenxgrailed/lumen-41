@@ -1,3 +1,4 @@
+import { TRIAL_REMINDER_SENT } from "@/services/email-lifecycle/ledger";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { newDate } from "@/lib/date-utils";
@@ -135,7 +136,13 @@ async function markDelivery(event: ResendEvent, reason: string) {
   const id = emailId(event);
   if (!id) return;
   await prisma.emailSend.updateMany({
-    where: { resendId: id, status: "sent", reason: null },
+    where: {
+      resendId: id,
+      status: "sent",
+      /* The reminder's own marker may be replaced: a hard bounce or a
+         complaint suppresses the address, so nothing further goes out. */
+      OR: [{ reason: null }, { reason: TRIAL_REMINDER_SENT }],
+    },
     data: { reason },
   });
 }

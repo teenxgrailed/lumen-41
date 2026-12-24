@@ -1,6 +1,7 @@
 import { newDate } from "@/lib/date-utils";
 import { countsTowardsCap, isOptionalCategory } from "@/lib/email/categories";
 
+import { isTrialReminderOnly, isTrialTooOld } from "./trial-reminder";
 import type {
   Decision,
   ExistingSend,
@@ -77,9 +78,14 @@ export function decide(input: DecideInput): Decision {
 
   const optional = isOptionalCategory(rule.category);
 
-  // 1. the flag
-  if (optional && !person.flagOn) {
+  // 1. the flag (the programme's, or the trial reminder's own)
+  const reminderOnly = isTrialReminderOnly(rule.key, person);
+  if (optional && !person.flagOn && !reminderOnly) {
     return { kind: "skip", reason: "flag-off", record: false };
+  }
+  // the reminder's age limit: an old account gets nothing, not even a row
+  if (reminderOnly && isTrialTooOld(person)) {
+    return { kind: "skip", reason: "too-old", record: false };
   }
 
   // 2. a real recipient
@@ -117,7 +123,11 @@ export function decide(input: DecideInput): Decision {
     return { kind: "skip", reason: "stale", record: true };
   }
 
-  // 6. the rule's own skip condition
+  // 6. the rule's own skip condition; the reminder on its own is one mail, so
+  // the older "trial has ended" notice counts too (an extended trial)
+  if (reminderOnly && person.trial?.legacyEndedSentAt) {
+    return { kind: "skip", reason: "legacy-sent", record: true };
+  }
   const reason = rule.skip(person, now, ctx);
   if (reason) return { kind: "skip", reason, record: true };
 

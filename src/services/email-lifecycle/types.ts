@@ -31,6 +31,10 @@ export type Person = {
   suppressed: boolean;
   /** The flag `email_program` is on for this person. */
   flagOn: boolean;
+  /** The flag `trial_ending_email` is on for this person. */
+  trialReminderOn?: boolean;
+  /** Only trials started from this moment get the reminder; none without it. */
+  trialReminderSince?: Date | null;
   /** On a paid plan that is not a gift (payment-linked or lifetime). */
   paid: boolean;
   trial: {
@@ -38,6 +42,8 @@ export type Person = {
     endsAt: Date;
     /** The old sender already mailed the 3-day notice. */
     legacyThreeDaySentAt: Date | null;
+    /** The old sender already mailed "your trial has ended". */
+    legacyEndedSentAt?: Date | null;
   } | null;
   /** An active Pro gift, when there is one. */
   gift: { endsAt: Date } | null;

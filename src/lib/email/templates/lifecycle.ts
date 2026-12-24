@@ -42,13 +42,14 @@ function optional(
 const at = (base: LifecycleBase, path: string) =>
   `${base.appUrl.replace(/\/+$/, "")}${path}`;
 
-/** "5 February 2027", in UTC so a preview and a send agree. */
-export function longDate(date: Date): string {
+/** "5 February 2027", in UTC unless a zone is given, so a preview and a send
+ * agree. */
+export function longDate(date: Date, timeZone = "UTC"): string {
   return new Intl.DateTimeFormat("en-GB", {
     day: "numeric",
     month: "long",
     year: "numeric",
-    timeZone: "UTC",
+    timeZone,
   }).format(date);
 }
 
@@ -94,15 +95,26 @@ export function getOnboardDay9Template(base: LifecycleBase) {
 }
 
 export function getTrialEnding3dTemplate(
-  base: LifecycleBase & { endsAt: Date; priceLine?: string }
+  base: LifecycleBase & {
+    endsAt: Date;
+    priceLine?: string;
+    /** Name the date: fewer than three days are left. */
+    byDate?: boolean;
+    /** The person's zone, for the date; UTC without it. */
+    timeZone?: string;
+  }
 ) {
+  const endsOn = longDate(base.endsAt, base.timeZone);
+  const title = base.byDate
+    ? `Your Pro trial ends on ${endsOn}`
+    : "Your Pro trial ends in 3 days";
   return optional(base, {
-    subject: "Your Pro trial ends in 3 days",
-    preheader: `It ends on ${longDate(base.endsAt)}.`,
-    heading: "Your Pro trial ends in 3 days",
+    subject: title,
+    preheader: `It ends on ${endsOn}.`,
+    heading: title,
     paragraphs: [
       hello(base.name),
-      `Your ${APP_NAME} Pro trial ends on ${longDate(base.endsAt)}. After that your account moves to Free, and everything you made stays where it is.`,
+      `Your ${APP_NAME} Pro trial ends on ${endsOn}. After that your account moves to Free, and everything you made stays where it is.`,
       base.priceLine ?? "Pro is $7 a month. The early $7 price is still open.",
     ],
     button: { label: "Choose Pro", url: at(base, "/upgrade") },
