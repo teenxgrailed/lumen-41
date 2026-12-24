@@ -23,16 +23,21 @@ export function cardLead(days: TrialDays, chargeDate: string): string {
     : "Your card is charged today.";
 }
 
-/** Under the plan picker's gift bar: what each choice costs right now. */
-export function plansChargeLine(days: {
-  month: TrialDays;
-  year: TrialDays;
-}): string {
-  if (days.month === null || days.year === null)
-    return "Free costs nothing. Checkout shows what you pay today.";
-  return days.month > 0 && days.year > 0
-    ? "Pro has free days before the first charge. Lifetime is charged at checkout."
-    : "Pro and Lifetime are charged at checkout. Free costs nothing.";
+/**
+ * Under the plan picker's gift bar: what the chosen option costs, and when.
+ * `days` and `chargeDate` are for the chosen Pro interval. Creem's trial starts
+ * at checkout, so its date is not the day the gift ends.
+ */
+export function plansChargeLine(
+  plan: "pro" | "life" | "free" | "none",
+  days: TrialDays,
+  chargeDate: string
+): string {
+  if (plan === "life") return "Lifetime is charged at checkout.";
+  if (plan !== "pro") return "Free costs nothing.";
+  if (days === null) return "Checkout shows what you pay today.";
+  if (days === 0) return "Pro is charged at checkout.";
+  return `${days} free ${days === 1 ? "day" : "days"} from checkout, first charge on ${chargeDate}.`;
 }
 
 /** The renewal terms, with "charged at checkout" made true for this product. */

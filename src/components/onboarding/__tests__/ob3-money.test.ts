@@ -13,13 +13,22 @@ describe("onboarding money words", () => {
     expect(cardLead(null, "")).not.toMatch(/nothing is charged|first payment/i);
   });
 
-  it("never says nothing is charged when a product charges at checkout", () => {
-    expect(plansChargeLine({ month: 0, year: 14 })).toContain(
-      "charged at checkout"
+  it("says when the chosen Pro interval is charged, or nothing if unknown", () => {
+    expect(plansChargeLine("pro", 14, "Thu, Jan 7")).toBe(
+      "14 free days from checkout, first charge on Thu, Jan 7."
     );
-    expect(plansChargeLine({ month: null, year: 14 })).toContain(
-      "Checkout shows what you pay today"
+    expect(plansChargeLine("pro", 0, "")).toBe("Pro is charged at checkout.");
+    expect(plansChargeLine("pro", null, "")).toBe(
+      "Checkout shows what you pay today."
     );
+  });
+
+  it("never promises free days or no charge for Lifetime", () => {
+    for (const days of [14, 0, null]) {
+      expect(plansChargeLine("life", days, "Thu, Jan 7")).toBe(
+        "Lifetime is charged at checkout."
+      );
+    }
   });
 
   it("makes the renewal terms match the product", () => {

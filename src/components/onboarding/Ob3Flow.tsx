@@ -1765,10 +1765,12 @@ export function Ob3Flow({
                 ? `Gift active: Pro until ${GIFT_END}`
                 : "Pick a plan"}
             </b>
-            <small>
-              {giftState === "on"
-                ? plansChargeLine(trial)
-                : "Pro starts when you add a card."}
+            <small data-ob3-charge-line="">
+              {plansChargeLine(
+                planSel,
+                trial[billing],
+                longDate(firstChargeDate(trial[billing] ?? 0))
+              )}
             </small>
           </span>
         </div>
