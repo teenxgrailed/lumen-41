@@ -106,7 +106,7 @@ Media: `marketing/brag-launch/brag-launch_9x16.mp4` or `02-cal-after.jpg`
 >
 > Needt counts how often you showed up in the last 14 days. Miss Tuesday and Wednesday still counts.
 >
-> A miss pauses a streak. It doesn't reset it.
+> One miss takes off one day, not all of them.
 
 `[OWNER: screen of Habits (landing asset f-habits)]`
 
