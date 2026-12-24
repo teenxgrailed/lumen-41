@@ -1,3 +1,8 @@
+import { computeHealth } from "@/services/daily-agent/health";
+import {
+  DAILY_AGENT_PROMPT_VERSION,
+  platformGuides,
+} from "@/services/daily-agent/prompt";
 import { type Page, expect, test } from "@playwright/test";
 
 import { DAILY_AGENT_SCREEN } from "@/lib/feature-flags-keys";
@@ -8,15 +13,16 @@ import { VISUAL_TEST_EMAIL, VISUAL_TEST_NOW } from "./fixtures";
 import { signInVisualUser } from "./helpers";
 
 /*
- * The Daily agent status screen on Agents → Agents (flag `daily_agent_screen`),
- * healthy, late and paused, light and dark, desktop and phone.
+ * The Daily agent status screen on Agents → Agents (flag `daily_agent_screen`):
+ * every state a person can meet, desktop and phone.
  *
  * GET /api/daily-agent is served from fixtures, not seeded through prisma: the
  * route computes health from the server's real clock, which `page.clock`
  * cannot freeze, so a seeded run would age into yellow and red between runs
  * and every date in the shot would drift. The fixtures have the shape of
  * `dailyAgentWithGuide` and sit on VISUAL_TEST_NOW (Thu 16 Jul 2026, 10:30,
- * Europe/Zurich).
+ * Europe/Zurich). The health of each one comes from `computeHealth`, so the
+ * shots carry the words the server really sends.
  */
 const at = (day: number, hour: number, minute = 0) =>
   `2026-07-${String(day).padStart(2, "0")}T${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:00+02:00`;
@@ -122,69 +128,144 @@ const BASE = {
   runTime: TIMES[0],
   runTimes: TIMES,
   timezone: "Europe/Zurich",
-  nextRunAt: at(16, 13),
-  promptVersion: "2026-12-19.6",
+  nextRunAt: at(16, 13) as string | null,
+  promptVersion: DAILY_AGENT_PROMPT_VERSION,
   promptOutdated: false,
   agent: { id: "a1", name: "Claude", lastSeenAt: at(16, 7, 4) },
   prompt: "You are my daily Needt agent.",
-  setup: [],
+  setup: platformGuides("07:00, 13:00 and 19:00"),
 };
 
+/** The health the server would send for these runs (newest first). */
+function healthOf(
+  runs: ReturnType<typeof run>[],
+  options: { active?: boolean; since?: string; skip?: string } = {}
+) {
+  const h = computeHealth({
+    enabled: true,
+    now: new Date(VISUAL_TEST_NOW),
+    onTimeMs: 14 * 60 * 60 * 1000,
+    recurrence: {
+      active: options.active ?? true,
+      createdAt: new Date(options.since ?? at(1, 8)),
+      lastSkipReason: options.skip ?? null,
+      lastSkipAt: options.skip ? new Date(at(16, 6, 30)) : null,
+    },
+    occurrences: runs.map((r) => ({
+      id: r.itemId,
+      status: r.status === "missed" ? "cancelled" : r.status,
+      createdAt: new Date(r.openedAt),
+      closedAt: r.closedAt ? new Date(r.closedAt) : null,
+    })),
+  });
+  return {
+    status: h.status,
+    reason: h.reason,
+    lastRunAt: h.lastRunAt?.toISOString() ?? null,
+  };
+}
+
+const report = (day: number, hour: number) => ({
+  ...REPORT,
+  at: at(day, hour, 2),
+  data: { ...REPORT.data, promptVersion: DAILY_AGENT_PROMPT_VERSION },
+});
+
+const HEALTHY_RUNS = [
+  run("run-3", "done", 16, 7, 0, "6 changed, 1 created, 2 questions"),
+  run("run-2", "done", 15, 19, 0, "Nothing overdue, 1 memory saved"),
+  run("run-1", "missed", 15, 13, 0, null),
+  run("run-0", "failed", 15, 7, 0, null),
+];
 const HEALTHY = {
   ...BASE,
-  health: {
-    status: "green",
-    reason: "Finished today at 07:04, on schedule.",
-    lastRunAt: at(16, 7, 4),
-    key: "green:run-3",
-  },
-  lastReport: REPORT,
-  runs: [
-    run("run-3", "done", 16, 7, 0, "6 changed, 1 created, 2 questions"),
-    run("run-2", "done", 15, 19, 0, "Nothing overdue, 1 memory saved"),
-    run("run-1", "missed", 15, 13, 0, null),
-    run("run-0", "failed", 15, 7, 0, null),
-  ],
+  health: healthOf(HEALTHY_RUNS),
+  lastReport: report(16, 7),
+  runs: HEALTHY_RUNS,
 };
 
+const LATE_RUNS = [
+  run("run-3", "open", 16, 7, 0, null),
+  run("run-1", "done", 15, 13, 0, "2 moved, 1 question"),
+];
 const LATE = {
-  ...HEALTHY,
+  ...BASE,
   promptOutdated: true,
-  promptVersion: "2026-12-19.6",
-  health: {
-    status: "yellow",
-    reason: "The 07:00 run is late. The 19:00 run was missed.",
-    lastRunAt: at(15, 13, 5),
-    key: "yellow:run-2",
-  },
+  health: healthOf(LATE_RUNS),
   lastReport: {
-    ...REPORT,
-    at: at(15, 13, 5),
+    ...report(15, 13),
     data: { ...REPORT.data, promptVersion: "2026-12-12.2" },
     questions: [REPORT.questions[0]],
     toConfirm: [],
   },
-  runs: [
-    run("run-3", "open", 16, 7, 0, null),
-    run("run-2", "missed", 15, 19, 0, null),
-    run("run-1", "done", 15, 13, 0, "2 moved, 1 question"),
-  ],
+  runs: LATE_RUNS,
+};
+
+const FAILED_RUNS = [
+  run("run-3", "failed", 16, 7, 0, null),
+  run("run-2", "done", 15, 19, 0, "2 moved, 1 question"),
+];
+const FAILED = {
+  ...BASE,
+  health: healthOf(FAILED_RUNS),
+  lastReport: { ...report(15, 19), questions: [], toConfirm: [] },
+  runs: FAILED_RUNS,
+};
+
+const STOPPED_RUNS = [
+  run("run-3", "missed", 15, 7, 0, null),
+  run("run-2", "missed", 14, 7, 0, null),
+  run("run-1", "done", 13, 7, 0, "2 moved, 1 question"),
+];
+const STOPPED = {
+  ...BASE,
+  health: healthOf(STOPPED_RUNS, { skip: "previous_open" }),
+  lastReport: { ...report(13, 7), questions: [], toConfirm: [] },
+  runs: STOPPED_RUNS,
+};
+
+const WAITING_RUNS = [run("run-0", "open", 16, 10, 0, null)];
+const WAITING = {
+  ...BASE,
+  agent: null,
+  health: healthOf(WAITING_RUNS, { since: at(16, 10) }),
+  lastReport: null,
+  runs: WAITING_RUNS,
+};
+
+const NOT_SET_UP = {
+  ...BASE,
+  setUp: false,
+  active: false,
+  runTime: null,
+  runTimes: [],
+  timezone: null,
+  nextRunAt: null,
+  agent: null,
+  health: { status: "off", reason: "Not set up.", lastRunAt: null },
+  lastReport: null,
+  runs: [],
 };
 
 const PAUSED = {
   ...HEALTHY,
   active: false,
   nextRunAt: null,
-  health: {
-    status: "off",
-    reason: "Needt opens no runs until you resume.",
-    lastRunAt: at(16, 7, 4),
-    key: null,
-  },
-  lastReport: { ...REPORT, questions: [], toConfirm: [] },
+  health: healthOf(HEALTHY_RUNS, { active: false }),
+  lastReport: { ...report(16, 7), questions: [], toConfirm: [] },
 };
 
-const STATES = { healthy: HEALTHY, late: LATE, paused: PAUSED } as const;
+/** `null`: the route answers 500, the load error. */
+const STATES = {
+  "not-set-up": { daily: NOT_SET_UP, attr: "empty" },
+  waiting: { daily: WAITING, attr: "waiting" },
+  healthy: { daily: HEALTHY, attr: "green" },
+  late: { daily: LATE, attr: "yellow" },
+  failed: { daily: FAILED, attr: "yellow" },
+  stopped: { daily: STOPPED, attr: "red" },
+  paused: { daily: PAUSED, attr: "off" },
+  "load-error": { daily: null, attr: "error" },
+} as const;
 
 const json = (body: unknown) => ({
   status: 200,
@@ -231,7 +312,9 @@ async function serveHub(page: Page, daily: unknown) {
   await page.route("**/api/agent-hub/badge**", (r) =>
     r.fulfill(json({ enabled: true, unread: 0 }))
   );
-  await page.route("**/api/daily-agent**", (r) => r.fulfill(json(daily)));
+  await page.route("**/api/daily-agent**", (r) =>
+    r.fulfill(daily ? json(daily) : { ...json({}), status: 500 })
+  );
   await page.route("**/api/accounts", (r) => r.fulfill(json({ accounts: [] })));
   await page.route("**/api/mail/accounts", (r) =>
     r.fulfill(json({ accounts: [] }))
@@ -309,18 +392,18 @@ test.afterAll(async () => {
 });
 
 for (const theme of ["dark", "light"] as const) {
-  for (const [name, daily] of Object.entries(STATES)) {
+  for (const [name, { daily, attr }] of Object.entries(STATES)) {
     test(`Daily agent ${name}, ${theme}`, async ({ page }) => {
       const width = page.viewportSize()?.width ?? 0;
       test.skip(width >= 768 && width < 1024, "Desktop and phone only.");
       const phone = width < 768;
+      // Tall enough that the whole panel is drawn, not one screenful of it.
+      await page.setViewportSize({ width, height: 2600 });
       await prepare(page, theme, daily);
       await page.goto("/agents?tab=agents", { waitUntil: "domcontentloaded" });
       const panel = page.locator("[data-ag-daily-agent]");
       await expect(panel).toBeVisible({ timeout: 45_000 });
-      await expect(panel.locator("[data-dap-health]")).toHaveText(
-        name === "healthy" ? "Ran on time" : name === "late" ? "Late" : "Paused"
-      );
+      await expect(panel).toHaveAttribute("data-dap-state", attr);
       await settle(page);
       await expect(panel).toHaveScreenshot(
         `daily-agent-${name}-${phone ? "phone" : "desktop"}-${theme}.png`,
@@ -328,4 +411,5 @@ for (const theme of ["dark", "light"] as const) {
       );
     });
   }
+
 }
