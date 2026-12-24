@@ -33,7 +33,7 @@ const browser = await chromium.launch();
 async function theme(where) {
   const ids = (await prisma.user.findMany({ where, select: { id: true } })).map((u) => u.id);
   for (const userId of ids) {
-    await prisma.userSettings.upsert({ where: { userId }, update: { theme: scheme }, create: { userId, theme: scheme } });
+    await prisma.userSettings.upsert({ where: { userId }, update: { theme: scheme }, create: { userId, theme: scheme, timeZone: "Europe/Zurich" } });
   }
 }
 
@@ -135,7 +135,7 @@ async function step(name, fn) {
   try {
     await fn();
   } catch (e) {
-    note(`FAIL step ${name}: ${e.message.split("\n")[0]}`);
+    note(`FAIL step ${name}: ${e.message.replace(/\s+/g, " ").slice(0, 300)}`);
   }
 }
 
@@ -680,8 +680,8 @@ async function app() {
 try {
   if (group === "checks") await checks();
   else if (group === "signup") {
-    await signinStates();
     await step("onboarding", onboarding);
+    await signinStates();
   } else if (group === "app") await app();
   else throw new Error("unknown group " + group);
 } finally {
