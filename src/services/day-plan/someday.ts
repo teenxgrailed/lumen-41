@@ -7,6 +7,7 @@ import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { openTaskWhere } from "@/lib/tasks/open-task";
 
+import { isInOpenPlan, latestPlanDates } from "./open-plan";
 import {
   type SomedayExclusion,
   cleanupCutoff,
@@ -70,6 +71,39 @@ export async function moveTasksToSomeday(
   };
   if (options.tx) return run(options.tx);
   return prisma.$transaction((tx) => run(tx as unknown as SomedayWriter));
+}
+
+/**
+ * Parks the tasks a person (or their AI) names. Only their own open tasks that
+ * are not repeating, not a habit and not already parked go; the rest come back
+ * as `skipped`. The filter runs before the move because the move clears the
+ * schedule blocks of every id it is given.
+ */
+export async function sendToSomeday(
+  userId: string,
+  taskIds: string[],
+  now: Date = newDate()
+): Promise<{ moved: string[]; skipped: string[] }> {
+  const ids = [...new Set(taskIds)];
+  const rows = await prisma.task.findMany({
+    where: {
+      id: { in: ids },
+      userId,
+      ...openTaskWhere(),
+      status: { not: "completed" },
+      isArchived: false,
+      trashedAt: null,
+      somedayAt: null,
+      isRecurring: false,
+      recurrenceMasterId: null,
+      habitId: null,
+    },
+    select: { id: true },
+  });
+  const movable = new Set(rows.map((row) => row.id));
+  const moved = ids.filter((id) => movable.has(id));
+  await moveTasksToSomeday(userId, moved, { reason: "manual", now });
+  return { moved, skipped: ids.filter((id) => !movable.has(id)) };
 }
 
 export interface SweepResult {
@@ -195,16 +229,9 @@ export async function scanSomedayCandidates(
     }
     cursor = rows[rows.length - 1].id;
 
-    const inOpenPlan = new Set(
-      (
-        await db.dayPlanItem.findMany({
-          where: {
-            taskId: { in: rows.map((row) => row.id) },
-            plan: { status: { in: ["draft", "active"] } },
-          },
-          select: { taskId: true },
-        })
-      ).map((item) => item.taskId)
+    const latestPlan = await latestPlanDates(
+      db,
+      rows.map((row) => row.id)
     );
 
     const byUser = new Map<string, string[]>();
@@ -229,7 +256,12 @@ export async function scanSomedayCandidates(
         {
           ...row,
           lastActivityAt: row.activities[0]?.createdAt ?? null,
-          inOpenPlan: inOpenPlan.has(row.id),
+          inOpenPlan: isInOpenPlan(
+            latestPlan,
+            row.id,
+            now,
+            zones.get(userId) as string
+          ),
         },
         now,
         zones.get(userId) as string
