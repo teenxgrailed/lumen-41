@@ -1,0 +1,1 @@
+- Needt for Chrome hides Shorts again in YouTube search and in the narrow side menu.

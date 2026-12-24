@@ -25,6 +25,7 @@ html.needt-yt-noshorts ytd-rich-shelf-renderer[is-shorts],
 html.needt-yt-noshorts ytm-reel-shelf-renderer,
 html.needt-yt-noshorts ytd-guide-entry-renderer:has(a[title="Shorts"]),
 html.needt-yt-noshorts ytd-mini-guide-entry-renderer[aria-label="Shorts"],
+html.needt-yt-noshorts ytd-mini-guide-entry-renderer:has(a[href^="/shorts"]),
 html.needt-yt-noshorts ytm-pivot-bar-item-renderer:has(a[href^="/shorts"]),
 html.needt-yt-noshorts yt-tab-shape[tab-title="Shorts"],
 html.needt-yt-noshorts ytd-video-renderer:has(a[href^="/shorts/"]),
@@ -32,7 +33,13 @@ html.needt-yt-noshorts ytd-rich-item-renderer:has(a[href^="/shorts/"]),
 html.needt-yt-noshorts ytd-grid-video-renderer:has(a[href^="/shorts/"]),
 html.needt-yt-noshorts ytd-compact-video-renderer:has(a[href^="/shorts/"]),
 html.needt-yt-noshorts yt-lockup-view-model:has(a[href^="/shorts/"]),
-html.needt-yt-noshorts ytm-video-with-context-renderer:has(a[href^="/shorts/"]) { display: none !important; }
+html.needt-yt-noshorts ytm-video-with-context-renderer:has(a[href^="/shorts/"]),
+html.needt-yt-noshorts ytm-shorts-lockup-view-model,
+html.needt-yt-noshorts ytm-shorts-lockup-view-model-v2,
+/* A shelf goes only when it holds no ordinary video; in a mixed one the single
+   Short tiles are hidden by the rules above. */
+html.needt-yt-noshorts grid-shelf-view-model:has(a[href^="/shorts/"]):not(:has(a[href^="/watch"])),
+html.needt-yt-noshorts ytd-shelf-renderer:has(a[href^="/shorts/"]):not(:has(a[href^="/watch"])) { display: none !important; }
 html.needt-yt-nohome ytd-browse[page-subtype="home"] #primary,
 html.needt-yt-nohome ytd-browse[page-subtype="home"] ytd-rich-grid-renderer,
 html.needt-yt-nohome ytm-browse ytm-rich-grid-renderer { display: none !important; }
