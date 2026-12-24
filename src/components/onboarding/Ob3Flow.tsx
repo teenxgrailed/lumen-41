@@ -1606,7 +1606,7 @@ export function Ob3Flow({
             {authErr === SIGN_IN_FAILED ? (
               <>
                 {" "}
-                <a href="/auth/signin">Sign in</a>
+                <Link href="/auth/signin">Sign in</Link>
               </>
             ) : null}
           </p>
