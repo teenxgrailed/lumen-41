@@ -213,6 +213,19 @@ describe("trial lifecycle worker", () => {
     }
   });
 
+  it("asks for ended trials of the last three days only, however old the start day", async () => {
+    process.env.TRIAL_EMAILS_SINCE = "1970-01-01";
+    jest.mocked(prisma.trialGrant.findMany).mockResolvedValue([]);
+    const now = newDate("2026-09-16T12:00:00.000Z");
+    await processTrialLifecycle(now);
+
+    const ended = jest.mocked(prisma.trialGrant.findMany).mock.calls[0][0];
+    expect(ended?.where?.endsAt).toEqual({
+      gt: newDate("2026-09-13T12:00:00.000Z"),
+      lte: now,
+    });
+  });
+
   it("sends nothing and claims nothing while the postal address is unset", async () => {
     delete process.env.OPERATOR_POSTAL_ADDRESS;
     delete process.env.EMAIL_FOOTER_ADDRESS;

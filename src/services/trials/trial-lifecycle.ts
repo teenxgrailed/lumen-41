@@ -18,6 +18,13 @@ const LOG_SOURCE = "TrialLifecycle";
 const CLAIM_TTL_MINUTES = 15;
 
 /**
+ * "Your trial has ended" is news for a few days. Without this limit a sender
+ * that was paused or replaced for a while would mail its whole backlog on the
+ * first run after it is back.
+ */
+const ENDED_NEWS_DAYS = 3;
+
+/**
  * Only trials that started on or after this day (`TRIAL_EMAILS_SINCE`,
  * YYYY-MM-DD, UTC) are mailed. Every trial of the past that was never mailed is
  * still unmarked, so without a start day the first run with a postal address
@@ -59,7 +66,10 @@ async function processMilestone(milestone: Milestone, now: Date, since: Date) {
               startedAt: { gte: since, lte: addCalendarDays(now, -11) },
               endsAt: { gt: now },
             }
-          : { startedAt: { gte: since }, endsAt: { lte: now } }),
+          : {
+              startedAt: { gte: since },
+              endsAt: { gt: addCalendarDays(now, -ENDED_NEWS_DAYS), lte: now },
+            }),
         OR: [{ [claimedField]: null }, { [claimedField]: { lt: staleClaim } }],
       },
       include: {
