@@ -160,6 +160,7 @@ model User {
   reauthentications            AccountReauthentication[]
   subscription                 Subscription?
   lifetimeHold                 LifetimeHold?
+  creemCheckoutAttempts        CreemCheckoutAttempt[]
   trialGrant                   TrialGrant?
   announcementViews            AnnouncementView[]
   featureNudges                FeatureNudge[]
@@ -3946,6 +3947,19 @@ model AppleNotificationReceipt {
 
   @@index([userId, signedAt])
   @@index([originalTransactionId])
+}
+
+// Creem checkouts opened and not granted yet. Checkout asks Creem about them
+// before selling another, so a payment whose webhook has not landed is not
+// charged twice.
+model CreemCheckoutAttempt {
+  creemCheckoutId String   @id
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  checkoutUrl     String
+  createdAt       DateTime @default(now())
+
+  @@index([userId, createdAt])
 }
 
 model CreemSubscriptionCursor {

@@ -5,6 +5,7 @@ import {
   type SubscriptionStatus,
 } from "@prisma/client";
 
+import { forgetCheckout } from "@/lib/creem/checkout-attempts";
 import {
   authorizeLifetimeCompletion,
   consumeLifetimeReservation,
@@ -22,6 +23,13 @@ import type { CreemBillingEvent } from "./webhook-mapping";
 const LOG_SOURCE = "CreemWebhookProcessor";
 
 const SERIALIZABLE_RETRIES = 3;
+
+/** Outcomes of a completed checkout after which the account holds what it paid for. */
+const ANSWERED_CHECKOUT = new Set([
+  "stale_event",
+  "equal_time_weaker_event",
+  "lifetime_preserved",
+]);
 
 type SubscriptionState = {
   status: SubscriptionStatus;
@@ -76,6 +84,15 @@ export async function processCreemBillingEvent(event: CreemBillingEvent) {
       result.userId,
       result.supersededSubscriptionId
     );
+  }
+  // A granted checkout stops being one to ask Creem about. A refused one
+  // (paid, nothing granted) stays, so it is not sold a second time.
+  if (
+    event.eventType === "checkout.completed" &&
+    (result.processed || ANSWERED_CHECKOUT.has(result.reason ?? ""))
+  ) {
+    const checkoutId = mapCreemEventToSubscription(event)?.checkoutId;
+    if (checkoutId) await forgetCheckout(checkoutId);
   }
   // One `purchase` per payment: the completed checkout, once it has been
   // applied (a replay, a stale or a refused event answers processed: false).

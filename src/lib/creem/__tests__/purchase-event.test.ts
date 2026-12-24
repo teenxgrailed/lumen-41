@@ -25,6 +25,7 @@ jest.mock("@/lib/prisma", () => ({
     },
     creemSubscriptionCursor: { findUnique: jest.fn(), upsert: jest.fn() },
     creemWebhookEvent: { createMany: jest.fn() },
+    creemCheckoutAttempt: { deleteMany: jest.fn() },
     user: { findUnique: jest.fn() },
   },
 }));
@@ -128,5 +129,41 @@ describe("purchase event from the Creem webhook", () => {
       checkout("evt_4", products.lifetime)
     );
     expect(result.processed).toBe(true);
+  });
+});
+
+/* The row `earlierCheckout` asks Creem about: gone once the account holds what
+   it paid for, kept when a payment granted nothing. */
+describe("the remembered checkout", () => {
+  const forget = () => prisma.creemCheckoutAttempt.deleteMany as jest.Mock;
+
+  it("is forgotten once the completed checkout is applied", async () => {
+    await processCreemBillingEvent(checkout("evt_5", products.proYearly));
+    expect(forget()).toHaveBeenCalledWith({
+      where: { creemCheckoutId: "checkout_evt_5" },
+    });
+  });
+
+  it("stays when the payment granted nothing", async () => {
+    const result = await processCreemBillingEvent(
+      checkout("evt_6", products.proYearly, { subscription: undefined })
+    );
+    expect(result.processed).toBe(false);
+    expect(forget()).not.toHaveBeenCalled();
+  });
+
+  it("stays for a subscription event, which names no checkout", async () => {
+    await processCreemBillingEvent({
+      id: "evt_7",
+      createdAt: 1_728_734_327_355,
+      eventType: "subscription.paid",
+      object: {
+        id: "sub_1",
+        product: { id: products.proYearly },
+        customer: { id: "cust_1" },
+        metadata: { referenceId: "user_1" },
+      },
+    });
+    expect(forget()).not.toHaveBeenCalled();
   });
 });

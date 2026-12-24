@@ -1,0 +1,1 @@
+- Going back after paying no longer lets you buy the same plan a second time while the payment is being confirmed.

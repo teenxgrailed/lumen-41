@@ -8,6 +8,10 @@ import { billingSource } from "@/lib/apple-iap/entitlement";
 import { grantsAccess } from "@/lib/apple-iap/state";
 import { authenticateRequest } from "@/lib/auth/api-auth";
 import { WITHDRAWAL_WAIVER_REQUIRED_MESSAGE } from "@/lib/billing/withdrawal-waiver";
+import {
+  earlierCheckout,
+  rememberCheckout,
+} from "@/lib/creem/checkout-attempts";
 import { getCreemClient } from "@/lib/creem/client";
 import {
   BillingCheckoutSelection,
@@ -215,6 +219,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Paid, but the webhook has not landed: the checks above cannot see it
+    // yet, only Creem can. A closed, unpaid checkout passes straight through.
+    const earlier = await earlierCheckout(auth.userId);
+    if (earlier?.outcome === "paid") {
+      return NextResponse.json(
+        {
+          error: "Your payment went through. Your plan will show up shortly.",
+          code: "PAYMENT_RECEIVED",
+        },
+        { status: 409 }
+      );
+    }
+    if (earlier?.outcome === "processing") {
+      return NextResponse.json({ url: earlier.checkoutUrl });
+    }
+
     // The acknowledgement is recorded before anything is reserved or created:
     // when, and the Terms version it was shown against.
     const waiverAt = newDate();
@@ -253,9 +273,15 @@ export async function POST(request: NextRequest) {
       );
     }
     if (lifetimeReservation?.reservation.checkoutUrl) {
-      return NextResponse.json({
-        url: lifetimeReservation.reservation.checkoutUrl,
-      });
+      const { creemCheckoutId, checkoutUrl } = lifetimeReservation.reservation;
+      // The worker may have opened this one, so it can be new to the list.
+      if (creemCheckoutId) {
+        await rememberCheckout(auth.userId, {
+          id: creemCheckoutId,
+          checkoutUrl,
+        });
+      }
+      return NextResponse.json({ url: checkoutUrl });
     }
 
     // A verified student (or a confirmed university sign-in address) gets
@@ -293,6 +319,11 @@ export async function POST(request: NextRequest) {
     if (!checkout.checkoutUrl) {
       throw new Error("Creem did not return a checkout URL.");
     }
+    // Before the URL leaves: a checkout that can be paid is always on file.
+    await rememberCheckout(auth.userId, {
+      id: checkout.id,
+      checkoutUrl: checkout.checkoutUrl,
+    });
     if (lifetimeReservation) {
       await attachLifetimeCheckout(lifetimeReservation.reservation.id, {
         id: checkout.id,

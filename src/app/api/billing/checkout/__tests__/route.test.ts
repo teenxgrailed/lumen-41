@@ -33,6 +33,10 @@ jest.mock("@/lib/prisma", () => ({
   prisma: {
     user: { findUnique: jest.fn(), update: jest.fn() },
     subscription: { findUnique: jest.fn() },
+    creemCheckoutAttempt: {
+      findMany: jest.fn().mockResolvedValue([]),
+      upsert: jest.fn(),
+    },
   },
 }));
 jest.mock("@/lib/security/rate-limit", () => ({
