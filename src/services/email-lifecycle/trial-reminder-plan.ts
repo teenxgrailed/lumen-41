@@ -12,46 +12,54 @@ import {
 } from "./ledger";
 import { loadPeople } from "./people";
 import { RULES } from "./rules";
-import { TRIAL_MAIL_RULES, TRIAL_REMINDER_RULE } from "./trial-reminder";
+import { readTrialReminderCutoff } from "./trial-cutoff";
+import {
+  TRIAL_MAIL_RULES,
+  TRIAL_REMINDER_RULE,
+  isTrialTooOld,
+} from "./trial-reminder";
 import type { Person } from "./types";
 
 /**
- * Who the trial-ending reminder would reach in the first 24 hours after
- * `trial_ending_email` is turned on for everybody. It runs the engine's own
- * `decide` at each sweep time, reads only, and returns counts only: no
- * address, name or id. It imports nothing that can send.
+ * What `trial_ending_email` would do with every trial that is still running.
+ * It applies the age limit and runs the engine's own `decide` at each sweep
+ * time, reads only, and returns counts only: no address, name or id. It
+ * imports nothing that can send.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** The worker sweeps this often (`email-lifecycle-sweep`). */
 const SWEEP_MS = 15 * 60 * 1000;
-const WINDOW_MS = DAY_MS;
 const BATCH = 200;
 
+/** Reasons that are the person's address or own choice. */
+const OPTED_OUT = new Set(["suppressed", "category-off", "email-paused"]);
+
 export type TrialReminderPlan = {
-  windowHours: number;
   footerNameAndAddressSet: boolean;
-  /** Unended trials that could become due in the window. */
-  trialsEndingWithin4Days: number;
-  wouldReceiveIfFooterSet: {
-    total: number;
-    subjectEndsInThreeDays: number;
-    subjectNamesTheDate: number;
-  };
-  wouldReceiveAsConfiguredNow: number;
-  /** Due later, or waiting for a send window that opens after the 24 hours. */
-  notDueWithin24Hours: number;
+  /** Trials started before this get nothing. Null: nobody gets a mail. */
+  cutOff: string | null;
+  cutOffFrom: string;
+  /** Every trial that has not ended: the five counts and `skippedOther`. */
+  runningTrials: number;
+  /** Would get the one reminder, if the footer is set. */
+  eligible: number;
+  eligibleDueWithin24Hours: number;
+  skippedTooOld: number;
+  skippedSuppressedOrUnsubscribed: number;
+  alreadyMailed: number;
   /** `email_program` is on for them: this flag changes nothing. */
   onTheWholeEmailProgramme: number;
   /** Count per reason. */
-  notReceiving: Record<string, number>;
+  skippedOther: Record<string, number>;
 };
 
 type Outcome =
   | { kind: "send"; at: Date }
   | { kind: "skip"; reason: string }
-  | { kind: "later" };
+  | { kind: "never" };
 
+/** The first thing `decide` settles on, from now or the due time to the end. */
 function simulate(
   person: Person,
   ledger: ReadonlyMap<string, LedgerRow>,
@@ -59,8 +67,15 @@ function simulate(
 ): Outcome {
   const rule = RULES[TRIAL_REMINDER_RULE];
   const row = ledger.get(ledgerKey(person.userId, rule.key, ""));
-  for (let step = 0; step <= WINDOW_MS; step += SWEEP_MS) {
-    const at = newDate(now.getTime() + step);
+  const due = rule.dueAt(person, {}, now);
+  if (!due || !person.trial) return { kind: "never" };
+  const end = person.trial.endsAt.getTime();
+  for (
+    let time = Math.max(now.getTime(), due.getTime());
+    time < end;
+    time += SWEEP_MS
+  ) {
+    const at = newDate(time);
     const existing = trialMailExisting(
       person,
       rule.key,
@@ -76,45 +91,62 @@ function simulate(
     });
     if (decision.kind === "send") return { kind: "send", at };
     if (decision.kind === "skip") {
-      /* "already" covers a sent mail and a row that was closed unsent. */
-      const earlier =
-        existing?.status === "sent" ? "already-mailed" : "handled-before";
+      /* A row that was closed without a mail is not a mail. */
       return {
         kind: "skip",
-        reason: decision.reason === "already" ? earlier : decision.reason,
+        reason:
+          decision.reason === "already" ? "handled-before" : decision.reason,
       };
     }
   }
-  return { kind: "later" };
+  return { kind: "never" };
+}
+
+function wasMailed(
+  person: Person,
+  ledger: ReadonlyMap<string, LedgerRow>
+): boolean {
+  return Boolean(
+    person.trial?.legacyThreeDaySentAt ||
+      person.trial?.legacyEndedSentAt ||
+      TRIAL_MAIL_RULES.some(
+        (key) =>
+          ledger.get(ledgerKey(person.userId, key, ""))?.status === "sent"
+      )
+  );
 }
 
 export async function planTrialReminders(
   now: Date = newDate()
 ): Promise<TrialReminderPlan> {
   const settings = await getEmailProgramSettings();
+  const stored = await readTrialReminderCutoff();
+  /* Before the flag is on, the cut-off would be the moment it is turned on. */
+  const since = stored.flagOn ? stored.since : now;
   const users = await prisma.user.findMany({
-    where: {
-      trialGrant: {
-        endsAt: { gt: now, lte: newDate(now.getTime() + 4 * DAY_MS) },
-      },
-    },
+    where: { trialGrant: { endsAt: { gt: now } } },
     select: { id: true },
   });
   const plan: TrialReminderPlan = {
-    windowHours: WINDOW_MS / (60 * 60 * 1000),
     footerNameAndAddressSet: Boolean(settings.footer),
-    trialsEndingWithin4Days: users.length,
-    wouldReceiveIfFooterSet: {
-      total: 0,
-      subjectEndsInThreeDays: 0,
-      subjectNamesTheDate: 0,
-    },
-    wouldReceiveAsConfiguredNow: 0,
-    notDueWithin24Hours: 0,
+    cutOff: since?.toISOString() ?? null,
+    cutOffFrom: !stored.flagOn
+      ? "this run (the flag is off)"
+      : since
+        ? "flag turned on"
+        : "none stored: nobody gets a mail",
+    runningTrials: users.length,
+    eligible: 0,
+    eligibleDueWithin24Hours: 0,
+    skippedTooOld: 0,
+    skippedSuppressedOrUnsubscribed: 0,
+    alreadyMailed: 0,
     onTheWholeEmailProgramme: 0,
-    notReceiving: {},
+    skippedOther: {},
   };
-  const would = plan.wouldReceiveIfFooterSet;
+  const other = (reason: string) => {
+    plan.skippedOther[reason] = (plan.skippedOther[reason] ?? 0) + 1;
+  };
 
   const ids = users.map((user) => user.id);
   for (let i = 0; i < ids.length; i += BATCH) {
@@ -161,36 +193,37 @@ export async function planTrialReminders(
     );
 
     for (const id of chunk) {
-      const person = people.get(id);
-      if (!person) continue;
+      const loaded = people.get(id);
+      if (!loaded) continue;
+      const person: Person = {
+        ...loaded,
+        trialReminderOn: true,
+        trialReminderSince: since,
+      };
       if (person.flagOn) {
         plan.onTheWholeEmailProgramme += 1;
-        continue;
-      }
-      if (switchedOff.has(id)) {
-        plan.notReceiving["switched-off-for-them"] =
-          (plan.notReceiving["switched-off-for-them"] ?? 0) + 1;
-        continue;
-      }
-      const outcome = simulate(
-        { ...person, trialReminderOn: true },
-        ledger,
-        now
-      );
-      if (outcome.kind === "later") {
-        plan.notDueWithin24Hours += 1;
-      } else if (outcome.kind === "skip") {
-        plan.notReceiving[outcome.reason] =
-          (plan.notReceiving[outcome.reason] ?? 0) + 1;
+      } else if (switchedOff.has(id)) {
+        other("switched-off-for-them");
+      } else if (wasMailed(person, ledger)) {
+        plan.alreadyMailed += 1;
+      } else if (isTrialTooOld(person)) {
+        plan.skippedTooOld += 1;
       } else {
-        const left =
-          (person.trial?.endsAt.getTime() ?? 0) - outcome.at.getTime();
-        would.total += 1;
-        if (Math.ceil(left / DAY_MS) < 3) would.subjectNamesTheDate += 1;
-        else would.subjectEndsInThreeDays += 1;
+        const outcome = simulate(person, ledger, now);
+        if (outcome.kind === "send") {
+          plan.eligible += 1;
+          if (outcome.at.getTime() <= now.getTime() + DAY_MS) {
+            plan.eligibleDueWithin24Hours += 1;
+          }
+        } else if (outcome.kind === "never") {
+          other("no-send-time-before-the-end");
+        } else if (OPTED_OUT.has(outcome.reason)) {
+          plan.skippedSuppressedOrUnsubscribed += 1;
+        } else {
+          other(outcome.reason);
+        }
       }
     }
   }
-  plan.wouldReceiveAsConfiguredNow = settings.footer ? would.total : 0;
   return plan;
 }

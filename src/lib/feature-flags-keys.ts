@@ -269,7 +269,9 @@ export const PERSONAL_PRESETS_VISIBLE = "personal_presets_visible";
 /**
  * The trial-ending reminder on its own, without the rest of the email
  * programme (`email_program`): one mail, three days before a trial ends (with
- * the date instead when less is left). Off with no row. While it is on for a
+ * the date instead when less is left). Only for trials started after it was
+ * turned on from the admin feature-flag API, which records that moment; turned
+ * on any other way it mails nobody. Off with no row. While it is on for a
  * person, the older trial sender leaves them alone. It is selling mail: it
  * still needs the footer name and postal address in System Settings, and
  * carries the one-click unsubscribe. See docs/email-programme.md.

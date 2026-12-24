@@ -22,3 +22,12 @@ export function isTrialReminderOnly(rule: RuleKey, person: Person): boolean {
     !person.flagOn
   );
 }
+
+/**
+ * The age limit: only a trial that started at or after the moment the flag was
+ * turned on. Fails closed, so with no cut-off stored everybody is too old.
+ */
+export function isTrialTooOld(person: Person): boolean {
+  const since = person.trialReminderSince;
+  return !since || !person.trial || person.trial.startedAt < since;
+}

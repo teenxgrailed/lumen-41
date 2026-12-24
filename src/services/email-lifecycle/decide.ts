@@ -1,7 +1,7 @@
 import { newDate } from "@/lib/date-utils";
 import { countsTowardsCap, isOptionalCategory } from "@/lib/email/categories";
 
-import { isTrialReminderOnly } from "./trial-reminder";
+import { isTrialReminderOnly, isTrialTooOld } from "./trial-reminder";
 import type {
   Decision,
   ExistingSend,
@@ -82,6 +82,10 @@ export function decide(input: DecideInput): Decision {
   const reminderOnly = isTrialReminderOnly(rule.key, person);
   if (optional && !person.flagOn && !reminderOnly) {
     return { kind: "skip", reason: "flag-off", record: false };
+  }
+  // the reminder's age limit: an old account gets nothing, not even a row
+  if (reminderOnly && isTrialTooOld(person)) {
+    return { kind: "skip", reason: "too-old", record: false };
   }
 
   // 2. a real recipient

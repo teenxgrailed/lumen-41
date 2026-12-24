@@ -10,6 +10,7 @@ import { TRIAL_ENDING_EMAIL } from "@/lib/feature-flags-keys";
 import { prisma } from "@/lib/prisma";
 import { openTaskWhere } from "@/lib/tasks/open-task";
 
+import { readTrialReminderCutoff } from "./trial-cutoff";
 import type { Person } from "./types";
 import { minutesOfDay } from "./zone";
 
@@ -200,6 +201,10 @@ export async function loadPeople(
       : Promise.resolve([]),
   ]);
 
+  const trialReminderSince = [...trialReminderFlags.values()].some(Boolean)
+    ? (await readTrialReminderCutoff()).since
+    : null;
+
   const suppressedHashes = new Set(suppressed.map((row) => row.emailHash));
   const taskCounts = toCounts(
     tasks.map((row) => ({ userId: row.userId, n: row._count._all }))
@@ -263,6 +268,7 @@ export async function loadPeople(
         : false,
       flagOn: flags.get(user.id) ?? false,
       trialReminderOn: trialReminderFlags.get(user.id) ?? false,
+      trialReminderSince,
       paid: plan !== SubscriptionPlan.FREE && !gift,
       trial: user.trialGrant
         ? {

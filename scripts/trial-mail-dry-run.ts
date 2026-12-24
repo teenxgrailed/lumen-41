@@ -1,6 +1,8 @@
 /**
- * Who `trial_ending_email` would mail in the first 24 hours after it is turned
- * on for everybody. Prints counts only, never an address, a name or an id.
+ * What `trial_ending_email`, on for everybody, would do with the trials that
+ * are running now: eligible, too old, opted out, already mailed, and how many
+ * are due within 24 hours. Prints counts only, never an address, a name or an
+ * id.
  * Sends nothing and writes nothing: every query runs in a transaction that
  * starts with SET TRANSACTION READ ONLY, and no sending code is in the bundle.
  *

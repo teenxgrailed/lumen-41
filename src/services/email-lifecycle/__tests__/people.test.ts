@@ -6,6 +6,7 @@ import { flagStates, loadPeople } from "../people";
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     featureFlag: { findUnique: jest.fn() },
+    featureFlagChange: { findMany: jest.fn() },
     user: { findMany: jest.fn() },
     emailSuppression: { findMany: jest.fn() },
     task: { groupBy: jest.fn() },
@@ -55,6 +56,11 @@ beforeEach(() => {
       proGifts: [],
     },
   ] as never);
+  jest
+    .mocked(prisma.featureFlagChange.findMany)
+    .mockResolvedValue([
+      { before: { enabled: false }, after: { enabled: true }, createdAt: NOW },
+    ] as never);
   jest.mocked(prisma.emailSuppression.findMany).mockResolvedValue([]);
   for (const table of [prisma.task, prisma.calendarFeed, prisma.emailSend]) {
     jest.mocked(table.groupBy).mockResolvedValue([] as never);
@@ -73,10 +79,13 @@ it("keeps the two flags apart", async () => {
   expect(person?.flagOn).toBe(false);
   expect(person?.trialReminderOn).toBe(true);
   expect(person?.trial?.legacyEndedSentAt).toEqual(NOW);
+  expect(person?.trialReminderSince).toEqual(NOW);
 });
 
 it("is off for the person while the new flag is off", async () => {
   onlyTrialFlag(false);
   const person = (await loadPeople(["user-1"], NOW)).get("user-1");
   expect(person?.trialReminderOn).toBe(false);
+  // The off flag costs no history read.
+  expect(prisma.featureFlagChange.findMany).not.toHaveBeenCalled();
 });

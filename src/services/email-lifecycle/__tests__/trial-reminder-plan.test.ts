@@ -2,6 +2,7 @@ import { getEmailProgramSettings } from "@/lib/email/program-settings";
 import { prisma } from "@/lib/prisma";
 
 import { loadPeople } from "../people";
+import { readTrialReminderCutoff } from "../trial-cutoff";
 import { planTrialReminders } from "../trial-reminder-plan";
 import type { Person } from "../types";
 import { TUESDAY_10_UTC, daysAfter, daysBefore, makePerson } from "./helpers";
@@ -17,9 +18,12 @@ jest.mock("@/lib/email/program-settings", () => ({
   getEmailProgramSettings: jest.fn(),
 }));
 jest.mock("../people", () => ({ loadPeople: jest.fn() }));
+jest.mock("../trial-cutoff", () => ({ readTrialReminderCutoff: jest.fn() }));
 
 const NOW = TUESDAY_10_UTC;
+const SINCE = daysBefore(NOW, 8);
 
+/** A trial that started after the cut-off unless `trial` says otherwise. */
 function person(
   userId: string,
   endsInDays: number,
@@ -33,7 +37,7 @@ function person(
     flagOn: false,
     trialReminderOn: false,
     trial: {
-      startedAt: daysBefore(NOW, 10),
+      startedAt: daysBefore(NOW, 7),
       endsAt: daysAfter(NOW, endsInDays),
       legacyThreeDaySentAt: null,
       legacyEndedSentAt: null,
@@ -45,8 +49,16 @@ function person(
 
 function arrange(
   people: Person[],
-  options: { footer?: boolean; rows?: unknown[]; off?: string[] } = {}
+  options: {
+    footer?: boolean;
+    rows?: unknown[];
+    off?: string[];
+    cutoff?: { flagOn: boolean; since: Date | null };
+  } = {}
 ) {
+  jest
+    .mocked(readTrialReminderCutoff)
+    .mockResolvedValue(options.cutoff ?? { flagOn: true, since: SINCE });
   jest
     .mocked(prisma.featureFlagOverride.findMany)
     .mockResolvedValue(
@@ -74,22 +86,30 @@ function arrange(
 
 beforeEach(() => jest.clearAllMocks());
 
-it("counts who would get the reminder in the first 24 hours", async () => {
+it("splits running trials by what would happen to them", async () => {
+  const preferences = makePerson().preferences;
   arrange(
     [
       person("aaa", 3), // due now
-      person("bbb", 3.5), // due in 12 hours
-      person("ccc", 1), // a day left: named date
-      person("ddd", 2.5, { suppressed: true }),
-      person("eee", 2.5, {}, { legacyThreeDaySentAt: daysBefore(NOW, 1) }),
-      person("fff", 2.5, { flagOn: true }),
-      person("ggg", 2.5),
+      person("bbb", 7), // eligible, due in four days
+      person("old", 3, {}, { startedAt: daysBefore(SINCE, 1) }),
+      person("sup", 3, { suppressed: true }),
+      person("uns", 7, {
+        preferences: {
+          ...preferences,
+          categories: { ...preferences.categories, offers: false },
+        },
+      }),
+      person("leg", 3, {}, { legacyThreeDaySentAt: daysBefore(NOW, 1) }),
+      person("got", 3),
+      person("pay", 3, { paid: true }),
+      person("all", 3, { flagOn: true }),
     ],
     {
       rows: [
         {
-          userId: "ggg",
-          ruleKey: "trial-ending-0d",
+          userId: "got",
+          ruleKey: "trial-ending-3d",
           dedupeKey: "",
           status: "sent",
         },
@@ -97,21 +117,18 @@ it("counts who would get the reminder in the first 24 hours", async () => {
     }
   );
 
-  const plan = await planTrialReminders(NOW);
-
-  expect(plan).toEqual({
-    windowHours: 24,
+  await expect(planTrialReminders(NOW)).resolves.toEqual({
     footerNameAndAddressSet: true,
-    trialsEndingWithin4Days: 7,
-    wouldReceiveIfFooterSet: {
-      total: 3,
-      subjectEndsInThreeDays: 2,
-      subjectNamesTheDate: 1,
-    },
-    wouldReceiveAsConfiguredNow: 3,
-    notDueWithin24Hours: 0,
+    cutOff: SINCE.toISOString(),
+    cutOffFrom: "flag turned on",
+    runningTrials: 9,
+    eligible: 2,
+    eligibleDueWithin24Hours: 1,
+    skippedTooOld: 1,
+    skippedSuppressedOrUnsubscribed: 2,
+    alreadyMailed: 2,
     onTheWholeEmailProgramme: 1,
-    notReceiving: { suppressed: 1, "legacy-sent": 1, "already-mailed": 1 },
+    skippedOther: { "paid-already": 1 },
   });
 });
 
@@ -119,24 +136,42 @@ it("asks only for trials that have not ended", async () => {
   arrange([]);
   await planTrialReminders(NOW);
   expect(prisma.user.findMany).toHaveBeenCalledWith({
-    where: { trialGrant: { endsAt: { gt: NOW, lte: daysAfter(NOW, 4) } } },
+    where: { trialGrant: { endsAt: { gt: NOW } } },
     select: { id: true },
   });
 });
 
-it("reports nobody as configured while the footer is unset", async () => {
+it("counts every running trial as too old before the flag is on", async () => {
+  arrange([person("aaa", 3), person("bbb", 7)], {
+    cutoff: { flagOn: false, since: null },
+  });
+  const plan = await planTrialReminders(NOW);
+  expect(plan.cutOff).toBe(NOW.toISOString());
+  expect(plan.cutOffFrom).toBe("this run (the flag is off)");
+  expect(plan.skippedTooOld).toBe(2);
+  expect(plan.eligible).toBe(0);
+});
+
+it("reaches nobody when the flag is on with no cut-off stored", async () => {
+  arrange([person("aaa", 3)], { cutoff: { flagOn: true, since: null } });
+  const plan = await planTrialReminders(NOW);
+  expect(plan.cutOff).toBeNull();
+  expect(plan.cutOffFrom).toBe("none stored: nobody gets a mail");
+  expect(plan.skippedTooOld).toBe(1);
+  expect(plan.eligible).toBe(0);
+});
+
+it("says when the footer is unset", async () => {
   arrange([person("aaa", 3)], { footer: false });
   const plan = await planTrialReminders(NOW);
   expect(plan.footerNameAndAddressSet).toBe(false);
-  expect(plan.wouldReceiveAsConfiguredNow).toBe(0);
-  expect(plan.wouldReceiveIfFooterSet.total).toBe(1);
 });
 
 it("leaves out people whose own override is off", async () => {
   arrange([person("aaa", 3), person("bbb", 3)], { off: ["bbb"] });
   const plan = await planTrialReminders(NOW);
-  expect(plan.wouldReceiveIfFooterSet.total).toBe(1);
-  expect(plan.notReceiving).toEqual({ "switched-off-for-them": 1 });
+  expect(plan.eligible).toBe(1);
+  expect(plan.skippedOther).toEqual({ "switched-off-for-them": 1 });
 });
 
 it("does not call a skipped row a mail", async () => {
@@ -151,7 +186,8 @@ it("does not call a skipped row a mail", async () => {
     ],
   });
   const plan = await planTrialReminders(NOW);
-  expect(plan.notReceiving).toEqual({ "handled-before": 1 });
+  expect(plan.alreadyMailed).toBe(0);
+  expect(plan.skippedOther).toEqual({ "handled-before": 1 });
 });
 
 it("prints no address, name or id", async () => {

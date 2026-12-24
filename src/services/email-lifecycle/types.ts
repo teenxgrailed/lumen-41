@@ -33,6 +33,8 @@ export type Person = {
   flagOn: boolean;
   /** The flag `trial_ending_email` is on for this person. */
   trialReminderOn?: boolean;
+  /** Only trials started from this moment get the reminder; none without it. */
+  trialReminderSince?: Date | null;
   /** On a paid plan that is not a gift (payment-linked or lifetime). */
   paid: boolean;
   trial: {

@@ -46,6 +46,8 @@ jest.mock("../candidates", () => ({ candidateIds: jest.fn() }));
 jest.mock("../people", () => ({ loadPeople: jest.fn() }));
 
 const NOW = TUESDAY_10_UTC;
+/** The flag was turned on 12 days ago; the trials here started a day later. */
+const SINCE = daysBefore(NOW, 12);
 const FOOTER = { name: "Example Operator", address: "1 Example Street" };
 const sendEmail = jest.mocked(EmailService.sendEmail);
 
@@ -57,6 +59,7 @@ function trialPerson(
   return makePerson({
     flagOn: false,
     trialReminderOn: true,
+    trialReminderSince: SINCE,
     lastActiveAt: daysBefore(NOW, 20),
     trial: {
       startedAt: daysBefore(NOW, 11),
@@ -119,6 +122,36 @@ describe("with the flag off", () => {
     expectNothingSent();
     expect(prisma.emailSend.upsert).not.toHaveBeenCalled();
     expect(prisma.emailSend.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("the age limit", () => {
+  it("mails nothing for a trial that started a day before the cut-off", async () => {
+    await sweep(trialPerson({}, { startedAt: daysBefore(SINCE, 1) }));
+    expectNothingSent();
+    expect(prisma.emailSend.upsert).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["at the cut-off", SINCE],
+    ["after it", daysAfter(SINCE, 1)],
+  ])("mails a trial that started %s exactly once", async (_name, startedAt) => {
+    const person = trialPerson({}, { startedAt });
+    await sweep(person);
+    jest
+      .mocked(prisma.emailSend.findMany)
+      .mockResolvedValue([
+        { ...sentRow("trial-ending-3d"), reason: "trial-reminder-only" },
+      ] as never);
+    await sweep(person, daysAfter(NOW, 1));
+    await sweep(person, daysAfter(NOW, 2));
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("mails nobody when no cut-off is stored", async () => {
+    await sweep(trialPerson({ trialReminderSince: null }));
+    await sweep(trialPerson({ trialReminderSince: undefined }));
+    expectNothingSent();
   });
 });
 
