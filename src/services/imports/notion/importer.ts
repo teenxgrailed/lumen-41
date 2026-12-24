@@ -15,7 +15,7 @@ import {
   type ImportWarning,
 } from "../types";
 import { NotionApiError } from "./client";
-import { isNotionHost, isNotionHostedUrl } from "./hosts";
+import { isNotionFileAddress, isNotionHostedUrl } from "./hosts";
 import {
   blockIdFromNotionUrl,
   normalizeNotionId,
@@ -73,6 +73,11 @@ const MAX_BLOCKS_PER_PAGE = 2_000;
 /** Systemic failures in a row (rate limit, outage, no access) that end the run. */
 const MAX_SYSTEMIC_FAILURES = 3;
 const MAX_BLOCK_PARENT_HOPS = 5;
+/**
+ * Notion's search lists a newly shared page only once it is indexed, and an
+ * import starts seconds after the person shares. Empty answers are retried.
+ */
+const EMPTY_SEARCH_WAITS_MS = [10_000, 20_000];
 const EXTENSION_TYPES: Record<string, string> = {
   png: "image/png",
   jpg: "image/jpeg",
@@ -96,6 +101,8 @@ export interface NotionImportDeps {
   /** Overridable for tests; the real one refuses private and non-Notion hosts. */
   download?: (url: string, maxBytes: number) => Promise<Downloaded>;
   limits?: { fileBytes: number; runBytes: number };
+  /** Overridable for tests; used to wait for Notion's search to catch up. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 type NodeKind = "page" | "database" | "record";
@@ -150,7 +157,7 @@ class PageNotes {
         synced_block: `${quoted} has synced blocks; they were imported as ordinary text and will not stay in sync.`,
         unsupported_block: `${quoted}: ${n} block${plural} Needt cannot show were left out${list ? ` (${list})` : ""}.`,
         link_unresolved: `${quoted}: ${n} link${plural} to Notion pages that were not imported stay as Notion links.`,
-        truncated: `${quoted} is very large; Notion returned only part of it.`,
+        truncated: `${quoted}: Notion returned only part of this page. It may be very large, or parts of it are not shared.`,
         unknown_blocks: `${quoted}: ${n} block${plural} Notion did not return (not shared with the connection, or too large).`,
         asset_failed: `${quoted}: ${n} file${plural} could not be downloaded and still point${n === 1 ? "s" : ""} at Notion (${list}); those links expire.`,
         asset_oversize: `${quoted}: ${n} file${plural} over the size limit stay${n === 1 ? "s" : ""} as links to Notion (${list}); those links expire.`,
@@ -268,7 +275,7 @@ export async function runNotionImport(
   const download =
     deps.download ??
     ((url: string, maxBytes: number) =>
-      safeDownload(url, { maxBytes, allowHost: isNotionHost }));
+      safeDownload(url, { maxBytes, allowUrl: isNotionFileAddress }));
   const budget = new FileBudget(
     deps.limits?.fileBytes ?? NOTION_FILE_MAX_BYTES,
     deps.limits?.runBytes ?? NOTION_RUN_FILES_MAX_BYTES
@@ -344,23 +351,38 @@ export async function runNotionImport(
   }
 
   const pageObjects: NotionPage[] = [];
-  await paginate(
-    (cursor) => source.search("page", cursor),
-    (item) => {
-      const page = item as NotionPage;
-      if (page?.object === "page" && page.id && !inTrash(page))
-        pageObjects.push(page);
-    }
-  );
   const sourceObjects: NotionDataSource[] = [];
-  await paginate(
-    (cursor) => source.search("data_source", cursor),
-    (item) => {
-      const ds = item as NotionDataSource;
-      if (ds?.object === "data_source" && ds.id && !inTrash(ds))
-        sourceObjects.push(ds);
+  const sleep =
+    deps.sleep ??
+    ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  for (let attempt = 0; ; attempt += 1) {
+    await paginate(
+      (cursor) => source.search("page", cursor),
+      (item) => {
+        const page = item as NotionPage;
+        if (page?.object === "page" && page.id && !inTrash(page))
+          pageObjects.push(page);
+      }
+    );
+    await paginate(
+      (cursor) => source.search("data_source", cursor),
+      (item) => {
+        const ds = item as NotionDataSource;
+        if (ds?.object === "data_source" && ds.id && !inTrash(ds))
+          sourceObjects.push(ds);
+      }
+    );
+    if (pageObjects.length || sourceObjects.length) break;
+    if (attempt >= EMPTY_SEARCH_WAITS_MS.length) {
+      addWarning(warnings, {
+        code: "nothing_shared",
+        message:
+          "Notion showed no pages. If you just shared them, wait a few minutes and import again.",
+      });
+      break;
     }
-  );
+    await sleep(EMPTY_SEARCH_WAITS_MS[attempt]);
+  }
 
   const nodes = new Map<string, Node>();
   const order: Node[] = [];
@@ -498,6 +520,7 @@ export async function runNotionImport(
       try {
         parent = (await source.getBlock(current)).parent;
       } catch (error) {
+        if (error instanceof ImportCancelledError) throw error;
         if (error instanceof NotionApiError && error.code === "unauthorized")
           throw error;
         blockOwners.set(current, null);
@@ -587,7 +610,11 @@ export async function runNotionImport(
   ): Promise<FileRef> {
     await heartbeat();
     const name = nameHint || fileNameOf(url);
-    if (!url || !isNotionHostedUrl(url)) return { url, name };
+    if (!url || !isNotionHostedUrl(url)) {
+      // A signed link from somewhere unexpected still expires: say so.
+      if (/[?&]X-Amz-Signature=/i.test(url)) notes.note("asset_failed", name);
+      return { url, name };
+    }
     const key = `${pageNotionId}:${stableFileKey(url)}`;
     const mapped = await store.findMapped("asset", key);
     if (mapped) {
@@ -882,6 +909,7 @@ export async function runNotionImport(
               };
             }
           } catch (error) {
+            if (error instanceof ImportCancelledError) throw error;
             if (
               error instanceof NotionApiError &&
               error.code === "unauthorized"

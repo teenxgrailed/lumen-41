@@ -34,6 +34,7 @@ import {
 import {
   PREF_DEFAULTS,
   accentFromPrefs,
+  importRunNotes,
   importRunSummary,
   readPref,
 } from "../derive";
@@ -266,7 +267,9 @@ describe("import notices and summary", () => {
           { code: "todoist_rate_limited", message: "Try again later." },
         ],
       })
-    ).toBe("Last import failed. Try again later.");
+    ).toBe(
+      "Last import failed. Try again later. 12 imported before it stopped."
+    );
   });
 
   it("says what the Notion callback came back with", () => {
@@ -282,6 +285,30 @@ describe("import notices and summary", () => {
       title: "Notion import cancelled",
     });
     expect(settingsNotices("?import=notion-failed")[0].tone).toBe("error");
+  });
+
+  it("says when nothing came in, what was kept, and keeps notes short", () => {
+    const none = { total: 0, done: 0, skipped: 0, failed: 0 };
+    expect(
+      importRunSummary({ status: "done", counts: none, warnings: [] })
+    ).toBe("Last import found nothing to bring in.");
+    const lost = {
+      status: "failed" as const,
+      counts: { total: 5, done: 2, skipped: 0, failed: 0 },
+      warnings: [
+        { code: "write_failed", message: "one page" },
+        { code: "worker_lost", message: "The import stopped unexpectedly." },
+        { code: "warnings_truncated", message: "more" },
+      ],
+    };
+    expect(importRunSummary(lost)).toBe(
+      "Last import failed. The import stopped unexpectedly. 2 imported before it stopped."
+    );
+    expect(importRunNotes(lost).map((w) => w.code)).toEqual(["write_failed"]);
+    expect(settingsNotices("?import=notion-expired")[0]).toMatchObject({
+      tone: "error",
+      title: "Notion sign-in expired",
+    });
   });
 
   it("gives the reason a Notion run failed", () => {
@@ -300,7 +327,7 @@ describe("import notices and summary", () => {
         ],
       })
     ).toBe(
-      "Last import failed. Notion did not accept the access. Connect again and retry."
+      "Last import failed. Notion did not accept the access. Connect again and retry. 1 imported before it stopped."
     );
   });
 });

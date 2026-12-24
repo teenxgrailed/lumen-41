@@ -81,11 +81,14 @@ export const equationMd = md(
 );
 
 export const mentionsMd = md(
-  'Ask <mention-user url="user://abc">Ada</mention-user> about',
-  '<mention-page url="PAGE_B_URL">Roadmap</mention-page>, due',
-  '<mention-date start="2026-10-20" end="2026-10-22"/> or',
-  '<mention-page url="https://www.notion.so/ffffffffffffffffffffffffffffffff">Gone</mention-page>.',
-  '<span color="red">Red</span> and <span underline="true">underlined</span> text<br>second line'
+  // Notion writes one block per line, so this paragraph is one line.
+  [
+    'Ask <mention-user url="user://abc">Ada</mention-user> about',
+    '<mention-page url="PAGE_B_URL">Roadmap</mention-page>, due',
+    '<mention-date start="2026-10-20" end="2026-10-22"/> or',
+    '<mention-page url="https://www.notion.so/ffffffffffffffffffffffffffffffff">Gone</mention-page>.',
+    '<span color="red">Red</span> and <span underline="true">underlined</span> text<br>second line',
+  ].join(" ")
 );
 
 export const referencesMd = (pageUrl: string, databaseUrl: string) =>

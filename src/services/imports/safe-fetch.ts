@@ -270,6 +270,8 @@ export interface SafeDownloadOptions {
    * is public.
    */
   allowHost?: (hostname: string) => boolean;
+  /** The same check for a rule that needs the path as well as the host. */
+  allowUrl?: (url: URL) => boolean;
 }
 
 export interface Downloaded {
@@ -298,6 +300,9 @@ export async function safeDownload(
       }
     }
     const url = await assertPublicHttpsUrl(current, options.resolve);
+    if (options.allowUrl && !options.allowUrl(url)) {
+      throw new SafeFetchError("blocked_url", "That address is not allowed.");
+    }
     let response: TransportResponse;
     try {
       response = await transport(url, { signal });

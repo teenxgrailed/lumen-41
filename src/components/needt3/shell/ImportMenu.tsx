@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { LuImport } from "react-icons/lu";
@@ -27,6 +27,12 @@ export function ImportMenu() {
   const [busy, setBusy] = useState(false);
   const qc = useQueryClient();
   const file = useRef<HTMLInputElement>(null);
+  // Back from the consent screen may restore this page mid-connect.
+  useEffect(() => {
+    const reset = () => setBusy(false);
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
   const state = useQuery({
     queryKey: qk.imports(),
     queryFn: () => fetchJson<ImportsState>("/api/imports"),
