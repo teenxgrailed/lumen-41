@@ -147,6 +147,18 @@ const project = (id: string, status = "active") => ({
   status,
 });
 
+// The writes read the day back with the real clock, which sweeps past proposals:
+// hold Date at the fixture's day, or these tests fail once that day is over.
+beforeAll(() => {
+  jest.useFakeTimers({
+    now: state.clock,
+    doNotFake: ["nextTick", "queueMicrotask", "setImmediate", "setTimeout"],
+  });
+});
+afterAll(() => {
+  jest.useRealTimers();
+});
+
 beforeEach(() => {
   state.rows = [];
   state.rules = [];
