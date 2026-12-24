@@ -312,7 +312,11 @@ function PurchasePlanPage() {
         ) : null}
         {kind === "free" || kind === "trial" ? (
           <PkButton
-            kind={kind === "free" && b?.trialEligible ? "quiet" : "primary"}
+            kind={
+              kind === "free" && (b?.trialEligible || b?.paymentFailed)
+                ? "quiet"
+                : "primary"
+            }
             block
             onClick={() => upgrade()}
             data-ps-see-plans=""
