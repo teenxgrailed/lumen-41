@@ -307,7 +307,7 @@ describe("import notices and summary", () => {
     expect(importRunNotes(lost).map((w) => w.code)).toEqual(["write_failed"]);
     expect(settingsNotices("?import=notion-expired")[0]).toMatchObject({
       tone: "error",
-      title: "Notion import did not start",
+      title: "Notion sign-in expired",
     });
   });
 

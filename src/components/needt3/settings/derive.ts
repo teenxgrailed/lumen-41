@@ -303,8 +303,8 @@ const IMPORT_NOTICES: Record<string, SettingsNotice> = {
   },
   "todoist-expired": {
     tone: "error",
-    title: "Todoist import did not start",
-    description: "The connection took too long. Start the import again.",
+    title: "Todoist sign-in expired",
+    description: "Try again.",
   },
   "notion-started": {
     tone: "success",
@@ -327,8 +327,8 @@ const IMPORT_NOTICES: Record<string, SettingsNotice> = {
   },
   "notion-expired": {
     tone: "error",
-    title: "Notion import did not start",
-    description: "The connection took too long. Start the import again.",
+    title: "Notion sign-in expired",
+    description: "Try again.",
   },
 };
 
