@@ -54,14 +54,15 @@ export async function GET(request: NextRequest) {
     auth.userId,
     request.cookies.get(IMPORT_STATE_COOKIE)?.value
   );
-  if (!verified) {
-    return NextResponse.json(
-      { error: "Invalid or expired import state" },
-      { status: 400 }
+  // Nothing is exchanged or written; a person who sat on the consent screen
+  // past the state's ten minutes lands in Settings, not on a JSON error.
+  if (!verified) return backToSettings(request, "todoist-expired");
+  const refused = request.nextUrl.searchParams.get("error");
+  if (refused) {
+    return backToSettings(
+      request,
+      refused === "access_denied" ? "todoist-denied" : "todoist-failed"
     );
-  }
-  if (request.nextUrl.searchParams.get("error")) {
-    return backToSettings(request, "todoist-denied");
   }
   const code = request.nextUrl.searchParams.get("code");
   const config = getTodoistOAuthConfig();

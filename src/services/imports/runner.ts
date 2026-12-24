@@ -70,6 +70,8 @@ const defaultDeps: ImportRunnerDeps = {
       source: new NotionClient({
         tokens: input.tokens,
         oauth: getNotionOAuthConfig(),
+        onWait: input.hooks.onHeartbeat,
+        isCancelled: input.hooks.isCancelled,
       }),
       store: createPrismaNotionStore({
         userId: input.userId,

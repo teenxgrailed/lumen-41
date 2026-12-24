@@ -86,3 +86,10 @@ test("root classes: home feed only on the home page", () => {
   assert.deepEqual(rootClasses(yt, "/results"), ["needt-yt-noshorts", "needt-yt-nosidebar"]);
   assert.deepEqual(rootClasses(normalizeYt({ noShorts: false, noHome: false }), "/"), []);
 });
+
+test("root classes: focus hides Shorts with the toggle off, and only while it runs", () => {
+  const yt = normalizeYt({ noShorts: false, noHome: false });
+  assert.deepEqual(rootClasses(yt, "/", true), ["needt-yt-noshorts"]);
+  assert.deepEqual(rootClasses(yt, "/", false), []);
+  assert.deepEqual(rootClasses(normalizeYt({ noHome: false }), "/", true), ["needt-yt-noshorts"]);
+});

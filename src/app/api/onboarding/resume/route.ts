@@ -28,7 +28,11 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(publicAppUrl("/auth/signin", request));
   }
   const params = request.nextUrl.searchParams;
-  const callback = params.get("callbackUrl");
+  /* NextAuth hands pages.newUser an absolute callbackUrl; on our own address
+     it is the path that counts, or an OAuth sign-up from /start lost its step. */
+  const own = `${publicAppUrl("/", request).origin}/`;
+  const raw = params.get("callbackUrl");
+  const callback = raw?.startsWith(own) ? raw.slice(own.length - 1) : raw;
   let entry = SETUP_PATH;
   try {
     entry = await onboardingEntryPath(userId);

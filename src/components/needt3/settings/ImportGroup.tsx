@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { FiUpload } from "react-icons/fi";
@@ -13,7 +13,11 @@ import { notify } from "@/lib/notifications";
 
 import { useAdmin } from "@/hooks/use-admin";
 
-import { type ImportRunSummaryInput, importRunSummary } from "./derive";
+import {
+  type ImportRunSummaryInput,
+  importRunNotes,
+  importRunSummary,
+} from "./derive";
 import { SBtn, SGroup, SRow } from "./kit";
 
 type SourceId = "todoist" | "notion";
@@ -68,6 +72,14 @@ const isActive = (run?: ImportRun) =>
 export function ImportGroup() {
   const qc = useQueryClient();
   const [busy, setBusy] = useState<SourceId | null>(null);
+  const [expanded, setExpanded] = useState<SourceId | null>(null);
+  // Coming back with the browser's Back button restores the page as it was
+  // left, mid-connect; let the person press Import again.
+  useEffect(() => {
+    const reset = () => setBusy(null);
+    window.addEventListener("pageshow", reset);
+    return () => window.removeEventListener("pageshow", reset);
+  }, []);
   const { isAdmin } = useAdmin();
   const state = useQuery({
     queryKey: qk.imports(),
@@ -124,7 +136,11 @@ export function ImportGroup() {
   return (
     <SGroup
       title="Import"
-      hint="Bring your work in from another tool. From Notion, you pick the pages in Notion itself, and only those are imported."
+      hint={
+        sources.some((s) => s.id === "notion")
+          ? "Bring your work in from another tool. From Notion, you pick the pages there, and only those are imported."
+          : "Bring your work in from another tool."
+      }
     >
       {sources.map((source) => {
         const configured = !!state.data?.sources[source.id]?.configured;
@@ -135,10 +151,9 @@ export function ImportGroup() {
           : configured
             ? source.intro
             : `Needs ${source.needs} on the server.`;
-        const warnings =
-          last && !active
-            ? last.warnings.filter((w) => w.code !== "warnings_truncated")
-            : [];
+        const notes = last && !active ? importRunNotes(last) : [];
+        const all = expanded === source.id;
+        const shown = all ? notes : notes.slice(0, SHOWN_WARNINGS);
         return (
           <Fragment key={source.id}>
             <SRow
@@ -159,23 +174,27 @@ export function ImportGroup() {
                   disabled={busy !== null || !configured}
                   onClick={() => void start(source.id)}
                 >
-                  Import from {source.label}
+                  {busy === source.id
+                    ? `Opening ${source.label}...`
+                    : `Import from ${source.label}`}
                 </SBtn>
               )}
             </SRow>
-            {warnings.length ? (
+            {notes.length ? (
               <SRow
-                title={`${warnings.length} ${warnings.length === 1 ? "note" : "notes"} from the last ${source.label} import`}
-                desc={
-                  warnings
-                    .slice(0, SHOWN_WARNINGS)
-                    .map((w) => w.message)
-                    .join(" ") +
-                  (warnings.length > SHOWN_WARNINGS
-                    ? ` And ${warnings.length - SHOWN_WARNINGS} more.`
-                    : "")
-                }
-              />
+                title={`${notes.length} ${notes.length === 1 ? "note" : "notes"} from the last ${source.label} import`}
+                desc={shown.map((w, index) => (
+                  <span key={index} className="block">
+                    {w.message}
+                  </span>
+                ))}
+              >
+                {notes.length > SHOWN_WARNINGS ? (
+                  <SBtn onClick={() => setExpanded(all ? null : source.id)}>
+                    {all ? "Show fewer" : `Show all ${notes.length}`}
+                  </SBtn>
+                ) : null}
+              </SRow>
             ) : null}
           </Fragment>
         );

@@ -10,8 +10,8 @@ const LOG_SOURCE = "BlockingActiveAPI";
 
 /**
  * GET /api/blocking/active -> { active, mode, sites, apps, until, profiles }
- * What to block right now and why. The browser extension and the Mac app poll
- * it (and refresh at `until`); they enforce, Needt only decides.
+ * What to block right now and why. The browser extension polls it (and
+ * refreshes at `until`); it enforces, Needt only decides.
  */
 export async function GET(request: NextRequest) {
   const auth = await authenticateBlockingRequest(

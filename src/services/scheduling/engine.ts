@@ -5,9 +5,11 @@ import {
   startOfDayInTimeZone,
 } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
+import type { Chronotype } from "@/lib/needt3/chronotype";
 import type { UnscheduledReason } from "@/lib/scheduling-reasons";
 
 import { type DayFocusMap, focusLeanDay } from "./day-focus-lean";
+import { leanTowardEnergy } from "./energy-lean";
 
 const LOG_SOURCE = "SchedulingEngine";
 
@@ -106,6 +108,12 @@ export interface SchedulingPreferences {
    * Empty or left out: placement is exactly as before.
    */
   dayFocus?: DayFocusMap;
+  /**
+   * The person's chronotype (`energy_curve`). Heavy and light tasks lean, on
+   * the day they already have, toward the hours that suit them. Left out:
+   * placement is exactly as before.
+   */
+  chronotype?: Chronotype;
   /**
    * Real time over estimate, learned from the person's finished tasks (only
    * with "Let Needt learn about me" on). Scales a task's length unless its
@@ -857,6 +865,15 @@ export function scheduleTasks(input: {
   );
   const planningHorizonEnd = addCalendarDays(input.now, DEFAULT_SEARCH_DAYS);
 
+  // Tasks something else waits for: moving one later in the day would move
+  // whatever follows it, so the energy lean leaves them alone.
+  const blockerIds = new Set(
+    candidateTasks.flatMap((task) => [
+      ...(task.dependsOnId ? [task.dependsOnId] : []),
+      ...(task.dependencyIds ?? []),
+    ])
+  );
+
   for (const task of candidateTasks) {
     const availableFrom =
       task.availableFrom && task.availableFrom > input.now
@@ -980,8 +997,36 @@ export function scheduleTasks(input: {
           ),
         cursor
       );
+      // Only a task that is one block, has no hard deadline and blocks nothing.
+      const energySlot =
+        workScheduleSlot &&
+        input.prefs.chronotype &&
+        chunks.length === 1 &&
+        !task.hardDeadline &&
+        !blockerIds.has(task.id)
+          ? leanTowardEnergy({
+              firstFit: workScheduleSlot,
+              energyRequired: task.energyRequired,
+              chronotype: input.prefs.chronotype,
+              timeZone:
+                input.prefs.timeZone ??
+                Intl.DateTimeFormat().resolvedOptions().timeZone,
+              cursor,
+              search: (earliest) =>
+                findSlot(
+                  chunk,
+                  occupied,
+                  input.energyProfile,
+                  input.prefs,
+                  earliest,
+                  planningHorizonEnd,
+                  deepWorkByDay,
+                  false
+                ),
+            })
+          : workScheduleSlot;
       const withinDeadline =
-        workScheduleSlot ??
+        energySlot ??
         findHardDeadlineOverflowSlot(
           chunk,
           occupied,

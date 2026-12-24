@@ -1,0 +1,1 @@
+- Settings → Focus has a Blocking section where you make, edit and remove blocking profiles: sites, when they apply, and a one-tap "Block YouTube and X during focus". The Needt browser extension does the blocking. Pro, and off until it is turned on.

@@ -18,6 +18,7 @@ import { BarStyleStep } from "@/components/needt3/phone/auth/BarStyleStep";
 import { AGE_CONFIRM_REQUIRED_MESSAGE } from "@/lib/auth/age-confirmation-copy";
 import { V3_FONT_CLASSES } from "@/lib/needt3/fonts";
 import { priceStrings } from "@/lib/needt3/pricing";
+import { usePageRestore } from "@/lib/needt3/use-page-restore";
 import {
   type OnboardingAnswers,
   planTasks,
@@ -231,11 +232,12 @@ export function Ob3Flow({
   const step: Step3 = STEPS3[k];
   const GIFT_END = longDate(giftEnd);
 
-  /* A draft survives the sign-in redirect and the checkout return. */
+  /* A draft survives the sign-in redirect and the checkout return. The
+     answers also survive a reload: the flow starts over, already filled in. */
   useEffect(() => {
     const d = readDraft();
+    if (d?.a) setA(d.a);
     if (d && (isStep(startStep) ? STEPS3.indexOf(startStep) > 9 : false)) {
-      setA(d.a);
       setBilling(d.billing);
       setPlanSel(d.planSel);
       setAcct(d.acct);
@@ -343,7 +345,7 @@ export function Ob3Flow({
   }, [step, think, plan]);
   /* Landing straight on a later screen: plan once, quietly. */
   useEffect(() => {
-    if (!["week", "notify", "account"].includes(step) || plan) return;
+    if (!["week", "notify", "account", "plans"].includes(step) || plan) return;
     let alive = true;
     fetchPlan(a, seed)
       .then((p) => alive && setPlan(p))
@@ -486,12 +488,17 @@ export function Ob3Flow({
         billing,
         true
       );
+      // Back from the payment page lands on this step with the answers kept,
+      // not on the first screen.
+      window.history.replaceState(window.history.state, "", "/start?step=card");
       window.location.assign(url);
     } catch (e) {
       setPaying(null);
       setPayErr(e instanceof Error ? e.message : "Could not open checkout.");
     }
   };
+
+  usePageRestore(() => setPaying(null));
 
   /* opening: write the week for real, then land in the calendar */
   useEffect(() => {

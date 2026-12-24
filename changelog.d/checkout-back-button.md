@@ -1,0 +1,1 @@
+- Going back from the payment page no longer leaves the buy button stuck on "Opening checkout…", and onboarding returns to the card step with your answers.

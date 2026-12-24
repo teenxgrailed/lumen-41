@@ -89,8 +89,41 @@ export function parseTodoistDue(
   return null;
 }
 
-function byOrder<T extends { child_order?: number | null }>(a: T, b: T) {
-  return (a.child_order ?? 0) - (b.child_order ?? 0);
+interface Ordered {
+  order_key?: string | null;
+  child_order?: number | null;
+  section_order?: unknown;
+}
+
+/**
+ * Newer API versions order by `order_key` (compared character by character);
+ * older answers carry the number only.
+ */
+function byOrder(a: Ordered, b: Ordered) {
+  if (a.order_key && b.order_key && a.order_key !== b.order_key) {
+    return a.order_key < b.order_key ? -1 : 1;
+  }
+  const position = (o: Ordered) =>
+    o.child_order ?? (o.section_order as number | null | undefined) ?? 0;
+  return position(a) - position(b);
+}
+
+/** An address may hold one level of brackets, as Wikipedia's often do. */
+const MARKDOWN_LINK = /\[([^\]]+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/g;
+
+/**
+ * Todoist task text may hold markdown links. A Needt title is plain text, so
+ * the title keeps the words and the addresses go to the description.
+ */
+function splitContent(content: string): { title: string; links: string[] } {
+  const links: string[] = [];
+  const title = content
+    .replace(MARKDOWN_LINK, (_match, text: string, url: string) => {
+      links.push(url);
+      return text;
+    })
+    .trim();
+  return { title: title || "Untitled", links };
 }
 
 function commentsBlock(notes: TodoistNote[]): string | null {
@@ -185,9 +218,7 @@ export function planTodoistImport(
   /* ---------- sections ---------- */
   const stages: PlannedStage[] = [];
   const importedSectionIds = new Set<string>();
-  const sortedSections = [...snapshot.sections].sort(
-    (a, b) => (a.section_order ?? 0) - (b.section_order ?? 0)
-  );
+  const sortedSections = [...snapshot.sections].sort(byOrder);
   for (const s of sortedSections) {
     if (s.is_archived || s.is_deleted) {
       skipped += 1;
@@ -292,19 +323,32 @@ export function planTodoistImport(
 
   const tasks: PlannedTask[] = [];
   const parts: PlannedPart[] = [];
-  for (const item of [...snapshot.items].sort(byOrder)) {
+  const ordered = [...snapshot.items].sort(byOrder);
+  // A part has a title and nothing else, so a sub-task's links move up to
+  // the task it becomes a part of.
+  const partLinks = new Map<string, string[]>();
+  for (const item of ordered) {
+    if (!liveItem(item) || depth(item) !== 1) continue;
+    const { title, links } = splitContent(item.content);
+    if (!links.length) continue;
+    const lines = partLinks.get(item.parent_id!) ?? [];
+    lines.push(...links.map((url) => `${title}: ${url}`));
+    partLinks.set(item.parent_id!, lines);
+  }
+  for (const item of ordered) {
     if (!liveItem(item)) {
       skipped += 1;
       continue;
     }
     const level = depth(item);
     const notes = itemNotes.get(item.id) ?? [];
+    const { title, links } = splitContent(item.content);
 
     if (level === 1) {
       parts.push({
         externalId: item.id,
         taskExternalId: item.parent_id!,
-        title: item.content.trim() || "Untitled",
+        title,
         position: item.child_order ?? parts.length,
         sourceUpdatedAt: parseDate(item.updated_at),
       });
@@ -316,7 +360,7 @@ export function planTodoistImport(
       ) {
         addWarning(warnings, {
           code: "subtask_details_dropped",
-          message: `Sub-task "${item.content}" became a part of its task; its description, date, labels and comments were not kept.`,
+          message: `Sub-task "${title}" became a part of its task; its description, date, labels and comments were not kept.`,
           externalId: item.id,
         });
       }
@@ -333,7 +377,7 @@ export function planTodoistImport(
     if (recurrenceText && !recurrenceRule) {
       addWarning(warnings, {
         code: "recurrence_unsupported",
-        message: `"${item.content}" repeats "${recurrenceText}" in Todoist, which Needt could not read; it was imported without repeating.`,
+        message: `"${title}" repeats "${recurrenceText}" in Todoist, which Needt could not read; it was imported without repeating.`,
         externalId: item.id,
       });
     }
@@ -344,7 +388,7 @@ export function planTodoistImport(
     } else if (item.duration?.unit === "day") {
       addWarning(warnings, {
         code: "duration_days_skipped",
-        message: `"${item.content}" has a duration in days, which Needt does not estimate in; it was left without an estimate.`,
+        message: `"${title}" has a duration in days, which Needt does not estimate in; it was left without an estimate.`,
         externalId: item.id,
       });
     }
@@ -364,10 +408,16 @@ export function planTodoistImport(
     const sectionId = root.section_id;
     tasks.push({
       externalId: item.id,
-      title: item.content.trim() || "Untitled",
+      title,
       description: joinBlocks([
-        directParent ? `Sub-task of "${directParent.content}"` : null,
+        directParent
+          ? `Sub-task of "${splitContent(directParent.content).title}"`
+          : null,
+        links.length ? links.join("\n") : null,
         item.description,
+        partLinks.has(item.id)
+          ? `Links from sub-tasks:\n${partLinks.get(item.id)!.join("\n")}`
+          : null,
         recurrenceText && !recurrenceRule
           ? `Repeats in Todoist: ${recurrenceText}`
           : null,

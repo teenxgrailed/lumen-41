@@ -10,8 +10,6 @@
 
   const TILE =
     "ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer, yt-lockup-view-model, ytm-video-with-context-renderer, ytm-compact-video-renderer";
-  const SHORTS =
-    "ytd-reel-shelf-renderer, ytd-rich-shelf-renderer[is-shorts], ytm-reel-shelf-renderer, ytd-guide-entry-renderer a[title='Shorts']";
   const TITLE = ["#video-title", "a#video-title-link", "h3", ".yt-lockup-metadata-view-model__title"];
   const CHANNEL = ["ytd-channel-name a", "#channel-name a", ".yt-content-metadata-view-model__metadata-text"];
 
@@ -32,7 +30,7 @@
   function applyRoot() {
     const root = document.documentElement;
     for (const c of [...root.classList]) if (c.startsWith("needt-yt-") && c !== "needt-yt-gone") root.classList.remove(c);
-    for (const c of rules.rootClasses(yt, location.pathname)) root.classList.add(c);
+    for (const c of rules.rootClasses(yt, location.pathname, state.on)) root.classList.add(c);
   }
 
   async function blockChannel(channel, handle) {
@@ -192,11 +190,11 @@
   let pending = false;
   async function run() {
     await load();
+    applyRoot();
     banner();
     if (!state.on) return clear();
     document.documentElement.classList.add("needt-focus");
     document.querySelectorAll(TILE).forEach(judge);
-    document.querySelectorAll(SHORTS).forEach((el) => el.classList.add("needt-hidden"));
   }
 
   new MutationObserver(() => {
@@ -206,7 +204,6 @@
     requestAnimationFrame(() => {
       pending = false;
       if (state.on) document.querySelectorAll(TILE).forEach(judge);
-      if (state.on) document.querySelectorAll(SHORTS).forEach((el) => el.classList.add("needt-hidden"));
     });
   }).observe(document.documentElement, { childList: true, subtree: true });
 

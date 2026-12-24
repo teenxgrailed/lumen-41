@@ -301,6 +301,11 @@ const IMPORT_NOTICES: Record<string, SettingsNotice> = {
     title: "Todoist import could not start",
     description: "Try again in a minute.",
   },
+  "todoist-expired": {
+    tone: "error",
+    title: "Todoist sign-in expired",
+    description: "Try again.",
+  },
   "notion-started": {
     tone: "success",
     title: "Notion import started",
@@ -320,6 +325,11 @@ const IMPORT_NOTICES: Record<string, SettingsNotice> = {
     title: "Notion import could not start",
     description: "Try again in a minute.",
   },
+  "notion-expired": {
+    tone: "error",
+    title: "Notion sign-in expired",
+    description: "Try again.",
+  },
 };
 
 /* ---------- import status ---------- */
@@ -328,6 +338,21 @@ export interface ImportRunSummaryInput {
   status: "queued" | "running" | "done" | "failed" | "cancelled";
   counts: { total: number; done: number; skipped: number; failed: number };
   warnings: { code: string; message: string }[];
+}
+
+/** The warning that says why a failed run stopped. */
+function failureOf(run: ImportRunSummaryInput) {
+  if (run.status !== "failed") return undefined;
+  return [...run.warnings]
+    .reverse()
+    .find(
+      (w) =>
+        w.code.startsWith("todoist_") ||
+        w.code.startsWith("notion_") ||
+        w.code.endsWith("_unavailable") ||
+        w.code === "worker_lost" ||
+        w.code === "import_failed"
+    );
 }
 
 /** One line for the Import row: what the last run did, or is doing. */
@@ -341,6 +366,8 @@ export function importRunSummary(run: ImportRunSummaryInput): string {
       return total > 0 ? `Importing: ${seen} of ${total}.` : "Importing.";
     }
     case "done":
+      if (done + skipped + failed === 0)
+        return "Last import found nothing to bring in.";
       return (
         `Last import: ${done} imported, ${skipped} skipped` +
         (failed ? `, ${failed} failed.` : ".")
@@ -348,18 +375,18 @@ export function importRunSummary(run: ImportRunSummaryInput): string {
     case "cancelled":
       return `Last import was cancelled after ${done} imported.`;
     case "failed": {
-      const reason = [...run.warnings]
-        .reverse()
-        .find(
-          (w) =>
-            w.code.startsWith("todoist_") ||
-            w.code.startsWith("notion_") ||
-            w.code.endsWith("_unavailable") ||
-            w.code === "import_failed"
-        );
-      return `Last import failed. ${reason?.message ?? "Try again."}`;
+      const kept = done > 0 ? ` ${done} imported before it stopped.` : "";
+      return `Last import failed. ${failureOf(run)?.message ?? "Try again."}${kept}`;
     }
   }
+}
+
+/** The notes to list under the row: all but what the summary already says. */
+export function importRunNotes(run: ImportRunSummaryInput) {
+  const failure = failureOf(run);
+  return run.warnings.filter(
+    (w) => w !== failure && w.code !== "warnings_truncated"
+  );
 }
 
 /** The section a store value names, falling back to the default. */

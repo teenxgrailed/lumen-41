@@ -2206,9 +2206,12 @@ Pro, behind the `energy_curve` flag (404 while off, 403 `UPGRADE_REQUIRED` on
 Free). Session or bearer token.
 
 A chronotype gives the scheduler an energy level for each hour of the day.
-Heavy tasks go to the peak and light ones to the dip. Energy hours a person
-sets by hand (Settings, Your day) always win over the curve. Hours are read
-on the person's own clock.
+High-energy tasks lean to the peak and low-energy ones to the dip, inside work
+hours and on the day they were already going to be on; medium (the default)
+does not move. A hard deadline, a split task or a task others wait for stays
+put. High-energy hours a person sets by hand (Settings, Your day) win: the
+curve is then not used. Hours are read on the person's own clock. The choice
+applies from the next scheduling run.
 
 | `chronotype` | High  | Dip (low) | Second rise  |
 | ------------ | ----- | --------- | ------------ |
@@ -2229,8 +2232,9 @@ curl -X PUT https://use.needt.app/api/energy/profile \
 
 Pro, behind the `focus_blocking` flag (404 while it is off, 403
 `UPGRADE_REQUIRED` on Free). Needt decides what to block; the browser
-extension and the Mac app enforce it. Every route takes the web session or a
-bearer token (`needt.read` to read, `needt.write` to change).
+extension blocks the sites. Nothing blocks `apps` yet. Every route takes the
+web session or a bearer token (`needt.read` to read, `needt.write` to change).
+People edit profiles in Settings → Focus → Blocking.
 
 A profile is a list of `sites` (host names; `*.example.com` also covers
 subdomains; URLs are reduced to their host) and `apps` (macOS bundle ids),

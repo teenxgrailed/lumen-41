@@ -70,7 +70,7 @@ shadow. No founder name or face.
 
 > Most habit apps send you back to zero after one missed day.
 >
-> Needt counts how often you showed up in the last 14 days. A miss pauses a streak, it doesn't reset it.
+> Needt counts how often you showed up in the last 14 days, so one miss doesn't wipe your progress.
 >
 > Your habits sit next to your tasks and calendar, so they get real time in your week.
 >
