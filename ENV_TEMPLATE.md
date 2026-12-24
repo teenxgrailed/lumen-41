@@ -301,6 +301,8 @@ UMAMI_LANDING_WEBSITE_ID=""
   `GET` to it on start and on every release-heartbeat tick, so an external
   uptime monitor (a push/heartbeat check) notices a stopped worker. Failures
   and timeouts (5s) are logged as warnings and never stop the worker.
+- Do not set `NEXT_PUBLIC_UMAMI_WEBSITE_ID` at build time yet: the page counter
+  does not follow the "Share usage data" switch in Settings.
 - `NEXT_PUBLIC_UMAMI_WEBSITE_ID` turns on cookieless Umami analytics from
   `https://stats.needt.app`. Next.js inlines it during `npm run build`; in CI
   it comes from the repository variable of the same name and may be empty.

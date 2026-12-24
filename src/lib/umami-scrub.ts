@@ -64,12 +64,15 @@ export function scrubUrl(raw: unknown): unknown {
   }
 }
 
-/** A referrer reduced to origin and path: another site's query is not ours. */
+/**
+ * A referrer reduced to origin and path: another site's query is not ours, and
+ * our own shared links are secret here too.
+ */
 export function scrubReferrer(raw: unknown): unknown {
   if (typeof raw !== "string" || !raw) return raw;
   try {
     const url = new URL(raw);
-    return `${url.origin}${url.pathname}`;
+    return `${url.origin}${scrubPath(url.pathname)}`;
   } catch {
     return "";
   }
