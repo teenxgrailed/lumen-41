@@ -294,7 +294,13 @@ export function V3SignInRoute({
         if (result?.error) {
           if (input.mode === "signup") {
             setMode("login");
-            return { ok: false, message: "Account created. Sign in below." };
+            /* Register answers the same for a new and a taken address (no
+               account enumeration), so this may not claim one was made. */
+            return {
+              ok: false,
+              message:
+                "Sign in below. Had an account already? Use its password, or reset it.",
+            };
           }
           return { ok: false, reason: "wrong" };
         }

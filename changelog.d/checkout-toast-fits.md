@@ -1,0 +1,1 @@
+- The message after paying fits on a phone instead of being cut off.

@@ -1,0 +1,1 @@
+- Prices and payment terms in onboarding are easier to read on the sky.

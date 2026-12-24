@@ -1,0 +1,1 @@
+- The card step of onboarding now says what you actually pay today and when the first payment is, as set at the payment provider.

@@ -7,6 +7,7 @@ import { FiCheck, FiChevronRight } from "react-icons/fi";
 import { failedPaymentMessage } from "@/lib/creem/failed-payment";
 import { newDate } from "@/lib/date-utils";
 import { isAppleStoreAvailable } from "@/lib/native-store";
+import { whenCharged } from "@/lib/needt3/charge-words";
 import {
   type CheckoutChoice,
   openBillingPortal,
@@ -15,6 +16,7 @@ import {
 } from "@/lib/needt3/hooks/account";
 import { useApplePlanRows } from "@/lib/needt3/hooks/apple-iap";
 import { type V3Plan, usePlan } from "@/lib/needt3/hooks/plan";
+import { useProTrial } from "@/lib/needt3/hooks/pro-trial";
 import { offersTrial } from "@/lib/needt3/paywall";
 import { lifetimeLeftLine, priceStrings } from "@/lib/needt3/pricing";
 import { notify } from "@/lib/notifications";
@@ -185,6 +187,7 @@ function PurchasePlanSection() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [waiver, setWaiver] = useState(false);
+  const [nudge, setNudge] = useState(0);
   const b = plan.data;
   const kind = b?.kind ?? "free";
   const info = planInfo(kind);
@@ -193,8 +196,14 @@ function PurchasePlanSection() {
   const paymentFailed = b?.paymentFailed ?? false;
   /* A verified student sees the price checkout will charge. */
   const P = priceStrings(undefined, { student: showsStudentPrices(b) });
+  /* The price buttons below go straight to checkout. */
+  const charged = whenCharged(useProTrial(!pro || kind === "trial"));
 
   const buy = async (id: string, choice: CheckoutChoice) => {
+    if (!waiver) {
+      setNudge((n) => n + 1);
+      return;
+    }
     setBusy(id);
     setError(null);
     const r = await startCheckout(choice, true);
@@ -293,6 +302,7 @@ function PurchasePlanSection() {
             <WithdrawalWaiver
               checked={waiver}
               onChange={setWaiver}
+              nudge={nudge}
               product="my plan"
               className="auth-age pw-waiver"
             />
@@ -307,7 +317,7 @@ function PurchasePlanSection() {
                     type="button"
                     className="base-stack settings-price"
                     data-settings-price={c.id}
-                    disabled={busy !== null || !waiver}
+                    disabled={busy !== null}
                     onClick={() => void buy(c.id, c.choice)}
                   >
                     <span className="settings-text-10">{c.name}</span>
@@ -365,7 +375,7 @@ function PurchasePlanSection() {
           ) : null}
           {!pro || kind === "trial" ? (
             <span className="settings-trial-terms" data-settings-renewal-terms>
-              {P.renewalAll}
+              {[P.renewalAll, charged].filter(Boolean).join(" ")}
             </span>
           ) : null}
           {offersTrial(b) || kind === "trial" ? (
@@ -440,7 +450,9 @@ function PurchasePlanSection() {
         hint={
           pro
             ? "Everything marked PRO across Needt."
-            : `Each one is marked PRO where it lives. Try them all free for ${P.trialDays} days.`
+            : offersTrial(b)
+              ? `Each one is marked PRO where it lives. Try them all free for ${P.trialDays} days.`
+              : `Each one is marked PRO where it lives. ${P.plansShort}.`
         }
       >
         {PRO_FEATURES.map(([title, desc]) => (

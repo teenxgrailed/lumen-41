@@ -1,0 +1,1 @@
+- On a phone the cookie banner no longer covers the sign-up link, the onboarding buttons or the bottom of the app.

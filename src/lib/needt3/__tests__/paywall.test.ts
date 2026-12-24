@@ -58,11 +58,29 @@ describe("checkout", () => {
 
 describe("paywall call to action", () => {
   it("sends a free person with no trial left to checkout, which takes a card", () => {
-    const cta = paywallCta("annual", { kind: "free", ...open });
+    const cta = paywallCta(
+      "annual",
+      { kind: "free", ...open },
+      { month: 0, year: 0 }
+    );
     expect(cta.label).toBe("Choose Pro · $59 / year");
     expect(cta.sub).toBe(PRICE.paidShort);
     expect(cta.sub).not.toMatch(/no card/i);
     expect(cta.blocked).toBeNull();
+  });
+
+  it("follows Creem's trial on the chosen interval, and promises nothing unread", () => {
+    const free = { kind: "free" as const, ...open };
+    const trial = { month: 7, year: 0 };
+    const monthly = paywallCta("monthly", free, trial);
+    expect(monthly.sub).toBe("7 free days, then paid by card");
+    expect(monthly.terms).toContain("first charged on ");
+    const yearly = paywallCta("annual", free, trial);
+    expect(yearly.sub).toBe(PRICE.paidShort);
+    expect(yearly.terms).toContain("charged at checkout");
+    const unread = paywallCta("annual", free);
+    expect(unread.terms).not.toMatch(/charged at checkout|first charged/);
+    expect(unread.sub).not.toMatch(/paid|free/i);
   });
 
   it("puts the renewal terms under every subscribe button", () => {

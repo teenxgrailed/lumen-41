@@ -20,6 +20,7 @@ import { logger } from "@/lib/logger";
 import { startTrial } from "@/lib/needt3/hooks/account";
 import { ApiError, sendJson } from "@/lib/needt3/hooks/core";
 import { usePlan } from "@/lib/needt3/hooks/plan";
+import { useProTrial } from "@/lib/needt3/hooks/pro-trial";
 import {
   type PaywallPick,
   checkoutSelection,
@@ -71,6 +72,7 @@ function PurchasePaywall({
   feature = null,
 }: PaywallProps) {
   const { data: plan } = usePlan();
+  const trialDays = useProTrial(open);
   const D = priceStrings(undefined, { student: showsStudentPrices(plan) });
   const qc = useQueryClient();
   const online = useOnline();
@@ -80,6 +82,7 @@ function PurchasePaywall({
   const [busy, setBusy] = useState(false);
   /* Terms 5.5: unticked on every open; checkout stays off until it is ticked. */
   const [waiver, setWaiver] = useState(false);
+  const [nudge, setNudge] = useState(0);
   const [failed, setFailed] = useState<string | null>(null);
   /* The server's own sentence when it refused the checkout (an unconfirmed
      email, a plan already active, too many tries), and whether trying again
@@ -106,6 +109,7 @@ function PurchasePaywall({
       setRefusal(null);
       setBusy(false);
       setWaiver(false);
+      setNudge(0);
       if (cycle) setPick(paywallPick(cycle));
       return undefined;
     }
@@ -142,15 +146,10 @@ function PurchasePaywall({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [open, onClose]);
 
-  const cta = paywallCta(pick, plan ?? null);
+  const cta = paywallCta(pick, plan ?? null, trialDays);
   /* Off until the plan (and with it the checkout switch) has loaded. */
   const needsWaiver = paywallNeedsWaiver(cta);
-  const off =
-    !online ||
-    !plan ||
-    cta.blocked !== null ||
-    busy ||
-    (needsWaiver && !waiver);
+  const off = !online || !plan || cta.blocked !== null || busy;
 
   /* "Start 14-day free trial": no card and no payment, so it works while
      checkout is closed. The server decides who may have one. */
@@ -182,6 +181,10 @@ function PurchasePaywall({
 
   function go() {
     if (off) return;
+    if (needsWaiver && !waiver) {
+      setNudge((n) => n + 1);
+      return;
+    }
     if (cta.action === "trial") void trial();
     else void checkout();
   }
@@ -273,6 +276,7 @@ function PurchasePaywall({
               <WithdrawalWaiver
                 checked={waiver}
                 onChange={setWaiver}
+                nudge={nudge}
                 product={pick === "lifetime" ? "Lifetime" : "Pro"}
                 className="auth-age kp-waiver"
               />

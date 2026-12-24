@@ -1,0 +1,1 @@
+- The Settings sheet on a phone has a visible close button.

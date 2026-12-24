@@ -1,0 +1,1 @@
+- Screens no longer offer a free trial to people who have already had theirs; they show the plans and the price instead.

@@ -280,6 +280,19 @@ function PurchasePlanPage() {
             {failedPaymentLine(b)}
           </span>
         ) : null}
+        {/* A lapsed failed payment reads as Free, where the portal row below
+            is not drawn: the way to fix the card has to be here. */}
+        {kind === "free" && b?.paymentFailed && b.canManageBilling ? (
+          <PkButton
+            kind="primary"
+            block
+            disabled={busy}
+            onClick={() => void portal()}
+            data-ps-portal=""
+          >
+            Manage billing
+          </PkButton>
+        ) : null}
         {closed && !pro ? (
           <span className="ps-plan-terms" role="status">
             Checkout is not open yet. Plans will be available here as soon as
@@ -299,7 +312,11 @@ function PurchasePlanPage() {
         ) : null}
         {kind === "free" || kind === "trial" ? (
           <PkButton
-            kind={kind === "free" && b?.trialEligible ? "quiet" : "primary"}
+            kind={
+              kind === "free" && (b?.trialEligible || b?.paymentFailed)
+                ? "quiet"
+                : "primary"
+            }
             block
             onClick={() => upgrade()}
             data-ps-see-plans=""
@@ -448,7 +465,9 @@ function PurchasePlanPage() {
         hint={
           pro
             ? "Everything marked PRO across Needt."
-            : `Each one is marked PRO where it lives. Try them all free for ${P.trialDays} days.`
+            : offersTrial(b)
+              ? `Each one is marked PRO where it lives. Try them all free for ${P.trialDays} days.`
+              : `Each one is marked PRO where it lives. ${P.plansShort}.`
         }
       >
         {PRO_FEATURES.map(([title, desc]) =>

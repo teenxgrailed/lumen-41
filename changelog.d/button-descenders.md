@@ -1,0 +1,1 @@
+- Button labels no longer lose the bottom of letters such as g, p and y.

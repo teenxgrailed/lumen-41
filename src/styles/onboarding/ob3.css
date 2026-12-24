@@ -547,3 +547,7 @@
 .ob3 a.ob3-link, .ob3 a.ob3-link:hover { color: var(--ink2); text-decoration: none; }
 .ob3 a.ob3-link:hover { color: var(--ink); }
 .ob3 .ob3-note a, .ob3 .ob3-note a:hover { color: var(--ink2); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Prices and payment terms sit on the clouds or on a see-through card, where
+   the faint ink measured 2.3:1. The second ink is 4.5:1 or better. */
+.ob3 .ob3-note, .ob3 .ob3-sum small, .ob3 .ob3-alt small, .ob3 .ob3-pro-price s, .ob3 .ob3-link.xs { color: var(--ink2); }

@@ -1,0 +1,1 @@
+- Signing up with an address that already has an account no longer says an account was created.

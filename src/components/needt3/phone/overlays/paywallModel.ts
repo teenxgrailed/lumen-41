@@ -11,6 +11,7 @@
  * number, price or seat count is spelled here.
  */
 import type { BillingCheckoutSelection } from "@/lib/creem/config";
+import type { ProTrial } from "@/lib/needt3/charge-words";
 import type { V3Plan } from "@/lib/needt3/hooks/plan";
 import {
   type PaywallCta,
@@ -64,10 +65,11 @@ export interface PwView {
 export function pwView(
   pick: PwPick,
   plan: PwPlan | null | undefined,
-  cap: number = priceStrings().lifetimeCap
+  cap: number = priceStrings().lifetimeCap,
+  trial?: ProTrial
 ): PwView {
   return {
-    cta: paywallCta(pick, plan ?? null),
+    cta: paywallCta(pick, plan ?? null, trial),
     loading: !plan,
     freeTag: !plan || plan.kind === "free" ? "Current plan" : "Included",
     lifetimeLine: lifetimeLeftLine(plan?.lifetimeLeft, cap),
