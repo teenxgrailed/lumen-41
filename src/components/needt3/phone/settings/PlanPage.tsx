@@ -280,6 +280,19 @@ function PurchasePlanPage() {
             {failedPaymentLine(b)}
           </span>
         ) : null}
+        {/* A lapsed failed payment reads as Free, where the portal row below
+            is not drawn: the way to fix the card has to be here. */}
+        {kind === "free" && b?.paymentFailed && b.canManageBilling ? (
+          <PkButton
+            kind="primary"
+            block
+            disabled={busy}
+            onClick={() => void portal()}
+            data-ps-portal=""
+          >
+            Manage billing
+          </PkButton>
+        ) : null}
         {closed && !pro ? (
           <span className="ps-plan-terms" role="status">
             Checkout is not open yet. Plans will be available here as soon as
