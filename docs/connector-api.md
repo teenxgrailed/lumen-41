@@ -2229,8 +2229,9 @@ curl -X PUT https://use.needt.app/api/energy/profile \
 
 Pro, behind the `focus_blocking` flag (404 while it is off, 403
 `UPGRADE_REQUIRED` on Free). Needt decides what to block; the browser
-extension and the Mac app enforce it. Every route takes the web session or a
-bearer token (`needt.read` to read, `needt.write` to change).
+extension blocks the sites. Nothing blocks `apps` yet. Every route takes the
+web session or a bearer token (`needt.read` to read, `needt.write` to change).
+People edit profiles in Settings → Focus → Blocking.
 
 A profile is a list of `sites` (host names; `*.example.com` also covers
 subdomains; URLs are reduced to their host) and `apps` (macOS bundle ids),
