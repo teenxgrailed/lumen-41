@@ -131,11 +131,12 @@ export function shortsRedirect(pathname) {
 
 /**
  * Classes for <html>; youtube.css does the hiding. The home feed class only
- * applies on the home page itself, so search and watch stay untouched.
+ * applies on the home page itself, so search and watch stay untouched. During
+ * a focus session (`focus`) Shorts are hidden whatever the toggle says.
  */
-export function rootClasses(yt, pathname) {
+export function rootClasses(yt, pathname, focus = false) {
   const out = [];
-  if (yt.noShorts) out.push("needt-yt-noshorts");
+  if (yt.noShorts || focus) out.push("needt-yt-noshorts");
   if (yt.noHome && (pathname === "/" || pathname === "")) out.push("needt-yt-nohome");
   if (yt.noSidebar) out.push("needt-yt-nosidebar");
   if (yt.noEndscreen) out.push("needt-yt-noendscreen");

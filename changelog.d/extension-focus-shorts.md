@@ -1,0 +1,1 @@
+- Browser extension: Shorts come back when a focus session ends, and the newer Shorts shelf is hidden during focus too.
