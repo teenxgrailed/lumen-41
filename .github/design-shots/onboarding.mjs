@@ -102,6 +102,9 @@ async function metrics(page, name) {
         lowestContent: Math.round(Math.max(0, ...kids.map((r) => r.bottom))),
         scroll: main ? `${main.scrollHeight}/${main.clientHeight}` : null,
         viewport: innerHeight,
+        // Not 0,0 means the whole page is shifted.
+        origin: `${Math.round(el.getBoundingClientRect().x)},${Math.round(el.getBoundingClientRect().y)}`,
+        overflowX: document.documentElement.scrollWidth - innerWidth,
       };
     })
     .catch(() => null);
@@ -155,6 +158,11 @@ async function tap(page, selector, label = selector) {
   note(`NOTFOUND ${label} on ${page.url().replace(HOST, "")}`);
   return false;
 }
+
+const domClick = async (page, selector) => {
+  await page.evaluate((s) => document.querySelector(s)?.click(), selector);
+  await page.waitForTimeout(700);
+};
 
 const fill = async (page, selector, value) => {
   const loc = page.locator(selector).filter({ visible: true }).first();
@@ -264,7 +272,7 @@ async function walk() {
     if (!(await waitStep(page, "week"))) return note(`NOT ON week, on ${await at(page)}`);
     await page.waitForTimeout(3000);
     await snap("11-week", 4);
-    await tap(page, '.ob3 button:text-is("Week")', "week seg");
+    await tap(page, '.ob3-body button:has-text("Week")', "week seg");
     await page.waitForTimeout(1500);
     await snap("11b-week-grid", 2);
     await next("week");
@@ -328,17 +336,23 @@ async function walk() {
     await waitStep(page, "plans", 15_000);
     await page.waitForTimeout(2500);
     await snap("16-plans", 4);
-    await tap(page, "button.ob3-alt >> nth=0", "lifetime row");
-    await page.locator("button.ob3-alt").first().scrollIntoViewIfNeeded().catch(() => {});
-    await page.waitForTimeout(700);
+    // DOM clicks and scrolling .ob3-main only: Playwright's own scroll-into-view also
+    // shifts the overflow-hidden page around it, which no person can do.
+    await domClick(page, "button.ob3-alt");
+    await page.evaluate(() => {
+      const m = document.querySelector(".ob3-main");
+      if (m) m.scrollTop = m.scrollHeight;
+    });
+    await page.waitForTimeout(900);
     await shot(page, "16b-plans-lifetime-picked");
+    await page.evaluate(() => (document.querySelector(".ob3-main").scrollTop = 0));
     await next("plans");
     await waitStep(page, "card", 15_000);
     await page.waitForTimeout(2500);
     await snap("17b-card-lifetime");
     await tap(page, ".ob3-back", "back");
     await waitStep(page, "plans", 15_000);
-    await tap(page, "button.ob3-pro", "pro card");
+    await domClick(page, "button.ob3-pro");
     await next("plans");
   });
   await step("card", async () => {
