@@ -284,7 +284,7 @@ export async function seedHabits(p: Person, gymMissed: number[]) {
       minutes: 30,
       missed: [2, 6, 11, 13],
     },
-    { title: "Stretch", icon: "🧘", minutes: 10, missed: [3, 9, 12] },
+    { title: "Stretch", icon: "🧘", minutes: 10, missed: [3, 9] },
   ];
   for (const [i, h] of habits.entries()) {
     const done = Array.from({ length: 20 }, (_, k) => k + 1).filter(
@@ -359,7 +359,7 @@ export async function seedMail(p: Person) {
   for (const m of mails) {
     await prisma.mailMessage.create({
       data: {
-        id: m.id,
+        id: `${m.id}-${p.id}`,
         accountId: account.id,
         externalId: m.id,
         threadId: m.id,

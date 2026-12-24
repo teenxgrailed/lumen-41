@@ -16,6 +16,7 @@ import {
   beat,
   click,
   hover,
+  moveTo,
   open,
   record,
   reveal,
@@ -346,8 +347,22 @@ async function mail() {
   if (!films) return;
   await film(s, "05-d3-mail", 15, async () => {
     await beat();
-    await click(page, page.locator('[data-pml-row="mail-lena"] .pk-row-open'));
+    await click(
+      page,
+      page.locator(`[data-pml-row="mail-lena-${p.id}"] .pk-row-open`)
+    );
     await sleep(1600);
+    const act = page.locator('[data-pml-act="task"]');
+    log("mail: action bar at half height", await act.boundingBox());
+    // The sheet opens at 60% with its action bar out of sight: pull it up.
+    const head = await page.locator(".pml-head").boundingBox();
+    if (!head) throw new Error("no sheet head");
+    await moveTo(page, head.x + head.width / 2, head.y + head.height / 2);
+    await page.mouse.down();
+    await moveTo(page, head.x + head.width / 2, 90);
+    await page.mouse.up();
+    await sleep(1200);
+    log("mail: action bar pulled up", await act.boundingBox());
     // Sheet footers sit at the screen's edge: scrolling to them moves the sheet.
     await click(page, page.locator('[data-pml-act="task"]'), false);
     await sleep(900);
@@ -616,8 +631,7 @@ async function board() {
     // Real attempt, really refused; the board shows no trace of it.
     const refused = await mcp(a.codex, "needt_agent_task_claim", { id: notes });
     if (!refused.refused) throw new Error("the second claim was not refused");
-    await click(page, row(s, NOTES_WORK.title).locator("button.ag-trow"));
-    await sleep(2500);
+    await sleep(1200);
     await must(a.claude, "needt_memory_write", {
       text: "Launch notes live in the Studio project.",
       tags: ["launch"],
@@ -663,7 +677,7 @@ async function recurring() {
     const made = await must(a.grok, "needt_agent_task_create", {
       title,
       goal: "Summarise yesterday's work and today's plan in five lines.",
-      doneCriteria: ["Summary posted"],
+      doneCriteria: ["Summary written"],
       context:
         "Runs on weekday mornings. Read the board and the calendar first.",
       risks: [],
@@ -921,6 +935,7 @@ async function storyStamps() {
       RETURN NEW;
     END $$ LANGUAGE plpgsql`);
   for (const table of [
+    "Task",
     "HubAgent",
     "HubItem",
     "HubItemEvent",
