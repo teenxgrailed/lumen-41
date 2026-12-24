@@ -1,0 +1,122 @@
+/**
+ * @jest-environment jsdom
+ *
+ * Who holds an item, in the row and in its details: nobody once it is finished
+ * (the data keeps the last holder, with no expiry, which read "until never"),
+ * and the hub's ISO stamps read like every other time on the screen.
+ */
+import { act, createElement as h } from "react";
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { type Root, createRoot } from "react-dom/client";
+
+import { shortWhen } from "../AgParts";
+import { type HubItemRow, NO_FILTERS, TasksTab } from "../TasksTab";
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+jest.mock("../../paywall/Pro", () => ({
+  ProGate: ({ children }: { children: unknown }) => children,
+  ProLimit: () => null,
+  useIsPro: () => true,
+}));
+jest.mock("@/components/ui/needt-picker", () => ({ NeedtPicker: () => null }));
+jest.mock("../ItemFiles", () => ({ ItemFiles: () => null }));
+jest.mock("@/lib/needt3/hooks/core", () => ({
+  fetchJson: jest.fn(() => Promise.resolve({ recurrences: [] })),
+  sendJson: jest.fn(() => new Promise(() => undefined)),
+}));
+
+const STAMP = "2026-12-20T14:05:00.000Z";
+
+const item = (over: Partial<HubItemRow>): HubItemRow =>
+  ({
+    id: "i1",
+    title: "Draft the launch notes",
+    goal: "Write them.",
+    doneCriteria: "Written",
+    context: "",
+    risks: [],
+    approvals: [],
+    criteria: [],
+    status: "done",
+    assignee: "any",
+    heldBy: { name: "Claude" },
+    leaseExpiresAt: null,
+    leaseExpired: false,
+    updatedAt: STAMP,
+    latestEvent: null,
+    events: [
+      {
+        at: STAMP,
+        type: "claimed",
+        message: `Claimed until ${STAMP}.`,
+        actor: { kind: "agent", name: "Claude" },
+      },
+    ],
+    ...over,
+  }) as HubItemRow;
+
+let host: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+});
+
+function openRow(row: HubItemRow) {
+  act(() =>
+    root.render(
+      h(
+        QueryClientProvider,
+        { client: new QueryClient() },
+        h(TasksTab, {
+          items: [row],
+          filters: NO_FILTERS,
+          focusId: row.id,
+          onClearFocus: () => undefined,
+          archived: false,
+          onArchived: () => undefined,
+          run: async () => undefined,
+          markSeen: async () => undefined,
+          onReset: () => undefined,
+        })
+      )
+    )
+  );
+  return host.textContent ?? "";
+}
+
+it("names no holder on a finished item", () => {
+  for (const status of ["done", "failed", "cancelled"]) {
+    const text = openRow(item({ status }));
+    expect(text).not.toContain("never");
+    expect(text).not.toContain("Held");
+  }
+});
+
+it("leaves out 'until' on a live item with no expiry", () => {
+  const text = openRow(item({ status: "claimed" }));
+  expect(text).toContain("Held by Claude");
+  expect(text).not.toContain("until never");
+  expect(text).not.toContain("Claude until");
+});
+
+it("says until when on a live item with an expiry", () => {
+  const text = openRow(item({ status: "in_progress", leaseExpiresAt: STAMP }));
+  expect(text).toContain(`Held by Claude until ${shortWhen(STAMP)}`);
+});
+
+it("writes the history's stamps like the rest of the screen", () => {
+  const text = openRow(item({}));
+  expect(text).toContain(`Claimed until ${shortWhen(STAMP)}.`);
+  expect(text).not.toContain(STAMP);
+});

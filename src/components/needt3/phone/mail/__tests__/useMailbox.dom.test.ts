@@ -177,6 +177,19 @@ describe("marking read", () => {
     expect(notices.markedUnread).toBe("Marked as unread");
   });
 
+  it("Task for today says the task is for today, not in Inbox", async () => {
+    mocks.createTask.mockResolvedValue({ undo: async () => undefined });
+    await act(async () => {
+      await box.makeTask(m1, "today");
+    });
+    // dated today, so it is on Today: Inbox holds only undated tasks
+    expect(mocks.createTask.mock.calls[0][0].draft.dueDate).toBe(box.today);
+    expect(notify.success).toHaveBeenLastCalledWith(
+      "Task made · today",
+      expect.anything()
+    );
+  });
+
   it("archiving a message that is already read does not ask to mark it read", async () => {
     mocks.archive.mockResolvedValue({ undo: async () => undefined });
     await act(async () => {

@@ -71,6 +71,18 @@ export function shortWhen(iso: string | null | undefined) {
   return `${formatShortDate(date)}, ${formatDateToLocal(date).slice(11, 16)}`;
 }
 
+const ISO_STAMP =
+  /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})/g;
+
+/**
+ * An event's words with the stamps the hub wrote into them ("Claimed until
+ * 2027-01-11T09:40:00.000Z.") read like every other time on the screen. The
+ * stored message keeps ISO: agents read it too.
+ */
+export function eventWords(message: string) {
+  return message.replace(ISO_STAMP, (iso) => shortWhen(iso));
+}
+
 /**
  * Up and Down move between the rows of a list, Home and End jump to its ends.
  * The rows are the list's own buttons (`.ag-main`, `.ag-thread`), so Tab still
