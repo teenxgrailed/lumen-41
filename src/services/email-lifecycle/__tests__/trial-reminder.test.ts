@@ -196,6 +196,43 @@ describe("with the flag on", () => {
     expect(sendEmail).not.toHaveBeenCalled();
   });
 
+  it("retries with the same idempotency key, so a lost reply cannot double", async () => {
+    jest.mocked(prisma.emailSend.findMany).mockResolvedValue([
+      {
+        ...sentRow("trial-ending-3d"),
+        status: "failed",
+        attempts: 1,
+      },
+    ] as never);
+    jest.mocked(prisma.emailSend.updateMany).mockResolvedValue({ count: 1 });
+    await sweep(trialPerson());
+    expect(sendEmail.mock.calls[0][0].idempotencyKey).toBe("r0:1");
+  });
+
+  it("marks the grant before the row says sent", async () => {
+    await sweep(trialPerson());
+    const mark = jest.mocked(prisma.trialGrant.updateMany).mock
+      .invocationCallOrder[0];
+    const record = jest.mocked(prisma.emailSend.update).mock
+      .invocationCallOrder[0];
+    expect(mark).toBeLessThan(record);
+  });
+
+  it("names the date as the person's own calendar has it", async () => {
+    // 5 November 03:00 UTC is the evening of 4 November in New York.
+    await sweep(
+      trialPerson(
+        { timeZone: "America/New_York" },
+        { endsAt: new Date("2026-11-05T03:00:00.000Z") }
+      ),
+      new Date("2026-11-03T15:00:00.000Z")
+    );
+    const mail = sendEmail.mock.calls[0][0];
+    expect(mail.subject).toBe("Your Pro trial ends on 4 November 2026");
+    expect(mail.text).toContain("ends on 4 November 2026");
+    expect(mail.text).not.toContain("5 November");
+  });
+
   it("marks nothing when the mail did not go out", async () => {
     sendEmail.mockRejectedValue(new Error("Resend API error"));
     await sweep(trialPerson());

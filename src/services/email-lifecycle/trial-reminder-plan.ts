@@ -1,5 +1,6 @@
 import { newDate } from "@/lib/date-utils";
 import { getEmailProgramSettings } from "@/lib/email/program-settings";
+import { TRIAL_ENDING_EMAIL } from "@/lib/feature-flags-keys";
 import { prisma } from "@/lib/prisma";
 
 import { decide } from "./decide";
@@ -60,24 +61,27 @@ function simulate(
   const row = ledger.get(ledgerKey(person.userId, rule.key, ""));
   for (let step = 0; step <= WINDOW_MS; step += SWEEP_MS) {
     const at = newDate(now.getTime() + step);
+    const existing = trialMailExisting(
+      person,
+      rule.key,
+      ledger,
+      existingFor(row, at)
+    );
     const decision = decide({
       rule,
       person,
       now: at,
       footerResolved: true,
-      existing: trialMailExisting(
-        person,
-        rule.key,
-        ledger,
-        existingFor(row, at)
-      ),
+      existing,
     });
     if (decision.kind === "send") return { kind: "send", at };
     if (decision.kind === "skip") {
+      /* "already" covers a sent mail and a row that was closed unsent. */
+      const earlier =
+        existing?.status === "sent" ? "already-mailed" : "handled-before";
       return {
         kind: "skip",
-        reason:
-          decision.reason === "already" ? "already-mailed" : decision.reason,
+        reason: decision.reason === "already" ? earlier : decision.reason,
       };
     }
   }
@@ -141,11 +145,31 @@ export async function planTrialReminders(
       }
     }
 
+    /* A person's own override wins over the flag, so "off" stays off when it
+       is turned on for everybody. */
+    const switchedOff = new Set(
+      (
+        await prisma.featureFlagOverride.findMany({
+          where: {
+            flagKey: TRIAL_ENDING_EMAIL,
+            userId: { in: chunk },
+            enabled: false,
+          },
+          select: { userId: true },
+        })
+      ).map((row) => row.userId)
+    );
+
     for (const id of chunk) {
       const person = people.get(id);
       if (!person) continue;
       if (person.flagOn) {
         plan.onTheWholeEmailProgramme += 1;
+        continue;
+      }
+      if (switchedOff.has(id)) {
+        plan.notReceiving["switched-off-for-them"] =
+          (plan.notReceiving["switched-off-for-them"] ?? 0) + 1;
         continue;
       }
       const outcome = simulate(

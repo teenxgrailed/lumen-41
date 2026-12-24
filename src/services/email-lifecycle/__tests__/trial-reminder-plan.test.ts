@@ -10,6 +10,7 @@ jest.mock("@/lib/prisma", () => ({
   prisma: {
     user: { findMany: jest.fn() },
     emailSend: { findMany: jest.fn() },
+    featureFlagOverride: { findMany: jest.fn() },
   },
 }));
 jest.mock("@/lib/email/program-settings", () => ({
@@ -44,8 +45,13 @@ function person(
 
 function arrange(
   people: Person[],
-  options: { footer?: boolean; rows?: unknown[] } = {}
+  options: { footer?: boolean; rows?: unknown[]; off?: string[] } = {}
 ) {
+  jest
+    .mocked(prisma.featureFlagOverride.findMany)
+    .mockResolvedValue(
+      (options.off ?? []).map((userId) => ({ userId })) as never
+    );
   jest
     .mocked(prisma.user.findMany)
     .mockResolvedValue(people.map((each) => ({ id: each.userId })) as never);
@@ -124,6 +130,28 @@ it("reports nobody as configured while the footer is unset", async () => {
   expect(plan.footerNameAndAddressSet).toBe(false);
   expect(plan.wouldReceiveAsConfiguredNow).toBe(0);
   expect(plan.wouldReceiveIfFooterSet.total).toBe(1);
+});
+
+it("leaves out people whose own override is off", async () => {
+  arrange([person("aaa", 3), person("bbb", 3)], { off: ["bbb"] });
+  const plan = await planTrialReminders(NOW);
+  expect(plan.wouldReceiveIfFooterSet.total).toBe(1);
+  expect(plan.notReceiving).toEqual({ "switched-off-for-them": 1 });
+});
+
+it("does not call a skipped row a mail", async () => {
+  arrange([person("aaa", 3)], {
+    rows: [
+      {
+        userId: "aaa",
+        ruleKey: "trial-ending-3d",
+        dedupeKey: "",
+        status: "skipped",
+      },
+    ],
+  });
+  const plan = await planTrialReminders(NOW);
+  expect(plan.notReceiving).toEqual({ "handled-before": 1 });
 });
 
 it("prints no address, name or id", async () => {

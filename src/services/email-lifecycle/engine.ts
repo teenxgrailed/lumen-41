@@ -169,6 +169,9 @@ export async function renderForRule(
           isTrialReminderOnly(ruleKey, person) &&
           Math.ceil((person.trial.endsAt.getTime() - now.getTime()) / DAY_MS) <
             3,
+        ...(isTrialReminderOnly(ruleKey, person)
+          ? { timeZone: safeTimeZone(person.timeZone).zone }
+          : {}),
       });
     case "trial-ending-0d":
       return getTrialEnding0dTemplate({
@@ -313,8 +316,8 @@ async function sendOptional(
   claimed: { id: string; attempt: number },
   settings: EmailProgramSettings,
   now: Date,
-  /** Kept on the ledger row of a sent mail. */
-  sentReason?: string
+  /** The trial reminder on its own: one mail, whatever goes wrong. */
+  reminderOnly = false
 ): Promise<boolean> {
   const { id } = claimed;
   const category = rule.category;
@@ -339,17 +342,21 @@ async function sendOptional(
       programme: true,
       unsubscribeUrl: unsubscribeUrl(person.userId, category),
       replyTo: SUPPORT_EMAIL,
-      idempotencyKey: `${id}:${claimed.attempt}`,
+      /* The reminder keeps one key across retries: if Resend took the mail and
+         the reply was lost, the retry returns that send (for 24 hours). */
+      idempotencyKey: `${id}:${reminderOnly ? 1 : claimed.attempt}`,
     });
     if (!result.jobId) {
       await finishSend(id, { status: "skipped", reason: "dropped" });
       return false;
     }
+    /* Before the row says sent: a crash in between is retried, never lost. */
+    if (reminderOnly) await markOlderTrialMails(person.userId, now);
     await finishSend(id, {
       status: "sent",
       sentAt: newDate(),
       resendId: result.jobId,
-      ...(sentReason ? { reason: sentReason } : {}),
+      ...(reminderOnly ? { reason: TRIAL_REMINDER_SENT } : {}),
     });
     return true;
   } catch (error) {
@@ -532,10 +539,9 @@ export async function runEmailSweep(
           claimed,
           settings,
           now,
-          reminderOnly ? TRIAL_REMINDER_SENT : undefined
+          reminderOnly
         );
         if (ok) {
-          if (reminderOnly) await markOlderTrialMails(person.userId, now);
           summary.sent += 1;
           person.lastMarketingSentAt = now;
         } else {
