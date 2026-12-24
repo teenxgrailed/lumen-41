@@ -1885,7 +1885,7 @@ export function Ob3Flow({
             </b>
             <small>
               {payOpen === false
-                ? `Your gift stays on until ${GIFT_END}. We’ll email you before it ends, and you can pick a plan any time in Settings.`
+                ? `Your gift stays on until ${GIFT_END}. You can pick a plan any time in Settings.`
                 : "Apple Pay, cards and PayPal, by Creem. Needt never sees your card."}
             </small>
           </span>

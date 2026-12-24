@@ -104,7 +104,7 @@ describe("paywall call to action", () => {
     const cta = paywallCta("monthly", { kind: "trial", ...open });
     expect(cta.label).toBe("Choose Pro · $7 / month");
     expect(cta.sub).toBe(
-      "When the trial ends you go back to Free unless you choose a plan — we’ll remind you 3 days before."
+      "When the trial ends you go back to Free unless you choose a plan."
     );
   });
 

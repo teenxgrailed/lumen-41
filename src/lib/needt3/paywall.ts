@@ -26,7 +26,7 @@ export function lifetimeLeftPct(
 
 /** The paywall's plan picks: "monthly" | "annual" (Pro yearly) | "lifetime". */
 const TRIAL_AFTER =
-  "When the trial ends you go back to Free unless you choose a plan — we’ll remind you 3 days before.";
+  "When the trial ends you go back to Free unless you choose a plan.";
 
 export type PaywallPick = "monthly" | "annual" | "lifetime";
 

@@ -37,7 +37,7 @@ export const CATEGORY_COPY: Record<
   },
   offers: {
     label: "Offers",
-    description: "Your trial ending, and an occasional offer.",
+    description: "An occasional offer for Needt Pro.",
   },
   updates: {
     label: "Updates",

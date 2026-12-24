@@ -1,0 +1,1 @@
+- The trial screens, the sign-up steps and the Email settings no longer say Needt will email or remind you before your trial ends.

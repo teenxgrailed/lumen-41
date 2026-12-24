@@ -88,8 +88,10 @@ export function priceStrings(
     lifetimeCap: P.lifetime.cap,
     trialCta: `Start ${P.trialDays}-day free trial`,
     trialShort: `${P.trialDays} days free · no card needed`,
+    /* No reminder is promised here: the trial mails are commercial and are
+       paused while OPERATOR_POSTAL_ADDRESS is unset. */
     trialTerms:
-      "When the trial ends you go back to Free unless you choose a plan — we’ll remind you 3 days before. No card, no automatic charge.",
+      "When the trial ends you go back to Free unless you choose a plan. No card, no automatic charge.",
     plansShort: `Pro from ${money(year / 12)}/mo`,
     paidShort: "Paid by card at checkout",
     renewalMonthly: `${money(month)} per month, charged at checkout. Renews automatically every month until you cancel. Cancel any time in ${CANCEL_PATH}.`,
