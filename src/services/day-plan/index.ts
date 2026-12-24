@@ -19,6 +19,7 @@ export {
   cleanupSomeday,
   listSomeday,
   restoreSomeday,
+  sendToSomeday,
   sweepSomeday,
 } from "./someday";
 export { guardActiveDayPlans } from "./scheduler-guard";

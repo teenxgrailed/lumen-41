@@ -1,0 +1,1 @@
+- Your AI can now put tasks into Someday over MCP (`needt_someday_move`), for example duplicates it finds. Before, it could only list, restore and clean up Someday.

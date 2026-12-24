@@ -1,4 +1,21 @@
 {
   "$comment": "High/critical npm audit advisories accepted for now. scripts/check-npm-audit.mjs fails CI on any advisory not listed here and on any entry past reviewBy. Each entry says why the risk is acceptable; delete it when the fix lands.",
-  "advisories": []
+  "advisories": [
+    {
+      "id": "GHSA-42h4-gpjh-8xhf",
+      "package": "domutils",
+      "severity": "high",
+      "title": "domutils: Many nodes from deeply nested or wide documents cause excessive CPU use in removeSubsets()",
+      "reason": "Only reached through resend 4 > @react-email/render > html-to-text > htmlparser2 8. Our mail code sends ready HTML and never passes resend a React email, so this path does not run, and html-to-text does not call removeSubsets(). The fix is only in domutils 4.1.0+ (ESM only, htmlparser2 8 needs 3.x). Goes away with resend 6, which no longer depends on @react-email/render.",
+      "reviewBy": "2027-02-28"
+    },
+    {
+      "id": "GHSA-67qx-9g9r-35qr",
+      "package": "domutils",
+      "severity": "high",
+      "title": "domutils: Nested feed items multiply media objects in getFeed()",
+      "reason": "Only reached through resend 4 > @react-email/render > html-to-text > htmlparser2 8. Our mail code sends ready HTML and never passes resend a React email, so this path does not run, and html-to-text does not call getFeed(). The fix is only in domutils 4.1.0+ (ESM only, htmlparser2 8 needs 3.x). Goes away with resend 6, which no longer depends on @react-email/render.",
+      "reviewBy": "2027-02-28"
+    }
+  ]
 }
