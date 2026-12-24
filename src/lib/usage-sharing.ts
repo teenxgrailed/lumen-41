@@ -14,7 +14,7 @@ const LOG_SOURCE = "UsageSharing";
 export async function sendAccountEvent(
   userId: string,
   name: string,
-  data: Record<string, unknown>,
+  data: Parameters<typeof sendUmamiEvent>[1],
   distinctId?: string
 ): Promise<void> {
   try {
