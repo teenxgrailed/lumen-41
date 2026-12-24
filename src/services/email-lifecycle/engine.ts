@@ -47,7 +47,11 @@ import {
 } from "./ledger";
 import { loadPeople } from "./people";
 import { GIFT_RULE, OPTIONAL_RULE_KEYS, RULES } from "./rules";
-import { isTrialReminderOnly } from "./trial-reminder";
+import {
+  TRIAL_REMINDER_PRICE_LINE,
+  endsInThreeCalendarDays,
+  isTrialReminderOnly,
+} from "./trial-reminder";
 import type { Person, Rule, RuleContext, RuleKey } from "./types";
 import { safeTimeZone } from "./zone";
 
@@ -158,21 +162,23 @@ export async function renderForRule(
       return getOnboardDay5Template(base);
     case "onboard-day9":
       return getOnboardDay9Template(base);
-    case "trial-ending-3d":
+    case "trial-ending-3d": {
       if (!person.trial) throw new Error("No trial");
+      const { endsAt } = person.trial;
+      if (!isTrialReminderOnly(ruleKey, person)) {
+        return getTrialEnding3dTemplate({ ...base, endsAt });
+      }
+      const timeZone = safeTimeZone(person.timeZone).zone;
       return getTrialEnding3dTemplate({
         ...base,
-        endsAt: person.trial.endsAt,
-        /* On its own it is also the only notice for a trial with a day or two
-           left when the flag is turned on: "in 3 days" would be false. */
-        byDate:
-          isTrialReminderOnly(ruleKey, person) &&
-          Math.ceil((person.trial.endsAt.getTime() - now.getTime()) / DAY_MS) <
-            3,
-        ...(isTrialReminderOnly(ruleKey, person)
-          ? { timeZone: safeTimeZone(person.timeZone).zone }
-          : {}),
+        endsAt,
+        timeZone,
+        priceLine: TRIAL_REMINDER_PRICE_LINE,
+        /* The mail may go out late (quiet hours, or a day or two left when the
+           flag is turned on): then the subject names the date. */
+        byDate: !endsInThreeCalendarDays(endsAt, now, timeZone),
       });
+    }
     case "trial-ending-0d":
       return getTrialEnding0dTemplate({
         ...base,

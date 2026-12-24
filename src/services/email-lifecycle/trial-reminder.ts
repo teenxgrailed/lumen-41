@@ -1,3 +1,6 @@
+import { NEEDT_PRICING } from "@/lib/creem/config";
+import { calendarDayDifference, convertToUserTimezone } from "@/lib/date-utils";
+
 import type { Person, RuleKey } from "./types";
 
 /**
@@ -30,4 +33,23 @@ export function isTrialReminderOnly(rule: RuleKey, person: Person): boolean {
 export function isTrialTooOld(person: Person): boolean {
   const since = person.trialReminderSince;
   return !since || !person.trial || person.trial.startedAt < since;
+}
+
+const usd = (cents: number) => "$" + cents / 100;
+
+/** Only what the pricing page and Terms 5.1 say: the two prices, plus tax. */
+export const TRIAL_REMINDER_PRICE_LINE = `Pro is ${usd(NEEDT_PRICING.pro.month.amountCents)} a month or ${usd(NEEDT_PRICING.pro.year.amountCents)} a year, plus VAT or sales tax where it applies.`;
+
+/** Whether the end is exactly three days away on the person's own calendar. */
+export function endsInThreeCalendarDays(
+  endsAt: Date,
+  now: Date,
+  timeZone: string
+): boolean {
+  return (
+    calendarDayDifference(
+      convertToUserTimezone(endsAt, timeZone),
+      convertToUserTimezone(now, timeZone)
+    ) === 3
+  );
 }

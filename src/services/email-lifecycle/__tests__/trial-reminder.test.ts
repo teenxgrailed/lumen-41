@@ -155,6 +155,35 @@ describe("the age limit", () => {
   });
 });
 
+describe("what the mail says", () => {
+  const mail = () => jest.mocked(sendEmail).mock.calls[0]?.[0];
+
+  it("says 3 days only when the calendar does, not by rounding hours up", async () => {
+    // Tuesday 10:00 to Thursday 23:00 is 2.5 days, but two on the calendar.
+    await sweep(trialPerson({}, { endsAt: new Date("2026-11-05T23:00:00Z") }));
+    expect(mail()?.subject).toBe("Your Pro trial ends on 5 November 2026");
+  });
+
+  it("counts the calendar days in the person's time zone", async () => {
+    // 23:00 UTC on Thursday is already Friday in Zurich: three days.
+    await sweep(
+      trialPerson(
+        { timeZone: "Europe/Zurich" },
+        { endsAt: new Date("2026-11-05T23:00:00Z") }
+      )
+    );
+    expect(mail()?.subject).toBe("Your Pro trial ends in 3 days");
+  });
+
+  it("states only the published price", async () => {
+    await sweep(trialPerson());
+    expect(mail()?.text).toContain(
+      "Pro is $7 a month or $59 a year, plus VAT or sales tax where it applies."
+    );
+    expect(mail()?.text).not.toMatch(/early/i);
+  });
+});
+
 describe("with the flag on", () => {
   it("sends the trial reminder and no other optional mail", async () => {
     const summary = await sweep(trialPerson());

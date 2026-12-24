@@ -24,8 +24,10 @@ The flag `email_program` (src/lib/feature-flags.ts) gates everything optional.
 
 The flag `trial_ending_email` (off, no row) sends the trial-ending reminder and
 no other optional mail, while `email_program` stays off. One mail per person:
-`trial-ending-3d`, three days before the end, or with the end date in the
-subject when fewer days are left. No "ends today" and no "has ended" mail.
+`trial-ending-3d`, three days before the end. The subject says "in 3 days" only
+when the end is three calendar days away for that person, otherwise it names the
+date. The price line states the two published prices and tax, without the
+programme's early-price sentence. No "ends today" and no "has ended" mail.
 
 - **Age limit.** Only trials that started at or after the moment the flag was
   last turned on; older accounts get nothing. That moment is read from the flag
