@@ -128,6 +128,10 @@ export const qk = {
   /** Whether the Agents item shows, and its unread count (`GET /api/agent-hub/badge`). */
   agentHubNav: () => [V3, "agent-hub-nav"] as const,
   budgetNav: () => [V3, "budget-nav"] as const,
+  /** Whether focus blocking shows (`GET /api/blocking/access`). */
+  blockingAccess: () => [V3, "blocking-access"] as const,
+  /** Blocking profiles (`GET /api/blocking/profiles`). */
+  blockingProfiles: () => [V3, "blocking-profiles"] as const,
   /** Whether the Roadmap item shows (`GET /api/roadmap/nav`). */
   roadmapNav: () => [V3, "roadmap-nav"] as const,
   /** One roadmap's stages (`GET /api/roadmap`). */

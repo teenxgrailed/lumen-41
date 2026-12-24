@@ -11,8 +11,9 @@ Manifest V3, plain JavaScript, no build step and no dependencies.
 | New tab | Shows today's date, the current focus, the next event, and the top three tasks with times | `GET /api/connect/today` |
 | Project tabs | "Save tabs to project" keeps the window's tabs (up to 30). They open when a blocking profile with that project starts | `GET /api/blocking/profiles` |
 
-The extension does not offer settings for profiles. People keep them with the agent or through
-`needt_blocking_profile` / `/api/blocking/profiles` (see `docs/connector-api.md`, "Focus blocking").
+The extension does not offer settings for profiles. People keep them in Needt (Settings → Focus →
+Blocking), with the agent, or through `needt_blocking_profile` / `/api/blocking/profiles` (see
+`docs/connector-api.md`, "Focus blocking").
 
 ## Run it
 
