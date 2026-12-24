@@ -3,9 +3,9 @@
  * `utm_medium`, `utm_campaign`, `utm_term` and `utm_content` on its sign-up
  * links; the app keeps them in a short-lived first-party cookie
  * (`needt_utm`) and the server attaches them to the `signup_completed`
- * event. The first arrival wins: a later link does not replace it. With the
- * `signup_source` flag on, the server also stores them once per new account
- * (`signup-source-server.ts`).
+ * event. With the `signup_source` flag on, the server also stores them once per
+ * new account (`signup-source-server.ts`). First touch and the referring host
+ * apply only with `signupSourceInBrowser` on (`signup-source.ts`).
  *
  * The cookie is written only after the visitor accepted analytics (see
  * `cookie-consent.ts`); without consent nothing is kept and the event simply

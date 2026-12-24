@@ -8,10 +8,12 @@ import {
 import { isFeatureEnabledForEveryone } from "@/lib/feature-flags";
 import { prisma } from "@/lib/prisma";
 import {
+  attributionField,
   carriedAttribution,
   firstArrival,
   forgetArrival,
   rememberArrival,
+  signupSourceInBrowser,
 } from "@/lib/signup-source";
 import {
   recordSignupSource,
@@ -38,6 +40,7 @@ const cookie = (value: string) => `needt_utm=${encodeURIComponent(value)}`;
 beforeEach(() => {
   jest.clearAllMocks();
   forgetArrival();
+  signupSourceInBrowser.enabled = false;
 });
 
 describe("the arrival of a visit", () => {
@@ -150,7 +153,18 @@ describe("in the browser", () => {
     Reflect.deleteProperty(globalThis, "document");
   });
 
+  it("off (as merged): sends nothing extra, so the sign-up request is unchanged", () => {
+    visit("?utm_source=x&ref_host=t.co", "needt_consent=accepted");
+    rememberArrival("?utm_source=x", "https://reddit.com/r/x");
+    expect(firstArrival()).toEqual({});
+    expect(carriedAttribution()).toBeUndefined();
+    expect(attributionField()).toEqual({});
+    const body = { email: "a", attribution: carriedAttribution() };
+    expect(JSON.stringify(body)).toBe('{"email":"a"}');
+  });
+
   it("keeps the first arrival of the page load in memory", () => {
+    signupSourceInBrowser.enabled = true;
     rememberArrival("?utm_source=first", "");
     rememberArrival("?utm_source=second", "");
     expect(firstArrival()).toEqual({ utm_source: "first" });
@@ -159,6 +173,7 @@ describe("in the browser", () => {
   });
 
   it("sends nothing after Decline or under Global Privacy Control", () => {
+    signupSourceInBrowser.enabled = true;
     visit("?utm_source=x", "needt_consent=declined");
     expect(carriedAttribution()).toBeUndefined();
     visit("?utm_source=x", "", { globalPrivacyControl: true });

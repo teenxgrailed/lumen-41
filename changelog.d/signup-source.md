@@ -1,1 +1,0 @@
-- Admin: the Overview and its MCP tool can show sign-ups, trials and paid accounts by source. Storing the source is off until the `signup_source` flag is turned on.

@@ -177,8 +177,11 @@ export interface OverviewStats {
   free: number;
   waitlist: number;
   weeklyActives: number;
-  /** By campaign source, else referring host; most sign-ups first. */
-  signupSources: SourceCount[];
+  /**
+   * By campaign source, else referring host; most sign-ups first. Absent while
+   * `signup_source` is off.
+   */
+  signupSources?: SourceCount[];
   funnel: FunnelStep[];
   sideEvents: {
     name: SideEventName;
@@ -432,9 +435,13 @@ export function computeOverviewStats(input: StatsInput): OverviewStats {
     ).length,
     waitlist: input.waitlist,
     weeklyActives: users.filter(weeklyActive).length,
-    signupSources: [...bySource.values()].sort(
-      (a, b) => b.signups - a.signups || a.source.localeCompare(b.source)
-    ),
+    ...(input.signupSources
+      ? {
+          signupSources: [...bySource.values()].sort(
+            (a, b) => b.signups - a.signups || a.source.localeCompare(b.source)
+          ),
+        }
+      : {}),
     funnel: FUNNEL_STEPS.map((name) => ({
       name,
       users7Days: didCount(name, since7),

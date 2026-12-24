@@ -173,6 +173,13 @@ describe("OverviewScreen", () => {
     ).toEqual(["tiktok", "5", "3", "1"]);
   });
 
+  it("has no sources section while signup_source is off", async () => {
+    const body = statsBody({ signupSources: undefined });
+    await renderWith({ ok: true, status: 200, body });
+    expect(host.querySelector("[data-admin-sources]")).toBeNull();
+    expect(host.textContent).not.toContain("Sign-up sources");
+  });
+
   it("shows the activation funnel in order with 7 and 30 days", async () => {
     await renderWith({ ok: true, status: 200, body: statsBody() });
     const rows = [...host.querySelectorAll("[data-admin-funnel] tbody tr")].map(

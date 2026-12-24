@@ -1,6 +1,8 @@
 import { SubscriptionPlan } from "@prisma/client";
 
 import { newDate } from "@/lib/date-utils";
+import { isFeatureEnabledForEveryone } from "@/lib/feature-flags";
+import { SIGNUP_SOURCE } from "@/lib/feature-flags-keys";
 import { prisma } from "@/lib/prisma";
 
 import { internalEmailsFromEnv } from "./internal-accounts";
@@ -24,6 +26,7 @@ export async function getOverviewStats(
   now: Date = newDate()
 ): Promise<OverviewStats> {
   const edges = weekEdges(now, STATS_TREND_WEEKS);
+  const sourcesOn = await isFeatureEnabledForEveryone(SIGNUP_SOURCE);
   const [
     users,
     subscriptions,
@@ -84,9 +87,11 @@ export async function getOverviewStats(
       _max: { createdAt: true },
     }),
     prisma.waitlist.count(),
-    prisma.signupSource.findMany({
-      select: { userId: true, source: true, referrerHost: true },
-    }),
+    sourcesOn
+      ? prisma.signupSource.findMany({
+          select: { userId: true, source: true, referrerHost: true },
+        })
+      : undefined,
     /* Real weekly activity: users with a product event other than the signup. */
     ...Array.from({ length: STATS_TREND_WEEKS }, (_, i) =>
       prisma.activationEvent.groupBy({
@@ -120,4 +125,10 @@ export async function getOverviewStats(
     weeklyEventUserIds: weekly.map((rows) => rows.map((row) => row.userId)),
     waitlist,
   });
+}
+
+/** Per-source counts, or null while `signup_source` is off. */
+export async function getSignupSourceCounts() {
+  if (!(await isFeatureEnabledForEveryone(SIGNUP_SOURCE))) return null;
+  return (await getOverviewStats()).signupSources ?? null;
 }

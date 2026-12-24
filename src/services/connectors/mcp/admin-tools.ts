@@ -7,7 +7,7 @@ import {
   getAdminOverview,
   getAdminSignupStats,
 } from "@/services/admin/overview";
-import { getOverviewStats } from "@/services/admin/overview-stats-data";
+import { getSignupSourceCounts } from "@/services/admin/overview-stats-data";
 import { getAdminUserDetail, searchAdminUsers } from "@/services/admin/users";
 import { listBugReports } from "@/services/bug-reports/bug-report-service";
 import { createAnnouncement } from "@/services/popups/announcements";
@@ -152,7 +152,7 @@ export const ADMIN_TOOLS: McpTool[] = [
   defineAdminTool({
     name: "needt_admin_overview",
     description:
-      "Admin only, read only. The Admin Overview in numbers: total users, sign-ups today and in the last 7 days, confirmed vs unconfirmed email, paying plans (Pro, Lifetime), active trials, Free, waitlist size, whether sign-ups are open, every feature flag's state, and growth against the goal (weekly actives and paying people vs 300 and 100 by 05.05.2027, trials counted separately, 8-week trend), and sign-ups, trials and paid per sign-up source (internal accounts left out; stored only while the signup_source flag is on). MRR is not computed (Pro monthly and yearly are not told apart) and comes back null. Needs needt.admin.read.",
+      "Admin only, read only. The Admin Overview in numbers: total users, sign-ups today and in the last 7 days, confirmed vs unconfirmed email, paying plans (Pro, Lifetime), active trials, Free, waitlist size, whether sign-ups are open, every feature flag's state, and growth against the goal (weekly actives and paying people vs 300 and 100 by 05.05.2027, trials counted separately, 8-week trend). MRR is not computed (Pro monthly and yearly are not told apart) and comes back null. Needs needt.admin.read.",
     annotations: {
       title: "Admin overview",
       readOnlyHint: true,
@@ -163,7 +163,7 @@ export const ADMIN_TOOLS: McpTool[] = [
     input: z.object({}).strict(),
     invoke: (ctx) =>
       audited(ctx, "needt_admin_overview", {}, async () => {
-        const [overview, signups, flags, growth, stats] = await Promise.all([
+        const [overview, signups, flags, growth, sources] = await Promise.all([
           getAdminOverview(),
           getAdminSignupStats(),
           listAdminFeatureFlags(),
@@ -172,7 +172,8 @@ export const ADMIN_TOOLS: McpTool[] = [
             await logger.error("Admin growth failed", { error }, LOG_SOURCE);
             return null;
           }),
-          getOverviewStats().catch(async (error) => {
+          /* Null while the signup_source flag is off; the key is then absent. */
+          getSignupSourceCounts().catch(async (error) => {
             await logger.error("Admin sources failed", { error }, LOG_SOURCE);
             return null;
           }),
@@ -192,7 +193,7 @@ export const ADMIN_TOOLS: McpTool[] = [
           signupsOpen: signups.signupsOpen,
           mrr: null,
           growth,
-          signupSources: stats?.signupSources ?? null,
+          ...(sources ? { signupSources: sources } : {}),
           flags: flags.map((flag) => ({
             key: flag.key,
             enabled: flag.enabled,

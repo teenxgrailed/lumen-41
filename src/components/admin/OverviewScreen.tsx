@@ -137,36 +137,38 @@ export function OverviewScreen() {
               . Counting started on 14.11.2026.
             </p>
           </section>
-          <section className="admin-card" data-admin-sources="">
-            <h2 className="admin-section-title">Sign-up sources</h2>
-            <div className="admin-table-wrap">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>Source</th>
-                    <th>Sign-ups</th>
-                    <th>Trials</th>
-                    <th>Paid</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {o.signupSources.map((row) => (
-                    <tr key={row.source} data-admin-source={row.source}>
-                      <td>{row.source}</td>
-                      <td>{row.signups}</td>
-                      <td>{row.trials}</td>
-                      <td>{row.paid}</td>
+          {o.signupSources ? (
+            <section className="admin-card" data-admin-sources="">
+              <h2 className="admin-section-title">Sign-up sources</h2>
+              <div className="admin-table-wrap">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Source</th>
+                      <th>Sign-ups</th>
+                      <th>Trials</th>
+                      <th>Paid</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="admin-note">
-              The campaign source an account arrived with, else the referring
-              site. Stored from the day the signup_source flag is turned on;
-              everyone else is &quot;not recorded&quot;.
-            </p>
-          </section>
+                  </thead>
+                  <tbody>
+                    {o.signupSources.map((row) => (
+                      <tr key={row.source} data-admin-source={row.source}>
+                        <td>{row.source}</td>
+                        <td>{row.signups}</td>
+                        <td>{row.trials}</td>
+                        <td>{row.paid}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="admin-note">
+                The campaign source an account arrived with, else the referring
+                site. Stored from the day the signup_source flag is turned on;
+                everyone else is &quot;not recorded&quot;.
+              </p>
+            </section>
+          ) : null}
           <GrowthBlock stats={o} />
         </>
       ) : null}

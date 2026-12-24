@@ -4,6 +4,7 @@ import { POST } from "@/app/api/mcp/route";
 import { recordAdminAudit } from "@/services/admin/audit";
 import { getAdminGrowth } from "@/services/admin/growth";
 import { queryAdminLogs } from "@/services/admin/logs";
+import { getSignupSourceCounts } from "@/services/admin/overview-stats-data";
 import { getAdminUserDetail, searchAdminUsers } from "@/services/admin/users";
 import {
   type BearerAuth,
@@ -68,9 +69,9 @@ jest.mock("@/services/admin/overview", () => ({
   }),
 }));
 jest.mock("@/services/admin/overview-stats-data", () => ({
-  getOverviewStats: jest.fn().mockResolvedValue({
-    signupSources: [{ source: "tiktok", signups: 2, trials: 1, paid: 0 }],
-  }),
+  getSignupSourceCounts: jest
+    .fn()
+    .mockResolvedValue([{ source: "tiktok", signups: 2, trials: 1, paid: 0 }]),
 }));
 jest.mock("@/services/admin/growth", () => ({
   getAdminGrowth: jest.fn().mockResolvedValue({
@@ -318,6 +319,13 @@ describe("needt.admin.read scope and role", () => {
     expect(status).toBe(403);
     expect(body.error).toBe("insufficient_scope");
     expect(body.scope).toContain("needt.admin.read");
+  });
+
+  it("has no signupSources key while the flag is off", async () => {
+    (getSignupSourceCounts as jest.Mock).mockResolvedValueOnce(null);
+    setCaller(oauth(["needt.read", "needt.admin.read"]), ADMIN);
+    const { payload } = await call("needt_admin_overview");
+    expect(payload).not.toHaveProperty("signupSources");
   });
 
   it("answers an admin with the scope, audit-logs the read and rate-limits it", async () => {

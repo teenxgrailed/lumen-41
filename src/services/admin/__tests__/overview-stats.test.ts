@@ -368,6 +368,10 @@ describe("goals", () => {
 });
 
 describe("sign-up sources", () => {
+  it("has no sources key without a sources input (flag off)", () => {
+    expect(stats({ users: [user("a")] })).not.toHaveProperty("signupSources");
+  });
+
   it("counts sign-ups, trials and paid per source, without internal ones", () => {
     const s = stats({
       users: [
