@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Needt",
   "short_name": "Needt",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Capture anything into Needt, block distractions during focus blocks, and keep YouTube clean: no Shorts, no feed, no account needed.",
   "minimum_chrome_version": "121",
   "icons": {
