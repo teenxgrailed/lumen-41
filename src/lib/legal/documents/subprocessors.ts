@@ -3,7 +3,8 @@ import { APPLE_LINKS, CREEM_LINKS } from "./terms";
 
 /** The subprocessor list, as Markdown. Rendered by `src/app/subprocessors/page.tsx`. */
 export function subprocessorsMarkdown(): string {
-  const date = formatLegalDate();
+  /* Last changed 24 December 2026: the analytics line under "Not used". */
+  const date = formatLegalDate("2026-12-24");
   return `# Needt Subprocessors
 
 Last updated: ${date}
@@ -48,7 +49,7 @@ These are not our subprocessors. When you connect them, Needt exchanges your dat
 
 ## Not used
 
-- No advertising networks and no third-party analytics or tracking scripts. The one analytics tool is Umami, self-hosted on our own server (stats.needt.app): no cookies, and for the page-view counter aggregate page views only, no personal profile, Do Not Track honoured. The same self-hosted Umami also processes the product events about your account (pseudonymous, sent from our server, so Do Not Track does not apply to them). It runs on needt.app and in the app, and no third party receives that data.
+- No advertising networks and no third-party analytics or tracking scripts. The one analytics tool is Umami, self-hosted on our own server (stats.needt.app), and no third party receives its data. It sets no cookies. It processes page visits, clicks and events about your account. The [Privacy Notice](/privacy) says which identifiers it uses and how to turn it off or object.
 - Fonts are served from our own server, not from Google Fonts.
 
 Questions about this list: **${PRIVACY_EMAIL}**.

@@ -59,10 +59,11 @@ describe("published legal pages", () => {
     async (name) => {
       const html = await render(name);
       expect(html).toContain("<h1");
-      // The Privacy Notice carries its own later date (see privacy.ts).
+      // The Privacy Notice and the subprocessor list carry their own later
+      // date (see privacy.ts).
       expect(html).toContain(
-        name === "privacy"
-          ? formatLegalDate("2026-11-15")
+        name === "privacy" || name === "subprocessors"
+          ? formatLegalDate("2026-12-24")
           : formatLegalDate(LEGAL_EFFECTIVE_DATE)
       );
       // No review marker and no raw template placeholder reaches a reader:
@@ -94,6 +95,20 @@ describe("published legal pages", () => {
     expect(privacy).not.toContain("There is no analytics or tracking script");
     expect(subs).toContain("Umami");
     expect(subs).not.toContain("no analytics or tracking scripts in the app");
+  });
+
+  it("says which identifiers analytics uses, how to stop it and how long it stays", () => {
+    const privacy = privacyMarkdown();
+    expect(privacy).toContain("visitor code");
+    expect(privacy).toContain("region and city");
+    expect(privacy).toContain("a code that stands for your account");
+    expect(privacy).toContain("Share usage data");
+    expect(privacy).toContain("You can object");
+    expect(privacy).toContain("not removed when you delete your account");
+    expect(privacy).toContain("umami.disabled");
+    expect(privacy).not.toContain("no personal identifiers");
+    expect(privacy).not.toContain("keeps no personal profile");
+    expect(subprocessorsMarkdown()).not.toContain("no personal profile");
   });
 
   it("names the operator, the seller and the governing law", async () => {
