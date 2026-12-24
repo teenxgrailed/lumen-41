@@ -4,6 +4,7 @@ import { passwordSchema } from "@/lib/auth/password-schema";
 import { isSigningUpSession } from "@/lib/auth/signing-up-session";
 import { confirmEmailVerification } from "@/lib/email/email-verification";
 import { logger } from "@/lib/logger";
+import { afterConfirmPath } from "@/lib/onboarding/entry";
 
 const LOG_SOURCE = "EmailVerificationConfirmAPI";
 
@@ -31,14 +32,27 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    return NextResponse.json(
-      await confirmEmailVerification({
-        email,
-        token,
-        newPassword,
-        sameSession: await isSigningUpSession(request, email),
-      })
+    const sameSession = await isSigningUpSession(request, email);
+    const result = await confirmEmailVerification({
+      email,
+      token,
+      newPassword,
+      sameSession,
+    });
+    if (result.status !== "verified") return NextResponse.json(result);
+    /* The address is confirmed either way: a failed read only loses the way
+       back into onboarding. */
+    const next = await afterConfirmPath(email, sameSession).catch(
+      async (error) => {
+        await logger.warn(
+          "Could not read where to go after confirming",
+          { error: error instanceof Error ? error.message : "Unknown error" },
+          LOG_SOURCE
+        );
+        return null;
+      }
     );
+    return NextResponse.json(next ? { ...result, next } : result);
   } catch (error) {
     await logger.error(
       "Email verification confirmation failed",

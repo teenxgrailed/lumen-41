@@ -1,10 +1,16 @@
+import { requiresEmailVerificationBeforeAccess } from "@/lib/auth/email-verification-access";
 import { newDate } from "@/lib/date-utils";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { ONBOARDING_V3 } from "@/lib/feature-flags-keys";
 import { prisma } from "@/lib/prisma";
 import { openTaskWhere } from "@/lib/tasks/open-task";
 
-import { ONBOARDING_RESUME_PATH, SETUP_PATH, START_PATH } from "./paths";
+import {
+  AFTER_CONFIRM_PATH,
+  ONBOARDING_RESUME_PATH,
+  SETUP_PATH,
+  START_PATH,
+} from "./paths";
 
 export * from "./paths";
 
@@ -123,4 +129,33 @@ export async function todayOnboardingGuard(
   if (!flagOn) return { kind: "none" };
   const snapshot = await readOnboardingSnapshot(userId);
   return decideTodayGuard({ flagOn, snapshot, ...cookies });
+}
+
+/**
+ * Where "Continue to Needt" leads somebody who confirmed their address while
+ * still inside `/start`, or null for everybody else (they land in Settings).
+ * `signedIn`: this browser holds the account's session; another one signs in
+ * first. With confirmation not required an unconfirmed account can already be
+ * using the app (the banner's Resend), so only saved answers count there.
+ */
+export async function afterConfirmPath(
+  email: string,
+  signedIn: boolean
+): Promise<string | null> {
+  const user = await prisma.user.findUnique({
+    where: { email: email.trim().toLowerCase() },
+    select: { id: true, userSettings: { select: { onboarding: true } } },
+  });
+  if (!user || !(await isFeatureEnabled(ONBOARDING_V3, user.id))) return null;
+  const snapshot = await readOnboardingSnapshot(user.id);
+  if (!snapshot || !isOnboardingPending(snapshot)) return null;
+  if (
+    !user.userSettings?.onboarding &&
+    !(await requiresEmailVerificationBeforeAccess())
+  ) {
+    return null;
+  }
+  return signedIn
+    ? AFTER_CONFIRM_PATH
+    : `/auth/signin?callbackUrl=${encodeURIComponent(AFTER_CONFIRM_PATH)}`;
 }

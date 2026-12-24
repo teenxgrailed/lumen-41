@@ -2,6 +2,8 @@
    (/auth/reset-password?token=…) and "Confirm your email"
    (/auth/confirm-email?email=…&token=…). Pure decisions only, so both faces
    (desktop, phone) and the tests read the same rules. */
+import { safeCallbackPath } from "@/lib/auth/callback-url";
+
 import { MIN_PASSWORD } from "./auth-logic";
 
 export type NewPasswordProblem = null | "short";
@@ -65,11 +67,18 @@ export const CONFIRMED_NEXT = "/settings?emailVerification=verified";
 
 /**
  * Where "Continue to Needt" goes: the deep link sign-up interrupted (a buy
- * link, say) when one was remembered, else Settings. A remembered Settings
- * link still carries the "Email confirmed" notice.
+ * link, say) when one was remembered; else the onboarding screen the server
+ * named (`next`, somebody still inside /start); else Settings. A remembered
+ * Settings link still carries the "Email confirmed" notice.
  */
-export function confirmedNext(remembered: string | null): string {
-  if (!remembered) return CONFIRMED_NEXT;
+export function confirmedNext(
+  remembered: string | null,
+  next?: unknown
+): string {
+  if (!remembered) {
+    const path = safeCallbackPath(typeof next === "string" ? next : null);
+    return path === safeCallbackPath(null) ? CONFIRMED_NEXT : path;
+  }
   if (!remembered.startsWith("/settings")) return remembered;
   const url = new URL(remembered, "https://needt.invalid");
   url.searchParams.set("emailVerification", "verified");

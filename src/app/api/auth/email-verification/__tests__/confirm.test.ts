@@ -15,6 +15,10 @@ jest.mock("@/lib/auth/session-version", () => ({
 jest.mock("@/lib/email/email-verification", () => ({
   confirmEmailVerification: jest.fn(),
 }));
+/* Where to go next is confirm-next.test.ts's. */
+jest.mock("@/lib/onboarding/entry", () => ({
+  afterConfirmPath: jest.fn(async () => null),
+}));
 jest.mock("@/lib/prisma", () => ({
   prisma: { user: { findUnique: jest.fn() } },
 }));

@@ -23,6 +23,7 @@ import {
 import { newDate } from "@/lib/date-utils";
 import { sendEmailVerification } from "@/lib/email/email-verification";
 import { logger } from "@/lib/logger";
+import { onboardingAnswersSchema } from "@/lib/onboarding/answers";
 import { SETUP_PATH, onboardingEntryPath } from "@/lib/onboarding/entry";
 import { prisma } from "@/lib/prisma";
 import { publicRequestUrl } from "@/lib/public-url";
@@ -107,6 +108,14 @@ export async function POST(request: NextRequest) {
     if (limited) return limited;
 
     const passwordHash = await hash(parsed.data.password, 12);
+    /* What `/start` asked before the account existed, so the confirmation link
+       can carry on from it on any device. Bad answers never fail a sign-up. */
+    const answers = onboardingAnswersSchema.safeParse(
+      (body as { answers?: unknown }).answers
+    );
+    const onboarding = answers.success
+      ? (answers.data as unknown as Prisma.InputJsonValue)
+      : undefined;
 
     /* An address that registered but never confirmed holds a password nobody
        has proven. Registering it again after a day replaces that password, so
@@ -144,6 +153,11 @@ export async function POST(request: NextRequest) {
           prisma.verificationToken.deleteMany({
             where: { identifier: email },
           }),
+          /* The earlier registrant's answers go with their password. */
+          prisma.userSettings.updateMany({
+            where: { userId: existing.id },
+            data: { onboarding: onboarding ?? Prisma.DbNull },
+          }),
         ]);
         try {
           await sendEmailVerification({
@@ -164,6 +178,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true }, { status: 201 });
     }
 
+    const defaults = newAccountDefaults(parsed.data);
     const user = await prisma.user.create({
       data: {
         email,
@@ -177,7 +192,10 @@ export async function POST(request: NextRequest) {
             id_token: passwordHash,
           },
         },
-        ...newAccountDefaults(parsed.data),
+        ...defaults,
+        userSettings: {
+          create: { ...defaults.userSettings.create, onboarding },
+        },
       },
       select: { id: true },
     });

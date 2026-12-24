@@ -48,6 +48,7 @@ import {
   confirmAge,
   emailVerified,
   fetchPlan,
+  fetchSavedAnswers,
   publicSignupOpen,
   registerEmail,
   resendVerification,
@@ -57,6 +58,7 @@ import {
   startGift,
 } from "./ob3-api";
 import {
+  ACCOUNT_STEP_INDEX,
   COUNTED3,
   DARK_STEPS,
   PHASES,
@@ -115,6 +117,9 @@ const readDraft = (): Draft | null => {
     return null;
   }
 };
+/** A draft still holding the opening defaults says nothing about the person. */
+const untouched = (a: OnboardingAnswers) =>
+  JSON.stringify(a) === JSON.stringify(startingAnswers());
 const writeDraft = (d: Draft) => {
   try {
     sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d));
@@ -232,6 +237,10 @@ export function Ob3Flow({
   const step: Step3 = STEPS3[k];
   const GIFT_END = longDate(giftEnd);
 
+  /* False while a later screen, opened with no draft of its own (the mail
+     link in a new tab or another browser), reads what the account saved:
+     nothing may write the defaults meanwhile. */
+  const [restored, setRestored] = useState(false);
   /* A draft survives the sign-in redirect and the checkout return. The
      answers also survive a reload: the flow starts over, already filled in. */
   useEffect(() => {
@@ -248,11 +257,28 @@ export function Ob3Flow({
     if (q === "apple" || q === "google") setAcct(q);
     if (params.get("billing") === "success") setPaid(true);
     if (window.innerWidth >= 680) setView("list");
+    const late =
+      signedIn.current &&
+      isStep(startStep) &&
+      STEPS3.indexOf(startStep) > ACCOUNT_STEP_INDEX;
+    if (!late || (d?.a && !untouched(d.a))) {
+      setRestored(true);
+      return;
+    }
+    void fetchSavedAnswers()
+      .catch(() => null)
+      .then((saved) => {
+        if (saved) setA(saved);
+        // Confirmed with nothing to plan from: ask, rather than invent a week.
+        else if (params.get("from") === "confirm") setK(STEPS3.indexOf("name"));
+        setRestored(true);
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
+    if (!restored) return;
     writeDraft({ a, billing, planSel, acct, giftEnd: giftEnd.toISOString() });
-  }, [a, billing, planSel, acct, giftEnd]);
+  }, [restored, a, billing, planSel, acct, giftEnd]);
 
   const tasks = useMemo(() => planTasks(a), [a]);
   const weekly = tasks.reduce((s, t) => s + t.minutes * t.rep, 0);
@@ -403,7 +429,7 @@ export function Ob3Flow({
     setAuthBusy("email");
     setAuthErr(null);
     try {
-      await registerEmail(email.trim(), password, nm, true);
+      await registerEmail(email.trim(), password, nm, true, a);
       const r = await signIn("credentials", {
         email: email.trim(),
         password,
@@ -448,7 +474,7 @@ export function Ob3Flow({
 
   /* gift: save the answers, start the 14 days (once, after the email is confirmed) */
   useEffect(() => {
-    if (step !== "gift") return;
+    if (step !== "gift" || !restored) return;
     setGift(false);
     let alive = true;
     void saveAnswersRemote(a).catch(() => undefined);
@@ -465,7 +491,7 @@ export function Ob3Flow({
       clearTimeout(t);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
+  }, [step, restored]);
 
   /* card: ask whether checkout is open before offering a card */
   useEffect(() => {
@@ -502,7 +528,7 @@ export function Ob3Flow({
 
   /* opening: write the week for real, then land in the calendar */
   useEffect(() => {
-    if (step !== "opening") return;
+    if (step !== "opening" || !restored) return;
     let alive = true;
     setCommit({ state: "run" });
     const started = Date.now();
@@ -525,7 +551,7 @@ export function Ob3Flow({
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, commitTry]);
+  }, [step, commitTry, restored]);
 
   useEffect(() => {
     const kd = (e: KeyboardEvent) => {
