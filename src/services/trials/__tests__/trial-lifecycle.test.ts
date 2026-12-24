@@ -4,6 +4,7 @@ import { SubscriptionPlan, SubscriptionStatus } from "@prisma/client";
 
 import { newDate } from "@/lib/date-utils";
 import { EmailService } from "@/lib/email/email-service";
+import { TRIAL_ENDING_EMAIL } from "@/lib/feature-flags-keys";
 import { prisma } from "@/lib/prisma";
 
 jest.mock("@/services/email-lifecycle/people", () => ({
@@ -93,6 +94,40 @@ describe("trial lifecycle worker", () => {
       where: { id: "trial-1" },
       data: { day14ClaimedAt: newDate("2026-09-16T12:00:00.000Z") },
     });
+  });
+
+  it("sends neither older mail while the trial-ending flag is on", async () => {
+    jest
+      .mocked(flagStates)
+      .mockImplementation(async (_ids, key) =>
+        key === TRIAL_ENDING_EMAIL
+          ? new Map([["user-1", true]])
+          : new Map<string, boolean>()
+      );
+    jest
+      .mocked(prisma.trialGrant.findMany)
+      .mockResolvedValueOnce([expiredGrant] as never) // day14
+      .mockResolvedValueOnce([expiredGrant] as never); // day11
+
+    await expect(
+      processTrialLifecycle(newDate("2026-09-16T12:00:00.000Z"))
+    ).resolves.toEqual({ day11: 0, day14: 0 });
+    expect(EmailService.sendEmail).not.toHaveBeenCalled();
+    // Set aside for this pass, never marked sent.
+    expect(jest.mocked(prisma.trialGrant.update).mock.calls).toEqual([
+      [
+        {
+          where: { id: "trial-1" },
+          data: { day14ClaimedAt: newDate("2026-09-16T12:00:00.000Z") },
+        },
+      ],
+      [
+        {
+          where: { id: "trial-1" },
+          data: { day11ClaimedAt: newDate("2026-09-16T12:00:00.000Z") },
+        },
+      ],
+    ]);
   });
 
   it("does not send the trial mail to someone who turned offers off", async () => {

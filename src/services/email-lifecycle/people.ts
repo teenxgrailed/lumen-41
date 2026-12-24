@@ -6,6 +6,7 @@ import { resolveCategories } from "@/lib/email/preferences";
 import { normalizeMailbox, suppressionKey } from "@/lib/email/suppression";
 import { effectiveSubscriptionPlan } from "@/lib/entitlements";
 import { rolloutBucket } from "@/lib/feature-flags";
+import { TRIAL_ENDING_EMAIL } from "@/lib/feature-flags-keys";
 import { prisma } from "@/lib/prisma";
 import { openTaskWhere } from "@/lib/tasks/open-task";
 
@@ -26,10 +27,11 @@ function toCounts(rows: Array<{ userId: string | null; n: number }>): Counts {
 }
 
 export async function flagStates(
-  userIds: string[]
+  userIds: string[],
+  key: string = EMAIL_PROGRAM_FLAG
 ): Promise<Map<string, boolean>> {
   const flag = await prisma.featureFlag.findUnique({
-    where: { key: EMAIL_PROGRAM_FLAG },
+    where: { key },
     include: {
       overrides: {
         where: { userId: { in: userIds } },
@@ -45,10 +47,7 @@ export async function flagStates(
     } else if (!flag?.enabled) {
       states.set(id, false);
     } else {
-      states.set(
-        id,
-        rolloutBucket(EMAIL_PROGRAM_FLAG, id) < flag.rolloutPercentage
-      );
+      states.set(id, rolloutBucket(key, id) < flag.rolloutPercentage);
     }
   }
   return states;
@@ -108,7 +107,12 @@ export async function loadPeople(
         },
       },
       trialGrant: {
-        select: { startedAt: true, endsAt: true, day11SentAt: true },
+        select: {
+          startedAt: true,
+          endsAt: true,
+          day11SentAt: true,
+          day14SentAt: true,
+        },
       },
       proGifts: {
         where: { revokedAt: null, startsAt: { lte: now }, endsAt: { gt: now } },
@@ -126,6 +130,7 @@ export async function loadPeople(
 
   const [
     flags,
+    trialReminderFlags,
     suppressed,
     tasks,
     scheduled,
@@ -135,6 +140,7 @@ export async function loadPeople(
     habitChecks,
   ] = await Promise.all([
     flagStates(ids),
+    flagStates(ids, TRIAL_ENDING_EMAIL),
     prisma.emailSuppression.findMany({
       where: { emailHash: { in: emails.map(suppressionKey) } },
       select: { emailHash: true },
@@ -256,12 +262,14 @@ export async function loadPeople(
         ? suppressedHashes.has(suppressionKey(normalizeMailbox(user.email)))
         : false,
       flagOn: flags.get(user.id) ?? false,
+      trialReminderOn: trialReminderFlags.get(user.id) ?? false,
       paid: plan !== SubscriptionPlan.FREE && !gift,
       trial: user.trialGrant
         ? {
             startedAt: user.trialGrant.startedAt,
             endsAt: user.trialGrant.endsAt,
             legacyThreeDaySentAt: user.trialGrant.day11SentAt,
+            legacyEndedSentAt: user.trialGrant.day14SentAt,
           }
         : null,
       gift: gift ? { endsAt: gift.endsAt } : null,

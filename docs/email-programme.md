@@ -20,6 +20,25 @@ Environment: `RESEND_WEBHOOK_SECRET` (Svix signing secret of the Resend webhook)
 
 The flag `email_program` (src/lib/feature-flags.ts) gates everything optional.
 
+## The trial-ending reminder on its own
+
+The flag `trial_ending_email` (off, no row) sends the trial-ending reminder and
+no other optional mail, while `email_program` stays off. One mail per person:
+`trial-ending-3d`, three days before the end, or with the end date in the
+subject when fewer days are left. No "ends today" and no "has ended" mail.
+
+- Only trials that are still running. Never a second trial mail, from this
+  engine or from the older sender (`src/services/trials/`), which leaves people
+  alone while the flag is on for them. A sent reminder marks both older
+  milestones on the grant.
+- It is selling mail: the footer name and postal address above are required,
+  and it carries the one-click unsubscribe (category Offers). Suppression, the
+  person's categories and the email switch apply, as for the whole programme.
+- Turn it on: admin feature flags, `trial_ending_email`, enabled, 100%.
+- Count first (read only, counts only):
+  `node scripts/trial-mail-dry-run.cjs` in the production web image, or
+  `npm run build:scripts && node dist/scripts/trial-mail-dry-run.cjs`.
+
 ## How a decision is made
 
 `decide()` in `src/services/email-lifecycle/decide.ts` is pure. Order: flag,

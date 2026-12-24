@@ -94,12 +94,20 @@ export function getOnboardDay9Template(base: LifecycleBase) {
 }
 
 export function getTrialEnding3dTemplate(
-  base: LifecycleBase & { endsAt: Date; priceLine?: string }
+  base: LifecycleBase & {
+    endsAt: Date;
+    priceLine?: string;
+    /** Name the date: fewer than three days are left. */
+    byDate?: boolean;
+  }
 ) {
+  const title = base.byDate
+    ? `Your Pro trial ends on ${longDate(base.endsAt)}`
+    : "Your Pro trial ends in 3 days";
   return optional(base, {
-    subject: "Your Pro trial ends in 3 days",
+    subject: title,
     preheader: `It ends on ${longDate(base.endsAt)}.`,
-    heading: "Your Pro trial ends in 3 days",
+    heading: title,
     paragraphs: [
       hello(base.name),
       `Your ${APP_NAME} Pro trial ends on ${longDate(base.endsAt)}. After that your account moves to Free, and everything you made stays where it is.`,

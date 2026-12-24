@@ -35,21 +35,27 @@ import { openTaskWhere } from "@/lib/tasks/open-task";
 
 import { candidateIds } from "./candidates";
 import { byPriority, decide } from "./decide";
+import {
+  CLAIM_TTL_MINUTES,
+  type LedgerRow,
+  MAX_ATTEMPTS,
+  RETRY_AFTER_HOURS,
+  TRIAL_REMINDER_SENT,
+  existingFor,
+  ledgerKey,
+  trialMailExisting,
+} from "./ledger";
 import { loadPeople } from "./people";
 import { GIFT_RULE, OPTIONAL_RULE_KEYS, RULES } from "./rules";
-import type { ExistingSend, Person, Rule, RuleContext, RuleKey } from "./types";
+import { isTrialReminderOnly } from "./trial-reminder";
+import type { Person, Rule, RuleContext, RuleKey } from "./types";
 import { safeTimeZone } from "./zone";
 
 const LOG_SOURCE = "EmailLifecycle";
 const DAY_MS = 24 * 60 * 60 * 1000;
-const HOUR_MS = 60 * 60 * 1000;
-const MINUTE_MS = 60 * 1000;
-
-/** A claim with no result after this long is treated as a crash. */
-export const CLAIM_TTL_MINUTES = 15;
-export const MAX_ATTEMPTS = 3;
-export const RETRY_AFTER_HOURS = 1;
 const BATCH = 200;
+
+export { CLAIM_TTL_MINUTES, MAX_ATTEMPTS, RETRY_AFTER_HOURS, existingFor };
 
 export type SweepSummary = {
   evaluated: number;
@@ -58,18 +64,6 @@ export type SweepSummary = {
   deferred: number;
   failed: number;
   skipped: Record<string, number>;
-};
-
-type LedgerRow = {
-  id: string;
-  userId: string | null;
-  ruleKey: string;
-  dedupeKey: string;
-  status: string;
-  deferUntil: Date | null;
-  attempts: number;
-  claimedAt: Date | null;
-  updatedAt: Date;
 };
 
 const plus = (date: Date, ms: number) => newDate(date.getTime() + ms);
@@ -85,37 +79,6 @@ function appUrl(): string {
 export function dryRunFromEnv(): boolean {
   return process.env.EMAIL_PROGRAM_DRY_RUN === "1";
 }
-
-/**
- * What `decide` should see for an existing ledger row: a fresh claim and a
- * sent or skipped row end the rule; a failure waits an hour and stops after
- * three tries; a stale claim is a crash and is retried.
- */
-export function existingFor(
-  row: LedgerRow | undefined,
-  now: Date
-): ExistingSend {
-  if (!row) return null;
-  if (row.status === "claimed") {
-    const stale =
-      !row.claimedAt ||
-      row.claimedAt < plus(now, -CLAIM_TTL_MINUTES * MINUTE_MS);
-    return stale ? { status: "retry", deferUntil: null } : row;
-  }
-  if (row.status === "failed") {
-    if (row.attempts >= MAX_ATTEMPTS) {
-      return { status: "skipped", deferUntil: null };
-    }
-    const retryAt = plus(row.updatedAt, RETRY_AFTER_HOURS * HOUR_MS);
-    return retryAt > now
-      ? { status: "deferred", deferUntil: retryAt }
-      : { status: "retry", deferUntil: null };
-  }
-  return { status: row.status, deferUntil: row.deferUntil };
-}
-
-const ledgerKey = (userId: string, ruleKey: string, dedupe: string) =>
-  `${userId}|${ruleKey}|${dedupe}`;
 
 function firstName(person: Person): string | null {
   const name = person.name?.trim();
@@ -197,7 +160,16 @@ export async function renderForRule(
       return getOnboardDay9Template(base);
     case "trial-ending-3d":
       if (!person.trial) throw new Error("No trial");
-      return getTrialEnding3dTemplate({ ...base, endsAt: person.trial.endsAt });
+      return getTrialEnding3dTemplate({
+        ...base,
+        endsAt: person.trial.endsAt,
+        /* On its own it is also the only notice for a trial with a day or two
+           left when the flag is turned on: "in 3 days" would be false. */
+        byDate:
+          isTrialReminderOnly(ruleKey, person) &&
+          Math.ceil((person.trial.endsAt.getTime() - now.getTime()) / DAY_MS) <
+            3,
+      });
     case "trial-ending-0d":
       return getTrialEnding0dTemplate({
         ...base,
@@ -340,7 +312,9 @@ async function sendOptional(
   rule: Rule,
   claimed: { id: string; attempt: number },
   settings: EmailProgramSettings,
-  now: Date
+  now: Date,
+  /** Kept on the ledger row of a sent mail. */
+  sentReason?: string
 ): Promise<boolean> {
   const { id } = claimed;
   const category = rule.category;
@@ -375,6 +349,7 @@ async function sendOptional(
       status: "sent",
       sentAt: newDate(),
       resendId: result.jobId,
+      ...(sentReason ? { reason: sentReason } : {}),
     });
     return true;
   } catch (error) {
@@ -392,6 +367,22 @@ async function sendOptional(
     );
     return false;
   }
+}
+
+/**
+ * Marks both older milestones on the grant, so the older sender
+ * (services/trials) never mails this person again, whatever the flags say
+ * later.
+ */
+async function markOlderTrialMails(userId: string, sentAt: Date) {
+  await prisma.trialGrant.updateMany({
+    where: { userId, day11SentAt: null },
+    data: { day11SentAt: sentAt },
+  });
+  await prisma.trialGrant.updateMany({
+    where: { userId, day14SentAt: null },
+    data: { day14SentAt: sentAt },
+  });
 }
 
 function emptySummary(): SweepSummary {
@@ -450,6 +441,7 @@ export async function runEmailSweep(
         attempts: true,
         claimedAt: true,
         updatedAt: true,
+        reason: true,
       },
     });
     const ledger = new Map<string, LedgerRow>();
@@ -476,12 +468,18 @@ export async function runEmailSweep(
         summary.evaluated += 1;
         const dedupe = rule.dedupeKey(person, {}, now);
         const row = ledger.get(ledgerKey(person.userId, rule.key, dedupe));
+        const reminderOnly = isTrialReminderOnly(rule.key, person);
         const decision = decide({
           rule,
           person,
           now,
           footerResolved: Boolean(settings.footer),
-          existing: existingFor(row, now),
+          existing: trialMailExisting(
+            person,
+            rule.key,
+            ledger,
+            existingFor(row, now)
+          ),
         });
         if (decision.kind === "wait") continue;
         if (decision.kind === "skip") {
@@ -533,9 +531,11 @@ export async function runEmailSweep(
           rule,
           claimed,
           settings,
-          now
+          now,
+          reminderOnly ? TRIAL_REMINDER_SENT : undefined
         );
         if (ok) {
+          if (reminderOnly) await markOlderTrialMails(person.userId, now);
           summary.sent += 1;
           person.lastMarketingSentAt = now;
         } else {
