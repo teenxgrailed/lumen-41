@@ -62,7 +62,9 @@ afterEach(() => {
 });
 
 const view = () =>
-  host.querySelector("[data-yearly-switch]")?.getAttribute("data-yearly-switch");
+  host
+    .querySelector("[data-yearly-switch]")
+    ?.getAttribute("data-yearly-switch");
 
 function button(label: string) {
   const found = Array.from(host.querySelectorAll("button")).find((b) =>
@@ -138,6 +140,16 @@ describe.each([
     expect(view()).toBe("done");
     expect(host.textContent).toContain("You're on Pro yearly");
     expect(window.sessionStorage.getItem(SWITCH_MARKER)).toBeNull();
+  });
+
+  it("moves to waiting when the page was kept and is seen again", async () => {
+    render();
+    await click("Switch to yearly");
+    await click("Continue to Creem");
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(view()).toBe("waiting");
   });
 
   it("goes back to the offer when the person did not switch", async () => {

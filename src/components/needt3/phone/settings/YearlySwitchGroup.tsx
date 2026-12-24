@@ -3,7 +3,7 @@
 import { useYearlySwitch } from "@/lib/needt3/hooks/yearly-switch";
 
 import { PkButton } from "../kit";
-import { PsGroup, PsRow } from "./parts";
+import { PsRow } from "./parts";
 
 /** Monthly Pro to yearly, as its own group on the phone's Plan page. */
 export function YearlySwitchGroup() {
@@ -11,16 +11,22 @@ export function YearlySwitchGroup() {
   const { view, copy } = s;
   if (!view) return null;
 
+  /* The wrapper is the group itself, so the page's group spacing applies. */
   if (view === "confirm" || view === "opening") {
     return (
-      <div data-yearly-switch={view}>
-        <PsGroup title="Switch to yearly">
+      <section className="ps-group" data-yearly-switch={view}>
+        <span className="pk-label ps-group-label">Switch to yearly</span>
+        <div className="ps-card">
           {copy.confirm.map(([title, text]) => (
             <PsRow key={title} title={title} desc={text} />
           ))}
-        </PsGroup>
+        </div>
         {s.error ? (
-          <p className="ps-hint" role="alert">
+          <p
+            className="ps-hint"
+            role="alert"
+            style={{ color: "var(--destructive)" }}
+          >
             {s.error}
           </p>
         ) : null}
@@ -40,36 +46,32 @@ export function YearlySwitchGroup() {
         >
           Not now
         </PkButton>
-      </div>
+      </section>
     );
   }
 
   if (view === "offer") {
     return (
-      <div data-yearly-switch={view}>
-        <PsGroup hint={copy.offer}>
+      <section className="ps-group" data-yearly-switch={view}>
+        <div className="ps-card">
           <PsRow title="Switch to yearly" onOpen={s.ask} />
-        </PsGroup>
-      </div>
-    );
-  }
-
-  if (view === "waiting") {
-    return (
-      <div data-yearly-switch={view}>
-        <PsGroup hint={<span role="status">{copy.waiting}</span>}>
-          <PsRow title="Check again" chevron={false} onOpen={s.check} />
-          <PsRow title="I did not switch" chevron={false} onOpen={s.dismiss} />
-        </PsGroup>
-      </div>
+        </div>
+        <p className="ps-hint">{copy.offer}</p>
+      </section>
     );
   }
 
   return (
-    <div data-yearly-switch={view}>
+    <section className="ps-group" data-yearly-switch={view}>
       <p className="ps-hint" role="status">
         {copy[view]}
       </p>
-    </div>
+      {view === "waiting" ? (
+        <div className="ps-card">
+          <PsRow title="Check again" chevron={false} onOpen={s.check} />
+          <PsRow title="I did not switch" chevron={false} onOpen={s.dismiss} />
+        </div>
+      ) : null}
+    </section>
   );
 }

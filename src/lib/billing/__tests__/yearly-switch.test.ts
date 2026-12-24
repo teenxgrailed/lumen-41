@@ -52,6 +52,8 @@ describe("yearlySwitchState", () => {
 
   it("tells a cancelled but still active account what is possible", () => {
     expect(state({ cancelAtPeriodEnd: true })).toBe("cancelled");
-    expect(state({ status: "CANCELED", cancelAtPeriodEnd: true })).toBe("ended");
+    expect(state({ status: "CANCELED", cancelAtPeriodEnd: true })).toBe(
+      "ended"
+    );
   });
 });

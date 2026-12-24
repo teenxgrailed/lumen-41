@@ -75,8 +75,16 @@ export function useYearlySwitch() {
     const restored = (event: PageTransitionEvent) => {
       if (event.persisted) back();
     };
+    // Some shells open Creem in another window and keep this page.
+    const seen = () => {
+      if (document.visibilityState === "visible") back();
+    };
     window.addEventListener("pageshow", restored);
-    return () => window.removeEventListener("pageshow", restored);
+    document.addEventListener("visibilitychange", seen);
+    return () => {
+      window.removeEventListener("pageshow", restored);
+      document.removeEventListener("visibilitychange", seen);
+    };
   }, [refetch]);
 
   const state = b?.yearlySwitch ?? null;

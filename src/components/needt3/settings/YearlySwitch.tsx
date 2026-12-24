@@ -18,7 +18,11 @@ export function YearlySwitch() {
       ? copy[view]
       : null;
   return (
-    <span className="settings-stack-6" data-yearly-switch={view}>
+    <span
+      className="settings-stack-6"
+      data-yearly-switch={view}
+      style={{ gap: 8 }}
+    >
       {note ? (
         <span className="base-meta" role="status">
           {note}
