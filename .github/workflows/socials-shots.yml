@@ -1,0 +1,119 @@
+name: Socials shots
+
+# Harness branch only (shots/socials-ci, never merged): screen pictures and
+# recordings of the real app with invented data, for social posts. The app runs
+# on a throwaway Postgres/Redis/Next server on the runner, on a faked clock (the
+# story's Monday in January). Nothing touches production. What to run is in
+# .github/socials/run.env.
+on:
+  push:
+    branches:
+      - shots/socials-ci
+
+concurrency:
+  group: needt-socials-shots
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  socials:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CI: "true"
+      DATABASE_URL: postgresql://needt:needt@localhost:5432/needt_test
+      DIRECT_URL: postgresql://needt:needt@localhost:5432/needt_test
+      REDIS_URL: redis://localhost:6379
+      NEXTAUTH_URL: http://127.0.0.1:3000
+      NEXTAUTH_SECRET: needt-ci-only-secret-not-valid-outside-github-actions
+      RATE_LIMIT_HASH_SECRET: needt-ci-rate-limit-hash-secret
+      COLLABORATION_DISABLED: "1"
+      NODE_OPTIONS: --max-old-space-size=6144
+      # The story's Monday morning: 11 January 2027, 08:40 in Zurich.
+      STORY_NOW: "2027-01-11T07:40:00Z"
+    services:
+      postgres:
+        image: mirror.gcr.io/library/postgres:16-alpine
+        env:
+          POSTGRES_USER: needt
+          POSTGRES_PASSWORD: needt
+          POSTGRES_DB: needt_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U needt -d needt_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: mirror.gcr.io/library/redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q faketime ffmpeg fonts-noto-color-emoji
+          npm ci --legacy-peer-deps
+          npx prisma generate
+          npx prisma migrate deploy
+          for attempt in 1 2 3; do
+            timeout 480 npx playwright install --with-deps chromium && exit 0
+            echo "playwright install attempt $attempt failed"
+          done
+          exit 1
+
+      - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: .next/cache
+          key: next-cache-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-socials
+          restore-keys: next-cache-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
+      - name: Build
+        run: npm run build
+
+      - name: Start on the story clock, then shoot
+        run: |
+          set -euo pipefail
+          set -a; . .github/socials/run.env; set +a
+          export OFFSET_SEC=$(( $(date -d "$STORY_NOW" +%s) - $(date +%s) ))
+          export OUT_DIR="$RUNNER_TEMP/socials"
+          mkdir -p "$OUT_DIR"
+          FAKE="LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketime.so.1 FAKETIME=+${OFFSET_SEC} DONT_FAKE_MONOTONIC=1"
+          env $FAKE node -e 'console.log("server clock", new Date().toISOString())'
+          # The placeholder key only stops the "AI unavailable" strip; no scene calls AI.
+          env $FAKE NEEDT_AI_API_KEY=ci-placeholder-not-a-key \
+            nohup npx next start -H 127.0.0.1 -p 3000 > "$RUNNER_TEMP/next.log" 2>&1 < /dev/null &
+          for i in $(seq 1 60); do
+            curl -fsS -o /dev/null http://127.0.0.1:3000/auth/signin && break
+            sleep 2
+          done
+          env $FAKE MODE="$MODE" SCENES="$SCENES" npx tsx .github/socials/run.ts
+
+      - name: Server log
+        if: ${{ always() }}
+        run: cp "$RUNNER_TEMP/next.log" "$RUNNER_TEMP/socials/next.log" || true
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ always() }}
+        with:
+          name: socials
+          path: ${{ runner.temp }}/socials
+          retention-days: 2
