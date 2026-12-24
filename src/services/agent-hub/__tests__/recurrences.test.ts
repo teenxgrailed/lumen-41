@@ -14,6 +14,7 @@ import { prisma } from "@/lib/prisma";
 
 import type { HubScope } from "../context";
 import { HubError } from "../errors";
+import { trackHub } from "../metrics";
 import { nextOccurrence } from "../recurrence-rule";
 import {
   createItemWithRecurrence,
@@ -178,6 +179,12 @@ describe("spawn", () => {
       clientRef: `recurrence:rec1:${DUE.toISOString()}`,
     });
     expect(t.hubItemEvent.create).toHaveBeenCalledTimes(1);
+    /* The worker path: the event follows the series owner's sharing switch. */
+    expect(trackHub).toHaveBeenCalledWith("u1", {
+      name: "hub_item_created",
+      itemId: "item2",
+      creator: "owner",
+    });
     const update = db.hubRecurrence.update.mock.calls[0][0].data;
     expect(update.lastSpawnedItemId).toBe("item2");
     expect(update.nextRunAt.toISOString()).toBe("2026-11-16T14:00:00.000Z");

@@ -682,7 +682,7 @@ export async function processDueRecurrence(
       lastSkipAt: null,
     },
   });
-  trackHub({
+  trackHub(rec.userId, {
     name: "hub_item_created",
     itemId: item.id,
     creator: rec.creatorKind === "agent" ? "agent" : "owner",

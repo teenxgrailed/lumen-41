@@ -1,0 +1,1 @@
+- Turning off "Share usage data" in Settings now stops the product events about your account from being sent to our analytics. It was not honoured before.
