@@ -1,0 +1,1 @@
+- Pressing a buy button without ticking the withdrawal box now says so, instead of the button being greyed out with no reason.

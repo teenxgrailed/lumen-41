@@ -79,6 +79,7 @@ function PurchasePaywall({
   const [busy, setBusy] = useState(false);
   /* Terms 5.5: unticked on every open; checkout stays off until it is ticked. */
   const [waiver, setWaiver] = useState(false);
+  const [nudge, setNudge] = useState(0);
   const [failed, setFailed] = useState<string | null>(null);
   /* The server's own sentence when it refused the checkout (an unconfirmed
      email, a plan already active, too many tries), and whether trying again
@@ -105,6 +106,7 @@ function PurchasePaywall({
       setRefusal(null);
       setBusy(false);
       setWaiver(false);
+      setNudge(0);
       if (cycle) setPick(paywallPick(cycle));
       return undefined;
     }
@@ -141,12 +143,7 @@ function PurchasePaywall({
   const cta = paywallCta(pick, plan ?? null);
   /* Off until the plan (and with it the checkout switch) has loaded. */
   const needsWaiver = paywallNeedsWaiver(cta);
-  const off =
-    !online ||
-    !plan ||
-    cta.blocked !== null ||
-    busy ||
-    (needsWaiver && !waiver);
+  const off = !online || !plan || cta.blocked !== null || busy;
 
   /* "Start 14-day free trial": no card and no payment, so it works while
      checkout is closed. The server decides who may have one. */
@@ -178,6 +175,10 @@ function PurchasePaywall({
 
   function go() {
     if (off) return;
+    if (needsWaiver && !waiver) {
+      setNudge((n) => n + 1);
+      return;
+    }
     if (cta.action === "trial") void trial();
     else void checkout();
   }
@@ -269,6 +270,7 @@ function PurchasePaywall({
               <WithdrawalWaiver
                 checked={waiver}
                 onChange={setWaiver}
+                nudge={nudge}
                 product={pick === "lifetime" ? "Lifetime" : "Pro"}
                 className="auth-age kp-waiver"
               />

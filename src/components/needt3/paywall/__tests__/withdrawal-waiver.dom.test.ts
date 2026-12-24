@@ -43,3 +43,23 @@ describe("WithdrawalWaiver", () => {
     expect(onChange).toHaveBeenCalledWith(true);
   });
 });
+
+describe("WithdrawalWaiver after a buy button was pressed", () => {
+  const render = (checked: boolean, nudge: number) =>
+    act(() =>
+      root.render(h(WithdrawalWaiver, { checked, onChange: jest.fn(), nudge }))
+    );
+
+  it("says what is missing and takes focus, until the box is ticked", () => {
+    render(false, 0);
+    expect(host.querySelector("[data-waiver-missing]")).toBeNull();
+    render(false, 1);
+    const box = host.querySelector<HTMLInputElement>("input[type=checkbox]")!;
+    expect(host.querySelector("[data-waiver-missing]")!.textContent).toBe(
+      "Tick this box to continue."
+    );
+    expect(document.activeElement).toBe(box);
+    render(true, 1);
+    expect(host.querySelector("[data-waiver-missing]")).toBeNull();
+  });
+});

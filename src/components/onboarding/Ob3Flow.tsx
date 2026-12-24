@@ -228,6 +228,7 @@ export function Ob3Flow({
   const [paying, setPaying] = useState<"busy" | null>(null);
   const [payErr, setPayErr] = useState<string | null>(null);
   const [waiver, setWaiver] = useState(false);
+  const [nudge, setNudge] = useState(0);
   const [commit, setCommit] = useState<
     | { state: "run" }
     | { state: "ok"; r: CommitResult }
@@ -307,7 +308,7 @@ export function Ob3Flow({
 
   const canNext =
     step === "card"
-      ? !paying && (payOpen === false || waiver)
+      ? !paying
       : step === "cats"
         ? a.areas.length > 0
         : step === "tasks"
@@ -494,6 +495,10 @@ export function Ob3Flow({
     };
   }, [step, storeKnown, store]);
   const checkout = async () => {
+    if (!waiver) {
+      setNudge((n) => n + 1);
+      return;
+    }
     setPaying("busy");
     setPayErr(null);
     writeDraft({ a, billing, planSel, acct, giftEnd: giftEnd.toISOString() });
@@ -1914,6 +1919,7 @@ export function Ob3Flow({
           <WithdrawalWaiver
             checked={waiver}
             onChange={setWaiver}
+            nudge={nudge}
             product={life ? "Lifetime" : "Pro"}
             className="auth-age pw-waiver"
           />

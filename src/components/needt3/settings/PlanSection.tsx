@@ -185,6 +185,7 @@ function PurchasePlanSection() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [waiver, setWaiver] = useState(false);
+  const [nudge, setNudge] = useState(0);
   const b = plan.data;
   const kind = b?.kind ?? "free";
   const info = planInfo(kind);
@@ -195,6 +196,10 @@ function PurchasePlanSection() {
   const P = priceStrings(undefined, { student: showsStudentPrices(b) });
 
   const buy = async (id: string, choice: CheckoutChoice) => {
+    if (!waiver) {
+      setNudge((n) => n + 1);
+      return;
+    }
     setBusy(id);
     setError(null);
     const r = await startCheckout(choice, true);
@@ -293,6 +298,7 @@ function PurchasePlanSection() {
             <WithdrawalWaiver
               checked={waiver}
               onChange={setWaiver}
+              nudge={nudge}
               product="my plan"
               className="auth-age pw-waiver"
             />
@@ -307,7 +313,7 @@ function PurchasePlanSection() {
                     type="button"
                     className="base-stack settings-price"
                     data-settings-price={c.id}
-                    disabled={busy !== null || !waiver}
+                    disabled={busy !== null}
                     onClick={() => void buy(c.id, c.choice)}
                   >
                     <span className="settings-text-10">{c.name}</span>
