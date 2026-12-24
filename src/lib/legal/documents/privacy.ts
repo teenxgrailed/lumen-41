@@ -133,6 +133,16 @@ The only analytics script is **Umami**, self-hosted on our own server at stats.n
 
 **Product events.** In the app we record a few events about how your account uses Needt: account created, calendar connected, task created or moved to Someday, a plan or replan shown, applied, kept or undone, a day plan built or a day closed, the first replan card shown or skipped, an idea shown, taken or skipped, and a message handled in a linked messenger, with the time and short kinds or counts, never your text. They are stored in our database with your account and sent to our own Umami under a code made from your account number with a secret key, never your name or email. The code is the same every time, so the events of one account belong together. We use them only to see whether Needt works for new people. Legal basis: legitimate interest (Art. 6(1)(f) GDPR). No cookies, nothing read from your device. The database copy is deleted with your account; the copy in our Umami carries no name or email and is not deleted automatically with your account. We also send, without any code for you: that an account was created (with the sign-in method and campaign labels), that a trial started, that a plan was bought, and use of the Agents hub (internal numbers of the item or agent).
 
+### 3.12 Where your sign-up came from
+
+When you create an account, we store the campaign labels of the link you arrived through (utm_source, utm_medium, utm_campaign, utm_content) or, if there are none, the name of the website that sent you (for example reddit.com; never the page address or what you searched for).
+
+- **Why:** to see which channels bring people who stay and pay.
+- **Legal basis:** our legitimate interest (Art. 6(1)(f) GDPR).
+- **When we store nothing:** if you decline the cookie banner, or if your browser sends Do Not Track or Global Privacy Control and you have not accepted.
+- **How long:** with your account, until the account is deleted; backups for up to 30 days more.
+- **How to object:** write to ${PRIVACY_EMAIL} and we delete it. It is part of your data export.
+
 ---
 
 ## 4. Why we use your data, and on what legal basis
@@ -150,6 +160,7 @@ The only analytics script is **Umami**, self-hosted on our own server at stats.n
 | Fix bugs you report | Legitimate interest; contract |
 | Product events: a few events about how your account uses Needt, to see whether Needt works for new people | Legitimate interest (Art. 6(1)(f)) |
 | Page counter: count visits and see which pages are used | Legitimate interest (Art. 6(1)(f)) in the app; consent on needt.app |
+| Know which channels bring sign-ups and paying accounts | Legitimate interest (Art. 6(1)(f)); you can object |
 | Run the waitlist and invite you | Consent; you can withdraw it at any time |
 | Comply with the law and defend legal claims | Legal obligation; legitimate interest |
 
@@ -260,6 +271,7 @@ Google, Microsoft, Apple iCloud, your CalDAV server, your mail provider and any 
 | Trial record | As a hash only (Section 3.7), until two years after the trial ended |
 | Billing records | Creem and Apple keep invoices and tax records as the law requires them to. We keep your plan history while your account exists |
 | App Store notifications | While your account exists. A notification that arrives after you delete your account is linked to no account; it holds only Apple's identifiers and dates, and we keep it as a billing record |
+| Where your sign-up came from | Until you delete your account, or object |
 | Waitlist entry | Until you create an account, ask us to remove it, or we close the waitlist |
 | Bug reports | Until you delete your account, or sooner if you ask us |
 | Support email | Two years after the conversation ends |
@@ -298,7 +310,7 @@ No system is perfectly secure. If a personal-data breach is likely to put you at
 
 ## 11. Cookies and storage on your device
 
-We use only what is needed to run Needt: no advertising or cross-site tracking cookies, no cookies for analytics. A cookie banner appears only for the one optional cookie in the table below (campaign tags). Our self-hosted Umami counter (stats.needt.app, Section 2) sets no cookie and stores nothing on your device, and the product events (Section 3) are recorded on our server and set no cookie either.
+We use only what is needed to run Needt: no advertising or cross-site tracking cookies, no cookies for analytics. A cookie banner appears only for the one optional cookie in the table below (campaign tags). Our self-hosted Umami counter (stats.needt.app, Section 2) sets no cookie and stores nothing on your device, and the product events (Section 3) are recorded on our server and set no cookie either. Before you choose in the banner, the campaign labels or website name travel with the sign-up link and the sign-up form; nothing is written to your device for this.
 
 | Name | Type | Purpose | Lifetime |
 | --- | --- | --- | --- |
@@ -309,8 +321,9 @@ We use only what is needed to run Needt: no advertising or cross-site tracking c
 | \`needt_import_oauth\` | Cookie, essential | Protects the connection flow when you import from another app | 10 minutes |
 | \`needt-account-reauth\` | Cookie, essential | Confirms it is you before account deletion and similar actions | 15 minutes |
 | \`needt_consent\` | Cookie, essential | Stores your choice in the cookie banner (accepted or declined), shared by needt.app and use.needt.app | 180 days |
-| \`needt_utm\` | Cookie, optional | Remembers the campaign tags (utm_source and similar) you arrived with, so we know which campaign led to your sign-up; set only after you accept the banner, and removed if you decline | 30 days |
+| \`needt_utm\` | Cookie, optional | Remembers the campaign tags (utm_source and similar), or the name of the website, that first brought you here, so we know what led to your sign-up; set only after you accept the banner, and removed if you decline | 30 days |
 | \`needt_utm\` | Session storage, needt.app only | Carries the campaign tags of this visit from page to page until you sign up; not written after you decline | Until you close the tab |
+| \`needt_ref_host\` | Session storage, needt.app only | Carries the name of the website that sent you; written only after you accept | Until you close the tab |
 | \`needt-ui\` | Cookie, preference | Remembers whether you chose the phone or desktop layout, if you choose one | Until you change it or clear site data |
 | \`theme\` and interface settings (calendar, task list, focus timer and similar) | Local storage | Remembers your interface preferences | Until you sign out or clear site data |
 | \`needt.dl.boost\` | Local storage, needt.app only | Keeps a decorative counter on the download page; it stays on your device | Until you clear site data |
