@@ -14,6 +14,7 @@ import { useSchedule, useUpdateSchedule } from "@/lib/needt3/hooks/account";
 import { useSettings, useUpdateSettings } from "@/lib/needt3/hooks/settings";
 import { type WeekHours, legacyColumns, weekIsValid } from "@/lib/work-week";
 
+import { EnergyCurveRow } from "./EnergyCurveRow";
 import { PersonalDefaults } from "./PersonalDefaults";
 import { useMark } from "./SettingsContext";
 import { WeekHoursRows } from "./WeekHoursRows";
@@ -100,6 +101,9 @@ export function DaySection() {
             }}
           />
         </SRow>
+        <EnergyCurveRow
+          handSet={sch?.highEnergyStart != null && sch?.highEnergyEnd != null}
+        />
         <SRow title="Week starts">
           <SSelect
             label="Week starts"

@@ -22,6 +22,7 @@ import { zoneOptions } from "../../settings/DaySection";
 import { useMark } from "../../settings/SettingsContext";
 import { minutes, planningSummary, plansWeekends } from "../../settings/derive";
 import { pkCx } from "../kit";
+import { PhoneEnergyCurveRow } from "./EnergyCurveRow";
 import { PhonePersonalDefaults } from "./PersonalDefaults";
 import { WeekRows } from "./WeekRows";
 import { CLOCK_OPTIONS, VIEW_OPTIONS, WEEK_OPTIONS } from "./model";
@@ -87,6 +88,9 @@ export function DayPage() {
             const cols = energyFromKey(v);
             if (cols) saveSchedule(cols);
           }}
+        />
+        <PhoneEnergyCurveRow
+          handSet={sch?.highEnergyStart != null && sch?.highEnergyEnd != null}
         />
         <PsRow
           title="Week starts"
