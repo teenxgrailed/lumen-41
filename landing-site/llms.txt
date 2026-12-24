@@ -5,6 +5,7 @@
 ## Product
 - [Home](https://needt.app/)
 - [Pricing](https://needt.app/pricing/)
+- [Daily planner](https://needt.app/daily-planner/): see the day before it starts, tasks and calendar on one screen. Free to start, no credit card required.
 - [Connect AI over MCP](https://needt.app/resources/mcp/)
 - [API](https://needt.app/resources/api/)
 - [Help](https://needt.app/help/)
@@ -59,7 +60,7 @@
 - [Outlook Calendar + Needt: plan tasks around Microsoft 365](https://needt.app/integrations/outlook-calendar/): Connect Outlook or Microsoft 365 calendars to Needt. Tasks fit around your meetings; work accounts may need admin consent. Setup, sync, limits, fixes.
 - [iCloud Calendar + Needt: plan tasks around Apple Calendar](https://needt.app/integrations/icloud-calendar/): Connect iCloud (Apple Calendar) to Needt with an app-specific password over CalDAV. Step-by-step setup, what syncs, plan limits and common fixes.
 - [Gmail + Needt: turn emails into scheduled tasks](https://needt.app/integrations/gmail/): Connect Gmail to Needt and turn emails into tasks with estimates and deadlines, then let Needt schedule them. Setup, what it reads, Pro limits, fixes.
-- [Claude + Needt: plan your day from a Claude chat (MCP)](https://needt.app/integrations/claude/): Connect Claude to Needt with the remote MCP server at mcp.needt.app. Create tasks, run the scheduler and reschedule from chat. Setup, tools, limits.
+- [Planner app that connects to Claude via MCP](https://needt.app/integrations/claude/): Connect Claude to Needt with the remote MCP server at mcp.needt.app. Create tasks, run the scheduler and replan from chat. Setup, tools, limits.
 - [ChatGPT + Needt: manage your plan from ChatGPT (MCP)](https://needt.app/integrations/chatgpt/): Connect ChatGPT to Needt via developer mode and the MCP server at mcp.needt.app. Which ChatGPT plans can write tasks, setup steps, prompts and fixes.
 - [Import from Todoist to Needt: CSV and backup guide](https://needt.app/integrations/todoist/): Move your Todoist tasks to Needt: export a project CSV or a backup, import in Settings → Import. What's kept, what isn't, and what to check after.
 - [Import from Notion to Needt: Markdown & CSV export guide](https://needt.app/integrations/notion/): Move Notion task databases and pages into Needt: export as Markdown & CSV, upload in Settings → Import. What's kept, what isn't, and what to check.
