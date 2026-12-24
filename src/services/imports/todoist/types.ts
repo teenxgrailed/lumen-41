@@ -42,6 +42,7 @@ export const todoistProjectSchema = z
     is_deleted: flag,
     inbox_project: flag,
     child_order: z.number().nullable().optional(),
+    order_key: optionalString,
     updated_at: optionalString,
   })
   .passthrough();
@@ -52,6 +53,7 @@ export const todoistSectionSchema = z
     project_id: id,
     name: z.string(),
     section_order: z.number().nullable().optional(),
+    order_key: optionalString,
     is_archived: flag,
     is_deleted: flag,
     updated_at: optionalString,
@@ -80,10 +82,15 @@ export const todoistItemSchema = z
       })
       .nullable()
       .optional(),
-    labels: z.array(z.string()).optional().default([]),
+    labels: z
+      .array(z.string())
+      .nullable()
+      .optional()
+      .transform((v) => v ?? []),
     checked: flag,
     is_deleted: flag,
     child_order: z.number().nullable().optional(),
+    order_key: optionalString,
     updated_at: optionalString,
   })
   .passthrough();
@@ -102,7 +109,11 @@ export const todoistNoteSchema = z
     id,
     item_id: optionalId,
     project_id: optionalId,
-    content: z.string().optional().default(""),
+    content: z
+      .string()
+      .nullable()
+      .optional()
+      .transform((v) => v ?? ""),
     posted_at: optionalString,
     file_attachment: z.unknown().optional(),
     is_deleted: flag,
@@ -115,6 +126,9 @@ export const todoistReminderSchema = z
 
 export const todoistSnapshotSchema = z
   .object({
+    sync_token: optionalString,
+    /** Set on a full sync; big accounts can get data generated earlier. */
+    full_sync_date_utc: optionalString,
     projects: z.array(todoistProjectSchema).optional().default([]),
     sections: z.array(todoistSectionSchema).optional().default([]),
     items: z.array(todoistItemSchema).optional().default([]),
@@ -132,13 +146,16 @@ export type TodoistLabel = z.infer<typeof todoistLabelSchema>;
 export type TodoistNote = z.infer<typeof todoistNoteSchema>;
 export type TodoistSnapshot = z.infer<typeof todoistSnapshotSchema>;
 
-/** Resource types requested from the sync endpoint. */
+/**
+ * Resource types requested from the sync endpoint: only names the docs list.
+ * Project comments (`project_notes`) come with `notes`; they are not a
+ * resource type of their own.
+ */
 export const TODOIST_RESOURCE_TYPES = [
   "projects",
   "sections",
   "items",
   "labels",
   "notes",
-  "project_notes",
   "reminders",
 ] as const;

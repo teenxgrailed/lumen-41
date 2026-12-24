@@ -1,0 +1,2 @@
+- Todoist and Notion import (not switched on yet): handles rate limits and short outages, keeps Notion paragraphs apart, and reads Notion dates with a time zone.
+- Import settings show clearer states: connecting, what was kept when a run fails, and every note on request.

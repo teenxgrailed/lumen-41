@@ -94,7 +94,9 @@ describe("NotionClient requests", () => {
     const result = await client.getPageMarkdown("a1b2");
     expect(result.markdown).toBe("# Hi");
     const [url, init] = fetchImpl.mock.calls[0];
-    expect(url).toBe("https://api.notion.com/v1/pages/a1b2/markdown");
+    expect(url).toBe(
+      "https://api.notion.com/v1/pages/a1b2/markdown?markdown_version=v1"
+    );
     expect(init.method).toBe("GET");
     expect(init.headers).toMatchObject({
       Authorization: "Bearer ntn_access",
@@ -146,7 +148,7 @@ describe("NotionClient requests", () => {
     expect(clock.slept).toContain(7_125);
   });
 
-  it("backs off exponentially when there is no Retry-After, and caps Retry-After at a minute", async () => {
+  it("backs off exponentially when there is no Retry-After, and caps Retry-After at five minutes, in one-minute pieces", async () => {
     const clock = fakeClock();
     const fetchImpl = jest
       .fn()
@@ -162,7 +164,9 @@ describe("NotionClient requests", () => {
       random: () => 0,
     });
     await client.getBlock("b");
-    expect(clock.slept.filter((ms) => ms >= 1_000)).toEqual([1_000, 60_000]);
+    expect(clock.slept.filter((ms) => ms >= 1_000)).toEqual([
+      1_000, 60_000, 60_000, 60_000, 60_000, 60_000,
+    ]);
   });
 
   it("gives up on a 429 that never ends, after a bounded number of retries", async () => {

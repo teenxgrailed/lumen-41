@@ -16,7 +16,11 @@ import type {
  * Sources: https://developers.notion.com/reference/request-limits (rate
  * limits, Retry-After), /guides/get-started/authorization (OAuth, refresh
  * tokens), /reference/retrieve-page-markdown, /reference/post-search,
- * /reference/query-a-data-source.
+ * /reference/query-a-data-source. Checked 2026-12-24.
+ *
+ * Notion-Version 2026-12-01 is newer, but it drops the v1 markdown that
+ * `markdown.ts` reads; move to it together with a v2 reader. Notion promises
+ * at least three months' notice before it retires v1.
  */
 
 export const NOTION_VERSION = "2026-03-11";
@@ -30,7 +34,10 @@ export const NOTION_REQUESTS_PER_SECOND = 3;
 export const NOTION_RATE_RETRIES = 5;
 const SERVER_ERROR_RETRIES = 2;
 const MAX_BACKOFF_SECONDS = 30;
-const MAX_RETRY_AFTER_SECONDS = 60;
+/** A workspace limit can ask for minutes; past this the wait is retried. */
+const MAX_RETRY_AFTER_SECONDS = 300;
+/** A long wait is cut into pieces so the run can show it is still alive. */
+const WAIT_SLICE_MS = 60_000;
 const JITTER_MS = 250;
 
 export type NotionErrorCode =
@@ -280,6 +287,8 @@ export interface NotionClientOptions {
   fetchImpl?: typeof fetch;
   clock?: Clock;
   random?: () => number;
+  /** Called during long rate-limit waits, so the run is not taken for dead. */
+  onWait?: () => Promise<void>;
 }
 
 function errorForStatus(status: number): NotionApiError {
@@ -331,6 +340,7 @@ export class NotionClient {
   private readonly fetchImpl: typeof fetch;
   private readonly clock: Clock;
   private readonly random: () => number;
+  private readonly onWait: (() => Promise<void>) | null;
   private readonly bucket: TokenBucket;
   private refreshing: Promise<void> | null = null;
 
@@ -340,6 +350,7 @@ export class NotionClient {
     this.fetchImpl = options.fetchImpl ?? fetch;
     this.clock = options.clock ?? systemClock;
     this.random = options.random ?? Math.random;
+    this.onWait = options.onWait ?? null;
     this.bucket = new TokenBucket(this.clock);
   }
 
@@ -356,6 +367,13 @@ export class NotionClient {
       });
     await this.refreshing;
     return true;
+  }
+
+  private async wait(ms: number): Promise<void> {
+    for (let left = ms; left > 0; left -= WAIT_SLICE_MS) {
+      await this.onWait?.();
+      await this.clock.sleep(Math.min(left, WAIT_SLICE_MS));
+    }
   }
 
   private retryDelayMs(attempt: number, retryAfter: string | null): number {
@@ -439,7 +457,7 @@ export class NotionClient {
             response.headers.get("retry-after")
           );
           rateRetries += 1;
-          await this.clock.sleep(wait);
+          await this.wait(wait);
           continue;
         }
       }
@@ -477,7 +495,7 @@ export class NotionClient {
   getPageMarkdown(id: string): Promise<NotionMarkdown> {
     return this.request<NotionMarkdown>(
       "GET",
-      `/v1/pages/${encodeURIComponent(id)}/markdown`
+      `/v1/pages/${encodeURIComponent(id)}/markdown?markdown_version=v1`
     );
   }
 

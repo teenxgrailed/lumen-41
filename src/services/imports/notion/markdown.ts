@@ -11,9 +11,12 @@ import {
 import { safeUrl } from "@/lib/pages/safe-url";
 
 /**
- * Notion's page markdown ("enhanced markdown", see
- * https://developers.notion.com/guides/data-apis/enhanced-markdown) to Needt
- * page blocks.
+ * Notion's page markdown ("enhanced markdown", `markdown_version=v1`, see
+ * https://developers.notion.com/guides/data-apis/enhanced-markdown, read
+ * 2026-12-24) to Needt page blocks.
+ *
+ * One line is one block (empty lines are stripped by Notion), so a blank line
+ * is put back between blocks before CommonMark sees them.
  *
  * Enhanced markdown is CommonMark plus Notion tags (callouts, toggles,
  * columns, tables, page references, mentions, media, unknown blocks). The
@@ -43,6 +46,7 @@ export type AtomSpec =
   | { type: "toggle"; text: string }
   | { type: "media"; media: MediaKind; url: string; caption: string }
   | { type: "page"; url: string; title: string; database: boolean }
+  | { type: "embed"; url: string }
   | { type: "unknown"; url: string; alt: string };
 
 export type Segment =
@@ -110,6 +114,8 @@ const MENTION_DATE = /<mention-date\b([^>]*?)\/?>/g;
 const SPAN = /<span\b[^>]*>([\s\S]*?)<\/span>/g;
 const BREAK = /<br\s*\/?>/gi;
 const INLINE_MATH = /(?<![\\$])\$([^$\n]+?)(?<!\\)\$(?!\$)/g;
+/** How Notion writes inline math: $`E = mc^2`$. */
+const TICKED_MATH = /\$`([^`\n]+)`\$/g;
 
 /** Resolves the inline Notion tags of a markdown line (outside code spans). */
 function inlineConvert(
@@ -118,6 +124,10 @@ function inlineConvert(
   options: { inTable?: boolean } = {}
 ): string {
   return line
+    .replace(TICKED_MATH, (_all, expression: string) => {
+      ctx.note("equation");
+      return `\`${expression.trim()}\``;
+    })
     .split(/(`[^`\n]*`)/)
     .map((part, index) => {
       if (index % 2 === 1) return part;
@@ -180,13 +190,34 @@ function tableToMarkdown(bodyLines: string[], ctx: SplitContext): string {
 /* ---------- block splitter ---------- */
 
 const CONTAINER_OPEN =
-  /^<(callout|details|columns|column|table|synced_block|synced_block_reference)\b([^>]*)>(.*)$/;
+  /^<(callout|details|columns|column|tabs|tab|table|synced_block|synced_block_reference|meeting-notes)\b([^>]*?)(?<!\/)>(.*)$/;
 const PAGE_TAG =
   /^<(page|database)\b([^>]*)>([\s\S]*?)<\/\1>\s*(?:\{[^}]*\})?\s*$/;
 const MEDIA_TAG = /^<(audio|video|file|pdf)\b([^>]*)>([\s\S]*?)<\/\1>\s*$/;
 const UNKNOWN_TAG = /^<unknown\b([^>]*?)\/?>\s*$/;
 const DROPPED_TAG = /^<(?:table_of_contents|empty-block)\b[^>]*\/?>\s*$/;
 const UNSUPPORTED_TAG = /^<(custom-block|meeting-notes)\b/;
+const EMBED_TAG = /^<embed\b([^>]*?)\/?>(?:[\s\S]*?<\/embed>)?\s*$/;
+const TABLE_ROW = /^\s*\|/;
+const INDENTED_LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s/;
+
+/**
+ * Blocks back into markdown: list items and table rows stay together, every
+ * other pair gets the blank line that keeps CommonMark from merging them.
+ */
+function joinBlocks(blocks: string[]): string {
+  let out = "";
+  let previous = "";
+  for (const block of blocks) {
+    if (!block.trim()) continue;
+    const tight =
+      (INDENTED_LIST_ITEM.test(previous) && INDENTED_LIST_ITEM.test(block)) ||
+      (TABLE_ROW.test(previous) && TABLE_ROW.test(block));
+    out += out ? `${tight ? "\n" : "\n\n"}${block}` : block;
+    previous = block;
+  }
+  return out;
+}
 const IMAGE_LINE =
   /^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)\s*(?:\{[^}]*\})?\s*$/;
 
@@ -199,11 +230,8 @@ function convertLines(
   let buffer: string[] = [];
 
   const flush = () => {
-    const text = buffer
-      .join("\n")
-      .replace(/\n{3,}/g, "\n\n")
-      .trim();
-    if (text) segments.push({ type: "markdown", text });
+    const text = joinBlocks(buffer).replace(/\s+$/, "");
+    if (text.trim()) segments.push({ type: "markdown", text });
     buffer = [];
   };
   const atom = (spec: AtomSpec) => {
@@ -223,21 +251,19 @@ function convertLines(
   while (i < lines.length) {
     const line = lines[i];
 
-    // Fenced code is literal.
+    // Fenced code is literal, and one block.
     const fence = FENCE.exec(line);
     if (fence) {
-      buffer.push(line);
+      const code = [line];
       i += 1;
       while (i < lines.length) {
-        buffer.push(lines[i]);
-        const closes =
-          FENCE.exec(lines[i])?.[1][0] === fence[1][0] &&
-          (FENCE.exec(lines[i]) as RegExpExecArray)[1].length >=
-            fence[1].length;
+        code.push(lines[i]);
+        const closing = FENCE.exec(lines[i])?.[1];
         i += 1;
-        if (closes) break;
+        if (closing?.[0] === fence[1][0] && closing.length >= fence[1].length)
+          break;
       }
-      buffer.push("");
+      buffer.push(code.join("\n"));
       continue;
     }
 
@@ -251,11 +277,15 @@ function convertLines(
       }
       i += 1;
       ctx.note("equation");
-      buffer.push("```latex", ...body, "```", "");
+      buffer.push(["```latex", ...body, "```"].join("\n"));
       continue;
     }
 
-    const container = CONTAINER_OPEN.exec(line);
+    // Tags may sit indented under a list item; they become its siblings.
+    const indent = "\t".repeat(line.length - line.replace(/^\t+/, "").length);
+    const outdent = (l: string) =>
+      l.startsWith(indent) ? l.slice(indent.length) : l;
+    const container = CONTAINER_OPEN.exec(outdent(line));
     if (container) {
       const [, name, attrText, tail] = container;
       const closer = `</${name}>`;
@@ -270,19 +300,21 @@ function convertLines(
         i += 1;
         let closed = false;
         while (i < lines.length) {
-          if (lines[i].trimEnd() === closer) {
+          if (outdent(lines[i]).trimEnd() === closer) {
             closed = true;
             i += 1;
             break;
           }
-          body.push(lines[i]);
+          body.push(outdent(lines[i]));
           i += 1;
         }
         if (!closed) ctx.note("unsupported_block", `unclosed <${name}>`);
       }
       const attrs = parseAttrs(attrText);
 
-      if (name === "table") {
+      if (name === "meeting-notes") {
+        ctx.note("unsupported_block", name);
+      } else if (name === "table") {
         flush();
         const markdown = tableToMarkdown(body, ctx);
         if (markdown) segments.push({ type: "markdown", text: markdown });
@@ -315,7 +347,7 @@ function convertLines(
         segments.push(...convertLines(rest, ctx, depth + 1));
       } else {
         if (name.startsWith("synced_block")) ctx.note("synced_block");
-        // columns, column, synced blocks: the children in reading order.
+        // columns, tabs, synced blocks: the children in reading order.
         nested(body);
       }
       continue;
@@ -323,7 +355,7 @@ function convertLines(
 
     const trimmed = line.trim();
     const pageTag = PAGE_TAG.exec(trimmed);
-    if (pageTag && !line.startsWith("\t")) {
+    if (pageTag) {
       const attrs = parseAttrs(pageTag[2]);
       atom({
         type: "page",
@@ -335,7 +367,7 @@ function convertLines(
       continue;
     }
     const mediaTag = MEDIA_TAG.exec(trimmed);
-    if (mediaTag && !line.startsWith("\t")) {
+    if (mediaTag) {
       const attrs = parseAttrs(mediaTag[2]);
       atom({
         type: "media",
@@ -347,9 +379,15 @@ function convertLines(
       continue;
     }
     const unknownTag = UNKNOWN_TAG.exec(trimmed);
-    if (unknownTag && !line.startsWith("\t")) {
+    if (unknownTag) {
       const attrs = parseAttrs(unknownTag[1]);
       atom({ type: "unknown", url: attrs.url ?? "", alt: attrs.alt ?? "" });
+      i += 1;
+      continue;
+    }
+    const embed = EMBED_TAG.exec(trimmed);
+    if (embed) {
+      atom({ type: "embed", url: parseAttrs(embed[1]).src ?? "" });
       i += 1;
       continue;
     }
@@ -364,7 +402,7 @@ function convertLines(
       continue;
     }
     const image = IMAGE_LINE.exec(trimmed);
-    if (image && !line.startsWith("\t")) {
+    if (image) {
       atom({ type: "media", media: "image", url: image[2], caption: image[1] });
       i += 1;
       continue;
@@ -395,7 +433,6 @@ function convertLines(
         } else break;
       }
       if (children.length > 0) {
-        buffer.push("");
         nested(children);
         i = j;
       }
@@ -532,6 +569,12 @@ async function atomNodes(
       return [special("CALLOUT", { text: atom.text, icon: atom.icon })];
     case "toggle":
       return [special("TOGGLE", { text: atom.text })];
+    case "embed": {
+      if (!atom.url) return [];
+      const href = safeUrl(atom.url);
+      if (!href) return unsafeAsText(deps, atom.url);
+      return [special("LINK", { url: href, title: href })];
+    }
     case "page": {
       const target = deps.pageFor(atom.url);
       if (target) {
