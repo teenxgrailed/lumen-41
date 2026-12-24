@@ -12,23 +12,14 @@ import {
   type CreemRevocationEventType,
   processCreemRevocationEvent,
 } from "@/lib/creem/revocation";
-import { CreemBillingEventType } from "@/lib/creem/webhook-mapping";
+import {
+  CreemBillingEventType,
+  HARMLESS_IGNORES,
+} from "@/lib/creem/webhook-mapping";
 import { processCreemBillingEvent } from "@/lib/creem/webhook-processor";
 import { logger } from "@/lib/logger";
 
 const LOG_SOURCE = "CreemWebhookAPI";
-
-/**
- * Reasons a billing event changes nothing and that is the right answer: a
- * replay, a late event for an older state, or a plan the person already has.
- */
-const HARMLESS_IGNORES = new Set([
-  "replayed_event",
-  "stale_event",
-  "equal_time_weaker_event",
-  "apple_active",
-  "lifetime_preserved",
-]);
 
 async function handleEvent(
   eventType: CreemBillingEventType,
