@@ -6,11 +6,13 @@
 import { NextRequest } from "next/server";
 
 import { POST } from "@/app/api/billing/checkout/route";
-import { raiseOperationsAlert } from "@/services/operations/alerts";
 
 import { getCreemClient } from "@/lib/creem/client";
 import { reserveLifetimeCheckout } from "@/lib/creem/lifetime-cap";
-import { reportPaidNotGranted } from "@/lib/creem/paid-not-granted";
+import {
+  reportCheckoutUnchecked,
+  reportPaidNotGranted,
+} from "@/lib/creem/payment-alerts";
 import { prisma } from "@/lib/prisma";
 
 jest.mock("@/lib/auth/api-auth", () => ({
@@ -44,8 +46,9 @@ jest.mock("@/lib/security/rate-limit", () => ({
   ipRule: jest.fn(),
 }));
 
-jest.mock("@/lib/creem/paid-not-granted", () => ({
+jest.mock("@/lib/creem/payment-alerts", () => ({
   reportPaidNotGranted: jest.fn(),
+  reportCheckoutUnchecked: jest.fn(),
 }));
 jest.mock("@/services/operations/alerts", () => ({
   raiseOperationsAlert: jest.fn().mockResolvedValue(true),
@@ -313,11 +316,10 @@ describe("a checkout Creem cannot report", () => {
       code: "CHECKOUT_UNCHECKED",
     });
     expect(create).toHaveBeenCalledTimes(1);
-    expect(raiseOperationsAlert).toHaveBeenCalledWith(
-      "checkout-unchecked:ch_1",
-      "warning",
-      "Creem cannot report a checkout, so no new one is sold. Account user_1, Creem checkout ch_1."
-    );
+    expect(reportCheckoutUnchecked).toHaveBeenCalledWith({
+      accountId: "user_1",
+      checkoutId: "ch_1",
+    });
   });
 
   it("reads the status from an answer the SDK could not parse", async () => {
@@ -376,6 +378,13 @@ describe("which checkouts are asked about", () => {
 
     expect((await buy())!.status).toBe(409);
     expect(retrieve).toHaveBeenCalledTimes(41);
+  });
+});
+
+it("gives up on creating a checkout Creem does not answer", async () => {
+  await buy();
+  expect(create).toHaveBeenCalledWith(expect.any(Object), {
+    timeoutMs: 15_000,
   });
 });
 

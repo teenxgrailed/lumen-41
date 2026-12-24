@@ -34,7 +34,7 @@ jest.mock("@/lib/prisma", () => ({
   },
 }));
 
-/* Alerts are tested in paid-not-granted.test.ts; here they would reach Redis. */
+/* Alerts are tested in payment-alerts.test.ts; here they would reach Redis. */
 jest.mock("@/services/operations/alerts", () => ({
   raiseOperationsAlert: jest.fn().mockResolvedValue(true),
 }));

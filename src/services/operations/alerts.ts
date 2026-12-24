@@ -11,20 +11,31 @@ export type AlertLevel = "warning" | "critical";
 
 /** One alert per key and level per five minutes, across web and worker. */
 const DEDUPE_SECONDS = 300;
+/** ioredis queues commands while Redis is down instead of failing them. */
+const CLAIM_TIMEOUT_MS = 3_000;
 
 export function alertRecipient(): string | null {
   return process.env.NEEDT_ALERT_EMAIL?.trim() || null;
 }
 
 async function claimAlertSlot(key: string, level: AlertLevel) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const acquired = await getRedisConnection().set(
-      `needt:operations-alert:${key}:${level}`,
-      "1",
-      "EX",
-      DEDUPE_SECONDS,
-      "NX"
-    );
+    const acquired = await Promise.race([
+      getRedisConnection().set(
+        `needt:operations-alert:${key}:${level}`,
+        "1",
+        "EX",
+        DEDUPE_SECONDS,
+        "NX"
+      ),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error("Redis did not answer")),
+          CLAIM_TIMEOUT_MS
+        );
+      }),
+    ]);
     return Boolean(acquired);
   } catch (error) {
     // Redis being unreachable is itself worth hearing about, so let the alert
@@ -35,6 +46,8 @@ async function claimAlertSlot(key: string, level: AlertLevel) {
       LOG_SOURCE
     );
     return true;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -77,7 +90,7 @@ async function emailOwner(
  * Deduplication is shared, so the web container and the worker observing the
  * same fault send one message between them, not two.
  *
- * `fallbackTo` is for the one kind of alert that must reach a person even
+ * `fallbackTo` is for alerts about money, which must reach a person even
  * without `NEEDT_ALERT_EMAIL`. With `requireDelivery` the answer is also false
  * when the mail failed, so the caller can try again.
  */

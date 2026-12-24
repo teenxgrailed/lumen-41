@@ -9,7 +9,10 @@ import {
   authorizeLifetimeCompletion,
   consumeLifetimeReservation,
 } from "@/lib/creem/lifetime-cap";
-import { reportPaidNotGranted } from "@/lib/creem/paid-not-granted";
+import {
+  reportPaidNotGranted,
+  reportProOnLifetime,
+} from "@/lib/creem/payment-alerts";
 import { settlePendingCreemCancel } from "@/lib/creem/pending-cancel";
 import {
   HARMLESS_IGNORES,
@@ -94,6 +97,16 @@ export async function processCreemBillingEvent(event: CreemBillingEvent) {
       result.userId,
       result.supersededSubscriptionId
     );
+  }
+  if (
+    "unwantedRenewalFor" in result &&
+    result.unwantedRenewalFor &&
+    typeof event.object.id === "string"
+  ) {
+    void reportProOnLifetime({
+      checkoutId: event.object.id,
+      accountId: result.unwantedRenewalFor,
+    });
   }
   if (
     event.eventType === "checkout.completed" &&
@@ -376,7 +389,20 @@ async function applyCreemBillingEvent(event: CreemBillingEvent) {
       return { processed: false, reason: "equal_time_weaker_event" as const };
     }
     if (lifetimePreserved) {
-      return { processed: false, reason: "lifetime_preserved" as const };
+      // A Pro subscription never granted before, on a Lifetime account: paid
+      // for nothing, and it renews. The one Lifetime replaced has a cursor.
+      const unwantedRenewal = Boolean(
+        event.eventType === "checkout.completed" &&
+          isRecurringMutation &&
+          incomingGrantsAccess &&
+          mutation.creemSubscriptionId &&
+          !claimedSubscriptionCursor
+      );
+      return {
+        processed: false,
+        reason: "lifetime_preserved" as const,
+        ...(unwantedRenewal ? { unwantedRenewalFor: userId } : {}),
+      };
     }
     if (missingSubscriptionIdentity) {
       return {

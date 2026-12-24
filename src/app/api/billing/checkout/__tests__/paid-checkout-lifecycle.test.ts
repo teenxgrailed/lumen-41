@@ -6,6 +6,7 @@
 import { NextRequest } from "next/server";
 
 import { POST } from "@/app/api/billing/checkout/route";
+import { raiseOperationsAlert } from "@/services/operations/alerts";
 
 import { getCreemClient } from "@/lib/creem/client";
 import { processCreemRevocationEvent } from "@/lib/creem/revocation";
@@ -50,7 +51,7 @@ jest.mock("@/lib/umami-server", () => ({
 jest.mock("@/lib/creem/pending-cancel", () => ({
   settlePendingCreemCancel: jest.fn(),
 }));
-/* The alert itself is tested in lib/creem/__tests__/paid-not-granted.test.ts. */
+/* The alert itself is tested in lib/creem/__tests__/payment-alerts.test.ts. */
 jest.mock("@/services/operations/alerts", () => ({
   raiseOperationsAlert: jest.fn().mockResolvedValue(true),
 }));
@@ -233,7 +234,9 @@ function refund(extra: Record<string, unknown> = {}) {
     object: {
       customer: { id: "cust_1" },
       refund_amount: 100,
-      order: { amount: 100 },
+      refund_currency: "USD",
+      transaction: { amount_paid: 100, currency: "USD" },
+      order: { amount: 100, amount_paid: 100, currency: "USD" },
       ...extra,
     },
   });
@@ -389,6 +392,19 @@ describe("a refund or dispute gives the account its checkout back", () => {
     expect(await buy("pro")).toMatchObject(OPEN);
   });
 
+  it("after a full refund in another currency than the price", async () => {
+    await buy("pro");
+    completed("ch_1", "sub_1");
+    await refund({
+      checkout: { id: "ch_1" },
+      refund_amount: 5100,
+      refund_currency: "CHF",
+      transaction: { amount_paid: 5100, currency: "CHF" },
+      order: { amount: 5900, currency: "USD" },
+    });
+    expect(await buy("pro")).toMatchObject(OPEN);
+  });
+
   it("but not after a partial refund of a payment never granted", async () => {
     await buy("pro");
     completed("ch_1", "sub_1");
@@ -420,5 +436,47 @@ describe("a payment still processing", () => {
     });
     expect(db.hold).toBeNull();
     expect(ids()).toEqual(["ch_1"]);
+  });
+});
+
+describe("a Pro payment on a Lifetime account", () => {
+  const alerts = raiseOperationsAlert as jest.Mock;
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+  beforeEach(() => alerts.mockClear());
+
+  it("is reported once: nothing was granted and it renews", async () => {
+    await buy("pro");
+    await buy("lifetime");
+    await processCreemBillingEvent(completed("ch_2"));
+    const second = completed("ch_1", "sub_1");
+
+    expect(await processCreemBillingEvent(second)).toMatchObject({
+      reason: "lifetime_preserved",
+    });
+    await processCreemBillingEvent(second);
+    await flush();
+
+    expect(alerts).toHaveBeenCalledTimes(1);
+    expect(alerts).toHaveBeenCalledWith(
+      expect.any(String),
+      "critical",
+      "Paid for Pro on a Lifetime account, and it renews. Account u1, Creem checkout ch_1.",
+      { fallbackTo: "hello@needt.app", requireDelivery: true }
+    );
+  });
+
+  it("stays quiet for the Pro that the Lifetime replaced", async () => {
+    await buy("pro");
+    const first = completed("ch_1", "sub_1");
+    await processCreemBillingEvent(first);
+    await buy("lifetime");
+    await processCreemBillingEvent(completed("ch_2"));
+
+    await canceled("sub_1");
+    await processCreemBillingEvent({ ...first, id: "evt_resent" });
+    await flush();
+
+    expect(alerts).not.toHaveBeenCalled();
   });
 });

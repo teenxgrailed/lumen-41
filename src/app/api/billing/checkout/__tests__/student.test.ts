@@ -119,7 +119,8 @@ describe("student checkout", () => {
           productId,
           discountCode: CODE,
           metadata: expect.objectContaining({ student: "true" }),
-        })
+        }),
+        expect.any(Object)
       );
     }
   );

@@ -251,7 +251,8 @@ describe("Lifetime checkout route", () => {
           userId: "user_1",
           lifetimeReservationId: reservation.id,
         }),
-      })
+      }),
+      expect.any(Object)
     );
     expect(attachLifetimeCheckout).toHaveBeenCalledWith(reservation.id, {
       id: "checkout_1",
@@ -359,7 +360,8 @@ describe("Lifetime checkout route", () => {
     expect(createCheckout).toHaveBeenCalledWith(
       expect.objectContaining({
         metadata: expect.objectContaining({ withdrawalWaiver: "true" }),
-      })
+      }),
+      expect.any(Object)
     );
   });
 });

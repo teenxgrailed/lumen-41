@@ -8,10 +8,11 @@
  * A row leaves when Creem says expired or knows no such checkout, when the
  * checkout is granted, and when its money goes back (revocation.ts).
  */
-import { raiseOperationsAlert } from "@/services/operations/alerts";
-
 import { getCreemClient } from "@/lib/creem/client";
-import { reportPaidNotGranted } from "@/lib/creem/paid-not-granted";
+import {
+  reportCheckoutUnchecked,
+  reportPaidNotGranted,
+} from "@/lib/creem/payment-alerts";
 import { newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
@@ -132,17 +133,13 @@ export async function earlierCheckout(
         {
           accountId: userId,
           checkoutId,
-          error: error instanceof Error ? error.message : String(error),
+          statusCode: (error as { statusCode?: number }).statusCode ?? null,
         },
         LOG_SOURCE
       );
-      // Not awaited, here and below: Redis queues commands while it is down,
-      // and the person's answer must not wait for an alert.
-      void raiseOperationsAlert(
-        `checkout-unchecked:${checkoutId}`,
-        "warning",
-        `Creem cannot report a checkout, so no new one is sold. Account ${userId}, Creem checkout ${checkoutId}.`
-      );
+      // Not awaited, here and below: the person's answer must not wait for an
+      // alert.
+      void reportCheckoutUnchecked({ checkoutId, accountId: userId });
       return;
     }
 

@@ -41,8 +41,18 @@ function refundEvent(overrides: Record<string, unknown> = {}) {
       refund_amount: 14_900,
       refund_currency: "USD",
       reason: "requested_by_customer",
-      transaction: { id: "tx_1", amount: 14_900 },
-      order: { id: "ord_1", amount: 14_900 },
+      transaction: {
+        id: "tx_1",
+        amount: 14_900,
+        amount_paid: 14_900,
+        currency: "USD",
+      },
+      order: {
+        id: "ord_1",
+        amount: 14_900,
+        amount_paid: 14_900,
+        currency: "USD",
+      },
       subscription: { id: "sub_1", product: "prod_lifetime" },
       customer: { id: "cust_1" },
       ...overrides,
@@ -60,7 +70,12 @@ function disputeEvent() {
       object: "dispute",
       amount: 700,
       currency: "USD",
-      transaction: { id: "tx_2", amount: 700 },
+      transaction: {
+        id: "tx_2",
+        amount: 700,
+        amount_paid: 700,
+        currency: "USD",
+      },
       order: "ord_2",
       subscription: "sub_2",
       customer: "cust_2",
@@ -240,6 +255,77 @@ describe("processing a Creem revocation", () => {
       outcome: "partial_refund_retained",
     });
     expect(tx.subscription.update).not.toHaveBeenCalled();
+  });
+
+  /* A USD 59.00 product paid in francs: `refund_amount` is in francs, the
+     order's own amounts stay in dollars. */
+  const inFrancs = (refund: number, over: Record<string, unknown> = {}) =>
+    refundEvent({
+      refund_amount: refund,
+      refund_currency: "CHF",
+      transaction: { id: "tx_1", amount_paid: 5_100, currency: "CHF" },
+      order: {
+        id: "ord_1",
+        amount: 5_900,
+        amount_paid: 5_900,
+        currency: "USD",
+        fx_amount_paid: 5_100,
+        fx_currency: "CHF",
+      },
+      ...over,
+    });
+  const bare = { id: "tx_1" };
+
+  it.each([
+    ["full, in francs", inFrancs(5_100), "revoked"],
+    ["partial, in francs", inFrancs(2_000), "partial_refund_retained"],
+    [
+      "full, from the order's fx amount",
+      inFrancs(5_100, { transaction: bare }),
+      "revoked",
+    ],
+    [
+      "partial, from the order's fx amount",
+      inFrancs(2_000, { transaction: bare }),
+      "partial_refund_retained",
+    ],
+    [
+      "in a currency nothing in the event is in",
+      inFrancs(5_100, {
+        transaction: bare,
+        order: { amount_paid: 5_900, currency: "USD" },
+      }),
+      "revoked",
+    ],
+    ["full, in dollars", refundEvent({ refund_amount: 14_900 }), "revoked"],
+    [
+      "partial, in dollars, from the order",
+      refundEvent({ refund_amount: 500, transaction: bare }),
+      "partial_refund_retained",
+    ],
+    [
+      "of the price without the tax that was paid on top",
+      refundEvent({
+        refund_amount: 14_900,
+        transaction: {
+          id: "tx_1",
+          amount: 14_900,
+          amount_paid: 18_029,
+          currency: "USD",
+        },
+      }),
+      "partial_refund_retained",
+    ],
+  ])("compares like with like: %s", async (_, event, outcome) => {
+    tx.subscription.findFirst.mockResolvedValue({
+      id: "row_fx",
+      userId: "user_fx",
+      plan: SubscriptionPlan.PRO,
+    });
+
+    await expect(processCreemRevocationEvent(event)).resolves.toMatchObject({
+      outcome,
+    });
   });
 
   it("revokes when the event does not say what was originally paid", async () => {

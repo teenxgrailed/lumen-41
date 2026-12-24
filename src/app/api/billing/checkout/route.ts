@@ -38,6 +38,7 @@ import {
 import { studentDiscountForCheckout } from "@/lib/students/student-service";
 
 const LOG_SOURCE = "CreemCheckoutAPI";
+const CREATE_TIMEOUT_MS = 15_000;
 
 /** `from: "onboarding"` returns the buyer to the onboarding's last screen. */
 const fromSchema = z.literal("onboarding").optional();
@@ -313,31 +314,36 @@ export async function POST(request: NextRequest) {
       selection
     );
 
-    const checkout = await getCreemClient().checkouts.create({
-      productId,
-      ...(discountCode ? { discountCode } : {}),
-      requestId:
-        lifetimeReservation?.reservation.requestId ??
-        checkoutRequestId(auth.userId, selection),
-      customer: {
-        email: user.email,
-        ...(user.name ? { name: user.name } : {}),
+    // Giving up cannot sell twice: the URL only ever leaves in our answer, so
+    // a checkout Creem still opens after this is one nobody can reach.
+    const checkout = await getCreemClient().checkouts.create(
+      {
+        productId,
+        ...(discountCode ? { discountCode } : {}),
+        requestId:
+          lifetimeReservation?.reservation.requestId ??
+          checkoutRequestId(auth.userId, selection),
+        customer: {
+          email: user.email,
+          ...(user.name ? { name: user.name } : {}),
+        },
+        successUrl: successUrl.toString(),
+        metadata: {
+          referenceId: auth.userId,
+          userId: auth.userId,
+          plan: selection.plan,
+          interval: selection.plan === "pro" ? selection.interval : "once",
+          withdrawalWaiver: "true",
+          withdrawalWaiverAt: waiverAt.toISOString(),
+          termsVersion: LEGAL_EFFECTIVE_DATE,
+          ...(discountCode ? { student: "true" } : {}),
+          ...(lifetimeReservation
+            ? { lifetimeReservationId: lifetimeReservation.reservation.id }
+            : {}),
+        },
       },
-      successUrl: successUrl.toString(),
-      metadata: {
-        referenceId: auth.userId,
-        userId: auth.userId,
-        plan: selection.plan,
-        interval: selection.plan === "pro" ? selection.interval : "once",
-        withdrawalWaiver: "true",
-        withdrawalWaiverAt: waiverAt.toISOString(),
-        termsVersion: LEGAL_EFFECTIVE_DATE,
-        ...(discountCode ? { student: "true" } : {}),
-        ...(lifetimeReservation
-          ? { lifetimeReservationId: lifetimeReservation.reservation.id }
-          : {}),
-      },
-    });
+      { timeoutMs: CREATE_TIMEOUT_MS }
+    );
     if (!checkout.checkoutUrl) {
       throw new Error("Creem did not return a checkout URL.");
     }

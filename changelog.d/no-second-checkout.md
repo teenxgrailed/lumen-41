@@ -1,1 +1,2 @@
 - Going back after paying no longer lets you buy the same plan a second time while the payment is being confirmed. A refund lets you buy again.
+- A full refund in another currency than the price is now treated as a full refund.

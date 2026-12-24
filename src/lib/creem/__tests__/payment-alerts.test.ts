@@ -1,10 +1,13 @@
 /**
- * The alert for money taken with nothing granted. The real operations alert
+ * The alerts about money. The real operations alert
  * runs underneath; Redis, mail, Sentry and the database are faked.
  */
 import * as Sentry from "@sentry/node";
 
-import { reportPaidNotGranted } from "@/lib/creem/paid-not-granted";
+import {
+  reportCheckoutUnchecked,
+  reportPaidNotGranted,
+} from "@/lib/creem/payment-alerts";
 import { processCreemBillingEvent } from "@/lib/creem/webhook-processor";
 import { EmailService } from "@/lib/email/email-service";
 import { logger } from "@/lib/logger";
@@ -18,9 +21,12 @@ jest.mock("@/lib/email/email-service", () => ({
   EmailService: { sendEmail: jest.fn() },
 }));
 const slots = new Set<string>();
+/* ioredis queues commands while Redis is down: no answer, no error. */
+let redisHangs = false;
 jest.mock("@/lib/queue/connection", () => ({
   getRedisConnection: () => ({
     set: async (key: string) => {
+      if (redisHangs) return new Promise(() => {});
       if (slots.has(key)) return null;
       slots.add(key);
       return "OK";
@@ -43,10 +49,16 @@ jest.mock("@/lib/prisma", () => ({
           rows.find((r) => r.creemCheckoutId === where.creemCheckoutId) ?? null
       ),
       updateMany: jest.fn(async ({ where, data }) => {
+        type Claim = { alertedAt: null | { lt: Date } };
         const hit = rows.filter(
           (r) =>
             r.creemCheckoutId === where.creemCheckoutId &&
-            (!("alertedAt" in where) || r.alertedAt === where.alertedAt)
+            (!where.OR ||
+              where.OR.some(({ alertedAt }: Claim) =>
+                alertedAt === null
+                  ? r.alertedAt === null
+                  : r.alertedAt !== null && r.alertedAt < alertedAt.lt
+              ))
         );
         for (const r of hit) r.alertedAt = data.alertedAt;
         return { count: hit.length };
@@ -63,6 +75,7 @@ let consoleError: jest.SpyInstance;
 beforeEach(() => {
   jest.clearAllMocks();
   slots.clear();
+  redisHangs = false;
   rows.length = 0;
   rows.push({ creemCheckoutId: "ch_1", userId: "user_1", alertedAt: null });
   send.mockResolvedValue({ jobId: "job" });
@@ -83,9 +96,9 @@ describe("the paid, not granted alert", () => {
     expect(send.mock.calls[0][0].to).toBe("hello@needt.app");
     expect(Sentry.captureMessage).toHaveBeenCalledWith(MESSAGE, "fatal");
     expect(logger.error).toHaveBeenCalledWith(
-      "Paid but no plan granted",
+      "Paid but no plan granted.",
       { accountId: "user_1", checkoutId: "ch_1" },
-      "CreemPaidNotGranted"
+      "CreemPaymentAlerts"
     );
     /* The database logger stores nothing at level "none". */
     expect(consoleError).toHaveBeenCalledWith(MESSAGE);
@@ -126,11 +139,50 @@ describe("the paid, not granted alert", () => {
     expect(rows[0].alertedAt).toBeInstanceOf(Date);
   });
 
+  const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000);
+
+  it.each([
+    ["an hour", 1, 0],
+    ["a day", 25, 1],
+  ])("a claim %s old left by a crash: mails %i", async (_, hours, mails) => {
+    rows[0].alertedAt = hoursAgo(hours);
+    await report();
+    expect(send).toHaveBeenCalledTimes(mails);
+  });
+
+  it("is still sent when Redis does not answer", async () => {
+    jest.useFakeTimers();
+    redisHangs = true;
+    const reported = report();
+    await jest.advanceTimersByTimeAsync(5_000);
+    await reported;
+    jest.useRealTimers();
+
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it("never fails the request that noticed", async () => {
     (prisma.creemCheckoutAttempt.findUnique as jest.Mock).mockRejectedValueOnce(
       new Error("db")
     );
     await expect(report()).resolves.toBeUndefined();
+  });
+});
+
+describe("a checkout Creem cannot report", () => {
+  const unchecked = (checkoutId: string, accountId: string) =>
+    reportCheckoutUnchecked({ checkoutId, accountId });
+
+  it("mails hello@needt.app as critical, one alert for all of them", async () => {
+    await unchecked("ch_1", "user_1");
+    await unchecked("ch_2", "user_2");
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][0].to).toBe("hello@needt.app");
+    expect(Sentry.captureMessage).toHaveBeenCalledWith(
+      "Creem cannot report a checkout, so no new one is sold. Account user_1, Creem checkout ch_1.",
+      "fatal"
+    );
   });
 });
 
