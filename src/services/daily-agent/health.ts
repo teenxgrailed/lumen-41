@@ -55,6 +55,22 @@ export interface HealthResult {
 
 const TERMINAL = ["done", "failed", "cancelled"];
 
+/**
+ * Why a due run did not open, in words a person reads. The keys are the hub's
+ * `SkipReason` codes (agent-hub/recurrences.ts); a code without a sentence
+ * here is left out, never printed.
+ */
+const SKIP_WORDS: Record<string, string> = {
+  previous_open: "The next one did not open while the last was still waiting.",
+  plan: "Your plan did not allow the next run.",
+  plan_limit: "You reached your plan's limit, so the next run did not open.",
+  hub_disabled: "Agents are turned off for your account.",
+  daily_agent_off: "The daily agent was turned off.",
+  assignee_unavailable: "The agent it was given to is not available.",
+  creator_unavailable: "The agent that set it up is not available.",
+  invalid_rule: "Needt could not read your visit times. Save them again.",
+};
+
 export function computeHealth(input: HealthInput): HealthResult {
   const { recurrence, occurrences, enabled, now } = input;
   if (!enabled || !recurrence) {
@@ -69,7 +85,12 @@ export function computeHealth(input: HealthInput): HealthResult {
     occurrences.find((o) => o.status === "done") ?? input.lastDone ?? null;
   const lastRunAt = lastDone ? (lastDone.closedAt ?? lastDone.createdAt) : null;
   if (!recurrence.active) {
-    return { status: "off", lastRunAt, occurrenceId: null, reason: "Paused." };
+    return {
+      status: "off",
+      lastRunAt,
+      occurrenceId: null,
+      reason: "No runs until you resume.",
+    };
   }
   const since = recurrence.healthSince ?? recurrence.createdAt;
   const counted = occurrences.filter(
@@ -81,12 +102,13 @@ export function computeHealth(input: HealthInput): HealthResult {
   const baseline =
     lastRunAt && lastRunAt.getTime() > since.getTime() ? lastRunAt : since;
   const sinceRun = now.getTime() - baseline.getTime();
-  const skipped =
+  const skipWords =
     recurrence.lastSkipReason &&
     recurrence.lastSkipAt &&
     recurrence.lastSkipAt.getTime() > baseline.getTime()
-      ? ` The last run did not open: ${recurrence.lastSkipReason}.`
-      : "";
+      ? SKIP_WORDS[recurrence.lastSkipReason]
+      : undefined;
+  const skipped = skipWords ? ` ${skipWords}` : "";
 
   if (!lastRunAt) {
     // Never ran yet: the person may not have scheduled the prompt in their AI.
@@ -97,10 +119,9 @@ export function computeHealth(input: HealthInput): HealthResult {
       lastRunAt: null,
       occurrenceId: null,
       reason: failed
-        ? "The first run failed. Run the prompt once in your AI to test it."
-        : sinceRun > FIRST_RUN_HINT_MS
-          ? "No run yet. Schedule the prompt in your AI, then run it once to test."
-          : "Waiting for the first run.",
+        ? "The first run failed. Run the task once more in your AI to test it."
+        : (sinceRun > FIRST_RUN_HINT_MS ? "No run yet. " : "") +
+          "Add the prompt to your AI as a scheduled task, then run it once.",
     };
   }
   if (sinceRun > RED_AFTER_MS) {
@@ -135,6 +156,6 @@ export function computeHealth(input: HealthInput): HealthResult {
     status: "green",
     lastRunAt,
     occurrenceId: lastDone?.id ?? null,
-    reason: "Ran on time.",
+    reason: "The last run finished on schedule.",
   };
 }

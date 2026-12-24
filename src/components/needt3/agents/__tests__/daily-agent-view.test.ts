@@ -6,6 +6,7 @@ import {
   healthLabel,
   healthTone,
   nextRunLabel,
+  nextStep,
   reportCounts,
   runLine,
   runStatus,
@@ -125,9 +126,7 @@ describe("health", () => {
   it("names each state", () => {
     expect(healthLabel({ ...on, health: health("green") })).toBe("Ran on time");
     expect(healthLabel({ ...on, health: health("yellow") })).toBe("Late");
-    expect(healthLabel({ ...on, health: health("red") })).toBe(
-      "No run in 48 h"
-    );
+    expect(healthLabel({ ...on, health: health("red") })).toBe("Not running");
     expect(healthLabel({ ...on, health: health("waiting") })).toBe(
       "Waiting for first run"
     );
@@ -137,6 +136,41 @@ describe("health", () => {
     expect(
       healthLabel({ setUp: false, active: false, health: health("off") })
     ).toBe("Not set up");
+  });
+
+  it("says whether a yellow run failed, was missed or is only late", () => {
+    const yellow = { ...on, health: health("yellow") };
+    expect(healthLabel({ ...yellow, runs: [{ status: "failed" }] })).toBe(
+      "Last run failed"
+    );
+    expect(
+      healthLabel({
+        ...yellow,
+        runs: [{ status: "open" }, { status: "missed" }],
+      })
+    ).toBe("Missed a run");
+    expect(healthLabel({ ...yellow, runs: [{ status: "done" }] })).toBe("Late");
+    expect(
+      healthLabel({
+        ...on,
+        health: health("waiting"),
+        runs: [{ status: "failed" }],
+      })
+    ).toBe("First run failed");
+  });
+
+  it("names one next step only when something is wrong", () => {
+    const base = { ...on, promptOutdated: false };
+    expect(nextStep({ ...base, health: health("green") }, "Claude")).toBeNull();
+    expect(
+      nextStep({ ...base, health: health("waiting") }, "Claude")
+    ).toBeNull();
+    expect(
+      nextStep({ ...base, active: false, health: health("red") }, "Claude")
+    ).toBeNull();
+    expect(nextStep({ ...base, health: health("red") }, null)).toBe(
+      "Next: press Run now, then run the scheduled task in your AI."
+    );
   });
 
   it("colours only a verdict; paused and waiting are idle", () => {
