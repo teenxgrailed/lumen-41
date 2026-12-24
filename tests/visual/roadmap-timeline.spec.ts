@@ -527,14 +527,12 @@ function scenarios(face: "desktop" | "phone") {
     await expect(page.locator('[data-rt-suggest="dates"]')).toBeVisible();
     await expect(page.locator("[data-rt-suggest-stage]")).toHaveCount(4);
     await expect(page.locator("[data-rt-keep]")).toBeVisible();
-    // The timeline's language, lighter: the first open stage's number in the project's
-    // ink, the rest in the quiet grey, and the cross showing without a hover.
+    // The timeline's language, lighter: each group's number in its own stage colour,
+    // and the cross showing without a hover.
     const nums = await page
       .locator(".rt-suggest-num")
       .evaluateAll((els) => els.map((el) => getComputedStyle(el).color));
-    expect(new Set(nums).size).toBe(2);
-    expect(nums[0]).not.toBe(nums[1]);
-    expect(new Set(nums.slice(1)).size).toBe(1);
+    expect(new Set(nums).size).toBe(4);
     await expect(page.locator("[data-rt-take-out]").first()).toHaveCSS(
       "opacity",
       "1"
