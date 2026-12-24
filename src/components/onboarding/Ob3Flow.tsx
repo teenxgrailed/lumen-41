@@ -170,6 +170,11 @@ function emptyPlan(a: OnboardingAnswers): WeekPlan {
   };
 }
 
+/* Register answers the same for a new and a taken address, so a refused
+   sign-in here usually means the address already has another password. */
+const SIGN_IN_FAILED =
+  "Could not sign you in. Already have an account with this email?";
+
 export function Ob3Flow({
   session,
   startStep,
@@ -420,7 +425,7 @@ export function Ob3Flow({
         password,
         redirect: false,
       });
-      if (r?.error) throw new Error("Could not sign you in.");
+      if (r?.error) throw new Error(SIGN_IN_FAILED);
       signedIn.current = true;
       setAcct("email");
       goTo("verify");
@@ -1309,7 +1314,16 @@ export function Ob3Flow({
         </div>
         {planErr ? (
           <p className="ob3-err" role="alert">
-            {planErr}
+            {planErr}{" "}
+            {/* This step has no footer: without this a failed request is a
+                dead end. */}
+            <button
+              type="button"
+              className="ob3-link"
+              onClick={() => runPlan()}
+            >
+              Try again
+            </button>
           </p>
         ) : null}
         <div className="ob3-bar">
@@ -1589,6 +1603,12 @@ export function Ob3Flow({
         {authErr ? (
           <p className="ob3-err" role="alert">
             {authErr}
+            {authErr === SIGN_IN_FAILED ? (
+              <>
+                {" "}
+                <a href="/auth/signin">Sign in</a>
+              </>
+            ) : null}
           </p>
         ) : null}
       </div>

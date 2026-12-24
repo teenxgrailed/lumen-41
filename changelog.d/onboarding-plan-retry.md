@@ -1,0 +1,1 @@
+- If planning your week fails during onboarding, there is now a "Try again" button.
