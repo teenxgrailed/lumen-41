@@ -97,3 +97,18 @@ describe("Paywall checkout refusal", () => {
     expect(host.querySelector("[data-pw-retry]")).not.toBeNull();
   });
 });
+
+describe("Paywall after the payment page", () => {
+  it("works again when the browser restores the page", async () => {
+    send.mockResolvedValue({ url: "#checkout" });
+    await openAndBuy();
+    const cta = () => host.querySelector<HTMLButtonElement>("[data-pw-cta]")!;
+    expect(cta().disabled).toBe(true);
+    const restored = new Event("pageshow");
+    Object.defineProperty(restored, "persisted", { value: true });
+    await act(async () => {
+      window.dispatchEvent(restored);
+    });
+    expect(cta().disabled).toBe(false);
+  });
+});

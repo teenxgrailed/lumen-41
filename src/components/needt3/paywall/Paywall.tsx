@@ -33,6 +33,7 @@ import { priceStrings } from "@/lib/needt3/pricing";
 import { qk } from "@/lib/needt3/query-keys";
 import { showsStudentPrices } from "@/lib/needt3/student-prices";
 import { useOnline } from "@/lib/needt3/use-online";
+import { usePageRestore } from "@/lib/needt3/use-page-restore";
 import { notify } from "@/lib/notifications";
 import { useStoreDistribution } from "@/lib/use-store-distribution";
 
@@ -124,6 +125,9 @@ function PurchasePaywall({
     return () => window.clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // Back from the payment page without paying: the button works again.
+  usePageRestore(() => setBusy(false));
 
   useEffect(() => {
     if (!open) return undefined;

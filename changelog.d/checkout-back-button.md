@@ -1,0 +1,1 @@
+- Back from the payment page without paying, the checkout button works again, and onboarding opens on the card step with your answers kept.

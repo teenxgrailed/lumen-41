@@ -193,4 +193,30 @@ describe("Ob3Flow", () => {
     expect(host.textContent).toMatch(/keep pro after/i);
     expect(host.textContent).toMatch(SELLING);
   });
+
+  it("back from the payment page, the card button works again and the answers step is kept", async () => {
+    jest.mocked(startCheckout).mockResolvedValueOnce("#payment-page");
+    try {
+      await mount("card");
+      const box = host.querySelector<HTMLInputElement>("input[type=checkbox]")!;
+      await act(async () => {
+        box.click();
+      });
+      const pay = () => host.querySelector<HTMLButtonElement>(".ob3-cta")!;
+      await act(async () => {
+        pay().click();
+      });
+      expect(startCheckout).toHaveBeenCalled();
+      expect(window.location.search).toBe("?step=card");
+      expect(pay().disabled).toBe(true);
+      const restored = new Event("pageshow");
+      Object.defineProperty(restored, "persisted", { value: true });
+      await act(async () => {
+        window.dispatchEvent(restored);
+      });
+      expect(pay().disabled).toBe(false);
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
 });

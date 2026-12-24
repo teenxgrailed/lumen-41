@@ -18,6 +18,7 @@ import { BarStyleStep } from "@/components/needt3/phone/auth/BarStyleStep";
 import { AGE_CONFIRM_REQUIRED_MESSAGE } from "@/lib/auth/age-confirmation-copy";
 import { V3_FONT_CLASSES } from "@/lib/needt3/fonts";
 import { priceStrings } from "@/lib/needt3/pricing";
+import { usePageRestore } from "@/lib/needt3/use-page-restore";
 import {
   type OnboardingAnswers,
   planTasks,
@@ -486,12 +487,21 @@ export function Ob3Flow({
         billing,
         true
       );
+      // Back from the payment page lands on this step with the answers kept,
+      // not on the first screen.
+      window.history.replaceState(
+        window.history.state,
+        "",
+        "/start?step=card"
+      );
       window.location.assign(url);
     } catch (e) {
       setPaying(null);
       setPayErr(e instanceof Error ? e.message : "Could not open checkout.");
     }
   };
+
+  usePageRestore(() => setPaying(null));
 
   /* opening: write the week for real, then land in the calendar */
   useEffect(() => {
