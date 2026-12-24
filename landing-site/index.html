@@ -21,7 +21,7 @@
 <link rel="stylesheet" href="styles.css?v=69">
 <link rel="stylesheet" href="hero-b.css?v=8">
 <link rel="stylesheet" href="hero-fan.css?v=7">
-<link rel="stylesheet" href="home.css?v=1">
+<link rel="stylesheet" href="home.css?v=2">
 <link rel="canonical" href="https://needt.app/">
 <link rel="alternate" hreflang="en" href="https://needt.app/">
 <link rel="alternate" hreflang="x-default" href="https://needt.app/">
@@ -37,7 +37,7 @@
 
 <!-- Where every "Log in" goes. Sign-up lives on the sign-in page. -->
 <script>/* sections that moved to /features/ keep their old addresses */(function(h){if(/^#(tour|one-place|more-needt|features|details|agents-flow|agents-map)$/.test(h))location.replace("features/"+location.search+h)})(location.hash);</script>
-<noscript><style>#ag-board, .ag-log, #me-ask, .cn-pick, .pl-act, #pl-day, .pl-sum, .fo-ctl, .bu-r, .bu-c, #ma-in, .dv2 { display: none !important; }</style></noscript>
+<noscript><style>#ag-board, .ag-log, #me-ask, .cn-pick, .pl-stage, .fo-ctl, .bu-r, .bu-c, #ma-in, .dv2 { display: none !important; }</style></noscript>
 <script>window.NEEDT_SIGNUP = "https://use.needt.app/auth/signin";</script>
 
 <!-- ── Header: one glass pill ─────────────────────────── -->
@@ -242,26 +242,15 @@
 
 <!-- ── Planner and Focus ──────────────────────────────── -->
 <section class="ps ps-planner" id="planner" aria-labelledby="pl-h">
-  <div class="slab">
-    <div class="wrap">
-      <div class="pl-top">
-        <div class="toy toy-planner" style="--ar:641/720" aria-hidden="true"><span><img src="assets/hero/planner.webp" alt="" width="641" height="720" loading="lazy" decoding="async"><span class="eyes"><i class="eye" style="--ex:23.10%;--ey:45.60%;--ed:19.80%"><b class="pu"></b></i><i class="eye" style="--ex:61.80%;--ey:45.60%;--ed:20.40%"><b class="pu"></b></i></span></span></div>
-        <div class="ps-head">
-          <h2 id="pl-h" class="ph">The day changes. <i>The plan keeps up.</i></h2>
-          <p class="pl">Tasks and events share one calendar. A meeting lands, and the tasks you haven’t pinned move to the next free time.</p>
-        </div>
+  <div class="slab pl-slab">
+    <div class="wrap pl-copy">
+      <h2 id="pl-h" class="ph">The day changes. <br><i>The plan keeps up.</i></h2>
+      <div class="pl-side">
+        <p class="pl">A call lands, and the tasks you haven’t pinned move to the next free time.</p>
+        <a class="ps-more" href="learn/auto-scheduling/">How auto-scheduling works</a>
       </div>
-      <div class="pl-act" role="group" aria-label="Change the day">
-        <button type="button" class="act" data-a="call" aria-pressed="false">A client wants a call at 11:00</button>
-        <button type="button" class="act" data-a="late" aria-pressed="false">I’m starting an hour late</button>
-        <button type="button" class="act" data-a="pin" aria-pressed="false">Keep the photos at 13:00</button>
-      </div>
-      <div class="hday" id="pl-day" aria-label="Demo day from 9:00 to 18:00">
-        <div class="day-h" aria-hidden="true"></div>
-        <div class="day-l"></div>
-      </div>
-      <p class="pl-sum" id="pl-sum" aria-live="polite">Six things, all with a time.</p>
     </div>
+    <div class="pl-stage" id="pl-stage" role="img" aria-label="Needt’s calendar. A client call is added on Tuesday at 11:00. Two tasks move to new free time and the task pinned at 14:00 stays."></div>
   </div>
 </section>
 <section class="ps ps-focus" id="focus" aria-labelledby="fo-h">
@@ -402,7 +391,7 @@
 <script src="app.js?v=60" defer></script>
 <script src="session.js?v=1" defer></script>
 <script src="hero-fan.js?v=7" defer></script>
-<script src="home.js?v=1" defer></script>
+<script src="home.js?v=2" defer></script>
 <script src="ribbon.js?v=1" defer></script>
 </body>
 </html>

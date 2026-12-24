@@ -106,32 +106,114 @@
     copy.onclick = async () => { track("connect"); let ok = true; try { await navigator.clipboard.writeText("https://mcp.needt.app/mcp"); } catch (_) { ok = false; const r = document.createRange(); r.selectNodeContents($("code", copy)); getSelection().removeAllRanges(); getSelection().addRange(r); } lab.textContent = ok ? "Copied" : "Selected"; clearTimeout(tm); tm = setTimeout(() => { lab.textContent = "Copy"; }, 1800); };
   })();
 
-  /* ── Planner: a small, honest scheduler. Events stay, tasks take the next free time ── */
+  /* ── Planner: the app's week. A call lands at 11:00; auto-scheduled tasks take the next free time, the pinned one stays.
+     Tuesday's times are what services/scheduling/engine.ts returns for these tasks with the default settings (15 min breaks). ── */
   (() => {
-    const day = $("#pl-day"); if (!day) return;
-    const lane = $(".day-l", day), sum = $("#pl-sum"), S = { call: false, late: false, pin: false };
-    const T = [["proposal", "Write the proposal", 2, "#2f5bff"], ["photos", "Edit the photos", 1.5, "#ff7a1a"], ["invoice", "Send invoices", .5, "#0f7a37"], ["run", "Run", .75, "#7c3aed"]];
-    const E = [["lunch", "Lunch", 12, 1], ["review", "Review", 15, 1], ["call", "Client call", 11, 1]];
-    const hm = (h) => `${Math.floor(h)}:${String(Math.round(h % 1 * 60)).padStart(2, "0")}`;
-    for (let h = 9; h < 18; h++) { const s = el("span", "", h + ":00"); s.style.setProperty("--h", h - 9); $(".day-h", day).append(s); }
-    const nodes = {};
-    [...E.map((e) => [e[0], e[1], "hev" + (e[0] === "call" ? " new gone" : "")]), ...T.map((t) => [t[0], t[1], "", t[3]])].forEach(([k, name, cls, c]) => { const b = el("div", "hblk " + cls); b.append(el("b", "", name), el("em")); if (c) b.style.setProperty("--b", c); if (k === "photos") b.classList.add("dark"); lane.append(b); nodes[k] = b; });
-    const place = (k, s, l) => { const b = nodes[k]; b.style.setProperty("--s", s - 9); b.style.setProperty("--l", l); $("em", b).textContent = `${hm(s)} to ${hm(s + l)}`; b.classList.toggle("tiny", l < 1); };
-    let was = {};
-    function plan(quiet) {
-      const from = S.late ? 10 : 9, busy = E.filter((e) => e[0] !== "call" || S.call).map((e) => [e[2], e[2] + e[3]]), now = {}, left = [];
-      const free = (s, l) => busy.every(([a, b]) => s + l <= a || s >= b);
-      const put = (k, s, l) => { busy.push([s, s + l]); now[k] = s; place(k, s, l); nodes[k].classList.remove("gone"); };
-      E.forEach((e) => place(e[0], e[2], e[3])); nodes.call.classList.toggle("gone", !S.call);
-      if (S.pin) put("photos", 13, 1.5);
-      nodes.photos.classList.toggle("pinned", S.pin);
-      T.forEach(([k, , l]) => { if (k in now) return; let s = from; for (; s + l <= 18; s += .25) if (free(s, l)) break; if (s + l <= 18) put(k, s, l); else { left.push(k); nodes[k].classList.add("gone"); } });
-      if (quiet) { was = now; return; }
-      const moved = Object.keys(now).filter((k) => k in was && was[k] !== now[k]).length; was = now;
-      sum.textContent = (moved ? `${moved === 1 ? "One task" : ["", "", "Two tasks", "Three tasks", "Four tasks"][moved]} moved.` : "Nothing had to move.") + (left.length ? ` ${T.find((t) => t[0] === left[0])[1]} goes to tomorrow.` : " Everything still fits today.");
+    const stage = $("#pl-stage"); if (!stage) return;
+    const svg = (d, s = 16, c = "nw-ico") => `<svg class="${c}" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+    const PIN = svg('<path d="M12 17v5M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9a2 2 0 0 1-1.1-1.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>', 12, "nw-ico nw-pinico");
+    const P = { site: ["Website", "#2e6de9"], video: ["Launch video", "#e2660b"], studio: ["Studio", "#098926"], admin: ["Admin", "#8a3fd1"] };
+    const min = (t) => { const [h, m] = t.split(":"); return +h * 60 + +m; };
+    const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+    /* [from, to, title, project or null for a calendar event, flags, new from] */
+    const WEEK = [
+      [["09:00", "09:45", "Weekly planning", null], ["10:00", "11:30", "Outline the Q1 plan", "site", "done"], ["11:45", "12:15", "Order lens filter", "admin", "done"], ["13:00", "14:30", "Sort the shoot selects", "studio", "done"], ["14:45", "15:45", "Storyboard the launch video", "video", "done"]],
+      "today",
+      [["09:00", "10:00", "Record the voiceover", "video"], ["10:15", "11:15", "Design review", null], ["11:30", "12:15", "Update the help page", "site"], ["13:15", "14:45", "Cut the first edit", "video"], ["15:00", "15:30", "Pay studio rent", "admin"], ["16:30", "17:15", "Run, 5 km", "studio"]],
+      [["09:15", "10:15", "Rehearse the demo", "video"], ["10:30", "11:30", "Fix the checkout copy", "site"], ["13:00", "15:00", "Client workshop", null], ["15:15", "16:00", "Write up workshop notes", "admin"]],
+      [["09:00", "11:00", "Ship the launch video", "video"], ["11:15", "12:00", "Publish the pricing page", "site"], ["13:00", "13:45", "Team retro", null], ["14:00", "15:00", "Clean up the drive", "admin"]],
+      [["10:00", "11:00", "Long run", "studio"], ["11:30", "13:00", "Prints at the market", null]],
+      [["11:00", "11:45", "Brunch", null], ["17:00", "17:30", "Plan next week", "admin"]],
+    ];
+    const TUE = [  /* [from, to, title, project, flag, from before the call] */
+      ["09:00", "09:30", "Standup", null],
+      ["14:00", "15:00", "Edit the product photos", "studio", "pin"],
+      ["17:00", "17:45", "Yoga class", null],
+      ["11:00", "12:00", "Client call", null, "call"],
+      ["12:15", "13:45", "Write the pricing page", "site", "", "09:45"],
+      ["09:45", "10:15", "Send invoices", "admin", "", "12:00"],
+    ];
+    const DAY = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const moving = [];  /* [element, from, to, set] for every task the call pushes */
+    const calls = [];
+
+    /* desktop: the week */
+    const H = 64, top = (t) => (min(t) - 540) / 60 * H + 7;
+    function block([a, b, title, pr, flag]) {
+      const n = el("div", "nw-tk" + (pr ? "" : " is-ev") + (flag ? " is-" + flag : "")), h = (min(b) - min(a)) / 60 * H - 3;
+      n.style.top = top(a) + "px"; n.style.height = h + "px"; if (pr) n.style.setProperty("--h", P[pr][1]);
+      const head = el("div", "nw-h"); if (pr) head.append(el("i", "nw-c"));
+      if (h < 34) { n.classList.add("is-sm"); head.append(el("em", "", a), el("b", "", title)); n.append(head); }
+      else { head.append(el("b", "", title)); n.append(head, el("em", "", `${a}–${b}`)); }
+      if (flag === "pin") n.insertAdjacentHTML("beforeend", PIN);
+      return n;
     }
-    $$(".act").forEach((b) => b.addEventListener("click", () => { const k = b.dataset.a; S[k] = !S[k]; b.setAttribute("aria-pressed", String(S[k])); track("planner"); hop("#planner"); plan(); }));
-    plan(true);
+    function week() {
+      const tilt = el("div", "pl-tilt"), w = el("div", "ncal"); w.setAttribute("aria-hidden", "true");
+      const tile = (name, mark, on) => `<span${on ? ' class="is-on"' : ""}><svg width="22" height="22" viewBox="0 0 24 24">${mark}</svg>${name}</span>`;
+      const mix = (c, n) => `color-mix(in oklch,${c} ${n}%,transparent)`, A = "#2e6de9", I = "#ed990e", S = "#098926", D = "#e6000c", V = "#a45fe0";
+      w.innerHTML = `<div class="nw-top">${svg('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M9 3v18"/>', 18)}<div class="nw-cmd">${svg('<path d="M5 12h14M13 6l6 6-6 6"/>', 14)}Open<em>Ctrl+K</em></div><span>${svg('<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/>', 18)}</span></div>
+      <div class="nw-body"><div class="nw-side">
+        <div class="nw-ws"><i>S</i>Studio<em>Pro</em></div>
+        <div class="nw-tiles">${tile("Home", `<path d="M4 11.2 12 4.5l8 6.7V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z" fill="${mix(A, 26)}"/><path d="M2.6 11.6 12 3.6l9.4 8" fill="none" stroke="${A}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><rect x="9.6" y="13.5" width="4.8" height="7" rx="1.2" fill="${A}"/>`)}${tile("Docs", `<path d="M6 2.8h8.2L19 7.6v12a1.6 1.6 0 0 1-1.6 1.6H6a1.600 1.600 0 0 1-1.6-1.6V4.400A1.6 1.6 0 0 1 6 2.800z" fill="#fff" stroke="#ddd"/><rect x="7" y="10" width="8.500" height="1.900" rx=".950" fill="${A}"/><rect x="7" y="13.600" width="6" height="1.900" rx=".950" fill="${S}"/><rect x="7" y="17.200" width="7.400" height="1.900" rx=".950" fill="${I}"/>`)}${tile("Calendar", `<rect x="3" y="4" width="18" height="17" rx="3" fill="#fff" stroke="#ddd"/><path d="M6 4h12a3 3 0 0 1 3 3v2H3V7a3 3 0 0 1 3-3z" fill="${D}"/><text x="12" y="18.400" text-anchor="middle" font-size="8.600" font-weight="600" fill="#1a1c1e">12</text>`, 1)}${tile("Tasks", `<rect x="3" y="3" width="18" height="18" rx="4.500" fill="${A}"/><path d="m7.6 12.3 3 3 5.8-6.4" fill="none" stroke="#fff" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/>`)}${tile("Mailbox", `<rect x="2.500" y="5" width="19" height="14" rx="2.600" fill="${I}"/><path d="M3.6 6.6 12 12.8l8.4-6.2" fill="none" stroke="#fff" stroke-width="1.900" stroke-linecap="round" stroke-linejoin="round"/>`)}${tile("More", [[A, 5, 8], [D, 12, 8], [I, 19, 8], [S, 5, 16], ["#777", 12, 16], [mix(A, 60), 19, 16]].map(([c, x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="${c}"/>`).join(""))}</div>
+        <div class="nw-row"><svg width="18" height="18" viewBox="0 0 24 24"><path d="M7 19h10.200a4.300 4.300 0 0 0 .7-8.540A5.800 5.800 0 0 0 6.900 9.600 4.700 4.700 0 0 0 7 19z" fill="${I}"/></svg>Connections</div>
+        <div class="nw-row"><svg width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="3.600" r="1.600" fill="${V}"/><path d="M12 4v3" stroke="${V}" stroke-width="2"/><rect x="4" y="7" width="16" height="13.500" rx="3.600" fill="${V}"/><circle cx="9.200" cy="13.400" r="1.750" fill="#fff"/><circle cx="14.800" cy="13.400" r="1.750" fill="#fff"/></svg>Agents</div>
+        <div class="nw-cap">Projects</div>${Object.values(P).map(([n, c]) => `<div class="nw-row"><b style="--h:${c}"></b>${n}</div>`).join("")}
+      </div><div class="nw-main">
+        <div class="nw-head"><span class="nw-btn is-square">${svg('<path d="M12 5v14M5 12h14"/>', 18)}</span><strong>Calendar</strong><small>11 Jan – 17 Jan · week 2</small></div>
+        <div class="nw-week"><div class="nw-days"><span></span>${DAY.map((d, i) => `<span${i === 1 ? ' class="is-now"' : ""}>${d} <b>${11 + i}</b></span>`).join("")}</div>
+          <div class="nw-grid"><div class="nw-hours">${Array.from({ length: 10 }, (_, i) => `<span style="--i:${i}">${hm(540 + i * 60)}</span>`).join("")}</div></div></div>
+      </div></div>`;
+      const grid = $(".nw-grid", w);
+      WEEK.forEach((day, i) => {
+        const col = el("div", "nw-col" + (i === 1 ? " is-now" : i > 4 ? " is-we" : ""));
+        (day === "today" ? TUE : day).forEach((it) => {
+          const n = block(it); col.append(n);
+          if (it[5]) moving.push({ n, set: (old) => { const from = old ? it[5] : it[0], end = hm(min(from) + min(it[1]) - min(it[0])); n.style.top = top(from) + "px"; const em = $("em", n); em.textContent = n.classList.contains("is-sm") ? from : `${from}–${end}`; } });
+          if (it[4] === "call") calls.push(n);
+        });
+        grid.append(col);
+      });
+      const now = el("div", "nw-now"); now.style.top = top("09:35") + "px"; now.append(el("i")); grid.append(now);
+      tilt.append(w); stage.append(tilt);
+    }
+
+    /* phone: the same Tuesday as the phone app lists it */
+    function phone() {
+      const p = el("div", "nm"); p.setAttribute("aria-hidden", "true");
+      p.innerHTML = `<div class="nm-top"><strong>January</strong><span class="nm-seg"><span>Day</span><span>Month</span></span></div>
+        <div class="nm-week">${["M", "T", "W", "T", "F", "S", "S"].map((d, i) => `<span${i === 1 ? ' class="is-now"' : ""}>${d}<b>${11 + i}</b></span>`).join("")}</div>
+        <div class="nm-day"><strong>Today</strong><span>Tue 12 Jan</span></div><div class="nm-list"></div>
+        <div class="nm-dock"><span>${svg('<path d="M4 11.2 12 4.5l8 6.7V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/>', 22)}${svg('<path d="M6 3h8l5 5v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9 12h6M9 16h4"/>', 22)}${svg('<path d="m12 4 1.8 5.2L19 11l-5.2 1.8L12 18l-1.8-5.2L5 11l5.2-1.8z"/>', 22)}${svg('<path d="M5 6h.01M12 6h.01M19 6h.01M5 13h.01M12 13h.01M19 13h.01"/>', 22)}</span><i>${svg('<path d="M12 5v14M5 12h14"/>', 22)}</i></div>`;
+      const list = $(".nm-list", p);
+      const rows = TUE.map((it) => {
+        const [a, b, title, pr, flag] = it, r = el("div", "nm-r" + (flag ? " is-" + flag : "")), time = el("span", "nm-time"), main = el("span", "nm-main"), meta = el("em");
+        time.append(document.createTextNode(a), el("em", "", b));
+        if (pr) { const dot = el("i"); dot.style.setProperty("--h", P[pr][1]); meta.append(dot, P[pr][0]); } else meta.append("Calendar");
+        if (flag === "pin") { meta.insertAdjacentHTML("beforeend", PIN.replace(" nw-pinico", "")); meta.append("Pinned"); }
+        main.append(el("b", "", title), meta); r.append(time, main); if (pr) r.append(el("i", "nw-c"));
+        return { r, it };
+      });
+      const order = (old) => rows.slice().sort((x, y) => min((old && x.it[5]) || x.it[0]) - min((old && y.it[5]) || y.it[0])).forEach(({ r }) => list.append(r));
+      rows.forEach(({ r, it }) => { if (it[5]) moving.push({ n: r, set: (old) => { const from = old ? it[5] : it[0]; $(".nm-time", r).firstChild.data = from; $(".nm-time em", r).textContent = hm(min(from) + min(it[1]) - min(it[0])); order(old); } }); if (it[4] === "call") calls.push(r); });
+      order(false); stage.append(p);
+    }
+    week(); phone();
+
+    /* the one motion: hold, the call lands, the tasks move, stop. Still (the end state) under reduced motion. */
+    if (calm || !("IntersectionObserver" in window) || !stage.animate) return;
+    let tm = [], played = false;
+    const later = (fn, ms) => tm.push(setTimeout(fn, ms));
+    const reset = () => { tm.forEach(clearTimeout); tm = []; played = false; stage.dataset.state = "before"; calls.forEach((c) => c.classList.add("is-gone")); moving.forEach((m) => m.set(true)); };
+    const land = () => calls.forEach((c) => { c.classList.remove("is-gone"); c.animate([{ opacity: 0, transform: "translateY(-18px) scale(1.07)", boxShadow: "0 18px 30px -8px rgba(20,34,110,.45)" }, { opacity: 1, offset: .6, boxShadow: "0 12px 24px -8px rgba(20,34,110,.4)" }, { transform: "none", boxShadow: getComputedStyle(c).boxShadow }], { duration: 520, easing: "cubic-bezier(.2,.8,.2,1)" }); });
+    function replan() {
+      const tops = moving.map((m) => m.n.offsetTop);
+      moving.forEach((m) => m.set(false));
+      moving.forEach((m, i) => { const d = tops[i] - m.n.offsetTop; if (!d || !m.n.offsetParent) return; m.n.animate([{ transform: `translateY(${d}px)`, boxShadow: "0 10px 22px -8px rgba(20,34,110,.4)", zIndex: 5 }, { boxShadow: "0 10px 22px -8px rgba(20,34,110,.4)", zIndex: 5, offset: .8 }, { transform: "none", zIndex: 5 }], { duration: 900, delay: i % 2 * 130, easing: "cubic-bezier(.45,0,.15,1)", fill: "backwards" }); });
+    }
+    const play = () => { played = true; later(() => { stage.dataset.state = "call"; land(); }, 1100); later(() => { stage.dataset.state = "after"; replan(); }, 1900); };
+    reset();
+    new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) { if (played) reset(); } else if (!played && e.intersectionRatio >= .5) play(); }), { threshold: [0, .5] }).observe(stage);
   })();
 
   /* ── Focus: a real countdown, a quiet page, generated brown noise ── */
