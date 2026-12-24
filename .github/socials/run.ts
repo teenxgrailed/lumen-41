@@ -345,29 +345,30 @@ async function mail() {
   await open(s, "/mail");
   if (phoneStills()) await still(s, "05-d3-mail");
   if (!films) return;
-  await film(s, "05-d3-mail", 15, async () => {
+  await film(s, "05-d3-mail", 15, async (rec) => {
     await beat();
     await click(
       page,
       page.locator(`[data-pml-row="mail-lena-${p.id}"] .pk-row-open`)
     );
     await sleep(1600);
-    const act = page.locator('[data-pml-act="task"]');
-    log("mail: action bar at half height", await act.boundingBox());
-    // The sheet opens at 60% with its action bar out of sight: pull it up.
+    // The sheet opens at 60% with its action bar below the screen: pull it up.
     const head = await page.locator(".pml-head").boundingBox();
     if (!head) throw new Error("no sheet head");
     await moveTo(page, head.x + head.width / 2, head.y + head.height / 2);
     await page.mouse.down();
     await moveTo(page, head.x + head.width / 2, 90);
     await page.mouse.up();
-    await sleep(1200);
-    log("mail: action bar pulled up", await act.boundingBox());
-    // Sheet footers sit at the screen's edge: scrolling to them moves the sheet.
-    await click(page, page.locator('[data-pml-act="task"]'), false);
     await sleep(900);
-    await click(page, page.locator('[data-pml-act="later"]'), false);
-    await sleep(1600);
+    await click(page, page.locator('[data-pml-act="task"]'), false);
+    // Off camera: the chooser's rows are drawn over each other (a product
+    // bug), and its notice says "Inbox" for a task due today.
+    await rec.cut(async () => {
+      await sleep(900);
+      await click(page, page.locator('[data-pml-act="today"]'), false);
+      await sleep(7000);
+    });
+    await sleep(1200);
     await page.keyboard.press("Escape");
     await sleep(900);
     await click(page, page.locator("[data-nva-open]").first(), false);
@@ -376,16 +377,64 @@ async function mail() {
     await sleep(800);
     await click(page, page.locator('[data-ntm-place="tasks"]').first(), false);
     await sleep(1200);
-    await click(page, page.locator('[data-ptk-tab="inbox"]'));
+    const made = page.getByText("Invoice for November, please confirm").first();
+    await reveal(made);
+    await hover(page, made, false);
     await sleep(1800);
   });
+  await logMail(p);
+  if (pass === PASSES[0]) {
+    await end();
+    await mailDesktop();
+  }
+}
+
+async function logMail(p: Person) {
   log(
     "mail task",
     await prisma.task.findMany({
       where: { userId: p.id, title: { contains: "Invoice" } },
-      select: { title: true, originKind: true },
+      select: { title: true, originKind: true, dueDate: true, noSlot: true },
     })
   );
+}
+
+/** The same steps on the desktop, where nothing on screen is broken. */
+async function mailDesktop() {
+  const p = await createPerson();
+  await seedWeek(p);
+  await seedMail(p);
+  const s = await begin("desktop", p);
+  const { page } = s;
+  await open(s, "/mail");
+  await film(s, "05-d3-mail-desktop", 15, async (rec) => {
+    await beat();
+    await click(page, page.locator(`[data-ml-row="mail-lena-${p.id}"]`), false);
+    await sleep(1800);
+    await click(page, page.locator(".ml-make").first(), false);
+    await sleep(900);
+    await click(
+      page,
+      page.getByRole("menuitem", { name: "Task for today" }),
+      false
+    );
+    // The notice says "Inbox" for a task due today: let it leave off camera.
+    await rec.cut(async () => {
+      await sleep(7000);
+    });
+    await sleep(900);
+    await click(page, page.locator('[data-sb-place="tasks"]').first(), false);
+    await sleep(900);
+    const today = page.getByRole("tab", { name: /Today/ }).first();
+    if (await today.count()) await click(page, today, false);
+    await sleep(900);
+    await hover(
+      page,
+      page.getByText("Invoice for November, please confirm").first()
+    );
+    await sleep(1800);
+  });
+  await logMail(p);
 }
 
 /* ---------- agents ---------- */
