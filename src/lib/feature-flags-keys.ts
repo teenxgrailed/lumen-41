@@ -11,6 +11,14 @@
 export const BILLING_CHECKOUT = "billing_checkout";
 
 /**
+ * "Switch to yearly" for a monthly Pro subscriber: it opens the Creem portal.
+ * Off unless a FeatureFlag row turns it on, and also needs `billing_checkout`.
+ * Turn it on only once the Creem product group with monthly and yearly exists
+ * (docs/billing/plan-switch.md), or the portal has nothing to switch to.
+ */
+export const BILLING_PLAN_SWITCH = "billing_plan_switch";
+
+/**
  * New accounts. Closed unless a FeatureFlag row says `enabled` with
  * `rolloutPercentage` 100: until launch, existing people keep signing in and
  * everybody else is sent to the waitlist at needt.app. Read anonymously by
@@ -298,6 +306,7 @@ export const CACHEABLE_FLAGS: ReadonlySet<string> = new Set([
 export const UNCACHED_FLAGS: ReadonlySet<string> = new Set([
   WORKSPACES,
   BILLING_CHECKOUT,
+  BILLING_PLAN_SWITCH,
   SIGNUPS_OPEN,
   ONBOARDING_V3,
   SANDBOX_ACCOUNTS,
@@ -324,6 +333,8 @@ export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
   [WORKSPACES]:
     "Workspaces: shared and personal workspaces instead of one account scope.",
   [BILLING_CHECKOUT]: "The paywall's checkout button.",
+  [BILLING_PLAN_SWITCH]:
+    "Switch to yearly for monthly Pro, through the Creem portal.",
   [SIGNUPS_OPEN]: "New accounts (needs 100% rollout; no per-user overrides).",
   [ENERGY_CURVE]: "Chronotype energy curve in auto-scheduling (Pro).",
   [FOCUS_BLOCKING]: "Focus blocking profiles (Pro).",
