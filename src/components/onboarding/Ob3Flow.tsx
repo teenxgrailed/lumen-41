@@ -345,7 +345,7 @@ export function Ob3Flow({
   }, [step, think, plan]);
   /* Landing straight on a later screen: plan once, quietly. */
   useEffect(() => {
-    if (!["week", "notify", "account"].includes(step) || plan) return;
+    if (!["week", "notify", "account", "plans"].includes(step) || plan) return;
     let alive = true;
     fetchPlan(a, seed)
       .then((p) => alive && setPlan(p))
