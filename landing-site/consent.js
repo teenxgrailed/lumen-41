@@ -8,6 +8,18 @@
   var MAX_AGE = 15552000; /* 180 days */
   var UMAMI_SRC = "https://stats.needt.app/script.js";
   var PRIVACY = "https://use.needt.app/privacy";
+  /* Count a visit before any choice (OFF). When on, the Umami script loads for
+     people who have not answered, with a random id made up for each page view
+     and held in memory only: nothing is written to the device and no two page
+     views link up, today or across days. Never after Decline, Do Not Track or
+     Global Privacy Control. Turn on only after the privacy page says so. */
+  var COOKIELESS_BEFORE_CHOICE = false;
+  /* First touch and the referring site (OFF). When on, the first tagged page of
+     a visit wins over later links, and a visit without tags puts the referring
+     host name on the sign-up link (ref_host). Off, links and storage are as
+     they were. The app's signup_source flag cannot be read here. Turn on only
+     after the privacy page says so. */
+  var REMEMBER_FIRST_SOURCE = false;
   var me = document.currentScript;
   var umamiId = (me && me.getAttribute("data-umami-id")) || "";
   var root = document.documentElement;
@@ -23,6 +35,50 @@
       v = ""; /* malformed cookie value: treat as no choice */
     }
     return v === "accepted" || v === "declined" ? v : null;
+  }
+
+  function optedOut() {
+    var n = window.navigator || {};
+    return n.doNotTrack === "1" || n.globalPrivacyControl === true;
+  }
+
+  function cookieless() {
+    return COOKIELESS_BEFORE_CHOICE && read() === null && !optedOut();
+  }
+
+  var pageId = "";
+
+  /* The tracker's data-before-send: without a choice, keep only the path and
+     campaign tags, and only the origin of the referrer. */
+  function beforeSend(type, payload) {
+    var choice = read();
+    if (choice === "accepted") return payload;
+    if (choice === "declined" || !payload) return null;
+    if (!pageId) {
+      var bytes = window.crypto.getRandomValues(new Uint8Array(16));
+      pageId = Array.prototype.map
+        .call(bytes, function (b) {
+          return ("0" + b.toString(16)).slice(-2);
+        })
+        .join("");
+    }
+    var out = {};
+    for (var key in payload) out[key] = payload[key];
+    out.id = pageId;
+    try {
+      var url = new URL(out.url, location.origin);
+      var keep = new URLSearchParams();
+      for (var i = 0; i < UTM_KEYS.length; i++) {
+        var v = url.searchParams.get(UTM_KEYS[i]);
+        if (v) keep.set(UTM_KEYS[i], v);
+      }
+      var query = keep.toString();
+      out.url = url.origin + url.pathname + (query ? "?" + query : "");
+      if (out.referrer) out.referrer = new URL(out.referrer, location.origin).origin + "/";
+    } catch (e) {
+      return null; /* an address we cannot trim is not sent */
+    }
+    return out;
   }
 
   function write(value) {
@@ -51,7 +107,7 @@
       queue = [];
       return;
     }
-    if (read() !== "accepted") return;
+    if (read() !== "accepted" && !cookieless()) return;
     if (!(window.umami && typeof window.umami.track === "function")) return;
     while (queue.length) {
       var e = queue.shift();
@@ -79,6 +135,10 @@
     s.src = UMAMI_SRC;
     s.setAttribute("data-website-id", umamiId);
     s.setAttribute("data-do-not-track", "true");
+    if (COOKIELESS_BEFORE_CHOICE) {
+      window.needtCookieless = beforeSend;
+      s.setAttribute("data-before-send", "needtCookieless");
+    }
     s.setAttribute("data-needt-umami", "");
     document.head.appendChild(s);
   }
@@ -99,6 +159,10 @@
     } else {
       setUmamiDisabled(true);
       queue = [];
+      if (REMEMBER_FIRST_SOURCE) try {
+        sessionStorage.removeItem(STORE_KEY);
+        sessionStorage.removeItem(HOST_KEY);
+      } catch (e) {}
     }
     close();
   }
@@ -114,7 +178,10 @@
     el.setAttribute("aria-label", "Cookie consent");
     el.tabIndex = -1;
     el.innerHTML =
-      "<p>We use privacy-friendly analytics to see which pages help. It stays off until you accept. " +
+      "<p>We use privacy-friendly analytics to see which pages help. " +
+      (COOKIELESS_BEFORE_CHOICE
+        ? "Before you choose, we count page views without cookies and cannot link them. "
+        : "It stays off until you accept. ") +
       "If you decline, we only use what the site needs to work. " +
       '<a href="' + PRIVACY + '">Privacy</a></p>' +
       '<div class="cc-actions">' +
@@ -153,10 +220,39 @@
 
   /* The tags of this visit: the address first, else what the first page of the
      visit kept (the hero "Try it free" goes to /pricing/ before sign-up, and
-     the tags must survive that hop). Kept per tab, never when declined. */
+     the tags must survive that hop). Kept per tab, never when declined.
+     With REMEMBER_FIRST_SOURCE the kept ones come first instead. */
   var STORE_KEY = "needt_utm";
+  var HOST_KEY = "needt_ref_host";
+
+  function stored(key) {
+    try {
+      return sessionStorage.getItem(key) || "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function store(key, value) {
+    try {
+      sessionStorage.setItem(key, value);
+    } catch (e) {}
+  }
+
+  function keptTags() {
+    try {
+      var kept = JSON.parse(stored(STORE_KEY) || "{}");
+      return kept && typeof kept === "object" ? kept : {};
+    } catch (e) {
+      return {};
+    }
+  }
 
   function utmTags() {
+    if (REMEMBER_FIRST_SOURCE) {
+      var first = keptTags();
+      if (Object.keys(first).length) return first;
+    }
     var here = new URLSearchParams(location.search);
     var tags = {};
     var found = false;
@@ -167,20 +263,25 @@
         found = true;
       }
     }
-    if (found) {
-      if (read() !== "declined") {
-        try {
-          sessionStorage.setItem(STORE_KEY, JSON.stringify(tags));
-        } catch (e) {}
-      }
-      return tags;
-    }
+    if (!found) return keptTags();
+    if (read() !== "declined") store(STORE_KEY, JSON.stringify(tags));
+    return tags;
+  }
+
+  /* The host that sent the visitor here, or "" (off, our own pages, no referrer). */
+  function refHost() {
+    if (!REMEMBER_FIRST_SOURCE || read() === "declined" || optedOut()) return "";
+    var kept = stored(HOST_KEY);
+    if (kept) return kept;
+    var host = "";
     try {
-      var kept = JSON.parse(sessionStorage.getItem(STORE_KEY) || "{}");
-      return kept && typeof kept === "object" ? kept : {};
+      host = new URL(document.referrer).hostname.toLowerCase().replace(/^www\./, "");
     } catch (e) {
-      return {};
+      return "";
     }
+    if (/^(.+\.)?needt\.app$/.test(host)) return "";
+    if (read() === "accepted") store(HOST_KEY, host);
+    return host;
   }
 
   function signupUrl(href, asLogin) {
@@ -193,10 +294,14 @@
     }
     if (!asLogin && !u.searchParams.has("mode")) u.searchParams.set("mode", "signup");
     var here = utmTags();
+    var tagged = false;
     for (var i = 0; i < UTM_KEYS.length; i++) {
       var v = here[UTM_KEYS[i]];
       if (v && !u.searchParams.has(UTM_KEYS[i])) u.searchParams.set(UTM_KEYS[i], v);
+      if (v) tagged = true;
     }
+    var host = tagged ? "" : refHost();
+    if (host && !u.searchParams.has("ref_host")) u.searchParams.set("ref_host", host);
     return u.toString();
   }
 
@@ -256,7 +361,10 @@
       setUmamiDisabled(false);
       loadAnalytics();
     } else if (v === "declined") setUmamiDisabled(true);
-    else open(false);
+    else {
+      if (cookieless()) loadAnalytics();
+      open(false);
+    }
   }
   if (document.body) init();
   else document.addEventListener("DOMContentLoaded", init);
