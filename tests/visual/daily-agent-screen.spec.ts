@@ -411,5 +411,4 @@ for (const theme of ["dark", "light"] as const) {
       );
     });
   }
-
 }

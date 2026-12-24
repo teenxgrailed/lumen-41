@@ -105,6 +105,24 @@
   text-wrap: pretty;
 }
 
+/* what to do next, under the reason */
+.needt-v3 .dap-hl-n {
+  margin-top: 6px;
+  font: var(--type-meta-medium);
+  color: var(--text-primary);
+  text-wrap: pretty;
+}
+.needt-v3 .dap-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  min-height: 32px;
+  font: var(--type-ui-medium);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
 /* one form-row geometry */
 .needt-v3 .dap-form {
   display: grid;

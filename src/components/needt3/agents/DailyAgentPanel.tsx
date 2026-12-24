@@ -2,6 +2,8 @@
 
 import { type ReactNode, useState } from "react";
 
+import Link from "next/link";
+
 import { DAILY_AGENT_DEFAULT_TIMES } from "@/services/daily-agent/prompt";
 import {
   FiArrowRight,
@@ -36,6 +38,7 @@ import {
   healthLabel,
   healthTone,
   nextRunLabel,
+  nextStep,
   reportCounts,
   runLine,
   runStatus,
@@ -49,8 +52,6 @@ import {
 } from "./daily-agent-view";
 
 type Post = (body: DailyAgentAction, done?: string) => Promise<boolean>;
-
-const RUN_NOW_HINT = "Press Run in your AI’s scheduled task.";
 
 /**
  * A ds Button. The lead one is ink: on the night ground that is the light ink
@@ -161,28 +162,29 @@ function VisitsRow({
   );
 }
 
+/**
+ * Whether the person's AI runs the current prompt. Version numbers are for the
+ * API; here it is "up to date" or not, and nothing before the first report.
+ */
 function PromptRow({ s }: { s: DailyAgentState }) {
   const reported = s.lastReport?.data.promptVersion;
-  const reportVersion = typeof reported === "string" ? reported : null;
-  const current = s.promptVersion ?? null;
-  const shown = s.promptOutdated ? reportVersion : current;
-  if (!shown) return null;
+  const upToDate = typeof reported === "string" && reported === s.promptVersion;
+  if (!s.promptOutdated && !upToDate) return null;
   return (
     <div className="dap-row" data-dap-prompt="">
       <span className="dap-lb">Prompt</span>
       <span className="dap-vl">
-        <span className="dap-tx dap-num">{shown}</span>
         {s.promptOutdated ? (
-          <span className="dap-me dap-flag" data-dap-outdated="">
+          <span className="dap-tx dap-flag" data-dap-outdated="">
             <Dot tone="yellow" />
             Outdated
           </span>
-        ) : reportVersion && reportVersion === current ? (
-          <span className="dap-me dap-flag">
+        ) : (
+          <span className="dap-tx dap-flag">
             <FiCheck size={12} aria-hidden />
-            Current
+            Up to date
           </span>
-        ) : null}
+        )}
       </span>
     </div>
   );
@@ -212,8 +214,9 @@ function StatusCard({
   const next = s.nextRunAt
     ? nextRunLabel(s.nextRunAt, now)
     : s.active
-      ? "—"
+      ? "Not scheduled"
       : "Paused";
+  const todo = nextStep(s, s.agent?.name);
   const buttons: Record<ButtonKey, ReactNode> = {
     run: (
       <Btn
@@ -273,6 +276,11 @@ function StatusCard({
             {healthLabel(s)}
           </div>
           <div className="dap-hl-r">{s.health.reason}</div>
+          {todo ? (
+            <div className="dap-hl-n" data-dap-next="">
+              {todo}
+            </div>
+          ) : null}
         </div>
       </div>
       <div className="dap-rule" />
@@ -312,10 +320,9 @@ function StatusCard({
           </span>
         </div>
         <PromptRow s={s} />
-        {s.promptOutdated && s.promptVersion ? (
+        {s.promptOutdated ? (
           <p className="dap-note">
-            A newer prompt (<span className="dap-num">{s.promptVersion}</span>)
-            exists. Copy it and replace the text in{" "}
+            There is a newer prompt. Copy it and replace the old text in{" "}
             {s.agent ? `${s.agent.name}’s` : "your AI’s"} scheduled task.
           </p>
         ) : null}
@@ -326,7 +333,7 @@ function StatusCard({
       </div>
       {hint ? (
         <p className="dap-hint" role="status" data-dap-run-hint="">
-          {RUN_NOW_HINT}
+          Now run the scheduled task in {s.agent?.name ?? "your AI"}.
         </p>
       ) : null}
     </section>
@@ -620,6 +627,10 @@ function StartCard({ s }: { s: DailyAgentState }) {
           </li>
         ))}
       </ol>
+      <Link className="dap-link" href="/connections#ai" data-dap-connect="">
+        Open Connections
+        <FiArrowRight size={12} aria-hidden />
+      </Link>
     </section>
   );
 }
@@ -631,20 +642,12 @@ const FACTS = [
   "Never sends, pays, publishes or deletes. It asks in the report instead.",
 ];
 
-function EmptyCard({
-  s,
-  busy,
-  post,
-}: {
-  s: DailyAgentState;
-  busy: boolean;
-  post: Post;
-}) {
+function EmptyCard({ busy, post }: { busy: boolean; post: Post }) {
   return (
     <section className="ag-glass dap-card" data-dap-empty="">
       <p className="dap-lead">
-        A short visit by your own AI, a few times a day, so the plan stays true
-        without you opening Needt.
+        It works through an AI app you already use, such as Claude. Press Set
+        up, then add one prompt to that app as a scheduled task.
       </p>
       <div className="dap-times dap-num">
         {DAILY_AGENT_DEFAULT_TIMES.map((t) => (
@@ -674,13 +677,6 @@ function EmptyCard({
           data-dap-setup=""
         >
           Set up
-        </Btn>
-        <Btn
-          icon={<FiCopy size={14} aria-hidden />}
-          onClick={() => void copyPrompt(s.prompt)}
-          data-dap-copy=""
-        >
-          Copy prompt
         </Btn>
       </div>
     </section>
@@ -778,7 +774,7 @@ export function DailyAgentPanel() {
           <History s={s} />
         </>
       ) : (
-        <EmptyCard s={s} busy={busy} post={post} />
+        <EmptyCard busy={busy} post={post} />
       )}
     </section>
   );

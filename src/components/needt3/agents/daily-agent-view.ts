@@ -21,7 +21,15 @@ import type {
 
 export type PanelHealth = DailyAgentState["health"]["status"];
 
-type StatusView = Pick<DailyAgentState, "setUp" | "active" | "health">;
+type StatusView = Pick<DailyAgentState, "setUp" | "active" | "health"> & {
+  /** Newest first; says whether "late" is really a failed or missed run. */
+  runs?: readonly Pick<DailyAgentRun, "status">[];
+};
+
+/** The newest run that is over: "failed", "missed", "done" or none yet. */
+function lastClosed(s: StatusView) {
+  return s.runs?.find((r) => r.status !== "open")?.status;
+}
 
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MON = [
@@ -177,14 +185,37 @@ export function reportCounts(data: Record<string, unknown> | undefined) {
 export function healthLabel(s: StatusView) {
   if (!s.setUp) return "Not set up";
   if (!s.active) return "Paused";
+  const last = lastClosed(s);
   const labels: Record<PanelHealth, string> = {
     green: "Ran on time",
-    yellow: "Late",
-    red: "No run in 48 h",
-    waiting: "Waiting for first run",
+    yellow:
+      last === "failed"
+        ? "Last run failed"
+        : last === "missed"
+          ? "Missed a run"
+          : "Late",
+    red: "Not running",
+    waiting: last === "failed" ? "First run failed" : "Waiting for first run",
     off: "Off",
   };
   return labels[s.health.status];
+}
+
+/**
+ * The one thing to do when a run is late, failed or missing, matching the ink
+ * button. Null in every other state: waiting says it in the reason itself.
+ */
+export function nextStep(
+  s: Pick<DailyAgentState, "setUp" | "active" | "health" | "promptOutdated">,
+  agentName: string | null | undefined
+) {
+  if (!s.setUp || !s.active) return null;
+  const h = s.health.status;
+  if (h !== "yellow" && h !== "red") return null;
+  const ai = agentName || "your AI";
+  return s.promptOutdated
+    ? `Next: copy the new prompt into ${ai}, then press Run now.`
+    : `Next: press Run now, then run the scheduled task in ${ai}.`;
 }
 
 /** The colour key of the status mark: a paused agent is idle whatever its last health. */
