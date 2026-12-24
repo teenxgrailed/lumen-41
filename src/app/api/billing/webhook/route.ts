@@ -7,6 +7,7 @@ import {
   type FlatSubscriptionEvent,
   Webhook,
 } from "@creem_io/nextjs";
+import * as Sentry from "@sentry/nextjs";
 
 import {
   type CreemRevocationEventType,
@@ -18,8 +19,20 @@ import {
 } from "@/lib/creem/webhook-mapping";
 import { processCreemBillingEvent } from "@/lib/creem/webhook-processor";
 import { logger } from "@/lib/logger";
+import {
+  PAYMENT_ALERT_TAG,
+  type PaymentAlert,
+} from "@/lib/sentry/payment-alert";
 
 const LOG_SOURCE = "CreemWebhookAPI";
+
+/** Names the problem in Sentry; the ids are in the log line beside it. */
+function signal(name: PaymentAlert) {
+  Sentry.captureMessage(name, {
+    level: "error",
+    tags: { [PAYMENT_ALERT_TAG]: name },
+  });
+}
 
 async function handleEvent(
   eventType: CreemBillingEventType,
@@ -76,6 +89,7 @@ async function handleRevocation(
     webhookId: object.webhookId,
   };
   if (result.outcome === "missing_subscription") {
+    signal("refund-not-applied");
     await logger.error(
       "Creem refund or dispute matched no subscription",
       details,
@@ -119,6 +133,8 @@ export async function POST(request: NextRequest) {
 
   const response = await handler(request);
   if (!response.ok) {
+    // Only our own failure: anyone can post here with a wrong signature.
+    if (response.status >= 500) signal("webhook-failed");
     await logger.warn(
       "Creem webhook request failed verification or processing",
       { status: response.status },
