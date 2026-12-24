@@ -210,8 +210,7 @@ async function phoneScenes(theme: Theme) {
       })
     );
     await open(page, "/tasks");
-    const today = page.getByRole("button", { name: /^Today/ }).first();
-    if (await today.count()) await today.click();
+    // Tasks opens on Today.
     await sleep(900);
     await shot(page, "tasks-today-phone");
     // The swipe buttons share the class with the sheet rows: they must not move.
@@ -302,6 +301,7 @@ async function must(agent: Agent, tool: string, args: Record<string, unknown>) {
 }
 
 const TITLE = "Draft the launch notes";
+const LIVE = "Review the signup page copy";
 
 async function agents() {
   const p = await createPerson();
@@ -328,6 +328,7 @@ async function agents() {
       "Audience is existing customers of the studio. Keep it short and plain.",
     risks: [],
     assignee: "any",
+    requiredSkills: ["writing"],
   });
   const id = made.item.id;
   await must(claude, "needt_agent_task_claim", { id, leaseMinutes: 120 });
@@ -342,6 +343,19 @@ async function agents() {
     criteriaMet: [true, true],
     criteriaNote: "All covered.",
     result: { summary: "Launch notes drafted: intro and four highlights" },
+  });
+  // A live item: it must still say who holds it and until when.
+  const live = await must(claude, "needt_agent_task_create", {
+    title: LIVE,
+    goal: "Check the signup page copy before the landing page ships.",
+    doneCriteria: ["Headline checked"],
+    context: "The page goes live on Friday.",
+    risks: [],
+    assignee: "Claude",
+  });
+  await must(claude, "needt_agent_task_claim", {
+    id: live.item.id,
+    leaseMinutes: 120,
   });
   await s.browser.close();
 
@@ -363,6 +377,10 @@ async function agents() {
     await item.screenshot({ path: path.join(OUT, `${name}.png`) });
     console.log("still", name);
     fact(name, await item.locator(".ag-kv, .ag-detail-ev").allInnerTexts());
+    fact(
+      `${name}-rows`,
+      await page.locator("[data-ag-item] .ag-tt-sub").allInnerTexts()
+    );
     await page.locator('[data-ag-tab="activity"]').first().click();
     await sleep(1500);
     await page
@@ -411,7 +429,9 @@ async function main() {
     ["desktop", desktop],
     ["agents", agents],
   ];
-  for (const [name, scene] of scenes) {
+  for (const [name, scene] of scenes.filter(([n]) =>
+    ["phone-dark", "agents"].includes(n)
+  )) {
     console.log("--- scene", name);
     try {
       await scene();
