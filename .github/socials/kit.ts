@@ -51,6 +51,7 @@ const cursorScript = (touch: boolean) => `(() => {
     document.documentElement.appendChild(el);
   };
   const place = (x, y) => {
+    if (!x && !y) return;
     if (!el || !el.isConnected) make();
     el.style.transform = "translate(" + x + "px," + y + "px)";
   };
@@ -148,7 +149,10 @@ export async function open(s: Stage, route: string) {
 export async function still(s: Stage, name: string) {
   await sleep(600);
   const file = path.join(OUT, `${name}.png`);
-  await s.page.screenshot({ path: file, animations: "allow" });
+  await s.page.screenshot({
+    path: file,
+    style: "[data-film-cursor]{display:none!important}",
+  });
   console.log("still", file);
 }
 
@@ -162,12 +166,16 @@ export async function moveTo(page: Page, x: number, y: number) {
     y: page.viewportSize()!.height * 0.78,
   };
   const dist = Math.hypot(x - from.x, y - from.y);
-  const steps = Math.max(28, Math.min(55, Math.round(dist / 16)));
+  // At least 30 steps, paced by the clock so a slow runner does not drag.
+  const steps = 30;
+  const ms = Math.max(420, Math.min(750, dist * 0.8));
+  const started = performance.now();
   for (let i = 1; i <= steps; i++) {
     const t = i / steps;
     const k = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
     await page.mouse.move(from.x + (x - from.x) * k, from.y + (y - from.y) * k);
-    await sleep(14);
+    const wait = started + ms * t - performance.now();
+    if (wait > 0) await sleep(wait);
   }
   pointer.set(page, { x, y });
 }

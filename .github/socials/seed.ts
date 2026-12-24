@@ -85,6 +85,8 @@ export async function createPerson(
       tzAutoSet: true,
       onboarded: true,
       seenIconPicker: true,
+      // Today already had its "you can change this" tip.
+      navTipAt: TODAY,
     },
   };
   await prisma.userSettings.upsert({
@@ -168,7 +170,7 @@ export async function seedWeek(p: Person) {
       date: day(0),
       time: "14:30",
       minutes: 45,
-      id: "pack-orders",
+      id: `pack-${p.id}`,
     },
     { title: "Gym", date: day(0), time: "18:00", minutes: 60 },
     { title: "Order shipping bags", date: day(1), time: "10:00" },
@@ -194,7 +196,7 @@ export async function seedWeek(p: Person) {
       minutes: 60,
       projectId: s,
     },
-    { title: "Reply to the wholesale enquiry", date: day(3), time: "15:00" },
+    { title: "Email the printer", date: day(3), time: "15:00" },
     {
       title: "Publish the landing page",
       date: day(4),

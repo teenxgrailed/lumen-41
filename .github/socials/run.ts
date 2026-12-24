@@ -82,6 +82,9 @@ async function film(
 
 async function plan() {
   const p = await createPerson();
+  await prisma.calendarFeed.create({
+    data: { userId: p.id, name: "Work", type: "LOCAL", enabled: true },
+  });
   const s = await begin("desktop", p);
   await open(s, "/calendar");
   const api = async (route: string, data?: unknown) => {
@@ -152,10 +155,9 @@ async function plan() {
   if (films) {
     await film(s, "01-p0-plan", 12, async () => {
       await beat();
-      const blocks = s.page.locator("[data-c2-block]");
-      const count = await blocks.count();
-      for (let i = 0; i < Math.min(count, 5); i++) {
-        await hover(s.page, blocks.nth(i), false).catch(() => {});
+      for (const name of [/Gym/, /Ship the landing page/, /Call mom/]) {
+        const block = s.page.getByRole("button", { name }).first();
+        await hover(s.page, block, false);
         await beat();
       }
     });
@@ -239,20 +241,34 @@ async function ideas() {
 
 /* ---------- 4: habits on a Free account ---------- */
 
-async function habitsStage() {
-  const p = await createPerson("FREE");
+async function habitsStage(plan: "FREE" | "PRO") {
+  const p = await createPerson(plan);
   await seedHabits(p);
   const s = await begin("phone", p);
   await open(s, "/habits");
-  return s;
+  return { p, s };
 }
 
 async function habits() {
-  const s = await habitsStage();
-  const { page } = s;
-  if (stills) await still(s, "04-d2-habits");
+  if (stills) {
+    // The picture: a Pro account, so no upsell card sits above the habits.
+    const { s } = await habitsStage("PRO");
+    await s.page
+      .locator(".hc-today-body")
+      .first()
+      .evaluate((el) =>
+        el.closest("section")?.scrollIntoView({ block: "start" })
+      );
+    await sleep(800);
+    await still(s, "04-d2-habits");
+    await end();
+  }
   if (!films) return;
+  const { p, s } = await habitsStage("FREE");
+  const { page } = s;
+  let started = 0;
   await film(s, "04-d2-habits", 20, async () => {
+    started = performance.now();
     await beat();
     await click(page, page.getByText("Edit past days").first());
     await sleep(900);
@@ -272,11 +288,21 @@ async function habits() {
       for (const el of document.querySelectorAll("*"))
         if (el.scrollTop > 0) el.scrollTo({ top: 0, behavior: "smooth" });
     });
-    await sleep(1400);
+    await sleep(2200);
+    log(
+      "habits: limit shown, New tapped after",
+      (performance.now() - started) / 1000
+    );
     await click(page, page.locator("[data-phb-new]").first(), false);
     await page.locator("[data-pov-paywall]").waitFor({ timeout: 15_000 });
     await sleep(2500);
   });
+  log(
+    "habits: kept yesterday",
+    await prisma.habitCompletion.count({
+      where: { habit: { userId: p.id }, date: dateOnly(day(-1)) },
+    })
+  );
 }
 
 /* ---------- 5: mail to task ---------- */
@@ -790,6 +816,7 @@ async function approval() {
 async function remove() {
   const p = await createPerson();
   await seedWeek(p);
+  const pack = `pack-${p.id}`;
   const s = await begin("desktop", p);
   const { page } = s;
   await open(s, "/tasks");
@@ -800,7 +827,7 @@ async function remove() {
   if (!films) return;
   await film(s, "09-e-delete", 15, async () => {
     await beat();
-    await click(page, page.locator('[data-task="pack-orders"]').first());
+    await click(page, page.locator(`[data-task="${pack}"]`).first());
     await sleep(900);
     const dialog = page.getByRole("dialog", { name: "Pack the orders" });
     await click(
@@ -814,7 +841,7 @@ async function remove() {
     await click(page, page.locator('[data-sb-place="more"]').first(), false);
     await sleep(500);
     await click(page, page.getByRole("menuitem", { name: /^Trash/ }), false);
-    await page.locator('.pl-trash-row[data-ctx-id="pack-orders"]').waitFor();
+    await page.locator(`.pl-trash-row[data-ctx-id="${pack}"]`).waitFor();
     await sleep(1100);
     await click(
       page,
@@ -824,13 +851,13 @@ async function remove() {
     await sleep(1500);
     await click(page, page.locator('[data-sb-place="tasks"]').first(), false);
     await sleep(900);
-    await hover(page, page.locator('[data-task="pack-orders"]').first());
+    await hover(page, page.locator(`[data-task="${pack}"]`).first());
     await sleep(1500);
   });
   log(
     "after undo, trashedAt:",
     await prisma.task.findUnique({
-      where: { id: "pack-orders" },
+      where: { id: pack },
       select: { trashedAt: true },
     })
   );
