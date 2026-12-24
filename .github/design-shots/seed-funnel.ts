@@ -45,6 +45,11 @@ const SPECS: Record<string, Spec> = {
     sub: paid("PRO", { interval: "month", status: "CANCELED", cancelAtPeriodEnd: true, currentPeriodEnd: at(9 * DAY) }),
     data: true,
   },
+  cancelsched: {
+    // What Creem's subscription.scheduled_cancel stores: still ACTIVE, ends at period end.
+    sub: paid("PRO", { interval: "month", cancelAtPeriodEnd: true, currentPeriodEnd: at(9 * DAY) }),
+    data: true,
+  },
   lifetime: { sub: paid("LIFETIME"), data: true },
   pastdue: { sub: paid("PRO", { interval: "month", status: "PAST_DUE", currentPeriodEnd: at(2 * DAY) }), data: true },
   failed: { sub: paid("PRO", { interval: "month", status: "PAYMENT_FAILED", currentPeriodEnd: at(-DAY) }), data: true },

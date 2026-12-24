@@ -334,7 +334,7 @@ async function signinStates() {
   await anon("forgot", "/auth/signin", async (p) => {
     await passwordFace(p);
     await fill(p, MAIL, users.free.email);
-    if (!PHONE) await tap(p, ["[data-auth-submit]"]);
+    await tap(p, ["[data-auth-submit]"]);
     if (await tap(p, ["[data-auth-forgot]"], "forgot")) {
       await shot(p, "s11-forgot");
       await p.route("**/api/auth/reset-password/request", (r) => r.fulfill({ json: { ok: true } }));
@@ -346,7 +346,7 @@ async function signinStates() {
     await scrolled(p, "s13-signup");
     await passwordFace(p);
     await fill(p, MAIL, users.free.email);
-    if (!PHONE) await tap(p, ["[data-auth-submit]"]);
+    await tap(p, ["[data-auth-submit]"]);
     await fill(p, PASS, "short");
     await tap(p, ["[data-auth-submit]"]);
     await scrolled(p, "s14-signup-short-password");
@@ -368,7 +368,7 @@ async function signinStates() {
     await p.route("**/api/auth/register", (r) => r.abort());
     await p.locator('input[type="checkbox"]').first().check({ force: true }).catch(() => {});
     await fill(p, MAIL, "network@example.com");
-    if (!PHONE) await tap(p, ["[data-auth-submit]"]);
+    await tap(p, ["[data-auth-submit]"]);
     await fill(p, PASS, "Long-enough-Password1");
     await tap(p, ["[data-auth-submit]"]);
     await scrolled(p, "s18-signup-network-error");
@@ -440,10 +440,19 @@ async function onboarding() {
     await tap(page, ['button.ob3-sso:has-text("Create account")']);
     await snap("account-no-age-box");
     await page.locator('.ob3 input[type="checkbox"]').first().check({ force: true }).catch(() => note("NOTFOUND age box on /start"));
+    await page.evaluate(() => (document.querySelector(".ob3").dataset.shotsMark = "1"));
     await tap(page, ['button.ob3-sso:has-text("Create account")']);
-    await waitLeave("account");
-    await page.waitForTimeout(1500);
-    await snap("verify");
+    const seen = [];
+    for (let i = 0; i < 30; i++) {
+      const v = await page.evaluate(() => {
+        const el = document.querySelector(".ob3");
+        return el ? `${el.dataset.step}${el.dataset.shotsMark ? "" : "(remounted)"}` : "no-flow";
+      });
+      if (seen.at(-1) !== v) seen.push(v);
+      await page.waitForTimeout(200);
+    }
+    note(`SIGNUP ${variant}: after "Create account" the flow went ${seen.join(" -> ")}`);
+    await snap("after-create-account", 1);
 
     const user = await prisma.user.findUnique({ where: { email }, select: { id: true } });
     if (!user) return note("FAIL /start did not create the account");
@@ -459,11 +468,15 @@ async function onboarding() {
     await tap(mail, ["[data-auth-confirm]"]);
     await settle(mail, 1200);
     await shot(mail, `o${String(++n).padStart(2, "0")}-link-confirmed`);
+    await tap(mail, ['button:has-text("Continue to Needt")', 'a:has-text("Continue to Needt")']);
+    await settle(mail, 2500);
+    note(`SIGNUP ${variant}: "Continue to Needt" lands on ${mail.url().replace(HOST, "")}`);
+    await shot(mail, `o${String(++n).padStart(2, "0")}-continue-to-needt`);
     await mail.close();
     await page.bringToFront();
-
-    await waitLeave("verify");
-    await page.waitForTimeout(3000);
+    // The rest of the flow, opened directly: the person above never gets here by themselves.
+    await go(page, "/start?step=gift");
+    await page.waitForTimeout(2000);
     await snap("gift");
     await tap(page, [".ob3-cta"], "gift cta");
     await page.waitForTimeout(1800);
@@ -549,7 +562,7 @@ async function app() {
     if (await tap(p, ['button:has-text("Plan my day")', '[data-agent-plan]'], "Plan my day")) await shot(p, "l02-plan-my-day");
   });
   await see("ended", "/today", "l03-ask", async (p) => {
-    if (await tap(p, ['button[aria-label="Ask Needt"]', 'button[aria-label*="Ask" i]'], "Ask Needt")) await shot(p, "l03-ask-locked");
+    if (await tap(p, ['[data-nfb-place="ask"]', '[data-nfb-place="ai"]', "button[data-chat-pill]", "[data-chat-pill] button", 'button[aria-label="Ask Needt"]'], "Ask Needt")) await shot(p, "l03-ask-locked");
   });
   await see("ended", "/habits", "l04-add-habit", async (p) => {
     if (await tap(p, ['button:has-text("New habit")', 'button[aria-label*="habit" i]', 'button:has-text("Add habit")'], "add habit")) await shot(p, "l04-add-habit-over-limit");
@@ -614,7 +627,7 @@ async function app() {
     }
   });
   await see("free", "/today", "p09-account-menu", async (p) => {
-    if (!PHONE && (await tap(p, ["[data-account-menu]", 'button[aria-label*="account" i]', 'button:has-text("Alex free")'], "account menu"))) await shot(p, "p09-account-menu");
+    if (!PHONE && (await tap(p, [".sb-profile"], "account menu"))) await shot(p, "p09-account-menu");
   });
 
   // Back from checkout.
@@ -632,13 +645,25 @@ async function app() {
   });
 
   // Settings, plan page, every state.
-  for (const u of ["day1", "left3", "ended", "free", "monthly", "yearly", "cancelled", "lifetime", "pastdue", "failed", "long"]) {
+  for (const u of ["day1", "left3", "ended", "free", "monthly", "yearly", "cancelled", "cancelsched", "lifetime", "pastdue", "failed", "long"]) {
     await see(u, "/settings#plan", `b01-plan-${u}`, async (p) => {
       await settle(p, 1500);
       await scrolled(p, `b01-plan-${u}`, 4);
     });
   }
-  for (const u of ["pastdue", "failed", "cancelled"]) await see(u, "/today", `b02-today-${u}`);
+  for (const u of ["pastdue", "failed", "cancelled", "cancelsched"]) await see(u, "/today", `b02-today-${u}`);
+  await see("monthly", "/today", "b05-paid-user-plan-error", async (p) => {
+    await p.route("**/api/billing", (r) => r.fulfill({ status: 500, json: { error: "boom" } }));
+    await go(p, "/settings#plan");
+    await p.waitForTimeout(5000);
+    await shot(p, "b05-paid-user-plan-error");
+  });
+  await see("free", "/today", "p10-slow-session", async (p) => {
+    await p.route("**/api/auth/session", () => {});
+    await p.goto(HOST + "/today", { waitUntil: "domcontentloaded" }).catch(() => {});
+    await p.waitForTimeout(5000);
+    await shot(p, "p10-slow-session");
+  });
   await see("day1", "/settings#plan", "b03-plan-loading", async (p) => {
     await p.route("**/api/billing", () => {});
     await go(p, "/settings#plan");
