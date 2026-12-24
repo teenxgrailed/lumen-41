@@ -1,10 +1,16 @@
 import { priceStrings } from "@/lib/needt3/pricing";
 
-import { cardLead, plansChargeLine, renewalFor } from "../ob3-money";
+import {
+  cardLead,
+  paidSubFor,
+  plansChargeLine,
+  renewalFor,
+  whenCharged,
+} from "../charge-words";
 
 const terms = priceStrings().renewalYearly;
 
-describe("onboarding money words", () => {
+describe("charge words", () => {
   it("promises $0 today only when Creem has free days on the product", () => {
     expect(cardLead(14, "Thu, Jan 7")).toBe(
       "Nothing is charged today. Your first payment is on Thu, Jan 7."
@@ -29,6 +35,32 @@ describe("onboarding money words", () => {
         "Lifetime is charged at checkout."
       );
     }
+  });
+
+  it("says the gift days are not added when the card is charged at once", () => {
+    expect(plansChargeLine("pro", 0, "", true)).toBe(
+      "Pro is charged today. Your gift days are not added on top."
+    );
+    expect(cardLead(0, "", true)).toBe(
+      "Your card is charged today. Your gift days are not added on top."
+    );
+    expect(cardLead(14, "Thu, Jan 7", true)).not.toContain("gift");
+  });
+
+  it("names free days under a checkout button only when Creem has them", () => {
+    expect(paidSubFor(7)).toBe("7 free days, then paid by card");
+    expect(paidSubFor(0)).toBe("Paid by card at checkout");
+    expect(paidSubFor(null)).not.toMatch(/free|paid/i);
+  });
+
+  it("tells Settings when each interval is charged, or nothing", () => {
+    expect(whenCharged({ month: 0, year: 0 })).toBe(
+      "Pro is charged at checkout."
+    );
+    expect(whenCharged({ month: 0, year: 14 })).toBe(
+      "Monthly is charged at checkout. Yearly has 14 free days before the first charge."
+    );
+    expect(whenCharged({ month: null, year: 14 })).toBe("");
   });
 
   it("makes the renewal terms match the product", () => {

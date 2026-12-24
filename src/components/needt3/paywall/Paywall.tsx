@@ -20,6 +20,7 @@ import { logger } from "@/lib/logger";
 import { startTrial } from "@/lib/needt3/hooks/account";
 import { ApiError, sendJson } from "@/lib/needt3/hooks/core";
 import { usePlan } from "@/lib/needt3/hooks/plan";
+import { useProTrial } from "@/lib/needt3/hooks/pro-trial";
 import {
   type PaywallPick,
   checkoutSelection,
@@ -71,6 +72,7 @@ function PurchasePaywall({
   feature = null,
 }: PaywallProps) {
   const { data: plan } = usePlan();
+  const trialDays = useProTrial(open);
   const D = priceStrings(undefined, { student: showsStudentPrices(plan) });
   const qc = useQueryClient();
   const online = useOnline();
@@ -144,7 +146,7 @@ function PurchasePaywall({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [open, onClose]);
 
-  const cta = paywallCta(pick, plan ?? null);
+  const cta = paywallCta(pick, plan ?? null, trialDays);
   /* Off until the plan (and with it the checkout switch) has loaded. */
   const needsWaiver = paywallNeedsWaiver(cta);
   const off = !online || !plan || cta.blocked !== null || busy;

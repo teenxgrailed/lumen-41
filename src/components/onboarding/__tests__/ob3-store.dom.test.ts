@@ -36,6 +36,7 @@ jest.mock("../ob3-api", () => ({
     ok: true,
     endsAt: "2099-01-01T00:00:00.000Z",
   })),
+  accountFacts: jest.fn(async () => null),
   checkoutState: jest.fn(async () => ({
     available: true,
     trialDays: { month: 14, year: 14 },
@@ -54,7 +55,7 @@ const STORE = { platform: "mac-swift", distribution: "appstore" };
 
 /** Words and shapes that sell something or ask for a card. */
 const SELLING =
-  /keep pro after|choose a plan|checkout|credit card|card number|nothing is charged|first charge|one-time|\bsave\b|[$€£]\s?\d|\bCHF\b|\/ ?(month|year|mo)\b|per (month|year)|withdrawal|creem|pricing|see what.s in pro/i;
+  /keep pro\b|choose a plan|checkout|credit card|card number|nothing is charged|first charge|one-time|\bsave\b|[$€£]\s?\d|\bCHF\b|\/ ?(month|year|mo)\b|per (month|year)|withdrawal|creem|pricing|see what.s in pro/i;
 
 let host: HTMLDivElement;
 let root: Root;
@@ -99,7 +100,7 @@ describe("Ob3Flow", () => {
   it("store build: a saved link to the plan screen skips it", async () => {
     asStore();
     await mount("plans");
-    expect(host.textContent).not.toMatch(/keep pro after/i);
+    expect(host.textContent).not.toMatch(/keep pro\b/i);
     expect(host.textContent).toMatch(/Your bottom bar/);
     expectNoPurchaseUi();
   });
@@ -162,7 +163,7 @@ describe("Ob3Flow", () => {
     await act(async () => {
       byText(/^Back$/).click();
     });
-    expect(host.textContent).toMatch(/keep pro after/i);
+    expect(host.textContent).toMatch(/keep pro\b/i);
     await act(async () => {
       root.unmount();
       root = createRoot(host);
@@ -199,12 +200,12 @@ describe("Ob3Flow", () => {
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     });
-    expect(host.textContent).toMatch(/keep pro after/i);
+    expect(host.textContent).toMatch(/keep pro\b/i);
   });
 
   it("browser: the plan screen still shows plans and prices", async () => {
     await mount("plans");
-    expect(host.textContent).toMatch(/keep pro after/i);
+    expect(host.textContent).toMatch(/keep pro\b/i);
     expect(host.textContent).toMatch(SELLING);
   });
 

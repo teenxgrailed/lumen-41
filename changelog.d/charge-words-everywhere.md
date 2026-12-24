@@ -1,0 +1,2 @@
+- The plan screens and Settings say when Pro is really charged, including free days set at the payment provider.
+- Verified students see the student price during onboarding.

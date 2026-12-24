@@ -150,6 +150,8 @@ export const qk = {
   /** The changelog feed and what is unseen (`GET /api/whats-new`). */
   whatsNew: () => [V3, "whats-new"] as const,
   plan: () => [V3, "plan"] as const,
+  /** Creem's free days on Pro (`GET /api/billing/checkout`). */
+  proTrial: () => [V3, "pro-trial"] as const,
   aiAvailability: () => [V3, "ai-availability"] as const,
   nudges: () => [V3, "nudges"] as const,
   /** The bell's feed; under `nudges` so marking a nudge read refreshes it too. */

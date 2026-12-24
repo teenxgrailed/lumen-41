@@ -15,6 +15,7 @@ import { LuCircleAlert, LuCloudOff } from "react-icons/lu";
 import { startTrial } from "@/lib/needt3/hooks/account";
 import { ApiError, sendJson } from "@/lib/needt3/hooks/core";
 import { usePlan } from "@/lib/needt3/hooks/plan";
+import { useProTrial } from "@/lib/needt3/hooks/pro-trial";
 import {
   keepProCopy,
   keepProItems,
@@ -199,7 +200,8 @@ function PkPurchasePaywall({ open, onClose, feature, cycle }: PkPaywallProps) {
   const offline = !online;
   /* The label, the sub line, "blocked" and the lifetime counter are the
      desktop paywall's: `paywallCta(pick, plan)` and the server's count. */
-  const view = pwView(pick, plan, p.lifetimeCap);
+  const trialDays = useProTrial(open);
+  const view = pwView(pick, plan, p.lifetimeCap, trialDays);
   const cta = view.cta;
   /* Terms 5.5: unticked on every open; checkout stays off until it is ticked. */
   const [waiver, setWaiver] = useState(false);

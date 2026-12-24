@@ -3,7 +3,10 @@ import {
   signupsClosedMessage,
 } from "@/lib/auth/signups-copy";
 import { isStoreDistribution } from "@/lib/native";
+import { NO_TRIAL_DATA, type ProTrial } from "@/lib/needt3/charge-words";
+import { type ApiBilling, planKind } from "@/lib/needt3/hooks/plan";
 import { browserLocale } from "@/lib/needt3/locale-defaults";
+import { showsStudentPrices } from "@/lib/needt3/student-prices";
 import type { OnboardingAnswers } from "@/lib/onboarding/answers";
 import type { WeekPlan } from "@/lib/onboarding/plan";
 import type { CommitResult } from "@/lib/onboarding/server";
@@ -85,13 +88,13 @@ export async function startGift(): Promise<
 export interface CheckoutState {
   available: boolean;
   /** Creem's trial on Pro, in days; 0 = charged at checkout, null = unknown. */
-  trialDays: { month: number | null; year: number | null };
+  trialDays: ProTrial;
 }
 
 export async function checkoutState(): Promise<CheckoutState> {
   const closed = {
     available: false,
-    trialDays: { month: null, year: null },
+    trialDays: NO_TRIAL_DATA,
   };
   try {
     const res = await fetch("/api/billing/checkout");
@@ -103,6 +106,30 @@ export async function checkoutState(): Promise<CheckoutState> {
     };
   } catch {
     return closed;
+  }
+}
+
+/** What the account already has: its gift, and whether Pro is student-priced. */
+export interface AccountFacts {
+  student: boolean;
+  gift: { state: "on" | "used" | "none"; endsAt: string | null };
+}
+
+export async function accountFacts(): Promise<AccountFacts | null> {
+  try {
+    const res = await fetch("/api/billing");
+    if (!res.ok) return null;
+    const b = (await res.json()) as ApiBilling;
+    const ends = b.trialEndsAt ? String(b.trialEndsAt) : null;
+    return {
+      student: showsStudentPrices({ ...b, kind: planKind(b) }),
+      gift: {
+        state: b.isTrial ? "on" : ends ? "used" : "none",
+        endsAt: ends,
+      },
+    };
+  } catch {
+    return null;
   }
 }
 

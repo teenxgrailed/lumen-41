@@ -23,6 +23,9 @@ let planData: Partial<V3Plan> | undefined;
 jest.mock("@/lib/needt3/hooks/plan", () => ({
   usePlan: () => ({ data: planData }),
 }));
+jest.mock("@/lib/needt3/hooks/pro-trial", () => ({
+  useProTrial: () => ({ month: null, year: null }),
+}));
 jest.mock("@/lib/needt3/hooks/account", () => ({
   openBillingPortal: jest.fn(async () => ({ ok: true })),
   startCheckout: jest.fn(async () => ({ ok: true })),

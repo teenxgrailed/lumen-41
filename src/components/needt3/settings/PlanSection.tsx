@@ -7,6 +7,7 @@ import { FiCheck, FiChevronRight } from "react-icons/fi";
 import { failedPaymentMessage } from "@/lib/creem/failed-payment";
 import { newDate } from "@/lib/date-utils";
 import { isAppleStoreAvailable } from "@/lib/native-store";
+import { whenCharged } from "@/lib/needt3/charge-words";
 import {
   type CheckoutChoice,
   openBillingPortal,
@@ -15,6 +16,7 @@ import {
 } from "@/lib/needt3/hooks/account";
 import { useApplePlanRows } from "@/lib/needt3/hooks/apple-iap";
 import { type V3Plan, usePlan } from "@/lib/needt3/hooks/plan";
+import { useProTrial } from "@/lib/needt3/hooks/pro-trial";
 import { offersTrial } from "@/lib/needt3/paywall";
 import { lifetimeLeftLine, priceStrings } from "@/lib/needt3/pricing";
 import { notify } from "@/lib/notifications";
@@ -194,6 +196,8 @@ function PurchasePlanSection() {
   const paymentFailed = b?.paymentFailed ?? false;
   /* A verified student sees the price checkout will charge. */
   const P = priceStrings(undefined, { student: showsStudentPrices(b) });
+  /* The price buttons below go straight to checkout. */
+  const charged = whenCharged(useProTrial(!pro || kind === "trial"));
 
   const buy = async (id: string, choice: CheckoutChoice) => {
     if (!waiver) {
@@ -371,7 +375,7 @@ function PurchasePlanSection() {
           ) : null}
           {!pro || kind === "trial" ? (
             <span className="settings-trial-terms" data-settings-renewal-terms>
-              {P.renewalAll}
+              {[P.renewalAll, charged].filter(Boolean).join(" ")}
             </span>
           ) : null}
           {offersTrial(b) || kind === "trial" ? (

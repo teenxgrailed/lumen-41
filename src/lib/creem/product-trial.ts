@@ -7,10 +7,11 @@ const TIMEOUT_MS = 4_000;
 
 /**
  * Days of free trial Creem gives a product before the first charge: 0 when it
- * charges at checkout, null when that could not be read. The trial is a
+ * charges at checkout, null when that could not be read or the trial is a paid
+ * one (`trial_price`), since "nothing today" would be false. The trial is a
  * setting on the Creem product (`trial_period_days`), not something checkout
  * sends, so the screen that says what is charged today has to ask. The pinned
- * SDK drops the field, hence the plain request.
+ * SDK drops the fields, hence the plain request.
  */
 export type TrialDays = number | null;
 
@@ -28,8 +29,7 @@ async function productTrialDays(productId: string): Promise<TrialDays> {
       ? "https://api.creem.io"
       : "https://test-api.creem.io");
   try {
-    const url = new URL("/v1/products", base);
-    url.searchParams.set("product_id", productId);
+    const url = new URL(`/v1/products/${encodeURIComponent(productId)}`, base);
     const res = await fetch(url, {
       headers: { "x-api-key": apiKey },
       cache: "no-store",
@@ -39,10 +39,12 @@ async function productTrialDays(productId: string): Promise<TrialDays> {
     const body = (await res.json()) as {
       id?: unknown;
       trial_period_days?: unknown;
+      trial_price?: unknown;
     };
     if (body.id !== productId) throw new Error("Creem sent another product");
     const raw = body.trial_period_days;
     const days = typeof raw === "number" && raw > 0 ? Math.floor(raw) : 0;
+    if (days > 0 && Number(body.trial_price) > 0) return null;
     kept.set(productId, { at: Date.now(), days });
     return days;
   } catch (error) {
