@@ -109,3 +109,20 @@
   overflow-wrap: anywhere;
   min-width: 0;
 }
+
+/* A label that is cut with an ellipsis inside a line-height of 1 loses the
+ * tails of g, p and y: `overflow: hidden` clips at the line box. The padding
+ * grows the clip box and the margin gives the space back, so nothing moves.
+ * phone-kit.css:107 (every PkButton), phone-overlays.css:159 and :164,
+ * phone-mail.css:69 and :79, phone-docs.css:273 and :308, shell.css:198. */
+.needt-v3 .pk-btn-cut,
+.needt-v3 .pov-cchip-text,
+.needt-v3 .pov-fchip-name,
+.needt-v3 .pml-co-from-mail,
+.needt-v3 .pml-co-chip-name,
+.needt-v3 .pd-emoji-name,
+.needt-v3 .pd-swatch-name,
+.needt-v3 .cmp-row .cmp-sub {
+  padding-block: 0.2em;
+  margin-block: -0.2em;
+}
