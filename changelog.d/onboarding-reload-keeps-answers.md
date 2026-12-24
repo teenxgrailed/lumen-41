@@ -1,0 +1,1 @@
+- Reloading during onboarding keeps the answers you already gave.

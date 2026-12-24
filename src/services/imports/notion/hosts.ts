@@ -24,6 +24,22 @@ export const NOTION_S3_BUCKET_HOSTS: readonly string[] = [
   "secure.notion-static.com.s3.us-west-2.amazonaws.com",
 ];
 
+/** The same two buckets written path-style, as the API reference shows them. */
+const S3_PATH_HOST = "s3.us-west-2.amazonaws.com";
+const S3_PATH_BUCKETS = ["prod-files-secure", "secure.notion-static.com"];
+
+function isNotionPathStyle(url: URL): boolean {
+  return (
+    url.hostname.toLowerCase() === S3_PATH_HOST &&
+    S3_PATH_BUCKETS.includes(url.pathname.split("/")[1] ?? "")
+  );
+}
+
+/** Whether a download, or a redirect on its way, may go to this address. */
+export function isNotionFileAddress(url: URL): boolean {
+  return isNotionHost(url.hostname) || isNotionPathStyle(url);
+}
+
 /** True for a Notion file host: exact match, or a subdomain of one. */
 export function isNotionHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/\.$/, "");
@@ -41,8 +57,9 @@ export function isNotionHostedUrl(raw: string): boolean {
   try {
     const url = new URL(raw);
     if (url.protocol !== "https:") return false;
-    if (!isNotionHost(url.hostname)) return false;
-    return NOTION_S3_BUCKET_HOSTS.includes(url.hostname.toLowerCase())
+    if (!isNotionFileAddress(url)) return false;
+    return NOTION_S3_BUCKET_HOSTS.includes(url.hostname.toLowerCase()) ||
+      isNotionPathStyle(url)
       ? url.searchParams.has("X-Amz-Signature")
       : true;
   } catch {

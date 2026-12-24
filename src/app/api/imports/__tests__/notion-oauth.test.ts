@@ -206,31 +206,34 @@ describe("Notion OAuth routes", () => {
   });
 
   describe("callback", () => {
+    /** Back to Settings with "expired": nothing is created. */
+    function expectTurnedAway(res: Response, result = "notion-expired") {
+      expect(res.status).toBe(307);
+      const location = new URL(res.headers.get("location")!);
+      expect(location.pathname).toBe("/settings");
+      expect(location.searchParams.get("import")).toBe(result);
+      expect(prisma.importRun.create).not.toHaveBeenCalled();
+    }
+
     it("rejects a state that is not ours, a wrong nonce, and an expired state", async () => {
-      expect(
-        (await callback(callbackRequest("garbage.sig", "nonce"))).status
-      ).toBe(400);
+      expectTurnedAway(await callback(callbackRequest("garbage.sig", "nonce")));
       const { state, nonce } = createImportOAuthState(USER, PERSONAL, "notion");
-      expect((await callback(callbackRequest(state, "other"))).status).toBe(
-        400
-      );
-      expect((await callback(callbackRequest(state))).status).toBe(400);
+      expectTurnedAway(await callback(callbackRequest(state, "other")));
+      expectTurnedAway(await callback(callbackRequest(state)));
       jest.useFakeTimers();
       jest.setSystemTime(Date.now() - 11 * 60 * 1_000);
       const old = createImportOAuthState(USER, PERSONAL, "notion");
       jest.useRealTimers();
-      expect(
-        (await callback(callbackRequest(old.state, old.nonce))).status
-      ).toBe(400);
+      expectTurnedAway(await callback(callbackRequest(old.state, old.nonce)));
       expect(exchangeNotionCode).not.toHaveBeenCalled();
       expect(nonce).toBeTruthy();
     });
 
     it("rejects a Todoist state, and Notion's state is rejected by Todoist's callback", async () => {
       const todoist = createImportOAuthState(USER, PERSONAL, "todoist");
-      expect(
-        (await callback(callbackRequest(todoist.state, todoist.nonce))).status
-      ).toBe(400);
+      expectTurnedAway(
+        await callback(callbackRequest(todoist.state, todoist.nonce))
+      );
       const notion = createImportOAuthState(USER, PERSONAL, "notion");
       const res = must(
         await rawTodoistCallback(
@@ -240,7 +243,7 @@ describe("Notion OAuth routes", () => {
           )
         )
       );
-      expect(res.status).toBe(400);
+      expectTurnedAway(res, "todoist-expired");
       expect(exchangeNotionCode).not.toHaveBeenCalled();
     });
 

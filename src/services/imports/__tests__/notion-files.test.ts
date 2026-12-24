@@ -170,13 +170,21 @@ describe("Notion files in the importer", () => {
     expect(safeDownload).toHaveBeenCalledTimes(1);
     const [url, options] = jest.mocked(safeDownload).mock.calls[0];
     expect(url).toBe(own);
-    const allowHost = options.allowHost;
-    expect(allowHost).toBeDefined();
-    expect(allowHost?.("file.notion.so")).toBe(true);
-    // A redirect hop to a public host that is not Notion's is refused.
-    expect(allowHost?.("evilnotion-static.com")).toBe(false);
-    expect(allowHost?.("notion.so.evil.com")).toBe(false);
-    expect(allowHost?.("random-bucket.s3.us-west-2.amazonaws.com")).toBe(false);
+    expect(options.allowUrl).toBeDefined();
+    const allows = (raw: string) => options.allowUrl?.(new URL(raw));
+    expect(allows("https://file.notion.so/a.png")).toBe(true);
+    expect(
+      allows("https://s3.us-west-2.amazonaws.com/secure.notion-static.com/a")
+    ).toBe(true);
+    // A redirect hop to a public address that is not Notion's is refused.
+    expect(allows("https://evilnotion-static.com/a")).toBe(false);
+    expect(allows("https://notion.so.evil.com/a")).toBe(false);
+    expect(allows("https://random-bucket.s3.us-west-2.amazonaws.com/a")).toBe(
+      false
+    );
+    expect(allows("https://s3.us-west-2.amazonaws.com/random-bucket/a")).toBe(
+      false
+    );
   });
 
   it.each([

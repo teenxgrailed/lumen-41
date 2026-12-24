@@ -55,6 +55,31 @@ describe("GET /api/onboarding/resume", () => {
     expect(`${location.pathname}${location.search}`).toBe("/start?step=verify");
   });
 
+  it("keeps the step of an absolute callback on its own address, only there", async () => {
+    signedIn();
+    jest.mocked(isFeatureEnabled).mockResolvedValue(true);
+    const go = async (callback: string) => {
+      const response = await GET(
+        request(`?callbackUrl=${encodeURIComponent(callback)}`)
+      );
+      const location = new URL(response.headers.get("location")!);
+      return `${location.pathname}${location.search}`;
+    };
+    const saved = process.env.NEXTAUTH_URL;
+    process.env.NEXTAUTH_URL = "http://localhost";
+    try {
+      expect(await go("http://localhost/start?step=verify")).toBe(
+        "/start?step=verify"
+      );
+      expect(await go("https://elsewhere.example/start?step=verify")).toBe(
+        "/start"
+      );
+    } finally {
+      if (saved === undefined) delete process.env.NEXTAUTH_URL;
+      else process.env.NEXTAUTH_URL = saved;
+    }
+  });
+
   it("marks the Today redirect so it happens once", async () => {
     signedIn();
     jest.mocked(isFeatureEnabled).mockResolvedValue(true);

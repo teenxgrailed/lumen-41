@@ -81,6 +81,11 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     null
   );
   const [isLoading, setIsLoading] = useState(true);
+  /* The screens wait for the first load only. Signing in on a page that is
+     already open (the onboarding) loads again, and taking its children away
+     then would start them over and lose what was typed. */
+  const [ready, setReady] = useState(false);
+  if (!isLoading && !ready) setReady(true);
   const activeWorkspaceIdRef = useRef<string | null>(null);
   const previousWorkspaceIdRef = useRef<string | null>(null);
 
@@ -229,7 +234,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
 
   return (
     <WorkspaceContext.Provider value={value}>
-      {isLoading ? null : children}
+      {ready ? children : null}
     </WorkspaceContext.Provider>
   );
 }

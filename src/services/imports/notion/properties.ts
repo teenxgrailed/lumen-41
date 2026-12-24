@@ -1,5 +1,7 @@
 import type { DatabasePropertyType } from "@prisma/client";
 
+import { fromZonedTime } from "@/lib/date-utils";
+
 import { normalizeNotionId } from "./ids";
 import type {
   NotionDataSource,
@@ -173,6 +175,21 @@ function isoOnly(date: unknown): string | null {
   return typeof date === "string" && date ? date : null;
 }
 
+/**
+ * With `time_zone` set, Notion sends the wall time without an offset; turn it
+ * into the instant, so the zone is not lost.
+ */
+function inZone(start: string, zone: string | null | undefined): string {
+  if (!zone || !start.includes("T") || /(Z|[+-]\d{2}:?\d{2})$/.test(start))
+    return start;
+  try {
+    const instant = fromZonedTime(start, zone);
+    return Number.isNaN(instant.getTime()) ? start : instant.toISOString();
+  } catch {
+    return start;
+  }
+}
+
 function rollupText(rollup: unknown, ctx: ValueContext): string {
   const r = rollup as { type?: string; [k: string]: unknown } | null;
   switch (r?.type) {
@@ -276,6 +293,9 @@ export function mapPropertyValue(
   const type = value.type ?? property.notionType;
   if (property.flattened) {
     ctx.flatten.add(type, property.name);
+    // A page object lists at most 25 related pages.
+    if (type === "relation" && value.has_more === true)
+      ctx.flatten.add("relation, first 25 links kept", property.name);
     const text = snapshotText({ ...value, type }, ctx);
     return { value: text || undefined };
   }
@@ -307,9 +327,16 @@ export function mapPropertyValue(
       return { value: names.length ? names : undefined };
     }
     case "date": {
-      const date = value.date as { start?: string; end?: string | null } | null;
+      const date = value.date as {
+        start?: string;
+        end?: string | null;
+        time_zone?: string | null;
+      } | null;
       if (date?.end) ctx.flatten.add("date range, start kept", property.name);
-      return { value: isoOnly(date?.start) ?? undefined };
+      const start = isoOnly(date?.start);
+      return {
+        value: start ? inZone(start, date?.time_zone) : undefined,
+      };
     }
     case "created_time":
       return { value: isoOnly(value.created_time) ?? undefined };

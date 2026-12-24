@@ -128,6 +128,10 @@ export const qk = {
   /** Whether the Agents item shows, and its unread count (`GET /api/agent-hub/badge`). */
   agentHubNav: () => [V3, "agent-hub-nav"] as const,
   budgetNav: () => [V3, "budget-nav"] as const,
+  /** Whether focus blocking shows (`GET /api/blocking/access`). */
+  blockingAccess: () => [V3, "blocking-access"] as const,
+  /** Blocking profiles (`GET /api/blocking/profiles`). */
+  blockingProfiles: () => [V3, "blocking-profiles"] as const,
   /** Whether the Roadmap item shows (`GET /api/roadmap/nav`). */
   roadmapNav: () => [V3, "roadmap-nav"] as const,
   /** One roadmap's stages (`GET /api/roadmap`). */
@@ -139,6 +143,8 @@ export const qk = {
   learn: () => [V3, "learn"] as const,
   learnTopic: (id: string) => [V3, "learn", "topic", id] as const,
   settings: () => [V3, "settings"] as const,
+  /** The chronotype choice and its gate (`GET /api/energy/profile`). */
+  energyCurve: () => [V3, "energy-curve"] as const,
   /** The phone app menu of this account (`GET /api/phone-menu`). */
   phoneMenu: () => [V3, "phone-menu"] as const,
   /** The changelog feed and what is unseen (`GET /api/whats-new`). */

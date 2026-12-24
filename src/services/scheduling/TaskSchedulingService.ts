@@ -16,6 +16,7 @@ import {
   heldTasksSelect,
   heldTasksWhere,
 } from "@/services/scheduling/held-busy";
+import { loadSchedulingChronotype } from "@/services/scheduling/load-chronotype";
 import { withUserScheduleLock } from "@/services/scheduling/user-schedule-lock";
 import { getCalibrationContext } from "@/services/time-tracking/calibration";
 
@@ -535,6 +536,14 @@ async function scheduleAllTasksForUserLocked(
     });
     const heldBusy = heldBusyBlocks(heldRows, selectedIds, now, horizon);
 
+    // Energy hours set by hand win over the chronotype curve. The plan, flag
+    // and choice are the real person's (a preview schedules a staging copy).
+    const chronotype =
+      legacySettings.highEnergyStart != null &&
+      legacySettings.highEnergyEnd != null
+        ? null
+        : await loadSchedulingChronotype(options.entitlementUserId || userId);
+
     const engineResult = scheduleTasks({
       tasks: dbTasks.map(toSchedulableTask),
       busyBlocks: [
@@ -565,6 +574,7 @@ async function scheduleAllTasksForUserLocked(
         ...buildPreferences(smartPrefs, legacySettings),
         timeZone,
         calibrationFactors: calibration.factors,
+        ...(chronotype ? { chronotype } : {}),
         learnedDurationRatio: learnedRatio ?? undefined,
         dayFocus: await loadPlannedFocusHorizon(
           userId,

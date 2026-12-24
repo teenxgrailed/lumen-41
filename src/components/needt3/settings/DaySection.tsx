@@ -4,16 +4,17 @@ import { useState } from "react";
 
 import { FiChevronRight } from "react-icons/fi";
 
-import {
-  energyFromKey,
-  energyKey,
-  energyOptions,
-  highEnergyHours,
-} from "@/lib/needt3/energy";
 import { useSchedule, useUpdateSchedule } from "@/lib/needt3/hooks/account";
+import {
+  hasHandHours,
+  highEnergyChoice,
+  highEnergyColumns,
+  useHasChronotype,
+} from "@/lib/needt3/hooks/energy-curve";
 import { useSettings, useUpdateSettings } from "@/lib/needt3/hooks/settings";
 import { type WeekHours, legacyColumns, weekIsValid } from "@/lib/work-week";
 
+import { EnergyCurveRow } from "./EnergyCurveRow";
 import { PersonalDefaults } from "./PersonalDefaults";
 import { useMark } from "./SettingsContext";
 import { WeekHoursRows } from "./WeekHoursRows";
@@ -57,6 +58,7 @@ export function DaySection() {
   const [open, setOpen] = useState(false);
   const s = settings.data;
   const sch = schedule.data;
+  const energy = highEnergyChoice(sch, useHasChronotype());
   const weekends = plansWeekends(
     (sch?.weekHours ?? []).filter((e) => e.on).map((e) => e.day)
   );
@@ -91,15 +93,16 @@ export function DaySection() {
           <SSelect
             label="High-energy hours"
             width={190}
-            value={energyKey(highEnergyHours(sch))}
-            options={energyOptions(highEnergyHours(sch))}
+            value={energy.value}
+            options={energy.options}
             disabled={!sch}
             onChange={(v) => {
-              const cols = energyFromKey(v);
+              const cols = highEnergyColumns(v);
               if (cols) saveSchedule(cols);
             }}
           />
         </SRow>
+        <EnergyCurveRow handSet={hasHandHours(sch)} />
         <SRow title="Week starts">
           <SSelect
             label="Week starts"

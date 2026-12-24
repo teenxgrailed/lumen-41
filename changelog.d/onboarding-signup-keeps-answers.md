@@ -1,0 +1,1 @@
+- Signing up with an email during onboarding no longer jumps back to the welcome screen and losing your answers.

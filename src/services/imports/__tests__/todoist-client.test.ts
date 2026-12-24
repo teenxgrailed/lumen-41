@@ -52,8 +52,13 @@ describe("Todoist client", () => {
     [502, "unavailable"],
     [400, "bad_response"],
   ])("maps HTTP %i to %s", async (status, code) => {
+    const noWait = async () => undefined;
+    // Every attempt gets a fresh body.
+    const fetchImpl = jest.fn(
+      async () => new Response("{}", { status })
+    ) as unknown as typeof fetch;
     await expect(
-      fetchTodoistSnapshot("tok", respond(status))
+      fetchTodoistSnapshot("tok", fetchImpl, noWait)
     ).rejects.toMatchObject({ code });
   });
 

@@ -17,6 +17,18 @@
 - `isFrozen` and `scheduleLocked` describe manual placement; neither implies a
   hard deadline.
 
+## Energy curve (soft, flag `energy_curve`, Pro)
+
+The person picks a chronotype in Settings, Your day (`EnergyProfile`).
+`load-chronotype.ts` answers it for a run, or null (flag off, Free, nothing
+picked, read failed); `TaskSchedulingService` does not ask when high-energy
+hours are set by hand. `engine.ts` passes the first fit through
+`energy-lean.ts`: a `HIGH` or `LOW` task moves to a matching hour later on the
+same day, inside work hours and before its due date. It never changes the day.
+Hard deadlines, split tasks and tasks something depends on stay put. Without a
+chronotype placement is exactly as before. The older `SlotScorer.ts` path
+reads the same curve.
+
 ## Day focus (soft, flag `day_focus`)
 
 The person can plan which projects a day is about (`src/services/day-focus/`).

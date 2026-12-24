@@ -116,16 +116,25 @@ describe("Todoist OAuth callback and workspace roles", () => {
     process.env = env;
   });
 
+  /** Back to Settings with "expired": no code exchange, no run. */
+  function expectTurnedAway(res: Response) {
+    expect(res.status).toBe(307);
+    const location = new URL(res.headers.get("location")!);
+    expect(location.pathname).toBe("/settings");
+    expect(location.searchParams.get("import")).toBe("todoist-expired");
+    expect(prisma.importRun.create).not.toHaveBeenCalled();
+  }
+
   it("rejects a state that is not ours", async () => {
     const res = await callback(callbackRequest("garbage.sig", "nonce"));
-    expect(res.status).toBe(400);
+    expectTurnedAway(res);
     expect(exchangeTodoistCode).not.toHaveBeenCalled();
   });
 
   it("rejects a valid state with the wrong nonce cookie", async () => {
     const { state } = createImportOAuthState(USER, PERSONAL);
-    expect((await callback(callbackRequest(state, "other"))).status).toBe(400);
-    expect((await callback(callbackRequest(state))).status).toBe(400);
+    expectTurnedAway(await callback(callbackRequest(state, "other")));
+    expectTurnedAway(await callback(callbackRequest(state)));
     expect(exchangeTodoistCode).not.toHaveBeenCalled();
   });
 
@@ -134,7 +143,7 @@ describe("Todoist OAuth callback and workspace roles", () => {
     jest.setSystemTime(Date.now() - 11 * 60 * 1_000);
     const { state, nonce } = createImportOAuthState(USER, PERSONAL);
     jest.useRealTimers();
-    expect((await callback(callbackRequest(state, nonce))).status).toBe(400);
+    expectTurnedAway(await callback(callbackRequest(state, nonce)));
     expect(exchangeTodoistCode).not.toHaveBeenCalled();
   });
 

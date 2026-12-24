@@ -75,10 +75,13 @@ function normalise(text: string): string {
     text
       .toLowerCase()
       .replace(/every!/g, "every")
+      .replace(/^ev /, "every ")
+      // "starting tomorrow" only sets the first date, which due already has.
+      // A clause that also ends the series is kept, so the whole string is
+      // read as unsupported instead of repeating forever.
+      .replace(/\s+(starting|from)\s+(?!.*\b(ending|until|to|for)\b).+$/, "")
       // Drop a trailing time of day: "at 9am", "at 18:30", "@ 9".
       .replace(/\s+(at|@)\s+[\d:.]+\s*(am|pm)?\s*$/, "")
-      // "starting tomorrow" only sets the first date, which due already has.
-      .replace(/\s+(starting|from)\s+.+$/, "")
       .replace(/\s+/g, " ")
       .trim()
   );

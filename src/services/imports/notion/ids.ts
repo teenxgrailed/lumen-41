@@ -4,6 +4,8 @@
  */
 
 const HEX32 = /([0-9a-f]{32})(?![0-9a-f])/i;
+const DASHED =
+  /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 
 export function normalizeNotionId(raw: string): string | null {
   const bare = raw.replace(/-/g, "").toLowerCase();
@@ -15,9 +17,8 @@ export function normalizeNotionId(raw: string): string | null {
 export function pageIdFromNotionUrl(raw: string): string | null {
   try {
     const url = new URL(raw);
-    const fromPath = HEX32.exec(
-      url.pathname.split("/").filter(Boolean).slice(-1)[0] ?? ""
-    );
+    const last = url.pathname.split("/").filter(Boolean).slice(-1)[0] ?? "";
+    const fromPath = DASHED.exec(last) ?? HEX32.exec(last);
     if (fromPath) return normalizeNotionId(fromPath[1]);
     const peek = url.searchParams.get("p");
     return peek ? normalizeNotionId(peek) : null;

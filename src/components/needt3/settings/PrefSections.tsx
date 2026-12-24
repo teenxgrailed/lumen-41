@@ -23,6 +23,7 @@ import { ProBadge } from "../paywall";
 import { PLACES, placeById } from "../shell/places";
 import { CityField } from "./CityField";
 import { useMark } from "./SettingsContext";
+import { BlockingGroup } from "./blocking/BlockingGroup";
 import { type PrefKey, minutes, readPref } from "./derive";
 import { SGroup, SRow, SSelect, V3Switch } from "./kit";
 
@@ -399,6 +400,7 @@ export function FocusSection() {
           />
         </SRow>
       </SGroup>
+      <BlockingGroup />
     </>
   );
 }

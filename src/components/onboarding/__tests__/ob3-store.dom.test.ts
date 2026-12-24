@@ -118,6 +118,17 @@ describe("Ob3Flow", () => {
     expect(checkoutState).not.toHaveBeenCalled();
   });
 
+  it("a reload keeps what was already answered", async () => {
+    await mount("name");
+    const draft = JSON.parse(window.sessionStorage.getItem("ob3-draft")!);
+    draft.a.name = "Sam";
+    act(() => root.unmount());
+    window.sessionStorage.setItem("ob3-draft", JSON.stringify(draft));
+    root = createRoot(host);
+    await mount("name");
+    expect(host.querySelector<HTMLInputElement>("input")?.value).toBe("Sam");
+  });
+
   it("browser: the card step does ask", async () => {
     await mount("card");
     expect(checkoutState).toHaveBeenCalled();
@@ -195,5 +206,32 @@ describe("Ob3Flow", () => {
     await mount("plans");
     expect(host.textContent).toMatch(/keep pro after/i);
     expect(host.textContent).toMatch(SELLING);
+  });
+
+  it("back from the payment page, the card button works again and the answers step is kept", async () => {
+    jest.mocked(startCheckout).mockResolvedValueOnce("#payment-page");
+    try {
+      await mount("card");
+      const box = host.querySelector<HTMLInputElement>("input[type=checkbox]")!;
+      await act(async () => {
+        box.click();
+      });
+      const pay = () => host.querySelector<HTMLButtonElement>(".ob3-cta")!;
+      await act(async () => {
+        pay().click();
+      });
+      expect(startCheckout).toHaveBeenCalled();
+      expect(window.location.search).toBe("?step=card");
+      // While it opens the checkout there is no button at all.
+      expect(pay()).toBeNull();
+      const restored = new Event("pageshow");
+      Object.defineProperty(restored, "persisted", { value: true });
+      await act(async () => {
+        window.dispatchEvent(restored);
+      });
+      expect(pay()).not.toBeNull();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
   });
 });

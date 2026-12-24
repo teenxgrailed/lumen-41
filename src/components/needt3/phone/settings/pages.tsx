@@ -38,6 +38,7 @@ import { MUSIC_COPY } from "../../settings/music-copy";
 import { useMusicControl } from "../../settings/useMusicControl";
 import { KEY_GROUPS, SHELL_SHORTCUTS } from "../../shell/keys";
 import { PkButton } from "../kit";
+import { PhoneBlockingGroup } from "./BlockingGroup";
 import { PhoneMemoriesGroup } from "./MemoriesGroup";
 import { PhonePushGroup } from "./PushGroup";
 import { PhoneWhatsNewGroup } from "./WhatsNewGroup";
@@ -314,6 +315,7 @@ export function FocusPage() {
           }
         />
       </PsGroup>
+      <PhoneBlockingGroup />
     </>
   );
 }
