@@ -111,7 +111,14 @@ async function metrics(page, name) {
   if (m) note(`M ${variant} ${name} ${JSON.stringify(m)}`);
 }
 
+// The markup of a screen, so the pictures of a redesign can reuse the real components.
+async function dom(page, name) {
+  const html = await page.evaluate(() => document.querySelector(".ob3")?.outerHTML ?? "").catch(() => "");
+  if (html) fs.writeFileSync(path.join(out, `dom-${name}--${variant}.html`), html);
+}
+
 async function shot(page, name) {
+  await dom(page, name);
   const file = path.join(out, `${name}--${variant}.png`);
   await page.screenshot({ path: file, timeout: 30_000 }).catch((e) => note(`FAIL shot ${name}: ${e.message.split("\n")[0]}`));
   console.log("shot", name, page.url().replace(HOST, ""));
@@ -221,7 +228,42 @@ async function dump(userId) {
   note(`DB autoScheduleSettings ${JSON.stringify(auto)}`);
   note(`DB notificationSettings ${JSON.stringify(notif)}`);
   note(`DB workSchedules ${JSON.stringify(schedules.map((s) => ({ name: s.name, isDefault: s.isDefault, windows: s.windows.length, first: s.windows[0] && `${s.windows[0].startTime}-${s.windows[0].endTime}` })))}`);
+  note(`DB tasks ${JSON.stringify(tasks.map((t) => [t.title, t.duration, t.scheduledStart, t.source]))}`);
   note(`DB counts ${JSON.stringify(counts)}; tasks=${tasks.length} placed=${tasks.filter((t) => t.scheduledStart).length} sample ${JSON.stringify(tasks.slice(0, 3))}`);
+}
+
+// The first planned week in the real calendar, at 2x, with the account the walk made.
+async function firstWeek(source) {
+  const state = await source.storageState();
+  const size = PHONE
+    ? { ...devices["iPhone 13"], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }
+    : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 };
+  const ctx = await browser.newContext({ ...size, storageState: state, colorScheme: scheme, locale: "en-US", timezoneId: "Europe/Zurich" });
+  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+  await ctx.route("**/api/popups/next**", (r) => r.fulfill({ json: { popup: null } }));
+  const page = await ctx.newPage();
+  await go(page, "/calendar");
+  await page.waitForTimeout(2500);
+  const buttons = await page.evaluate(() =>
+    [...document.querySelectorAll("button")]
+      .map((b) => {
+        const r = b.getBoundingClientRect();
+        return { t: b.textContent.trim().slice(0, 20), a: b.getAttribute("aria-label"), x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width) };
+      })
+      .filter((b) => b.w > 0 && b.y < 200),
+  );
+  note(`BUTTONS ${variant} ${JSON.stringify(buttons)}`);
+  const forward = page.locator('button[aria-label*="Next" i]').filter({ visible: true }).first();
+  if (await forward.count()) await forward.click({ timeout: 6_000 }).catch((e) => note(`WARN next: ${e.message.split("\n")[0]}`));
+  else note(`NOTFOUND next week on ${variant}`);
+  await settle(page, 2000);
+  if (PHONE) {
+    await shot(page, "40-next-week-strip");
+    await tap(page, 'button:has-text("28")', "monday 28");
+    await settle(page, 1500);
+  }
+  await shot(page, "41-first-week");
+  await ctx.close();
 }
 
 async function walk() {
@@ -385,6 +427,7 @@ async function walk() {
     await page.waitForTimeout(3500);
     await scrolled(page, "22-today", 3);
   });
+  await step("first week", () => firstWeek(ctx));
   await step("google variant of verify", async () => {
     await page.goto(HOST + "/start?step=verify&acct=google", { waitUntil: "domcontentloaded" });
     await waitStep(page, "verify", 15_000);
