@@ -29,7 +29,16 @@ const note = (line) => {
 
 const browser = await chromium.launch();
 
+// The account theme beats the OS scheme and defaults to dark: set it to the variant's.
+async function theme(where) {
+  const ids = (await prisma.user.findMany({ where, select: { id: true } })).map((u) => u.id);
+  for (const userId of ids) {
+    await prisma.userSettings.upsert({ where: { userId }, update: { theme: scheme }, create: { userId, theme: scheme } });
+  }
+}
+
 async function open(userKey, opts = {}) {
+  if (userKey) await theme({ id: users[userKey].id });
   const { consent = true, popups = false, colorScheme = scheme } = opts;
   const size = PHONE
     ? { ...devices["iPhone 13"], viewport: { width: 390, height: 844 } }
@@ -438,6 +447,7 @@ async function onboarding() {
 
     const user = await prisma.user.findUnique({ where: { email }, select: { id: true } });
     if (!user) return note("FAIL /start did not create the account");
+    await theme({ id: user.id });
     const raw = `walk-${variant}`;
     await prisma.verificationToken.deleteMany({ where: { identifier: email } });
     await prisma.verificationToken.create({
