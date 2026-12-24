@@ -6,8 +6,10 @@ import { formatInTimeZone } from "date-fns-tz";
 
 import { getPlan } from "@/lib/entitlements";
 import { isFeatureEnabled } from "@/lib/feature-flags";
+import { prisma } from "@/lib/prisma";
 
 import { scheduleAllTasksForUserDetailed } from "../TaskSchedulingService";
+import { scheduleTasks } from "../engine";
 
 /**
  * A choice saved through the route changes where the real scheduler puts a
@@ -85,6 +87,10 @@ jest.mock("@/lib/prisma", () => ({
     },
   },
 }));
+jest.mock("../engine", () => {
+  const actual = jest.requireActual("../engine");
+  return { ...actual, scheduleTasks: jest.fn(actual.scheduleTasks) };
+});
 jest.mock("@/lib/logger", () => ({
   logger: {
     info: jest.fn(),
@@ -200,6 +206,45 @@ it("does nothing with the flag off or on Free", async () => {
   (isFeatureEnabled as jest.Mock).mockResolvedValue(true);
   (getPlan as jest.Mock).mockResolvedValue(SubscriptionPlan.FREE);
   expect(await heavyStartsAt()).toBe("09:00");
+});
+
+it("with energy_curve off, a saved choice changes nothing in the run", async () => {
+  /** Everything one run hands the engine and writes back to the tasks. */
+  async function run() {
+    db.queue = [
+      [
+        heavyTask,
+        { ...heavyTask, id: "light", energyRequired: "LOW" },
+        { ...heavyTask, id: "plain", energyRequired: "MEDIUM" },
+      ],
+      [],
+    ];
+    jest.clearAllMocks();
+    await scheduleAllTasksForUserDetailed("user-1");
+    return {
+      prefs: (scheduleTasks as jest.Mock).mock.calls[0][0].prefs,
+      writes: (prisma.task.update as jest.Mock).mock.calls,
+      profileReads: (prisma.energyProfile.findUnique as jest.Mock).mock.calls
+        .length,
+    };
+  }
+  const nothingSaved = await run();
+  db.profiles.set("user-1", "owl");
+
+  // Control: with the flag on, this choice does move things.
+  const on = await run();
+  expect(on.prefs.chronotype).toBe("owl");
+  expect(on.writes).not.toEqual(nothingSaved.writes);
+
+  // Only energy_curve is off; every other flag stays on.
+  (isFeatureEnabled as jest.Mock).mockImplementation(
+    async (key: string) => key !== "energy_curve"
+  );
+  const off = await run();
+  expect(off.profileReads).toBe(0);
+  expect(off.prefs).not.toHaveProperty("chronotype");
+  expect(off.writes.length).toBeGreaterThanOrEqual(3);
+  expect(off.writes).toEqual(nothingSaved.writes);
 });
 
 it("a preview of a copy reads the real person's choice", async () => {
