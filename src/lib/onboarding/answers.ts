@@ -20,7 +20,8 @@ export const FOCUS_PARTS = ["m", "a", "e"] as const;
 export const MAX_BLOCKS = [45, 60, 90, 120] as const;
 export const BUFFERS = [0, 10, 15, 30] as const;
 export const CALENDAR_LINKS = ["google", "icloud", "outlook"] as const;
-export const REMINDER_MODES = ["5", "0", "brief"] as const;
+/** "off" is "Not now" on the notify step. */
+export const REMINDER_MODES = ["5", "0", "brief", "off"] as const;
 
 const hour = z
   .number()
