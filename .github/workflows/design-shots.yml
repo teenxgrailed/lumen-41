@@ -107,7 +107,7 @@ jobs:
           npx tsx prisma/ci-seed.ts
           for attempt in 1 2 3; do
             timeout 480 npx playwright install --with-deps chromium && exit 0
-            echo "playwright install attempt $attempt failed"
+            echo "playwright install attempt $attempt failed"; sleep 90
           done
           exit 1
 

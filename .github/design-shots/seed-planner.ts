@@ -67,7 +67,7 @@ async function main() {
     ids.set(key, p.id);
   }
   const feed = await prisma.calendarFeed.create({
-    data: { name: "Meetings", type: "LOCAL", color: "#6B7280", userId: user.id, workspaceId: ws.id } as never,
+    data: { name: "Meetings", type: "LOCAL", color: "#6B7280", userId: user.id },
   });
   for (const [day, from, to, title] of MEETINGS) {
     await prisma.calendarEvent.create({ data: { feedId: feed.id, title, start: at(day, from), end: at(day, to) } });
