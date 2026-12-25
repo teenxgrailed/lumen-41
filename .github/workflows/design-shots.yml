@@ -1,5 +1,6 @@
 name: Design shots
 
+# THROWAWAY BRANCH shots/admin-test-alert only: never merged.
 # Screens of the signed-in app for design review: desktop 1440x1000 and iPhone 390x844.
 # Run by hand (Actions > Design shots > Run workflow), once on main for "before" and
 # once on a PR branch for "after". The app runs on a throwaway Postgres/Redis/Next
@@ -58,7 +59,7 @@ jobs:
       NEXTAUTH_SECRET: needt-ci-only-secret-not-valid-outside-github-actions
       RATE_LIMIT_HASH_SECRET: needt-ci-rate-limit-hash-secret
       NODE_OPTIONS: --max-old-space-size=6144
-      PROBE_EMAIL: ci-pro@needt.local
+      PROBE_EMAIL: ci-lifetime@needt.local
       PROBE_PASSWORD: Needt-ci-Password1
     services:
       postgres:
@@ -192,8 +193,8 @@ jobs:
           SCREENS: ${{ inputs.screens }}
           SCHEME: ${{ inputs.scheme }}
         run: |
-          cp ../tools/.github/design-shots/shots.mjs ./design-shots.mjs
-          node ./design-shots.mjs "$RUNNER_TEMP/cookie.txt" "$RUNNER_TEMP/shots" "$SCREENS" "$SCHEME"
+          cp ../tools/.github/design-shots/alert-shots.mjs ./design-shots.mjs
+          node ./design-shots.mjs "$RUNNER_TEMP/cookie.txt" "$RUNNER_TEMP/shots"
 
       - name: Artifact name
         if: ${{ always() }}
