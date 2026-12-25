@@ -14,7 +14,7 @@ import { useOnline } from "@/lib/needt3/use-online";
 
 import { useResolvedPhoneUi } from "../root/phone-ui-context";
 import { AuthScope } from "./AuthScope";
-import { type Face, LinkButton, LinkShell } from "./LinkFaces";
+import { type Face, LinkButton, LinkNote, LinkShell } from "./LinkFaces";
 
 export function CheckInboxScreen({
   email,
@@ -23,6 +23,8 @@ export function CheckInboxScreen({
   cooldown,
   onResend,
   onUseAnother,
+  line,
+  note,
   initialUi = "desktop",
   uiForced = false,
 }: {
@@ -32,6 +34,10 @@ export function CheckInboxScreen({
   cooldown: number;
   onResend: () => void;
   onUseAnother: () => void;
+  /** Replaces "We sent a link to …", for a mail that may not have gone out. */
+  line?: string;
+  /** A problem with the last send (a failed "Send again"), above the buttons. */
+  note?: string | null;
   initialUi?: PhoneUi;
   uiForced?: boolean;
 }) {
@@ -49,11 +55,16 @@ export function CheckInboxScreen({
         hue="var(--info)"
         a="Check your"
         b="inbox"
-        line={`We sent a link to ${shown}.`}
+        line={line ?? `We sent a link to ${shown}.`}
         foot={<UseAnother face={face} onClick={onUseAnother} />}
         offline={offline}
         offlineText="You’re offline — the link still works once you’re back."
       >
+        {note ? (
+          <LinkNote face={face} tone="attention">
+            {note}
+          </LinkNote>
+        ) : null}
         {links.map((link) => (
           <LinkButton
             key={link.href}

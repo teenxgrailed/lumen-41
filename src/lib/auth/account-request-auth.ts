@@ -8,9 +8,28 @@ import { getEmailVerificationStatus } from "@/lib/auth/email-verification-access
 import { sessionStateAllows } from "@/lib/auth/session-version";
 import { prisma } from "@/lib/prisma";
 
-export async function authenticateAccountRequest(request: NextRequest): Promise<
+export type AccountRequestOptions = {
+  /**
+   * Let an account with no email address at all through the "confirm your
+   * email" gate. That gate exists to make a typed address prove itself; an
+   * account that has none (X returns no email) has nothing to confirm, and
+   * would otherwise be locked out of the add-email step and of deleting
+   * itself. An account with an address that is still unconfirmed stays gated.
+   */
+  allowWithoutEmail?: boolean;
+};
+
+export async function authenticateAccountRequest(
+  request: NextRequest,
+  options: AccountRequestOptions = {}
+): Promise<
   | {
-      user: { id: string; email: string | null; isActive: boolean };
+      user: {
+        id: string;
+        email: string | null;
+        isActive: boolean;
+        lastAuthenticatedAt?: Date | null;
+      };
       sessionHash: string;
       response?: undefined;
     }
@@ -28,7 +47,13 @@ export async function authenticateAccountRequest(request: NextRequest): Promise<
   }
   const user = await prisma.user.findUnique({
     where: { id: token.sub },
-    select: { id: true, email: true, isActive: true, sessionVersion: true },
+    select: {
+      id: true,
+      email: true,
+      isActive: true,
+      sessionVersion: true,
+      lastAuthenticatedAt: true,
+    },
   });
   if (!user || !sessionStateAllows(user, token)) {
     return {
@@ -36,7 +61,8 @@ export async function authenticateAccountRequest(request: NextRequest): Promise<
     };
   }
   const verification = await getEmailVerificationStatus(user.id);
-  if (verification.required && !verification.verified) {
+  const exempt = Boolean(options.allowWithoutEmail && !user.email);
+  if (verification.required && !verification.verified && !exempt) {
     return {
       response: NextResponse.json(
         {
@@ -48,7 +74,12 @@ export async function authenticateAccountRequest(request: NextRequest): Promise<
     };
   }
   return {
-    user: { id: user.id, email: user.email, isActive: user.isActive },
+    user: {
+      id: user.id,
+      email: user.email,
+      isActive: user.isActive,
+      lastAuthenticatedAt: user.lastAuthenticatedAt,
+    },
     sessionHash: createHash("sha256").update(rawToken).digest("hex"),
   };
 }

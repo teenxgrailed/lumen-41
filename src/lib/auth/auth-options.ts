@@ -27,6 +27,8 @@ import {
   signInWithGoogleCredential,
 } from "@/lib/auth/google-one-tap";
 import { touchLastActive } from "@/lib/auth/last-active";
+import { ensureNewAccountDefaults } from "@/lib/auth/new-account-defaults";
+import { pickUpAddedEmail } from "@/lib/auth/session-email";
 import {
   enforceSessionVersion,
   issueSessionVersion,
@@ -257,6 +259,8 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
         } else {
           // Throws once the person signed out everywhere; see session-version.
           token = await enforceSessionVersion(token);
+          // An address added after sign-in (the X "Add your email" step).
+          token = await pickUpAddedEmail(token);
         }
         // Win-back mail reads this; at most one write an hour.
         if (token.sub) await touchLastActive(token.sub);
@@ -329,22 +333,7 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
                 email: user.email,
               });
             }
-            await prisma.userSettings.upsert({
-              where: { userId: user.id },
-              update: {},
-              create: { userId: user.id, theme: "dark", timeZone: "UTC" },
-            });
-            await prisma.autoScheduleSettings.upsert({
-              where: { userId: user.id },
-              update: {},
-              create: {
-                userId: user.id,
-                workDays: "[1,2,3,4,5]",
-                workHourStart: 9,
-                workHourEnd: 17,
-                bufferMinutes: 15,
-              },
-            });
+            await ensureNewAccountDefaults(user.id);
           }
         }
 

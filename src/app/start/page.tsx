@@ -54,6 +54,10 @@ export default async function StartPage({
         select: { email: true, emailVerified: true },
       })
     : null;
+  /* An account that signed in without an address (X) has no mail to wait
+     for: the app's own gate asks for one ("Add your email"), and Today brings
+     the person back here once it is confirmed. */
+  if (user && !user.email) redirect("/today");
   return (
     <Ob3Flow
       session={
