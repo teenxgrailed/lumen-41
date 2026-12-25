@@ -8,6 +8,7 @@ import { raiseOperationsAlert } from "@/services/operations/alerts";
 import { newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
+import type { PaymentAlert } from "@/lib/sentry/payment-alert";
 
 const LOG_SOURCE = "CreemPaymentAlerts";
 
@@ -23,7 +24,11 @@ type Payment = { checkoutId: string; accountId: string | null };
  * One mail per checkout a day, claimed on the remembered row when there is
  * one. Never throws: the request or webhook that noticed still has to answer.
  */
-async function alertAboutPayment(key: string, headline: string, paid: Payment) {
+async function alertAboutPayment(
+  key: PaymentAlert,
+  headline: string,
+  paid: Payment
+) {
   const where = { creemCheckoutId: paid.checkoutId };
   try {
     const row = await prisma.creemCheckoutAttempt.findUnique({
@@ -58,7 +63,7 @@ async function alertAboutPayment(key: string, headline: string, paid: Payment) {
       `${key}:${paid.checkoutId}`,
       "critical",
       message,
-      { fallbackTo: FALLBACK_RECIPIENT, requireDelivery: true }
+      { fallbackTo: FALLBACK_RECIPIENT, requireDelivery: true, payment: key }
     );
     // Give the claim back so the buyer's next checkout attempt sends it. A
     // redelivered webhook does not: the route answers 200 to a refusal, and an
@@ -106,6 +111,6 @@ export async function reportCheckoutUnchecked(checkout: {
     "checkout-unchecked",
     "critical",
     `Creem cannot report a checkout, so no new one is sold. Account ${checkout.accountId}, Creem checkout ${checkout.checkoutId}.`,
-    { fallbackTo: FALLBACK_RECIPIENT }
+    { fallbackTo: FALLBACK_RECIPIENT, payment: "checkout-unchecked" }
   );
 }

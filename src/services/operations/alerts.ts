@@ -4,6 +4,10 @@ import { EmailService } from "@/lib/email/email-service";
 import { getOpsAlertTemplate } from "@/lib/email/templates/ops-alert";
 import { logger } from "@/lib/logger";
 import { getRedisConnection } from "@/lib/queue/connection";
+import {
+  PAYMENT_ALERT_TAG,
+  type PaymentAlert,
+} from "@/lib/sentry/payment-alert";
 
 const LOG_SOURCE = "OperationsAlerts";
 
@@ -92,17 +96,28 @@ async function emailOwner(
  *
  * `fallbackTo` is for alerts about money, which must reach a person even
  * without `NEEDT_ALERT_EMAIL`. With `requireDelivery` the answer is also false
- * when the mail failed, so the caller can try again.
+ * when the mail failed, so the caller can try again. `payment` names the alert
+ * in Sentry, where the message itself is dropped.
  */
 export async function raiseOperationsAlert(
   key: string,
   level: AlertLevel,
   message: string,
-  options: { fallbackTo?: string; requireDelivery?: boolean } = {}
+  options: {
+    fallbackTo?: string;
+    requireDelivery?: boolean;
+    payment?: PaymentAlert;
+  } = {}
 ): Promise<boolean> {
   if (!(await claimAlertSlot(key, level))) return false;
 
-  Sentry.captureMessage(message, level === "critical" ? "fatal" : "warning");
+  const severity = level === "critical" ? "fatal" : "warning";
+  Sentry.captureMessage(
+    message,
+    options.payment
+      ? { level: severity, tags: { [PAYMENT_ALERT_TAG]: options.payment } }
+      : severity
+  );
   void logger.warn("Operations alert", { key, level, message }, LOG_SOURCE);
   const mailed =
     level !== "critical" ||
