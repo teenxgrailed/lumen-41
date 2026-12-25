@@ -175,11 +175,17 @@ describe("public registration", () => {
       .mocked(prisma.user.create)
       .mockResolvedValue({ id: "user-1" } as never);
     const body = { email: "user@example.com", password: "secure-password" };
+    type Written = {
+      data: {
+        userSettings: { create: { onboarding?: unknown; theme: string } };
+      };
+    };
     const settings = () =>
       (
-        jest.mocked(prisma.user.create).mock.calls.at(-1)![0].data
-          .userSettings as { create: { onboarding?: unknown; theme: string } }
-      ).create;
+        jest
+          .mocked(prisma.user.create)
+          .mock.calls.at(-1)![0] as unknown as Written
+      ).data.userSettings.create;
 
     await POST(
       registrationRequest({
