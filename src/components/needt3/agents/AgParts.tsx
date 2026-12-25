@@ -87,7 +87,9 @@ export function eventWords(message: string) {
  * The parts of a row's line as sentences: a full stop between two of them,
  * none after a part that already ends like a sentence. Empty parts drop out.
  */
-export function sentences(parts: readonly (string | false | null)[]) {
+export function sentences(
+  parts: readonly (string | false | null | undefined)[]
+) {
   return parts
     .filter((part): part is string => !!part)
     .reduce((line, part) => {
