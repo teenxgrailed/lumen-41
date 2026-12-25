@@ -189,7 +189,8 @@ export function Ob3Flow({
   );
   const [tab, setTab] = useState("work");
   const [draft, setDraft] = useState("");
-  const [seed, setSeed] = useState(0);
+  /* Kept with the answers, so the commit plans what the week step showed. */
+  const seed = a.seed ?? 0;
   const [plan, setPlan] = useState<WeekPlan | null>(null);
   const [planErr, setPlanErr] = useState<string | null>(null);
   const [think, setThink] = useState(0);
@@ -1300,7 +1301,7 @@ export function Ob3Flow({
   } else if (step === "week") {
     cta = "Looks good";
     const again = () => {
-      setSeed(seed + 1);
+      set({ seed: (seed + 1) % 1000 });
       goTo("thinking");
     };
     alt = (
