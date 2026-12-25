@@ -453,9 +453,10 @@ export function planWeek(input: PlanInput): WeekPlan {
     const order = [...allowed].sort((x, y) => offsetOf(x) - offsetOf(y));
     for (let k = 0; k < n; k++) {
       /* In a first week a one-off has no reason to wait: the engine takes it
-         from the first free time on. Repeats still spread. */
+         from the first free time on. Repeats still spread, and "Plan it
+         differently" spreads everything. */
       const idx =
-        input.fromNow && !habit
+        input.fromNow && !habit && seed === 0
           ? 0
           : Math.floor(((k + off) * order.length) / n) % order.length;
       instances.push({

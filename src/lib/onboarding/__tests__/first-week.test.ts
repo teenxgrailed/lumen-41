@@ -109,6 +109,21 @@ describe("planWeek from now", () => {
     }
   });
 
+  it('"Plan it differently" still moves the one-off tasks', () => {
+    const oneOffs = (seed: number) =>
+      planWeek({
+        answers: startingAnswers(),
+        events: null,
+        timeZone: TZ,
+        now: FRIDAY_2PM,
+        fromNow: true,
+        seed,
+      })
+        .tasks.filter((t) => !t.habit)
+        .map((t) => t.targets);
+    expect(oneOffs(1)).not.toEqual(oneOffs(0));
+  });
+
   it("without the flag it is still next Monday", () => {
     const plan = preview(FRIDAY_2PM, false);
     expect(plan.weekStart).toBe("2026-10-26");
