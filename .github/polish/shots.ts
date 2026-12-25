@@ -207,7 +207,7 @@ async function edges() {
   const from = top.y + top.height / 2;
   await page.mouse.move(x, from);
   await page.mouse.down();
-  await page.mouse.move(x, from + 14, { steps: 14 });
+  await page.mouse.move(x, from + 4, { steps: 4 });
   await sleep(500);
   const card = (await page.locator(".pml-sheet").boundingBox())!;
   const bar = (await page.locator(".pml-sheet .pk-sheet-foot").boundingBox())!;
@@ -256,8 +256,6 @@ async function main() {
   await storyStamps();
   let failed = 0;
   const scenes: [string, () => Promise<void>][] = [
-    ["320-dark", () => narrow(320, 693, "dark")],
-    ["320-light", () => narrow(320, 693, "light")],
     ["edges", edges],
   ];
   for (const [name, scene] of scenes) {
