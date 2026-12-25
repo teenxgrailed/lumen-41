@@ -1,0 +1,1 @@
+- Admin Operations has "Send a test alert": one marked test mail through the same path as a payment alert, at most once a minute.

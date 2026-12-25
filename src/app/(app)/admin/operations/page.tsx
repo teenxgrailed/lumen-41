@@ -158,6 +158,88 @@ function diskRow(label: string, disk: HostDisk) {
   };
 }
 
+/** One test mail through the path a payment alert takes. */
+function TestAlertSection() {
+  const [to, setTo] = useState<string | null>(null);
+  const [result, setResult] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const response = await fetch("/api/admin/operations/test-alert", {
+          cache: "no-store",
+        });
+        const body = (await response.json()) as { to?: string };
+        if (!cancelled && body.to) setTo(body.to);
+      } catch {
+        // The row still works; the address is only not shown.
+      }
+    };
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const send = async () => {
+    setSending(true);
+    setResult(null);
+    try {
+      const response = await fetch("/api/admin/operations/test-alert", {
+        method: "POST",
+      });
+      const body = (await response.json().catch(() => null)) as {
+        sent?: boolean;
+        to?: string;
+        messageId?: string;
+        error?: string;
+      } | null;
+      if (body?.to) setTo(body.to);
+      setResult(
+        body?.sent
+          ? `Handed to Resend. Message id ${body.messageId}. Check the inbox.`
+          : (body?.error ?? `Failed (${response.status}).`)
+      );
+    } catch {
+      setResult("No answer from the server. Check the inbox before retrying.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <section className="admin-card p-4">
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="text-[13px] font-medium">Alert mail</h2>
+          <p className="mt-0.5 break-words text-[12px] text-[var(--text-muted)]">
+            Goes to {to ?? "…"}
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="shrink-0 text-[12px]"
+          disabled={sending}
+          onClick={() => void send()}
+        >
+          {sending ? "Sending…" : "Send a test alert"}
+        </Button>
+      </div>
+      {result && (
+        <p
+          role="status"
+          className="mt-2 break-words text-[12px] text-[var(--text-secondary)]"
+        >
+          {result}
+        </p>
+      )}
+    </section>
+  );
+}
+
 function ServicesSection({ services }: { services: ServiceReadiness[] }) {
   const [sentryResult, setSentryResult] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -274,6 +356,7 @@ export default function OperationsPage() {
       <div className="admin-stack">
         {error && <div className="admin-card p-4 text-sm">{error}</div>}
         <HostSection />
+        <TestAlertSection />
         {snapshot && (
           <>
             {snapshot.services && (
