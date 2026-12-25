@@ -120,3 +120,45 @@ it("writes the history's stamps like the rest of the screen", () => {
   expect(text).toContain(`Claimed until ${shortWhen(STAMP)}.`);
   expect(text).not.toContain(STAMP);
 });
+
+it("puts one full stop between the parts of the row, whatever they end with", () => {
+  const ends = ["", ".", "?", "!", "…", '."', ":"];
+  const flags = [false, true];
+  for (const end of ends)
+    for (const held of flags)
+      for (const noCapableAgent of flags)
+        for (const blocked of flags)
+          for (const stale of flags) {
+            openRow(
+              item({
+                status: "in_progress",
+                heldBy: held ? { name: "Claude" } : null,
+                leaseExpiresAt: held ? STAMP : null,
+                noCapableAgent,
+                blockedBy: blocked ? ["a", "b"] : [],
+                stale,
+                latestEvent: {
+                  at: STAMP,
+                  type: "progress",
+                  message: `Drafting${end}`,
+                  actor: { kind: "agent", name: "Claude" },
+                },
+              } as unknown as Partial<HubItemRow>)
+            );
+            const rest = [
+              held && `Held by Claude until ${shortWhen(STAMP)}`,
+              noCapableAgent && "No capable agent",
+              blocked && "Waiting on 2",
+              stale && "No update for over 4 hours",
+            ].filter(Boolean);
+            // A colon gives way to the full stop; on its own it stays.
+            const first = !rest.length
+              ? `Claude: Drafting${end} `.trim()
+              : end === "" || end === ":"
+                ? "Claude: Drafting."
+                : `Claude: Drafting${end}`;
+            expect(host.querySelector(".ag-tt-sub")?.textContent).toBe(
+              [first, rest.join(". ")].filter(Boolean).join(" ")
+            );
+          }
+});

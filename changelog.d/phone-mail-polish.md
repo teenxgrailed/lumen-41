@@ -6,3 +6,6 @@
   it is in Inbox.
 - Agents: a finished item no longer says it is held "until never", and times in
   an item's history read like other dates.
+- Phone sheets: the button bar reaches the bottom of the screen, with no strip
+  of another colour under it.
+- Agents: a row's line no longer shows two full stops in a row.

@@ -14,6 +14,7 @@ import {
   AgEmpty,
   AgSection,
   eventWords,
+  sentences,
   shortWhen,
   useAgentHue,
 } from "./AgParts";
@@ -661,11 +662,13 @@ function itemMeta(item: HubItemRow) {
           no confirmation{" "}
         </span>
       ) : null}
-      {`${latest(item)}${holder ? `. Held by ${holder}` : ""}${
-        item.noCapableAgent ? ". No capable agent" : ""
-      }${
-        item.blockedBy?.length ? `. Waiting on ${item.blockedBy.length}` : ""
-      }${item.stale ? ". No update for over 4 hours" : ""}`}
+      {sentences([
+        latest(item),
+        holder && `Held by ${holder}`,
+        item.noCapableAgent && "No capable agent",
+        !!item.blockedBy?.length && `Waiting on ${item.blockedBy.length}`,
+        item.stale && "No update for over 4 hours",
+      ])}
     </>
   );
 }
