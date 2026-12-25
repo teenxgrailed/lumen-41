@@ -231,3 +231,42 @@ it("sign-out removes the kept answers", () => {
   clearUserScopedStorage(window.localStorage);
   expect(kept()).toBeNull();
 });
+
+const press = (label: string) =>
+  act(async () => {
+    Array.from(host.querySelectorAll("button"))
+      .find((b) => b.textContent === label)!
+      .click();
+  });
+
+it.each(["gift", "opening"])(
+  "on %s a failed read of the saved answers asks to try again, not defaults",
+  async (step) => {
+    window.localStorage.setItem(
+      "ob3-draft-owned",
+      JSON.stringify({
+        a: startingAnswers(),
+        email: SESSION.email,
+        expires: Date.now() + DAY,
+      })
+    );
+    jest.mocked(fetchSavedAnswers).mockRejectedValueOnce(new Error("offline"));
+    jest.mocked(fetchSavedAnswers).mockResolvedValue(MINE);
+    jest.mocked(commitWeek).mockResolvedValue({ tasks: 1 } as never);
+    window.history.replaceState(null, "", `/start?step=${step}&from=confirm`);
+    await mount(step);
+
+    expect(host.textContent).toMatch(/Could not read your saved answers/);
+    expect(host.textContent).not.toMatch(/Continue/);
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+    });
+    expect(saveAnswersRemote).not.toHaveBeenCalled();
+    expect(commitWeek).not.toHaveBeenCalled();
+
+    await press("Try again");
+    expect(host.textContent).not.toMatch(/Could not read your saved answers/);
+    const written = step === "gift" ? saveAnswersRemote : commitWeek;
+    expect(written).toHaveBeenCalledWith(MINE);
+  }
+);

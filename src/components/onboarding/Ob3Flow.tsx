@@ -247,6 +247,9 @@ export function Ob3Flow({
      link in a new tab or another browser), reads what the account saved:
      nothing may write the defaults meanwhile. */
   const [restored, setRestored] = useState(false);
+  /* That read failed. Nothing goes on until it works: answers saved from
+     another device would be written over with what this browser has. */
+  const [readFailed, setReadFailed] = useState(false);
   /* Whose answers these are, once there is an account: a new tab reads them
      back by this address. */
   const owner = useRef(session?.email ?? null);
@@ -277,18 +280,24 @@ export function Ob3Flow({
       setRestored(true);
       return;
     }
-    void fetchSavedAnswers()
-      .catch(() => null)
-      .then((saved) => {
-        if (saved) setA(saved);
-        // Confirmed with nothing to plan from: ask, rather than invent a week.
-        // Kept at sign-up counts, even with every default left as it was.
-        else if (!mine && params.get("from") === "confirm")
-          setK(STEPS3.indexOf("name"));
-        setRestored(true);
-      });
+    // Confirmed with nothing to plan from: ask, rather than invent a week.
+    // Kept at sign-up counts, even with every default left as it was.
+    readSaved(!mine && params.get("from") === "confirm");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const askName = useRef(false);
+  const readSaved = (ask: boolean) => {
+    askName.current = ask;
+    setReadFailed(false);
+    void fetchSavedAnswers().then(
+      (saved) => {
+        if (saved) setA(saved);
+        else if (askName.current) setK(STEPS3.indexOf("name"));
+        setRestored(true);
+      },
+      () => setReadFailed(true)
+    );
+  };
   useEffect(() => {
     if (!restored) return;
     const d = { a, billing, planSel, acct, giftEnd: giftEnd.toISOString() };
@@ -591,6 +600,7 @@ export function Ob3Flow({
         /* A focused button or link does its own action, nothing else. */
         !t.closest?.("button, a[href]") &&
         canNext &&
+        !readFailed &&
         !["thinking", "opening", "verify", "card", "account"].includes(step)
       )
         onCta();
@@ -2034,6 +2044,25 @@ export function Ob3Flow({
           </ul>
         )}
       </div>
+    );
+  }
+
+  if (readFailed) {
+    cta = null;
+    alt = null;
+    body = (
+      <>
+        <p className="ob3-err" role="alert">
+          Could not read your saved answers.
+        </p>
+        <button
+          type="button"
+          className="ob3-link"
+          onClick={() => readSaved(askName.current)}
+        >
+          Try again
+        </button>
+      </>
     );
   }
 
