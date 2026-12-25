@@ -24,8 +24,8 @@ import { dayTime } from "./model";
 /**
  * The reader: a sheet with the sender, the subject and the message, read-only.
  * Reply and Forward open the message at its provider (the link comes from
- * `useMailRef`, the same as the desktop's). The foot keeps Reply, Make task
- * and a "⋯" on screen at both detents.
+ * `useMailRef`, the same as the desktop's). The foot keeps Reply, Task (the
+ * longer "Make task" was cut on a phone) and a "⋯" on screen at both detents.
  */
 export function PhoneThread({
   box,
@@ -133,7 +133,7 @@ export function PhoneThread({
         data-pml-act="task"
         aria-label={made ? "Task made — take it back" : "Make a task"}
       >
-        {made ? "Task made" : "Make task"}
+        {made ? "Made" : "Task"}
       </PkButton>
       <PkButton
         icon={<LuEllipsis size={18} aria-hidden />}

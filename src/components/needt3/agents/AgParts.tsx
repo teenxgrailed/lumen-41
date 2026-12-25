@@ -68,7 +68,41 @@ export function shortWhen(iso: string | null | undefined) {
   if (!iso) return "never";
   const date = newDate(iso);
   if (isNaN(date.getTime())) return "never";
-  return `${formatShortDate(date)}, ${formatDateToLocal(date).slice(11, 16)}`;
+  const local = formatDateToLocal(date);
+  const otherYear =
+    local.slice(0, 4) !== formatDateToLocal(newDate()).slice(0, 4);
+  return `${formatShortDate(date, otherYear)}, ${local.slice(11, 16)}`;
+}
+
+/* A stamp that stands as a word of its own. One inside a URL or a name
+ * ("/runs/<stamp>/log", "?at=<stamp>", "backup-<stamp>.tar") is left alone. */
+const ISO_STAMP =
+  /(?<![^\s([{"'“”„«»`*—–])\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})(?=$|[\s)\]}"'“”«»`*—–。]|[.,;:!?…]+(?:$|[\s)\]}"'“”«»`*—–]))/g;
+
+/**
+ * An event's words with the stamps the hub wrote into them ("Claimed until
+ * 2027-01-11T09:40:00.000Z.") read like every other time on the screen. The
+ * stored message keeps ISO: agents read it too.
+ */
+export function eventWords(message: string) {
+  return message.replace(ISO_STAMP, (iso) => shortWhen(iso));
+}
+
+/**
+ * The parts of a row's line as sentences: a full stop between two of them,
+ * none after a part that already ends like a sentence. Empty parts drop out.
+ */
+export function sentences(
+  parts: readonly (string | false | null | undefined)[]
+) {
+  return parts
+    .filter((part): part is string => !!part)
+    .reduce((line, part) => {
+      if (!line) return part;
+      const head = line.replace(/[\s,;:]+$/, "");
+      const ended = /[.!?…。]["'”’“»`*)\]]*$/.test(head);
+      return `${head}${ended ? " " : ". "}${part}`;
+    }, "");
 }
 
 /**

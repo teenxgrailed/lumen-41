@@ -25,7 +25,9 @@
   visibility: visible;
   transition-delay: 0s;
 }
-.needt-v3 .pk-act {
+/* `.pk-act` is also a row of the hold sheet (Hold.tsx), so everything below
+   is for the swipe buttons only. `:where()` adds no specificity. */
+.needt-v3 :where(.pk-actions) .pk-act {
   flex: 1 1 0;
   min-width: 0;
   margin: 0;
@@ -43,19 +45,19 @@
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
-.needt-v3 .pk-act.is-delete {
+.needt-v3 :where(.pk-actions) .pk-act.is-delete {
   background: var(--v2p-alert);
   color: #fff;
 }
-.needt-v3 .pk-act:active {
+.needt-v3 :where(.pk-actions) .pk-act:active {
   filter: brightness(0.92);
 }
-.needt-v3 .pk-act:focus-visible {
+.needt-v3 :where(.pk-actions) .pk-act:focus-visible {
   outline: 2px solid var(--v2p-lav);
   outline-offset: -3px;
 }
-.needt-v3[data-theme="dark"] .pk-act.is-delete,
-.needt-v3[data-theme="dim"] .pk-act.is-delete {
+.needt-v3[data-theme="dark"] :where(.pk-actions) .pk-act.is-delete,
+.needt-v3[data-theme="dim"] :where(.pk-actions) .pk-act.is-delete {
   color: #2a0d0e;
 }
 
