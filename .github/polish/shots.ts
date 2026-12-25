@@ -46,7 +46,6 @@ interface Size {
   height: number;
 }
 const PHONE: Size = { phone: true, width: 390, height: 844 };
-const DESK: Size = { phone: false, width: 1440, height: 900 };
 
 async function stage(size: Size, person: Person, theme: Theme) {
   await prisma.userSettings.update({
@@ -127,164 +126,102 @@ async function person() {
 
 const mailRow = (page: Page, p: Person) =>
   page.locator(`[data-pml-row="mail-lena-${p.id}"] .pk-row-open`);
-/* ---------- the strip under the reader's bar ---------- */
+/* ---------- the reader's bar on a 320 px phone ---------- */
 
 const LONG = Array.from(
   { length: 14 },
   (_, i) =>
-    `<p>${i + 1}. Could you confirm the amount so I can close the month? The hang tags, the boxes and the courier are on the same invoice.</p>`
+    `<p>${i + 1}. Could you confirm the amount so I can close the month? The hang tags and the boxes are on the same invoice.</p>`
 ).join("");
 
-async function barFacts(page: Page, key: string) {
-  fact(
-    key,
-    await page.locator(".pml-sheet .pk-sheet-foot").evaluate((el) => {
-      const r = el.getBoundingClientRect();
-      const after = getComputedStyle(el, "::after");
-      return {
-        barBottom: Math.round(r.bottom),
-        below: after.content === "none" ? 0 : parseFloat(after.height),
-        screen: window.innerHeight,
-        pinned: el.classList.contains("is-pinned"),
-      };
-    })
+const words = (page: Page) =>
+  page.locator(".pml-sheet .pk-sheet-foot .pk-btn-cut").evaluateAll((els) =>
+    els.map((el) => ({
+      text: el.textContent,
+      width: el.clientWidth,
+      needs: el.scrollWidth,
+    }))
   );
-}
 
-async function strip(theme: Theme) {
+/** What a tap at this point would land on. */
+const hit = (page: Page, x: number, y: number) =>
+  page.evaluate(
+    ([px, py]) => {
+      const el = document.elementFromPoint(px, py);
+      return el ? `${el.tagName.toLowerCase()}.${el.className}` : null;
+    },
+    [x, y]
+  );
+
+async function narrow(width: number, height: number, theme: Theme) {
   const p = await person();
-  const s = await stage(PHONE, p, theme);
+  const s = await stage({ phone: true, width, height }, p, theme);
   const { page } = s;
-  const reader = async (name: string) => {
+  const reader = async () => {
     await open(page, "/mail");
     await mailRow(page, p).click();
     await sleep(1800);
-    await barFacts(page, name);
-    await shot(page, name);
   };
-  await reader(`reader-${theme}`);
-  // Text long enough to scroll under the bar.
+  const tag = `${width}-${theme}`;
+  await reader();
+  fact(`words-${tag}`, await words(page));
+  await shot(page, `bar-${tag}`);
+  await page.locator('[data-pml-act="task"]').click();
+  await sleep(1000);
+  await page.locator('[data-pml-act="today"]').click();
+  await sleep(6500);
+  if (!(await page.locator('[data-pml-act="task"]').count())) await reader();
+  fact(`words-made-${tag}`, await words(page));
+  await shot(page, `bar-made-${tag}`);
+  await s.browser.close();
+}
+
+/** Not for the board: what taps reach, and the card's edge during a drag. */
+async function edges() {
+  const p = await person();
+  const s = await stage(PHONE, p, "light");
+  const { page } = s;
   await prisma.mailMessage.update({
     where: { id: `mail-lena-${p.id}` },
     data: { bodyHtml: LONG },
   });
-  await reader(`reader-long-${theme}`);
-  // The installed app's home indicator.
-  const cdp = await s.context.newCDPSession(page);
-  await cdp.send("Emulation.setSafeAreaInsetsOverride", {
-    insets: { bottom: 34, bottomMax: 34 },
+  await open(page, "/mail");
+  await mailRow(page, p).click();
+  await sleep(1800);
+  fact("tap-in-strip", await hit(page, 195, 839));
+  const style = await page.addStyleTag({
+    content:
+      ".needt-v3 .pk-sheet-foot.is-pinned::after{pointer-events:none!important}",
   });
-  await reader(`reader-home-${theme}`);
+  fact("tap-in-strip-if-let-through", await hit(page, 195, 839));
+  await style.evaluate((el) => (el as Element).remove());
+  // Up to the higher stop, then a few px down and hold.
+  const head = (await page.locator(".pml-head").boundingBox())!;
+  const x = head.x + head.width / 2;
+  await page.mouse.move(x, head.y + head.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, 60, { steps: 20 });
+  await page.mouse.up();
+  await sleep(1500);
+  const top = (await page.locator(".pml-head").boundingBox())!;
+  const from = top.y + top.height / 2;
+  await page.mouse.move(x, from);
+  await page.mouse.down();
+  await page.mouse.move(x, from + 14, { steps: 14 });
+  await sleep(500);
+  const card = (await page.locator(".pml-sheet").boundingBox())!;
+  const bar = (await page.locator(".pml-sheet .pk-sheet-foot").boundingBox())!;
+  fact("drag", {
+    cardBottom: Math.round(card.y + card.height),
+    barBottom: Math.round(bar.y + bar.height),
+    pinned: await page
+      .locator(".pml-sheet .pk-sheet-foot")
+      .evaluate((el) => el.classList.contains("is-pinned")),
+    underCard: await hit(page, 195, card.y + card.height + 2),
+  });
+  await shot(page, "drag-near-top");
+  await page.mouse.up();
   await s.browser.close();
-}
-
-/* ---------- agents ---------- */
-
-interface Agent {
-  name: string;
-  token: string;
-}
-
-async function must(agent: Agent, tool: string, args: Record<string, unknown>) {
-  const r = await fetch(HOST + "/api/mcp", {
-    method: "POST",
-    headers: {
-      authorization: `Bearer ${agent.token}`,
-      "content-type": "application/json",
-      accept: "application/json, text/event-stream",
-    },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: { name: tool, arguments: args },
-    }),
-  });
-  const raw = await r.text();
-  const line = raw.startsWith("{")
-    ? raw
-    : (raw.split("\n").find((l) => l.startsWith("data:")) ?? "").slice(5);
-  const result = JSON.parse(line || "{}").result;
-  const text: string = result?.content?.[0]?.text ?? raw;
-  if (!result || result.isError)
-    throw new Error(`${tool} refused: ${text.slice(0, 300)}`);
-  return JSON.parse(text) as { item: { id: string } };
-}
-
-const TITLE = "Draft the launch notes";
-const LIVE = "Review the signup page copy";
-
-async function agents() {
-  const p = await createPerson();
-  await seedWeek(p);
-  const s = await stage(DESK, p, "dark");
-  await open(s.page, "/agents?tab=tasks");
-  const r = await s.context.request.post(HOST + "/api/agent-hub/agents", {
-    data: { name: "Claude", kind: "claude" },
-    headers: { origin: HOST },
-  });
-  if (!r.ok()) throw new Error(`agent: ${r.status()} ${await r.text()}`);
-  const claude = { name: "Claude", token: (await r.json()).token as string };
-  await must(claude, "needt_agent_register", {
-    name: "Claude",
-    kind: "claude",
-    capabilities: "Writes and edits",
-    skills: ["writing"],
-  });
-  const made = await must(claude, "needt_agent_task_create", {
-    title: TITLE,
-    goal: "Write the launch notes for the landing page release.",
-    doneCriteria: ["Highlights listed", "Short intro written"],
-    context:
-      "Audience is existing customers of the studio. Keep it short and plain.",
-    risks: [],
-    assignee: "any",
-    requiredSkills: ["writing"],
-  });
-  const id = made.item.id;
-  await must(claude, "needt_agent_task_claim", { id, leaseMinutes: 120 });
-  await must(claude, "needt_agent_task_update", {
-    id,
-    status: "in_progress",
-    message: "Drafting the highlights",
-  });
-  await must(claude, "needt_agent_task_complete", {
-    id,
-    outcome: "done",
-    criteriaMet: [true, true],
-    criteriaNote: "All covered.",
-    result: { summary: "Launch notes drafted: intro and four highlights" },
-  });
-  // A live item: it must still say who holds it and until when.
-  const live = await must(claude, "needt_agent_task_create", {
-    title: LIVE,
-    goal: "Check the signup page copy before the landing page ships.",
-    doneCriteria: ["Headline checked"],
-    context: "The page goes live on Friday. Keep every label short and clear.",
-    risks: [],
-    assignee: "Claude",
-  });
-  await must(claude, "needt_agent_task_claim", {
-    id: live.item.id,
-    leaseMinutes: 120,
-  });
-  await s.browser.close();
-
-  const v = await stage(DESK, p, "dark");
-  await open(v.page, "/agents?tab=tasks");
-  for (const [title, name] of [
-    [LIVE, "row-live"],
-    [TITLE, "row-done"],
-  ]) {
-    const row = v.page
-      .locator("[data-ag-item]")
-      .filter({ hasText: title })
-      .first();
-    await row.scrollIntoViewIfNeeded();
-    await row.screenshot({ path: path.join(OUT, `${name}.png`) });
-    fact(name, await row.locator(".ag-tt-sub").innerText());
-  }
-  await v.browser.close();
 }
 
 /** Agent-hub rows take their stamps from a clock libfaketime does not reach. */
@@ -319,9 +256,9 @@ async function main() {
   await storyStamps();
   let failed = 0;
   const scenes: [string, () => Promise<void>][] = [
-    ["strip-dark", () => strip("dark")],
-    ["strip-light", () => strip("light")],
-    ["agents", agents],
+    ["320-dark", () => narrow(320, 693, "dark")],
+    ["320-light", () => narrow(320, 693, "light")],
+    ["edges", edges],
   ];
   for (const [name, scene] of scenes) {
     console.log("--- scene", name);

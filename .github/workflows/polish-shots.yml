@@ -23,9 +23,9 @@ jobs:
       matrix:
         include:
           - side: before
-            ref: c88b1319687b7cfaef995537edcd8035ba33893f
+            ref: 36008b979c77a348d83c3494444b8068f24a416e
           - side: after
-            ref: a2233122ae871927adfdbe7eeb2015f1b71e2e8a
+            ref: b6271ba9fdc5ce98e0f8246fc82e3dfa5598735f
     timeout-minutes: 45
     env:
       CI: "true"
