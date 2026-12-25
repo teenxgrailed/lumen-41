@@ -18,6 +18,7 @@ import { clearUserScopedStorage } from "@/lib/pwa/offline-client";
 import { Ob3Flow } from "../Ob3Flow";
 import {
   commitWeek,
+  emailVerified,
   fetchSavedAnswers,
   registerEmail,
   saveAnswersRemote,
@@ -270,3 +271,52 @@ it.each(["gift", "opening"])(
     expect(written).toHaveBeenCalledWith(MINE);
   }
 );
+
+const refused = (status: number) =>
+  Object.assign(new Error("refused"), { status });
+
+it("signed out in another tab: a failed read goes to sign in and back", async () => {
+  keep();
+  window.localStorage.setItem(
+    "ob3-draft-owned",
+    JSON.stringify({ ...kept(), a: startingAnswers() })
+  );
+  jest.mocked(fetchSavedAnswers).mockRejectedValue(refused(401));
+  const real = Object.getOwnPropertyDescriptor(window, "location")!;
+  const assign = jest.fn();
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: { pathname: "/start", search: "?step=gift&from=confirm", assign },
+  });
+  try {
+    await mount();
+  } finally {
+    Object.defineProperty(window, "location", real);
+  }
+  expect(assign).toHaveBeenCalledWith(
+    "/auth/signin?callbackUrl=%2Fstart%3Fstep%3Dgift%26from%3Dconfirm"
+  );
+  expect(kept()).toMatchObject({ a: startingAnswers() });
+  expect(saveAnswersRemote).not.toHaveBeenCalled();
+});
+
+it("address not confirmed: a failed read goes to the confirm step, then reads again", async () => {
+  jest.useFakeTimers();
+  try {
+    jest.mocked(fetchSavedAnswers).mockRejectedValueOnce(refused(403));
+    jest.mocked(fetchSavedAnswers).mockResolvedValue(MINE);
+    await mount();
+    expect(host.textContent).toMatch(/Waiting for your link/);
+    expect(host.textContent).not.toMatch(/Could not read/);
+    expect(saveAnswersRemote).not.toHaveBeenCalled();
+
+    jest.mocked(emailVerified).mockResolvedValue(true);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(5000);
+    });
+    expect(fetchSavedAnswers).toHaveBeenCalledTimes(2);
+    expect(saveAnswersRemote).toHaveBeenCalledWith(MINE);
+  } finally {
+    jest.useRealTimers();
+  }
+});

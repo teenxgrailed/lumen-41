@@ -295,9 +295,29 @@ export function Ob3Flow({
         else if (askName.current) setK(STEPS3.indexOf("name"));
         setRestored(true);
       },
-      () => setReadFailed(true)
+      (e: Error & { status?: number }) => {
+        /* Signed out meanwhile, or the address not confirmed: trying again
+           cannot help, so go where it is put right. The drafts stay. */
+        if (e.status === 401) {
+          const here = window.location.pathname + window.location.search;
+          window.location.assign(
+            `/auth/signin?callbackUrl=${encodeURIComponent(here)}`
+          );
+        } else if (e.status === 403) {
+          readAfterConfirm.current = true;
+          setAcct("email");
+          setK(STEPS3.indexOf("verify"));
+        } else setReadFailed(true);
+      }
     );
   };
+  const readAfterConfirm = useRef(false);
+  useEffect(() => {
+    if (!readAfterConfirm.current || step === "verify" || step === "account")
+      return;
+    readAfterConfirm.current = false;
+    readSaved(askName.current);
+  }, [step]);
   useEffect(() => {
     if (!restored) return;
     const d = { a, billing, planSel, acct, giftEnd: giftEnd.toISOString() };
