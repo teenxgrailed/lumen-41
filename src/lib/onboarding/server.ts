@@ -29,11 +29,13 @@ import { hhmm } from "./format";
 import {
   type PlanEvent,
   type WeekPlan,
+  firstPlanDay,
   nextWeekStart,
   planWeek,
   scheduleName,
   scheduleTable,
   toEngineDay,
+  weekdayOf,
 } from "./plan";
 
 const LOG_SOURCE = "OnboardingService";
@@ -44,6 +46,34 @@ const FEED_NAMES: Record<string, string> = {
   OUTLOOK: "Outlook",
   CALDAV: "iCloud Calendar",
 };
+
+/**
+ * A first week: the account never finished any onboarding and holds no task of
+ * its own. Only such a plan starts from now; an account that has run this
+ * before, or already plans here, gets next week as it always did.
+ */
+export async function isFirstWeek(userId: string): Promise<boolean> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      onboardingCompletedAt: true,
+      userSettings: { select: { prefs: true } },
+    },
+  });
+  if (!user || user.onboardingCompletedAt) return false;
+  const prefs = user.userSettings?.prefs as { onboarded?: unknown } | null;
+  if (prefs?.onboarded === true) return false;
+  const own = await prisma.task.findFirst({
+    where: {
+      userId,
+      isSample: false,
+      /* What an earlier, unfinished run wrote is not theirs yet. */
+      OR: [{ source: null }, { source: { not: ONBOARDING_SOURCE } }],
+    },
+    select: { id: true },
+  });
+  return !own;
+}
 
 /**
  * The person's real calendar for the week being planned, or null when no
@@ -101,7 +131,7 @@ export async function loadWeekEvents(
         return h + m / 60;
       };
       events.push({
-        day,
+        day: weekdayOf(dayStart, timeZone),
         start: row.start > dayStart ? hourOf(row.start) : 0,
         end: row.end < dayEnd ? hourOf(row.end) : 24,
         title: row.title.slice(0, 60),
@@ -121,11 +151,22 @@ export async function previewWeek(input: {
   timeZone: string;
   seed?: number;
   now?: Date;
+  /** Already known by the caller; read from the account when left out. */
+  firstWeek?: boolean;
 }): Promise<WeekPlan> {
   const timeZone = normalizeUserTimeZone(input.timeZone);
   const now = input.now ?? newDate();
+  /* A visitor without an account yet is about to have their first week. */
+  const fromNow =
+    input.firstWeek ?? (input.userId ? await isFirstWeek(input.userId) : true);
   const real = input.userId
-    ? await loadWeekEvents(input.userId, nextWeekStart(now, timeZone), timeZone)
+    ? await loadWeekEvents(
+        input.userId,
+        fromNow
+          ? firstPlanDay(input.answers, now, timeZone)
+          : nextWeekStart(now, timeZone),
+        timeZone
+      )
     : null;
   return planWeek({
     answers: input.answers,
@@ -134,6 +175,7 @@ export async function previewWeek(input: {
     timeZone,
     seed: input.seed,
     now,
+    fromNow,
   });
 }
 
@@ -166,9 +208,6 @@ export async function saveAnswers(
   });
 }
 
-const dayStartOf = (weekStart: Date, d: number, tz: string) =>
-  addCalendarDays(weekStart, d, tz);
-
 function weekHoursOf(a: OnboardingAnswers): WeekHours {
   const clamp = (h: number) => hhmm(Math.min(23.5, h));
   const table = scheduleTable(a);
@@ -195,6 +234,13 @@ export interface CommitResult {
   placed: number;
   unplaced: number;
   lunch: boolean;
+  /** This account's first week: it starts from the nearest time left. */
+  firstWeek: boolean;
+  /** Whether the days written begin with next Monday or later. */
+  nextWeek: boolean;
+  /** Where the calendar should open when this week holds none of the tasks:
+      the first day that does (yyyy-MM-dd), else null. */
+  opensOn: string | null;
 }
 
 /**
@@ -213,8 +259,17 @@ export async function commitOnboarding(input: {
   const { userId, workspace, answers: a } = input;
   const now = input.now ?? newDate();
   const timeZone = normalizeUserTimeZone(input.timeZone);
-  const weekStart = nextWeekStart(now, timeZone);
-  const plan = await previewWeek({ answers: a, userId, timeZone, now });
+  const firstWeek = await isFirstWeek(userId);
+  const weekStart = firstWeek
+    ? firstPlanDay(a, now, timeZone)
+    : nextWeekStart(now, timeZone);
+  const plan = await previewWeek({
+    answers: a,
+    userId,
+    timeZone,
+    now,
+    firstWeek,
+  });
   const table = scheduleTable(a);
   const workspaceId = workspace.workspaceId;
 
@@ -406,14 +461,15 @@ export async function commitOnboarding(input: {
       habits += 1;
     } else if (t.habit) habitsAsTasks += 1;
 
-    for (const target of t.targets) {
-      const start = dayStartOf(weekStart, target, timeZone);
+    for (const { offset, part } of t.slots) {
+      const start = addCalendarDays(weekStart, offset, timeZone);
       const created = await prisma.task.create({
         data: {
           ...common,
+          scheduleId: await ensureSchedule(t.kind, part),
           availableFrom: start,
           ...(t.habit
-            ? { deadline: dayStartOf(weekStart, target + 1, timeZone) }
+            ? { deadline: addCalendarDays(weekStart, offset + 1, timeZone) }
             : {}),
           ...(habitId ? { habitId, habitOccurrenceAt: start } : {}),
         },
@@ -450,9 +506,13 @@ export async function commitOnboarding(input: {
   /* The account's own scheduler places what was written. */
   let placed = 0;
   let unplaced = 0;
+  let opensOn: string | null = null;
+  const nextMonday = nextWeekStart(now, timeZone);
   try {
     await scheduleAllTasksForUserDetailed(userId, { workspaceId });
-    const end = addCalendarDays(weekStart, 7, timeZone);
+    /* A first week can reach a second one: a repeat that no longer fitted
+       into today waits there. */
+    const end = addCalendarDays(weekStart, firstWeek ? 14 : 7, timeZone);
     const mine = await prisma.task.findMany({
       where: { userId, workspaceId, source: ONBOARDING_SOURCE },
       select: { scheduledStart: true },
@@ -464,6 +524,15 @@ export async function commitOnboarding(input: {
         m.scheduledStart < end
     ).length;
     unplaced = mine.length - placed;
+    if (firstWeek) {
+      const first = mine
+        .flatMap((m) => (m.scheduledStart ? [m.scheduledStart] : []))
+        .filter((at) => at >= weekStart)
+        .sort((x, y) => x.getTime() - y.getTime())[0];
+      if (first && first >= nextMonday) {
+        opensOn = formatInTimeZone(first, timeZone, "yyyy-MM-dd");
+      }
+    }
   } catch (error) {
     logger.error(
       "Scheduling after onboarding failed",
@@ -482,5 +551,8 @@ export async function commitOnboarding(input: {
     placed,
     unplaced,
     lunch,
+    firstWeek,
+    nextWeek: weekStart >= nextMonday,
+    opensOn,
   };
 }

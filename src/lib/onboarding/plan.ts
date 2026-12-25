@@ -113,11 +113,15 @@ export interface PlannedTask {
   priority: SchedulingTaskPriority;
   /** The start day of each occurrence, Monday = 0. */
   targets: number[];
+  /** For each of `targets`: days after `weekStart`, and the part of the day
+      that occurrence can have. */
+  slots: { offset: number; part: DayPart }[];
 }
 
 export interface WeekPlan {
   tasks: PlannedTask[];
-  /** Monday of the week planned, yyyy-MM-dd in the person's zone. */
+  /** First day of the seven planned, yyyy-MM-dd in the person's zone: next
+      Monday, or for a first week the first day with working time left. */
   weekStart: string;
   days: PlanDay[];
   events: PlanEvent[];
@@ -162,6 +166,15 @@ export function nextWeekStart(now: Date, timeZone: string): Date {
 }
 
 const engineDay = (d: number) => String((d + 1) % 7);
+
+/** The design's weekday of an instant: Monday = 0. */
+export const weekdayOf = (d: Date, timeZone: string) =>
+  Number(formatInTimeZone(d, timeZone, "i")) - 1;
+
+const clockHour = (d: Date, timeZone: string) => {
+  const [h, m] = formatInTimeZone(d, timeZone, "HH:mm").split(":").map(Number);
+  return h + m / 60;
+};
 
 function wallAt(weekStart: Date, day: number, hour: number, timeZone: string) {
   const date = formatInTimeZone(
@@ -254,6 +267,24 @@ export function scheduleTable(a: OnboardingAnswers): ScheduleTable {
   return { days, workdaySet, hoursOf, byKey, latestEnd };
 }
 
+/** Less than this left of a day's hours, and the first week starts tomorrow. */
+const MIN_HOURS_LEFT = 0.5;
+
+/** The first day of a first week: today while it has time left, else tomorrow. */
+export function firstPlanDay(
+  a: OnboardingAnswers,
+  now: Date,
+  timeZone: string
+): Date {
+  const today = startOfDayInTimeZone(now, timeZone);
+  const d = weekdayOf(today, timeZone);
+  const { days, hoursOf } = scheduleTable(a);
+  const left =
+    days.includes(d) &&
+    hoursOf(d)[1] - clockHour(now, timeZone) >= MIN_HOURS_LEFT;
+  return left ? today : addCalendarDays(today, 1, timeZone);
+}
+
 /** The engine counts days from Sunday = 0; the design from Monday = 0. */
 export const toEngineDay = (d: number) => (d + 1) % 7;
 
@@ -265,6 +296,9 @@ export interface PlanInput {
   calendarName?: string | null;
   timeZone: string;
   now?: Date;
+  /** A first week: seven days from the nearest working time left, not from
+      next Monday. */
+  fromNow?: boolean;
   /** "Plan it differently" bumps this; it changes where repeats start. */
   seed?: number;
 }
@@ -276,6 +310,8 @@ interface Instance {
   n: number;
   k: number;
   target: number;
+  /** Days from the plan's first day; 7 and up is past the plan. */
+  offset: number;
   pref: DayPart;
   focusy: boolean;
   /** Repeats and rituals become Habits; their weekly tasks carry a deadline. */
@@ -302,8 +338,16 @@ export function planWeek(input: PlanInput): WeekPlan {
   const { answers: a, timeZone } = input;
   const now = input.now ?? new Date();
   const seed = input.seed ?? 0;
-  const weekStart = nextWeekStart(now, timeZone);
+  const weekStart = input.fromNow
+    ? firstPlanDay(a, now, timeZone)
+    : nextWeekStart(now, timeZone);
   const weekEnd = addCalendarDays(weekStart, 7, timeZone);
+  const firstWeekday = weekdayOf(weekStart, timeZone);
+  /** Days from `weekStart` to a weekday (Monday = 0). */
+  const offsetOf = (d: number) => (d - firstWeekday + 7) % 7;
+  /* Set only when the plan starts today: the part of it already gone. */
+  const today = now > weekStart ? firstWeekday : null;
+  const gone = today === null ? 0 : clockHour(now, timeZone);
   const sample = input.events === null;
   const events = (input.events ?? [...SAMPLE_EVENTS]).filter(
     (e) => e.day >= 0 && e.day <= 6 && e.end > e.start
@@ -347,8 +391,8 @@ export function planWeek(input: PlanInput): WeekPlan {
     busy.push({
       id: `ev-${e.day}-${e.start}`,
       title: e.title,
-      start: wallAt(weekStart, e.day, e.start, timeZone),
-      end: wallAt(weekStart, e.day, e.end, timeZone),
+      start: wallAt(weekStart, offsetOf(e.day), e.start, timeZone),
+      end: wallAt(weekStart, offsetOf(e.day), e.end, timeZone),
       source: "calendar",
     });
   }
@@ -362,15 +406,20 @@ export function planWeek(input: PlanInput): WeekPlan {
       busy.push({
         id: `lunch-${d}`,
         title: "Lunch",
-        start: wallAt(weekStart, d, 12, timeZone),
-        end: wallAt(weekStart, d, 13, timeZone),
+        start: wallAt(weekStart, offsetOf(d), 12, timeZone),
+        end: wallAt(weekStart, offsetOf(d), 13, timeZone),
         source: "calendar",
       });
       lunches += 1;
     }
   }
-  const freeOf = (d: number, extra: [number, number][] = []) => {
+  /** A day's hours that are still ahead. */
+  const openOf = (d: number): [number, number] => {
     const [s, en] = hoursOf(d);
+    return d === today ? [Math.min(Math.max(s, gone), en), en] : [s, en];
+  };
+  const freeOf = (d: number, extra: [number, number][] = []) => {
+    const [s, en] = openOf(d);
     const iv = [...(busyIntervals[d] ?? []), ...extra]
       .map(([x, y]): [number, number] => [Math.max(s, x), Math.min(en, y)])
       .filter(([x, y]) => y > x)
@@ -400,18 +449,26 @@ export function planWeek(input: PlanInput): WeekPlan {
     const rankIndex = Math.max(0, ranked.indexOf(t.area));
     const focusy = t.minutes >= FOCUS_MIN_MINUTES && kind === "work";
     const off = (seed * 0.37 + rankIndex * 0.29 + t.title.length * 0.13) % 1;
+    const habit = t.ritual || t.rep > 1;
+    const order = [...allowed].sort((x, y) => offsetOf(x) - offsetOf(y));
     for (let k = 0; k < n; k++) {
-      const idx = Math.floor(((k + off) * allowed.length) / n) % allowed.length;
+      /* In a first week a one-off has no reason to wait: the engine takes it
+         from the first free time on. Repeats still spread. */
+      const idx =
+        input.fromNow && !habit
+          ? 0
+          : Math.floor(((k + off) * order.length) / n) % order.length;
       instances.push({
         key: `${t.id}~${k}`,
         task: t,
         kind,
         n,
         k,
-        target: allowed[idx],
+        target: order[idx],
+        offset: offsetOf(order[idx]),
         pref: t.when || (focusy ? a.focus : ""),
         focusy,
-        habit: t.ritual || t.rep > 1,
+        habit,
         priority: priorityFor(rankIndex * 2 + (focusy ? 0 : 1)),
         rankIndex,
       });
@@ -430,11 +487,11 @@ export function planWeek(input: PlanInput): WeekPlan {
     estimatedMinutes: i.task.minutes,
     maxChunkMinutes: a.maxBlock,
     availableFrom:
-      wallAt(weekStart, i.target, 0, timeZone) > planFrom
-        ? wallAt(weekStart, i.target, 0, timeZone)
+      wallAt(weekStart, i.offset, 0, timeZone) > planFrom
+        ? wallAt(weekStart, i.offset, 0, timeZone)
         : planFrom,
     ...(i.habit
-      ? { deadline: wallAt(weekStart, i.target + 1, 0, timeZone) }
+      ? { deadline: wallAt(weekStart, i.offset + 1, 0, timeZone) }
       : {}),
     priority: i.priority,
     energyRequired: i.focusy ? "HIGH" : "MEDIUM",
@@ -442,19 +499,18 @@ export function planWeek(input: PlanInput): WeekPlan {
     scheduleId: scheduleKey(i.kind, part),
     createdAt: weekStart,
   });
+  const clock = now > weekStart ? now : weekStart;
   const run = (
     list: Instance[],
     parts: Map<string, DayPart>,
     extraBusy: CalendarBusyBlock[]
   ) =>
     scheduleTasks({
-      tasks: list.map((i) =>
-        toSchedulable(i, parts.get(i.key) ?? "", weekStart)
-      ),
+      tasks: list.map((i) => toSchedulable(i, parts.get(i.key) ?? "", clock)),
       busyBlocks: [...busy, ...extraBusy],
       energyProfile: { windows: [] },
       prefs,
-      now: weekStart,
+      now: clock,
     });
   const inWeek = (blocks: ScheduledBlock[]) =>
     blocks.every((b) => b.start >= weekStart && b.end <= weekEnd);
@@ -468,18 +524,29 @@ export function planWeek(input: PlanInput): WeekPlan {
       (m.get(b.taskId) ?? m.set(b.taskId, []).get(b.taskId)!).push(b);
     return m;
   };
-  const asked = new Map<string, DayPart>(instances.map((i) => [i.key, i.pref]));
+  /* Today's morning may already be over: that says nothing about the week,
+     so such an occurrence takes the whole day and does not cost the task its
+     preferred part. */
+  const partGone = (i: Instance) => {
+    if (i.offset !== 0 || today === null || !i.pref) return false;
+    const w = partWindow(i.pref, ...openOf(today));
+    return !w || (w[1] - w[0]) * 60 < i.task.minutes;
+  };
+  const asked = new Map<string, DayPart>(
+    instances.map((i) => [i.key, partGone(i) ? "" : i.pref])
+  );
   const askedBy = blocksBy(run(instances, asked, []).blocks);
   const assigned = new Map<string, DayPart>();
   const usedPref = new Set<string>();
   const taskFits = new Map<string, boolean>();
   for (const i of instances) {
+    if (partGone(i)) continue;
     const bl = askedBy.get(i.key);
     const fits = Boolean(i.pref && bl && inWeek(bl));
     taskFits.set(i.task.id, (taskFits.get(i.task.id) ?? true) && fits);
   }
   for (const i of instances) {
-    const keep = i.pref && taskFits.get(i.task.id);
+    const keep = !partGone(i) && i.pref && (taskFits.get(i.task.id) ?? false);
     assigned.set(i.key, keep ? i.pref : "");
     if (keep) usedPref.add(i.key);
   }
@@ -490,7 +557,12 @@ export function planWeek(input: PlanInput): WeekPlan {
   for (const i of instances) {
     const bl = finalBy.get(i.key);
     if (bl && inWeek(bl)) settled.set(i.key, bl);
-    else usedPref.delete(i.key);
+    else {
+      usedPref.delete(i.key);
+      /* A repeat that no longer fits into today waits a week rather than
+         being written overdue. */
+      if (i.habit && i.offset === 0 && today !== null) i.offset = 7;
+    }
   }
 
   /* Read the run back into days and hours in the person's zone. */
@@ -498,12 +570,7 @@ export function planWeek(input: PlanInput): WeekPlan {
     const iso = Number(formatInTimeZone(b.start, timeZone, "i"));
     return iso - 1;
   };
-  const hourOf = (d: Date) => {
-    const [h, m] = formatInTimeZone(d, timeZone, "HH:mm")
-      .split(":")
-      .map(Number);
-    return h + m / 60;
-  };
+  const hourOf = (d: Date) => clockHour(d, timeZone);
   const eventsByDay = (d: number) =>
     eventsInPlay.filter((e) => e.day === d).sort((x, y) => x.start - y.start);
   const rankNames = ranked;
@@ -548,7 +615,7 @@ export function planWeek(input: PlanInput): WeekPlan {
       });
     }
   }
-  placed.sort((x, y) => x.day - y.day || x.start - y.start);
+  placed.sort((x, y) => offsetOf(x.day) - offsetOf(y.day) || x.start - y.start);
   const left: LeftItem[] = instances
     .filter((i) => !settled.has(i.key))
     .map((i) => ({
@@ -605,7 +672,11 @@ export function planWeek(input: PlanInput): WeekPlan {
       "Reading your calendar",
       sample || !input.calendarName
         ? `Sample calendar, ${stats.eventCount} events`
-        : `${stats.eventCount} events next week from ${input.calendarName}`,
+        : `${stats.eventCount} events ${
+            weekStart < nextWeekStart(now, timeZone)
+              ? "in the next 7 days"
+              : "next week"
+          } from ${input.calendarName}`,
     ],
     [
       "Finding free time",
@@ -651,8 +722,9 @@ export function planWeek(input: PlanInput): WeekPlan {
     ],
   ];
 
-  const planDays: PlanDay[] = days.map((d) => {
-    const date = addCalendarDays(weekStart, d, timeZone);
+  const inOrder = [...days].sort((x, y) => offsetOf(x) - offsetOf(y));
+  const planDays: PlanDay[] = inOrder.map((d) => {
+    const date = addCalendarDays(weekStart, offsetOf(d), timeZone);
     return {
       day: d,
       short: WEEKDAY_SHORT[d],
@@ -677,13 +749,18 @@ export function planWeek(input: PlanInput): WeekPlan {
           n: i.n,
           habit: i.habit,
           kind: i.kind,
-          part: assigned.get(i.key) ?? "",
+          part: "",
           focusy: i.focusy,
           priority: i.priority,
           targets: [],
+          slots: [],
         })
         .get(i.task.id)!;
+    const part = assigned.get(i.key) ?? "";
+    /* The task keeps the part its other days have. */
+    if (part) got.part = part;
     got.targets.push(i.target);
+    got.slots.push({ offset: i.offset, part });
   }
 
   return {

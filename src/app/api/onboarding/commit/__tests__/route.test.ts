@@ -79,4 +79,12 @@ describe("POST /api/onboarding/commit", () => {
       jest.mocked(commitOnboarding).mock.invocationCallOrder[0]
     );
   });
+
+  it("adds no demo tasks beside a new account's own", async () => {
+    jest
+      .mocked(commitOnboarding)
+      .mockResolvedValue({ tasks: 3, firstWeek: true } as never);
+    await POST(request());
+    expect(seedFirstReplanDemoAfterStart).not.toHaveBeenCalled();
+  });
 });

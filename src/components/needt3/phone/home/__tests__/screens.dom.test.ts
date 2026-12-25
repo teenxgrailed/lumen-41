@@ -76,6 +76,7 @@ jest.mock("@/lib/notifications", () => ({
 const push = jest.fn();
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push }),
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 
 // StScreen's module reaches V3Root, which imports the CSS entry

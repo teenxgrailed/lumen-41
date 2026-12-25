@@ -63,12 +63,15 @@ export async function POST(request: NextRequest) {
     // The week is written: /start is finished (Today stops guarding).
     await markOnboardingComplete(auth.userId);
     // The first-replan demo (#702) for Today; /start has no sample day, so
-    // this is where these accounts get it. Never fails the commit.
-    await seedFirstReplanDemoAfterStart({
-      userId: auth.userId,
-      workspaceId: auth.workspace!.workspaceId,
-      timeZone: parsed.data.timeZone,
-    });
+    // this is where these accounts get it. A new account that just got tasks
+    // of its own needs no demo ones. Never fails the commit.
+    if (!(result.firstWeek && result.tasks > 0)) {
+      await seedFirstReplanDemoAfterStart({
+        userId: auth.userId,
+        workspaceId: auth.workspace!.workspaceId,
+        timeZone: parsed.data.timeZone,
+      });
+    }
     return NextResponse.json(result);
   } catch (error) {
     logger.error(

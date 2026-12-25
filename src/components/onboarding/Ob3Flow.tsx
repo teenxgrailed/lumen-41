@@ -514,7 +514,11 @@ export function Ob3Flow({
         setTimeout(() => {
           if (alive)
             window.location.assign(
-              a.calendars.length ? "/connections" : "/calendar"
+              a.calendars.length
+                ? "/connections"
+                : r.opensOn
+                  ? `/calendar?date=${r.opensOn}`
+                  : "/calendar"
             );
         }, wait);
       })
@@ -1926,7 +1930,7 @@ export function Ob3Flow({
     const lines = r
       ? [
           "Saving your answers",
-          `Writing ${r.tasks} tasks into next week`,
+          `Writing ${r.tasks} tasks into ${r.nextWeek ? "next" : "your"} week`,
           !store && planSel === "life"
             ? "Lifetime checkout done"
             : !store && planSel === "pro"

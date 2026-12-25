@@ -2,8 +2,11 @@
 
 import { useState } from "react";
 
+import { useSearchParams } from "next/navigation";
+
 import type { AgendaSize } from "../../calendar/DaysView";
 import type { Draft } from "../../calendar/WeekView";
+import { weekStart } from "../../calendar/layout";
 import type { CalView } from "./model";
 
 /** The desktop calendar's views. */
@@ -22,8 +25,15 @@ export type CalendarFold = { past: boolean; loose: boolean };
  * draft of the phone and the open sheets are in the overlay store.
  */
 export function useCalendarController() {
+  /* `/calendar?date=YYYY-MM-DD` opens there (onboarding, when this week holds
+     nothing yet); paging and Today work as usual afterwards. */
+  const date = useSearchParams()?.get("date") ?? "";
+  const asked =
+    /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date))
+      ? date
+      : null;
   const [view, setView] = useState<CalView>("schedule");
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(asked);
   const [fold, setFold] = useState<CalendarFold>({ past: true, loose: true });
   const flip = (k: keyof CalendarFold) => () =>
     setFold((f) => ({ ...f, [k]: !f[k] }));
@@ -32,8 +42,10 @@ export function useCalendarController() {
   const [viewLocal, setViewLocal] = useState<DesktopView | null>(null);
   const [hideLocal, setHideLocal] = useState<boolean | null>(null);
   const [nLocal, setNLocal] = useState<AgendaSize | null>(null);
-  const [weekFrom, setWeekFrom] = useState<string | null>(null);
-  const [narrowFrom, setNarrowFrom] = useState<string | null>(null);
+  const [weekFrom, setWeekFrom] = useState<string | null>(
+    asked ? weekStart(asked, "monday") : null
+  );
+  const [narrowFrom, setNarrowFrom] = useState<string | null>(asked);
   const [agendaFrom, setAgendaFrom] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
 
