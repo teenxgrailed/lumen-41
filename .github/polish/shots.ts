@@ -4,7 +4,7 @@
 //   OFFSET_SEC=... OUT_DIR=... npx tsx .github/polish/shots.ts
 import { encode } from "next-auth/jwt";
 
-import { type Locator, type Page, chromium, devices } from "@playwright/test";
+import { type Page, chromium, devices } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -46,7 +46,6 @@ interface Size {
   height: number;
 }
 const PHONE: Size = { phone: true, width: 390, height: 844 };
-const SMALL: Size = { phone: true, width: 360, height: 780 };
 const DESK: Size = { phone: false, width: 1440, height: 900 };
 
 async function stage(size: Size, person: Person, theme: Theme) {
@@ -119,17 +118,6 @@ async function shot(page: Page, name: string) {
   console.log("still", name);
 }
 
-/** Which of these texts are cut with an ellipsis. */
-const cut = (where: Locator) =>
-  where.evaluateAll((els) =>
-    els.map((el) => ({
-      text: el.textContent,
-      width: el.clientWidth,
-      needs: el.scrollWidth,
-      cut: el.scrollWidth > el.clientWidth,
-    }))
-  );
-
 async function person() {
   const p = await createPerson();
   await seedWeek(p);
@@ -139,131 +127,54 @@ async function person() {
 
 const mailRow = (page: Page, p: Person) =>
   page.locator(`[data-pml-row="mail-lena-${p.id}"] .pk-row-open`);
-const taskButton = (page: Page) => page.locator('[data-pml-act="task"]');
+/* ---------- the strip under the reader's bar ---------- */
 
-/** Where the Task button is once the message has opened and nothing is touched. */
-async function openReader(page: Page, p: Person, key: string) {
-  await open(page, "/mail");
-  await mailRow(page, p).click();
-  await sleep(1800);
-  const box = await taskButton(page).boundingBox();
-  const viewport = page.viewportSize()!.height;
-  fact(key, {
-    y: box && Math.round(box.y),
-    height: box && Math.round(box.height),
-    viewport,
-    onScreen: !!box && box.y + box.height <= viewport,
-  });
+const LONG = Array.from(
+  { length: 14 },
+  (_, i) =>
+    `<p>${i + 1}. Could you confirm the amount so I can close the month? The hang tags, the boxes and the courier are on the same invoice.</p>`
+).join("");
+
+async function barFacts(page: Page, key: string) {
+  fact(
+    key,
+    await page.locator(".pml-sheet .pk-sheet-foot").evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const after = getComputedStyle(el, "::after");
+      return {
+        barBottom: Math.round(r.bottom),
+        below: after.content === "none" ? 0 : parseFloat(after.height),
+        screen: window.innerHeight,
+        pinned: el.classList.contains("is-pinned"),
+      };
+    })
+  );
 }
 
-/** Drag the sheet to its higher stop (the old build hides the bar until then). */
-async function pullUp(page: Page) {
-  const head = await page.locator(".pml-head").boundingBox();
-  if (!head) throw new Error("no sheet head");
-  const x = head.x + head.width / 2;
-  await page.mouse.move(x, head.y + head.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(x, 90, { steps: 20 });
-  await page.mouse.up();
-  await sleep(1200);
-}
-
-async function footerFacts(page: Page, key: string) {
-  fact(key, await cut(page.locator(".pml-sheet .pk-sheet-foot .pk-btn-cut")));
-}
-
-async function phoneScenes(theme: Theme) {
+async function strip(theme: Theme) {
   const p = await person();
   const s = await stage(PHONE, p, theme);
   const { page } = s;
-
-  await openReader(page, p, `reader-${theme}`);
-  await shot(page, `reader-${theme}`);
-  await pullUp(page);
-  await footerFacts(page, `footer-390-${theme}`);
-  await shot(page, `footer-390-${theme}`);
-  await taskButton(page).click();
-  await sleep(1200);
-  await shot(page, `sheet-task-${theme}`);
-
-  await open(page, "/mail");
-  await mailRow(page, p).click({ button: "right" });
-  await sleep(1200);
-  await shot(page, `sheet-hold-${theme}`);
-
-  if (theme === "dark") {
+  const reader = async (name: string) => {
     await open(page, "/mail");
     await mailRow(page, p).click();
     await sleep(1800);
-    await pullUp(page);
-    await taskButton(page).click();
-    await sleep(1200);
-    await page.locator('[data-pml-act="today"]').click();
-    await sleep(1500);
-    await footerFacts(page, "footer-390-made");
-    await shot(page, "notice-phone");
-    fact(
-      "made-task-phone",
-      await prisma.task.findMany({
-        where: { userId: p.id, originKind: "mail" },
-        select: { title: true, dueDate: true },
-      })
-    );
-    await open(page, "/tasks");
-    // Tasks opens on Today.
-    await sleep(900);
-    await shot(page, "tasks-today-phone");
-    // The swipe buttons share the class with the sheet rows: they must not move.
-    const row = page.locator("[data-pk-row] .pk-row").first();
-    const box = await row.boundingBox();
-    if (box) {
-      await page.mouse.move(box.x + box.width * 0.75, box.y + box.height / 2);
-      await page.mouse.down();
-      await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2, {
-        steps: 20,
-      });
-      await page.mouse.up();
-      await sleep(900);
-      await shot(page, "swipe-phone");
-    }
-  }
-  await s.browser.close();
-}
-
-async function smallPhone() {
-  const p = await person();
-  const s = await stage(SMALL, p, "dark");
-  const { page } = s;
-  await openReader(page, p, "reader-360");
-  await pullUp(page);
-  await footerFacts(page, "footer-360");
-  await shot(page, "footer-360");
-  await taskButton(page).click();
-  await sleep(1200);
-  await page.locator('[data-pml-act="today"]').click();
-  await sleep(6500);
-  await footerFacts(page, "footer-360-made");
-  await shot(page, "footer-360-made");
-  await s.browser.close();
-}
-
-async function desktop() {
-  const p = await person();
-  const s = await stage(DESK, p, "dark");
-  const { page } = s;
-  await open(page, "/mail");
-  await page.locator(`[data-ml-row="mail-lena-${p.id}"]`).click();
-  await sleep(1500);
-  await page.locator(".ml-make").first().click();
-  await sleep(900);
-  fact(
-    "desktop-menu",
-    await cut(page.locator('[role="menu"] .shell-small-row-span'))
-  );
-  await shot(page, "menu-desktop");
-  await page.getByRole("menuitem", { name: "Task for today" }).click();
-  await sleep(1500);
-  await shot(page, "notice-desktop");
+    await barFacts(page, name);
+    await shot(page, name);
+  };
+  await reader(`reader-${theme}`);
+  // Text long enough to scroll under the bar.
+  await prisma.mailMessage.update({
+    where: { id: `mail-lena-${p.id}` },
+    data: { bodyHtml: LONG },
+  });
+  await reader(`reader-long-${theme}`);
+  // The installed app's home indicator.
+  const cdp = await s.context.newCDPSession(page);
+  await cdp.send("Emulation.setSafeAreaInsetsOverride", {
+    insets: { bottom: 34, bottomMax: 34 },
+  });
+  await reader(`reader-home-${theme}`);
   await s.browser.close();
 }
 
@@ -359,36 +270,21 @@ async function agents() {
   });
   await s.browser.close();
 
-  for (const [size, name] of [
-    [DESK, "agents-desktop"],
-    [PHONE, "agents-phone"],
-  ] as const) {
-    const v = await stage(size, p, "dark");
-    const { page } = v;
-    await open(page, "/agents?tab=tasks");
-    const item = page
+  const v = await stage(DESK, p, "dark");
+  await open(v.page, "/agents?tab=tasks");
+  for (const [title, name] of [
+    [LIVE, "row-live"],
+    [TITLE, "row-done"],
+  ]) {
+    const row = v.page
       .locator("[data-ag-item]")
-      .filter({ hasText: TITLE })
+      .filter({ hasText: title })
       .first();
-    await item.locator("button.ag-trow").click();
-    await item.locator(".ag-detail-ev").first().waitFor({ timeout: 20_000 });
-    await sleep(900);
-    await item.scrollIntoViewIfNeeded();
-    await item.screenshot({ path: path.join(OUT, `${name}.png`) });
-    console.log("still", name);
-    fact(name, await item.locator(".ag-kv, .ag-detail-ev").allInnerTexts());
-    fact(
-      `${name}-rows`,
-      await page.locator("[data-ag-item] .ag-tt-sub").allInnerTexts()
-    );
-    await page.locator('[data-ag-tab="activity"]').first().click();
-    await sleep(1500);
-    await page
-      .locator("[data-ag-activity]")
-      .first()
-      .screenshot({ path: path.join(OUT, `${name}-activity.png`) });
-    await v.browser.close();
+    await row.scrollIntoViewIfNeeded();
+    await row.screenshot({ path: path.join(OUT, `${name}.png`) });
+    fact(name, await row.locator(".ag-tt-sub").innerText());
   }
+  await v.browser.close();
 }
 
 /** Agent-hub rows take their stamps from a clock libfaketime does not reach. */
@@ -423,13 +319,11 @@ async function main() {
   await storyStamps();
   let failed = 0;
   const scenes: [string, () => Promise<void>][] = [
-    ["phone-dark", () => phoneScenes("dark")],
-    ["phone-light", () => phoneScenes("light")],
-    ["small-phone", smallPhone],
-    ["desktop", desktop],
+    ["strip-dark", () => strip("dark")],
+    ["strip-light", () => strip("light")],
     ["agents", agents],
   ];
-  for (const [name, scene] of scenes.filter(([n]) => ["agents"].includes(n))) {
+  for (const [name, scene] of scenes) {
     console.log("--- scene", name);
     try {
       await scene();
