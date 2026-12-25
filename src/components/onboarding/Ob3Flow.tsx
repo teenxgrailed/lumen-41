@@ -254,12 +254,9 @@ export function Ob3Flow({
      answers also survive a reload: the flow starts over, already filled in. */
   useEffect(() => {
     const tab = readDraft();
+    const mine = owner.current ? readOwnedDraft<Draft>(owner.current) : null;
     /* This tab's own answers first, else what the account left in another. */
-    const d =
-      tab?.a && !untouched(tab.a)
-        ? tab
-        : ((owner.current ? readOwnedDraft<Draft>(owner.current) : null) ??
-          tab);
+    const d = tab?.a && !untouched(tab.a) ? tab : (mine ?? tab);
     if (d?.a) setA(d.a);
     if (d && (isStep(startStep) ? STEPS3.indexOf(startStep) > 9 : false)) {
       setBilling(d.billing);
@@ -285,7 +282,9 @@ export function Ob3Flow({
       .then((saved) => {
         if (saved) setA(saved);
         // Confirmed with nothing to plan from: ask, rather than invent a week.
-        else if (params.get("from") === "confirm") setK(STEPS3.indexOf("name"));
+        // Kept at sign-up counts, even with every default left as it was.
+        else if (!mine && params.get("from") === "confirm")
+          setK(STEPS3.indexOf("name"));
         setRestored(true);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -455,6 +454,14 @@ export function Ob3Flow({
       if (r?.error) throw new Error("Could not sign you in.");
       signedIn.current = true;
       owner.current = email.trim();
+      /* Kept even with every default: the mail link opens another tab. */
+      writeOwnedDraft(owner.current, {
+        a,
+        billing,
+        planSel,
+        acct: "email",
+        giftEnd: giftEnd.toISOString(),
+      });
       setAcct("email");
       goTo("verify");
     } catch (e) {

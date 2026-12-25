@@ -144,9 +144,10 @@ it("this tab's own answers win over the kept ones", async () => {
   expect(saveAnswersRemote).toHaveBeenCalledWith(tab);
 });
 
-it("signing up by email keeps the answers in the browser only", async () => {
+/** Creates an account by email on the account step, as a visitor. */
+async function signUp(a: typeof MINE) {
   window.history.replaceState(null, "", "/start?step=account");
-  window.sessionStorage.setItem("ob3-draft", JSON.stringify({ a: MINE }));
+  window.sessionStorage.setItem("ob3-draft", JSON.stringify({ a }));
   await mount("account", null);
   expect(kept()).toBeNull();
 
@@ -171,6 +172,10 @@ it("signing up by email keeps the answers in the browser only", async () => {
     type("Password", "long enough");
   });
   await act(async () => button("Create account").click());
+}
+
+it("signing up by email keeps the answers in the browser only", async () => {
+  await signUp(MINE);
 
   expect(signIn).toHaveBeenCalled();
   expect(registerEmail).toHaveBeenCalledWith(
@@ -182,6 +187,34 @@ it("signing up by email keeps the answers in the browser only", async () => {
   expect(kept()).toMatchObject({ email: "a@example.com", a: MINE });
   expect(kept().expires).toBeGreaterThan(Date.now() + DAY - 60_000);
   expect(kept().expires).toBeLessThanOrEqual(Date.now() + DAY);
+});
+
+it("signing up with every default still keeps them for the mail link", async () => {
+  await signUp(startingAnswers());
+  expect(kept()).toMatchObject({
+    email: "a@example.com",
+    a: startingAnswers(),
+  });
+
+  /* The link opens a new tab: it has no draft of its own. */
+  act(() => root.unmount());
+  root = createRoot(host);
+  window.sessionStorage.clear();
+  window.history.replaceState(null, "", "/start?step=gift&from=confirm");
+  await mount();
+  expect(host.textContent).not.toMatch(/What should we call you/);
+  expect(saveAnswersRemote).not.toHaveBeenCalled();
+});
+
+it("kept defaults give way to answers saved on the server", async () => {
+  keep();
+  window.localStorage.setItem(
+    "ob3-draft-owned",
+    JSON.stringify({ ...kept(), a: startingAnswers() })
+  );
+  jest.mocked(fetchSavedAnswers).mockResolvedValue(MINE);
+  await mount();
+  expect(saveAnswersRemote).toHaveBeenCalledWith(MINE);
 });
 
 it("writing the week removes the kept answers", async () => {
