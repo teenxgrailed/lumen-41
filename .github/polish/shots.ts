@@ -207,7 +207,7 @@ async function edges() {
   const from = top.y + top.height / 2;
   await page.mouse.move(x, from);
   await page.mouse.down();
-  await page.mouse.move(x, from + 4, { steps: 4 });
+  await page.mouse.move(x, from + 8, { steps: 8 });
   await sleep(500);
   const card = (await page.locator(".pml-sheet").boundingBox())!;
   const bar = (await page.locator(".pml-sheet .pk-sheet-foot").boundingBox())!;
@@ -217,7 +217,8 @@ async function edges() {
     pinned: await page
       .locator(".pml-sheet .pk-sheet-foot")
       .evaluate((el) => el.classList.contains("is-pinned")),
-    underCard: await hit(page, 195, card.y + card.height + 2),
+    underCard: await hit(page, 195, card.y + card.height + 1),
+    corner: await hit(page, card.x + 2, card.y + card.height - 3),
   });
   await shot(page, "drag-near-top");
   await page.mouse.up();
