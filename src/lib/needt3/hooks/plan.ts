@@ -2,6 +2,7 @@
 
 import { type QueryClient, useQuery } from "@tanstack/react-query";
 
+import type { YearlySwitch } from "@/lib/billing/yearly-switch";
 import { calendarDayDifference, newDate } from "@/lib/date-utils";
 import { qk } from "@/lib/needt3/query-keys";
 
@@ -33,6 +34,8 @@ export interface ApiBilling {
   checkoutEnabled?: boolean;
   /** Free, address confirmed, and no trial yet under it: "Start trial" works. */
   trialEligible?: boolean;
+  /** Monthly Pro to yearly; null or absent means nothing to offer. */
+  yearlySwitch?: YearlySwitch | null;
   /** The student price (docs/students.md); absent from an older server. */
   student?: ApiStudent | null;
 }

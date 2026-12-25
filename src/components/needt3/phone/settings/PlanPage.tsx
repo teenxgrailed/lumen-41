@@ -31,6 +31,7 @@ import {
 } from "../../settings/student-derive";
 import { useStudentEmail } from "../../settings/useStudentEmail";
 import { PkButton } from "../kit";
+import { YearlySwitchGroup } from "./YearlySwitchGroup";
 import { PsGroup, PsProTag, PsRow, usePs } from "./parts";
 
 const P = priceStrings();
@@ -344,8 +345,8 @@ function PurchasePlanPage() {
           )}
         </PsGroup>
       ) : (
-        <PsGroup hint={hint}>
-          {kind === "monthly" ? (
+        <PsGroup hint={b?.yearlySwitch ? null : hint}>
+          {kind === "monthly" && !b?.yearlySwitch ? (
             <PsRow title="Switch to yearly" onOpen={() => upgrade()} />
           ) : null}
           {kind !== "lifetime" && kind !== "monthly" ? (
@@ -381,6 +382,7 @@ function PurchasePlanPage() {
           ) : null}
         </PsGroup>
       )}
+      <YearlySwitchGroup />
       {panel ? (
         <PsGroup
           title="Student price"

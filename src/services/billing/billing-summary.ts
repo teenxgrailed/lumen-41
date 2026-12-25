@@ -2,6 +2,7 @@ import { getHostedAiUsage, publicHostedAiUsage } from "@/services/ai/usage";
 
 import { APPLE_MANAGE_SUBSCRIPTIONS_URL } from "@/lib/apple-iap/config";
 import { billingSource } from "@/lib/apple-iap/entitlement";
+import { yearlySwitchState } from "@/lib/billing/yearly-switch";
 import { isCreemConfigured } from "@/lib/creem/config";
 import { lifetimeAvailability } from "@/lib/creem/lifetime-cap";
 import { newDate } from "@/lib/date-utils";
@@ -15,7 +16,10 @@ import {
   getPlan,
 } from "@/lib/entitlements";
 import { isFeatureEnabled } from "@/lib/feature-flags";
-import { BILLING_CHECKOUT } from "@/lib/feature-flags-keys";
+import {
+  BILLING_CHECKOUT,
+  BILLING_PLAN_SWITCH,
+} from "@/lib/feature-flags-keys";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { studentSummary } from "@/lib/students/student-service";
@@ -49,6 +53,23 @@ async function trialEligibility(input: {
 }
 
 /**
+ * Whether a Creem free trial is still running. The row cannot say: a `trialing`
+ * subscription is stored as ACTIVE. Creem sends `subscription.paid` at the
+ * first charge, so a trial with no charge after it has not ended.
+ */
+async function inCreemTrial(userId: string): Promise<boolean> {
+  const last = await prisma.creemWebhookEvent.findFirst({
+    where: {
+      userId,
+      eventType: { in: ["subscription.trialing", "subscription.paid"] },
+    },
+    orderBy: { eventCreatedAt: "desc" },
+    select: { eventType: true },
+  });
+  return last?.eventType === "subscription.trialing";
+}
+
+/**
  * The billing summary `GET /api/billing` returns. The Apple transactions route
  * answers with the same shape, so the native app reads one model.
  */
@@ -68,6 +89,7 @@ export async function getBillingSummary(userId: string) {
     checkoutEnabled,
     account,
     student,
+    planSwitchEnabled,
   ] = await Promise.all([
     prisma.subscription.findUnique({
       where: { userId },
@@ -104,6 +126,7 @@ export async function getBillingSummary(userId: string) {
       select: { email: true, emailVerified: true },
     }),
     studentSummary(userId),
+    isFeatureEnabled(BILLING_PLAN_SWITCH, userId),
   ]);
 
   const trialEligible = await trialEligibility({
@@ -114,6 +137,18 @@ export async function getBillingSummary(userId: string) {
   });
 
   const source = billingSource(subscription);
+
+  // The switch quotes list prices, so a student price rules it out as well as
+  // a discount Creem has already reported on the subscription.
+  const switchState = yearlySwitchState(
+    subscription,
+    isCreemConfigured() &&
+      checkoutEnabled &&
+      planSwitchEnabled &&
+      !student?.priceApplies
+  );
+  const yearlySwitch =
+    switchState && !(await inCreemTrial(userId)) ? switchState : null;
 
   return {
     configured: isCreemConfigured(),
@@ -152,6 +187,8 @@ export async function getBillingSummary(userId: string) {
     lifetimeAvailable: lifetime.available,
     lifetimeLeft: lifetime.left,
     checkoutEnabled,
+    /** What a monthly Pro can do about yearly; null hides the whole thing. */
+    yearlySwitch,
     trialEligible,
     student,
     usage: {

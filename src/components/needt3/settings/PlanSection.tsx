@@ -22,6 +22,7 @@ import { useStoreDistribution } from "@/lib/use-store-distribution";
 
 import { WithdrawalWaiver } from "../paywall/WithdrawalWaiver";
 import { StudentGroup } from "./StudentGroup";
+import { YearlySwitch } from "./YearlySwitch";
 import {
   isPro,
   planInfo,
@@ -347,12 +348,13 @@ function PurchasePlanSection() {
             <span className="settings-span-8">
               You save {P.saveAmount} a year against monthly.
             </span>
-          ) : kind === "monthly" ? (
+          ) : kind === "monthly" && !b?.yearlySwitch ? (
             <span className="settings-span-8">
               Switch to yearly and pay {P.yearlyPerMonth}/mo — save{" "}
               {P.saveAmount} a year.
             </span>
           ) : null}
+          <YearlySwitch />
           {kind === "free" && b?.trialEligible ? (
             <span
               className="settings-grid-3 is-one"

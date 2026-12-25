@@ -1,0 +1,1 @@
+- Monthly Pro can switch to yearly from Plan & billing. The switch is confirmed on Creem's page. (Behind the `billing_plan_switch` flag.)
