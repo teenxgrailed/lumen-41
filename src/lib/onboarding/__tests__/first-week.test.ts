@@ -3,6 +3,7 @@
  * from next Monday: otherwise the week they land on is empty. An account that
  * ran the flow before, or already has tasks, is planned as it always was.
  */
+import * as engine from "@/services/scheduling/engine";
 import { WorkspaceKind, WorkspaceRole } from "@prisma/client";
 
 import type { WorkspaceAccess } from "@/lib/auth/workspace-auth";
@@ -586,5 +587,72 @@ describe("a daily repeat", () => {
       expect(doubled(plan)).toEqual([]);
       expect(plan.stats.maxRepeatPerDay).toBe(1);
     }
+  });
+});
+
+describe("a first week, whenever it starts", () => {
+  /* Every hour of a week, from Monday 19 Oct 2026 (Berlin is UTC+2). */
+  const hours = Array.from(
+    { length: 7 * 24 },
+    (_, h) => new Date(Date.UTC(2026, 9, 18, 22) + h * 3600 * 1000)
+  );
+
+  it("loses no session and doubles none while another day is free", () => {
+    const lost: string[] = [];
+    const doubled: string[] = [];
+    for (const now of hours) {
+      const plan = preview(now);
+      const today = plan.days[0].day;
+      const startsToday = plan.weekStart === day(now);
+      for (const task of plan.tasks.filter((t) => t.habit)) {
+        const on = plan.placed
+          .filter((p) => p.id === task.id)
+          .map((p) => p.day);
+        const allowed = plan.days
+          .map((d) => d.day)
+          .filter(
+            (d) =>
+              task.kind === "life" || startingAnswers().workdays.includes(d)
+          );
+        /* Today may have no room left; every other day has plenty. */
+        const free = allowed.filter(
+          (d) => !on.includes(d) && !(startsToday && d === today)
+        );
+        const at = `${now.toISOString()} ${task.title}`;
+        /* Today's own session, with no time left for it, waits a week. */
+        const waits = startsToday && task.targets.includes(today) ? 1 : 0;
+        if (on.length < task.slots.length - waits && free.length) lost.push(at);
+        if (on.length > new Set(on).size && free.length) doubled.push(at);
+      }
+    }
+    expect(lost).toEqual([]);
+    expect(doubled).toEqual([]);
+  });
+});
+
+describe("the preview's cost", () => {
+  it("runs the engine no more than twice for more than a week can hold", () => {
+    const spy = jest.spyOn(engine, "scheduleTasks");
+    const answers: OnboardingAnswers = {
+      ...startingAnswers(),
+      own: Array.from({ length: 30 }, (_, i) => ({
+        id: `own-${i}`,
+        area: "fitness",
+        title: `Long ${i}`,
+        minutes: 240,
+        rep: 5,
+      })),
+    };
+    planWeek({
+      answers,
+      events: null,
+      timeZone: TZ,
+      now: FRIDAY_2PM,
+      fromNow: true,
+    });
+    expect(spy.mock.calls.length).toBeLessThanOrEqual(2);
+    /* Nor does it look past the week it shows. */
+    expect(spy.mock.calls[0][0].prefs.searchDays).toBeLessThanOrEqual(8);
+    spy.mockRestore();
   });
 });

@@ -269,6 +269,12 @@ export function scheduleTable(a: OnboardingAnswers): ScheduleTable {
 
 /** Less than this left of a day's hours, and the first week starts tomorrow. */
 const MIN_HOURS_LEFT = 0.5;
+/** A week of more sessions than this gets no second look at its repeats: the
+    public preview would spend many engine runs on a plan no one can keep. */
+const MAX_REPAIRED_SESSIONS = 150;
+/** With more than this many sessions left out, a rerun skips the ones that had
+    no room. Up to it, every run sees the whole week, as the account's does. */
+const MAX_LEFT_RERUN = 20;
 
 /** The first day of a first week: today while it has time left, else the next
     day the person plans (a day off counts only when weekends are on). */
@@ -379,6 +385,11 @@ export function planWeek(input: PlanInput): WeekPlan {
     enableBodyDoubling: false,
     enableTaskBatching: true,
     hardStopTime: latestEnd >= 24 ? "23:59" : timeStr(latestEnd),
+    /* Only blocks inside these seven days are shown: looking further is time
+       spent on what is thrown away. */
+    searchDays:
+      Math.ceil((weekEnd.getTime() - now.getTime()) / (24 * 60 * 60 * 1000)) +
+      1,
     bufferMultiplier: SPACING.bufferMultiplier,
     timeZone,
   };
@@ -576,25 +587,30 @@ export function planWeek(input: PlanInput): WeekPlan {
     assigned.set(i.key, keep ? i.pref : "");
     if (keep) usedPref.add(i.key);
   }
-  /* Step 2: the plan itself, one engine run over those schedules. This is the
-     run the account's own scheduler repeats once the same tasks exist. A
-     repeat that still misses its day gives up its part, then moves to an
-     allowed day this repeat does not use yet. Its weekday as a habit stays. */
-  let finalBy = blocksBy(run(instances, assigned, []).blocks);
+  /* Step 2: the plan itself, one engine run over those schedules (the first
+     run again when nothing changed). This is the run the account's own
+     scheduler repeats once the same tasks exist. A repeat that still misses its
+     day gives up its part, then moves to an allowed day with room that this
+     repeat does not use yet. Its weekday as a habit stays. */
+  let finalBy = instances.every((i) => assigned.get(i.key) === asked.get(i.key))
+    ? askedBy
+    : blocksBy(run(instances, assigned, []).blocks);
   const tried = new Set<string>();
   const todayOver = (i: Instance) => i.offset === 0 && today !== null;
-  for (let pass = 0; pass < 7; pass++) {
-    let changed = false;
+  const passes = instances.length > MAX_REPAIRED_SESSIONS ? 0 : 7;
+  for (let pass = 0; pass < passes; pass++) {
+    const changed = new Set<Instance>();
     for (const i of instances) {
       if (onItsDay(i, finalBy.get(i.key))) continue;
       if (assigned.get(i.key)) {
         assigned.set(i.key, "");
         usedPref.delete(i.key);
-        changed = true;
+        changed.add(i);
         continue;
       }
-      /* Today's waits for next week instead, below. */
-      if (todayOver(i)) continue;
+      /* Today's own waits for next week instead, below. One that only took
+         today, its own day being full, keeps looking. */
+      if (todayOver(i) && i.target === firstWeekday) continue;
       tried.add(`${i.key}@${i.offset}`);
       const used = new Set(
         instances.filter((o) => o.task === i.task).map((o) => o.offset)
@@ -606,10 +622,18 @@ export function planWeek(input: PlanInput): WeekPlan {
         .find((o) => !used.has(o) && !tried.has(`${i.key}@${o}`));
       if (free === undefined) continue;
       i.offset = free;
-      changed = true;
+      changed.add(i);
     }
-    if (!changed) break;
-    finalBy = blocksBy(run(instances, assigned, []).blocks);
+    if (!changed.size) break;
+    /* In a very full week, what had no room and has not moved still has none:
+       leaving it out saves the engine its longest searches. */
+    const fits = instances.filter((i) => {
+      const bl = finalBy.get(i.key);
+      return changed.has(i) || Boolean(bl && inWeek(bl));
+    });
+    const again =
+      instances.length - fits.length > MAX_LEFT_RERUN ? fits : instances;
+    finalBy = blocksBy(run(again, assigned, []).blocks);
   }
   const settled = new Map<string, ScheduledBlock[]>();
   for (const i of instances) {
