@@ -21,6 +21,7 @@ import {
   reminderTitle,
 } from "@/services/reminders/reminders";
 
+import { localPath } from "@/lib/auth/callback-url";
 import type { WorkspaceAccess } from "@/lib/auth/workspace-auth";
 import { addCalendarDays, newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
@@ -92,7 +93,7 @@ type Candidate = Omit<FeedItem, "unread" | "entity"> & {
 
 /** A same-origin path, or the fallback: a link from data is never trusted. */
 export function safeLink(link: string | null | undefined, fallback = "/today") {
-  return link && /^\/(?!\/)/.test(link) ? link : fallback;
+  return link && localPath(link) ? link : fallback;
 }
 
 function clip(text: string | null | undefined, max: number): string | null {
