@@ -41,6 +41,8 @@ export const restorableFields = z
     recurrenceRule: z.string().nullable(),
     scheduleId: z.string().nullable(),
     projectId: z.string().nullable(),
+    /** The stage of its project it is a step of; cleared by a project move, put back by undo. */
+    roadmapStageId: z.string().nullable(),
     goalId: z.string().nullable(),
     estimatedMinutes: z.number().int().nullable(),
     duration: z.number().int().nullable(),

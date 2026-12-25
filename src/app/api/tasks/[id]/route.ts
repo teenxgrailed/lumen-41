@@ -5,6 +5,7 @@ import { movedToLaterDay } from "@/services/easy-start/moves";
 import { endFocusForCompletedTask } from "@/services/focus/completion-ends-focus";
 import { IDEA_NO_DATES, ideaPatchRefused } from "@/services/ideas/rules";
 import { rescheduleRemindersSoon } from "@/services/reminders/reminders";
+import { checkStageLink, freeStageSteps } from "@/services/roadmap/stage-link";
 import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
 import { findTaskProjectMoveConflict } from "@/services/tasks/dependencies";
 import { hasForeignTagIds } from "@/services/tasks/labels";
@@ -288,6 +289,28 @@ export async function PUT(
         );
       }
     }
+    // The stage this task is a step of: checked, and cleared when the task
+    // leaves its project or becomes a stage itself (services/roadmap/stage-link).
+    const stageLink = await checkStageLink({
+      userId,
+      workspace: auth.workspace,
+      taskId: id,
+      before: {
+        projectId: task.projectId,
+        isMilestone: task.isMilestone,
+        roadmapStageId: task.roadmapStageId,
+      },
+      patch: {
+        projectId,
+        isMilestone: updates.isMilestone,
+        roadmapStageId: updates.roadmapStageId,
+      },
+    });
+    if (!stageLink.ok) {
+      return new NextResponse(stageLink.error, { status: 400 });
+    }
+    if (stageLink.plan.setStage === undefined) delete updates.roadmapStageId;
+    else updates.roadmapStageId = stageLink.plan.setStage;
     const effectiveAssigneeId =
       requestedAssigneeId !== undefined ? requestedAssigneeId : task.assigneeId;
     const assigneeChanged =
@@ -525,6 +548,8 @@ export async function PUT(
     } else {
       updatedTask = await prisma.task.update(taskUpdate);
     }
+
+    if (stageLink.plan.freeSteps) await freeStageSteps(id);
 
     if (assigneeChanged) {
       if (task.blockEventId && task.blockFeedId) {

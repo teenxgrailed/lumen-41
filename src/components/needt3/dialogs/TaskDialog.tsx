@@ -104,6 +104,7 @@ import { notify } from "@/lib/notifications";
 import { useV3PortalContainer } from "../ctx/PortalScope";
 import { useIsPro } from "../paywall/Pro";
 import { openPaywall } from "../paywall/store";
+import { TaskStageRow } from "../roadmap/TaskStageRow";
 import { useDesignV3 } from "../root/V3Root";
 import { SortableItem, SortableList } from "../sortable/Sortable";
 import { useSortableList } from "../sortable/useSortableList";
@@ -1659,6 +1660,13 @@ export function TaskDialog({
                       />
                     </span>
                   </div>
+                  {!t.isMilestone ? (
+                    <TaskStageRow
+                      projectId={t.projectId}
+                      stageId={t.roadmapStageId}
+                      onPick={(stageId) => emit({ roadmapStageId: stageId })}
+                    />
+                  ) : null}
                 </section>
               ) : null}
 

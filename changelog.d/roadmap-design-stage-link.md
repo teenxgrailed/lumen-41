@@ -1,0 +1,2 @@
+- The Roadmap has a new look: each stage has its own folder in its own soft colour, the current one glows, a stage and its tasks read as one block, and an empty stage is just its title and "Add a task". On a phone the stage controls sit behind one menu button.
+- A task can now be a step of a stage: add it from the stage or from the task's "In stage" row, take it out again, and "Keep as roadmap" groups dated tasks by week and lets you take tasks out before it saves.

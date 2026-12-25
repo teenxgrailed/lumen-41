@@ -83,6 +83,8 @@ const taskColumns = {
   /** A stage of its project's roadmap, and its place among the stages. */
   isMilestone: z.boolean(),
   roadmapOrder: nullableInt,
+  /** The stage (a milestone of the same project) this task is a step of; the route checks it. */
+  roadmapStageId: nullableString,
   noSlot: z.boolean(),
   valueCents: nullableInt,
   earnedCents: nullableInt,

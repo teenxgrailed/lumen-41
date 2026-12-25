@@ -398,6 +398,34 @@ describe("MCP compact answers", () => {
     );
   });
 
+  it("needt_get and needt_list carry roadmapStageId, isMilestone and roadmapOrder when set", async () => {
+    const linked = {
+      ...taskRow(1),
+      roadmapStageId: "stage-1",
+      isMilestone: false,
+      roadmapOrder: 3,
+    };
+    jest.mocked(prisma.task.findFirst).mockResolvedValue(linked as never);
+    jest.mocked(prisma.task.findMany).mockResolvedValue([linked] as never);
+    const got = await call("needt_get", { type: "task", id: "task-1" });
+    expect(got.payload).toMatchObject({
+      roadmapStageId: "stage-1",
+      roadmapOrder: 3,
+    });
+    const list = await call("needt_list", { type: "task" });
+    expect(list.payload.items[0]).toMatchObject({ roadmapStageId: "stage-1" });
+    // Verbose names it even when the task is in no stage.
+    jest
+      .mocked(prisma.task.findFirst)
+      .mockResolvedValue({ ...taskRow(1), roadmapStageId: null } as never);
+    const bare = await call("needt_get", {
+      type: "task",
+      id: "task-1",
+      verbose: true,
+    });
+    expect(bare.payload).toHaveProperty("roadmapStageId", null);
+  });
+
   it("needt_get / needt_list on other types: nulls dropped, id and name kept", async () => {
     const project = {
       id: "project-1",

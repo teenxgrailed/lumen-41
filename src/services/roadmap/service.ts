@@ -29,6 +29,8 @@ import {
 import { pageToMarkdown } from "@/lib/pages/export-markdown";
 import { prisma } from "@/lib/prisma";
 
+import { TaskStatus } from "@/types/task";
+
 const LOG_SOURCE = "roadmap-service";
 
 /** Pills drawn under one stage; the rest is counted, not listed. */
@@ -39,7 +41,7 @@ const MAX_STAGES = 200;
 
 export class RoadmapError extends Error {
   constructor(
-    public readonly status: 400 | 404,
+    public readonly status: 400 | 404 | 409,
     public readonly code: string,
     message: string
   ) {
@@ -86,6 +88,7 @@ const taskSelect = {
   goalId: true,
   isMilestone: true,
   roadmapOrder: true,
+  roadmapStageId: true,
   createdAt: true,
   updatedAt: true,
   dueDate: true,
@@ -115,11 +118,47 @@ const blockerOf = (
       }
     : null;
 
-const pillOf = (t: Pick<TaskRow, "id" | "title" | "status">): StagePill => ({
+const pillOf = (
+  t: Pick<TaskRow, "id" | "title" | "status">,
+  via?: StagePill["via"]
+): StagePill => ({
   id: t.id,
   title: t.title,
   done: isDone(t),
+  ...(via ? { via } : {}),
 });
+
+/**
+ * The pills of one stage: its own steps, then the tasks linked to it by
+ * `roadmapStageId`, then the tasks that wait on it by `dependsOnId`. A task
+ * that is both linked and waiting is one pill (the link wins); the stage's
+ * own task never appears under itself.
+ */
+export function stagePills(
+  stage: { id: string },
+  parts: readonly { id: string; title: string; done: boolean }[],
+  linked: readonly Pick<TaskRow, "id" | "title" | "status">[],
+  waiting: readonly Pick<TaskRow, "id" | "title" | "status">[]
+): StagePill[] {
+  const seen = new Set<string>([stage.id]);
+  const out: StagePill[] = [];
+  for (const p of parts) {
+    if (seen.has(p.id)) continue;
+    seen.add(p.id);
+    out.push({ id: p.id, title: p.title, done: p.done, via: "part" });
+  }
+  for (const t of linked) {
+    if (seen.has(t.id)) continue;
+    seen.add(t.id);
+    out.push({ ...pillOf(t, "linked"), roadmapStageId: stage.id });
+  }
+  for (const t of waiting) {
+    if (seen.has(t.id)) continue;
+    seen.add(t.id);
+    out.push(pillOf(t, "waits"));
+  }
+  return out;
+}
 
 /** Done, blocked and pills of a group of tasks (a project, or a goal). */
 function groupInput(
@@ -145,7 +184,7 @@ function groupInput(
     blocked,
     // A goal waits when every open task in it waits: name the first blocker.
     blockedBy: blocked ? (blockerOf(sorted[0]) ?? null) : null,
-    pills: sorted.slice(0, MAX_PILLS).map(pillOf),
+    pills: sorted.slice(0, MAX_PILLS).map((t) => pillOf(t)),
     natural,
   };
 }
@@ -255,24 +294,48 @@ async function projectStages(
           status: true,
           projectId: true,
           isMilestone: true,
+          roadmapStageId: true,
         },
       },
     },
     orderBy: { createdAt: "asc" },
     take: TASK_READ_CAP,
   });
+  const stageIds = new Set(rows.filter((t) => t.isMilestone).map((t) => t.id));
+  // Tasks linked to a stage. Only a link to a milestone of this same project
+  // counts (rows are this project's tasks), and a stage is never a step.
+  const linkedTo = new Map<string, TaskRow[]>();
+  for (const t of rows) {
+    if (t.isMilestone || !t.roadmapStageId) continue;
+    if (!stageIds.has(t.roadmapStageId)) continue;
+    const list = linkedTo.get(t.roadmapStageId) ?? [];
+    list.push(t);
+    linkedTo.set(t.roadmapStageId, list);
+  }
   const inputs = rows
     .filter((t) => t.isMilestone)
     .slice(0, MAX_STAGES)
     .map((t, i): StageInput => {
-      // The milestone's own steps, then the tasks that wait on it (another
-      // stage that waits on it is the next stage, not a step of this one).
-      const all: StagePill[] = [
-        ...t.parts.map((p) => ({ id: p.id, title: p.title, done: p.done })),
-        ...t.dependents
-          .filter((d) => d.projectId === projectId && !d.isMilestone)
-          .map(pillOf),
-      ];
+      // The milestone's own steps, the tasks linked to it, then the tasks that
+      // wait on it (another stage that waits on it is the next stage, not a
+      // step of this one).
+      const all = stagePills(
+        t,
+        t.parts,
+        linkedTo.get(t.id) ?? [],
+        // An explicit link wins: a task linked to another stage of this
+        // project shows there only, even if it waits on this one.
+        t.dependents.filter(
+          (d) =>
+            d.projectId === projectId &&
+            !d.isMilestone &&
+            !(
+              d.roadmapStageId &&
+              d.roadmapStageId !== t.id &&
+              stageIds.has(d.roadmapStageId)
+            )
+        )
+      );
       return milestoneInput(t, i, all.slice(0, MAX_PILLS), {
         done: all.filter((p) => p.done).length,
         total: all.length,
@@ -389,7 +452,10 @@ async function goalsStages(
     const ordered = [...linked].sort(
       (a, b) => Number(isDone(a)) - Number(isDone(b))
     );
-    return { ...input, pills: ordered.slice(0, MAX_PILLS).map(pillOf) };
+    return {
+      ...input,
+      pills: ordered.slice(0, MAX_PILLS).map((t) => pillOf(t)),
+    };
   });
 }
 
@@ -576,6 +642,21 @@ export async function setRoadmap(
   return getRoadmap(userId, workspace, input);
 }
 
+export interface StageGroupInput {
+  /** The new stage's title. */
+  title: string;
+  /** Open tasks of the project that become steps of the new stage. */
+  taskIds: string[];
+}
+
+/** Another save got there first: nothing was written. */
+const changedUnderUs = () =>
+  new RoadmapError(
+    409,
+    "changed",
+    "The roadmap changed while you were working. Nothing was saved."
+  );
+
 export interface MakeStagesInput {
   projectId: string;
   /**
@@ -583,12 +664,21 @@ export interface MakeStagesInput {
    * board's milestone tasks (the project's chained tasks, in chain order).
    */
   taskIds?: string[];
+  /**
+   * Instead: new stages, each with the tasks that become its steps
+   * (`roadmapStageId`). Exclusive with `taskIds`. Empty groups are skipped.
+   */
+  groups?: StageGroupInput[];
 }
 
 export interface MakeStagesResult {
   /** Tasks newly made stages (those already stages are left as they are). */
   marked: number;
-  from: "board" | "picked";
+  /** Groups: stages created. */
+  created?: number;
+  /** Groups: tasks linked to the new stages. */
+  linked?: number;
+  from: "board" | "picked" | "groups";
   roadmap: RoadmapView;
 }
 
@@ -625,6 +715,17 @@ export async function makeStages(
     take: TASK_READ_CAP,
   });
   const byId = new Map(rows.map((t) => [t.id, t]));
+
+  if (input.groups) {
+    if (input.taskIds) {
+      throw new RoadmapError(
+        400,
+        "groups_or_tasks",
+        "Send groups or taskIds, not both"
+      );
+    }
+    return makeGroupedStages(userId, workspace, project.id, input.groups, rows);
+  }
 
   let ordered: string[];
   let from: "board" | "picked";
@@ -672,14 +773,28 @@ export async function makeStages(
           .filter((t) => t.isMilestone && t.roadmapOrder != null)
           .map((t) => t.roadmapOrder as number)
       ) + 1;
-    await prisma.$transaction(
-      fresh.map((id, i) =>
-        prisma.task.update({
-          where: { id },
-          data: { isMilestone: true, roadmapOrder: base + i },
-        })
-      )
-    );
+    // A stage is never a step: a task that becomes one leaves the stage it was
+    // linked to. Each write is guarded on what the task still is, inside the
+    // transaction, so two overlapping saves cannot both claim it.
+    await prisma.$transaction(async (tx) => {
+      for (const [i, id] of fresh.entries()) {
+        const done = await tx.task.updateMany({
+          where: {
+            id,
+            projectId: project.id,
+            isMilestone: false,
+            trashedAt: null,
+            isArchived: false,
+          },
+          data: {
+            isMilestone: true,
+            roadmapOrder: base + i,
+            roadmapStageId: null,
+          },
+        });
+        if (done.count !== 1) throw changedUnderUs();
+      }
+    });
   }
   logger.info(
     "Roadmap stages made",
@@ -692,6 +807,147 @@ export async function makeStages(
     roadmap: await getRoadmap(userId, workspace, {
       source: "project",
       projectId: project.id,
+    }),
+  };
+}
+
+/**
+ * New stages from groups of tasks: one milestone task per non-empty group and
+ * `roadmapStageId` on each task of it, in one transaction (all or nothing).
+ * A task may be in one group only, must be an open task of the project, must
+ * not be a stage and must not already be a step of one.
+ */
+async function makeGroupedStages(
+  userId: string,
+  workspace: WorkspaceAccess,
+  projectId: string,
+  groups: readonly StageGroupInput[],
+  rows: readonly {
+    id: string;
+    isMilestone: boolean;
+    roadmapOrder: number | null;
+  }[]
+): Promise<MakeStagesResult> {
+  const filled = groups
+    .map((g) => ({ title: g.title.trim(), taskIds: [...new Set(g.taskIds)] }))
+    .filter((g) => g.taskIds.length > 0);
+  const all = filled.flatMap((g) => g.taskIds);
+  if (new Set(all).size !== all.length) {
+    throw new RoadmapError(400, "task_twice", "A task is in two groups");
+  }
+  if (filled.some((g) => !g.title || g.title.length > 160)) {
+    throw new RoadmapError(
+      400,
+      "bad_title",
+      "Every group needs a title of 1 to 160 characters"
+    );
+  }
+  const tasks = await prisma.task.findMany({
+    where: {
+      ...baseTaskWhere(workspace, userId),
+      projectId,
+      id: { in: all },
+    },
+    select: { id: true, status: true, isMilestone: true, roadmapStageId: true },
+  });
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const liveStages = new Set(
+    rows.filter((t) => t.isMilestone).map((t) => t.id)
+  );
+  for (const id of all) {
+    const t = byId.get(id);
+    if (!t || isDone(t)) {
+      throw new RoadmapError(
+        400,
+        "not_project_tasks",
+        "Every task must be an open task of this project"
+      );
+    }
+    if (t.isMilestone) {
+      throw new RoadmapError(
+        400,
+        "task_is_stage",
+        "A stage cannot be a step of a new stage"
+      );
+    }
+    // A link to a stage that is gone, trashed, archived or in another project
+    // is no link: the Roadmap never shows it, so it must not block either.
+    if (t.roadmapStageId && liveStages.has(t.roadmapStageId)) {
+      throw new RoadmapError(
+        400,
+        "task_linked",
+        "A task is already a step of a stage; take it out first"
+      );
+    }
+  }
+  const base =
+    Math.max(
+      -1,
+      ...rows
+        .filter((t) => t.isMilestone && t.roadmapOrder != null)
+        .map((t) => t.roadmapOrder as number)
+    ) + 1;
+  await prisma.$transaction(async (tx) => {
+    for (const [i, g] of filled.entries()) {
+      const stage = await tx.task.create({
+        data: {
+          title: g.title,
+          userId,
+          workspaceId: workspace.workspaceId,
+          assigneeId: userId,
+          projectId,
+          status: TaskStatus.TODO,
+          priority: "none",
+          isMilestone: true,
+          roadmapOrder: base + i,
+          isAutoScheduled: false,
+          autoScheduled: false,
+        },
+        select: { id: true },
+      });
+      // Guarded inside the transaction on what the tasks are now: still open
+      // tasks of this project, not stages, and with no live link. A count that
+      // differs means another save got there first: roll the stage back too.
+      const linked = await tx.task.updateMany({
+        where: {
+          id: { in: g.taskIds },
+          projectId,
+          isMilestone: false,
+          trashedAt: null,
+          isArchived: false,
+          status: { not: TaskStatus.COMPLETED },
+          OR: [
+            { roadmapStageId: null },
+            {
+              roadmapStage: {
+                OR: [
+                  { isMilestone: false },
+                  { trashedAt: { not: null } },
+                  { isArchived: true },
+                  { projectId: { not: projectId } },
+                ],
+              },
+            },
+          ],
+        },
+        data: { roadmapStageId: stage.id },
+      });
+      if (linked.count !== g.taskIds.length) throw changedUnderUs();
+    }
+  });
+  logger.info(
+    "Roadmap stages made from groups",
+    { userId, projectId, created: filled.length, linked: all.length },
+    LOG_SOURCE
+  );
+  return {
+    marked: 0,
+    created: filled.length,
+    linked: all.length,
+    from: "groups",
+    roadmap: await getRoadmap(userId, workspace, {
+      source: "project",
+      projectId,
     }),
   };
 }

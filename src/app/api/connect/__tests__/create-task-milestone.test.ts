@@ -101,3 +101,57 @@ describe("POST /api/connect/tasks: milestone and roadmapOrder", () => {
     expect(db.task.create).not.toHaveBeenCalled();
   });
 });
+
+describe("POST /api/connect/tasks: roadmapStageId", () => {
+  const stage = (over: Record<string, unknown> = {}) =>
+    db.task.findFirst.mockResolvedValue({
+      isMilestone: true,
+      projectId: "p1",
+      roadmapStageId: null,
+      ...over,
+    });
+
+  it("makes the task a step of a stage of its project", async () => {
+    stage();
+    const res = await post({
+      title: "Hang the rails",
+      projectId: "p1",
+      roadmapStageId: "s1",
+    });
+    expect(res.status).toBe(201);
+    expect(db.task.create.mock.calls[0][0].data).toMatchObject({
+      projectId: "p1",
+      roadmapStageId: "s1",
+    });
+  });
+
+  it.each([
+    ["a stage of another project", { projectId: "p2" }, {}],
+    ["a task that is not a stage", { isMilestone: false }, {}],
+    ["a stage that is itself a step", { roadmapStageId: "s0" }, {}],
+    ["a missing stage", null, {}],
+    ["a new stage (a stage cannot sit under a stage)", {}, { milestone: true }],
+    ["a task with no project", {}, { projectId: undefined }],
+  ])("refuses %s and creates nothing", async (_name, stageRow, extra) => {
+    if (stageRow === null) db.task.findFirst.mockResolvedValue(null);
+    else stage(stageRow);
+    const res = await post({
+      title: "T",
+      projectId: "p1",
+      roadmapStageId: "s1",
+      ...extra,
+    });
+    expect(res.status).toBe(400);
+    expect(db.task.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses an id that is not a string", async () => {
+    const res = await post({
+      title: "T",
+      projectId: "p1",
+      roadmapStageId: 5,
+    });
+    expect(res.status).toBe(400);
+    expect(db.task.create).not.toHaveBeenCalled();
+  });
+});

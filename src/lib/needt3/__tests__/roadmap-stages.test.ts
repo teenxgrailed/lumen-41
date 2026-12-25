@@ -1,5 +1,5 @@
-import { FOLDER_STYLES } from "@/lib/needt3/folder-style";
 import {
+  STAGE_LOOKS,
   type StageInput,
   blockedLabel,
   buildLane,
@@ -174,17 +174,21 @@ describe("roadmap order and numbers", () => {
 });
 
 describe("roadmap folder looks", () => {
-  it("takes the six looks in turn, then starts over", () => {
+  it("takes its looks in turn, then starts over, so five neighbours all differ", () => {
     const looks = Array.from(
-      { length: 8 },
+      { length: 7 },
       (_, i) => stageStyle(`s${i}`, i, {}).style
     );
-    expect(looks).toEqual([...FOLDER_STYLES, 1, 2]);
+    expect(looks).toEqual([...STAGE_LOOKS, STAGE_LOOKS[0], STAGE_LOOKS[1]]);
+    expect(new Set(STAGE_LOOKS.slice(0, 5)).size).toBe(5);
   });
 
   it("a saved look wins and is marked as set; a bad one is ignored", () => {
     expect(stageStyle("a", 0, { a: 4 })).toEqual({ style: 4, set: true });
-    expect(stageStyle("a", 2, { a: 9 })).toEqual({ style: 3, set: false });
+    expect(stageStyle("a", 2, { a: 9 })).toEqual({
+      style: STAGE_LOOKS[2],
+      set: false,
+    });
   });
 });
 
@@ -420,6 +424,25 @@ describe("lane extras", () => {
         nextTasks: next,
       }).nextTasks
     ).toEqual([]);
+  });
+
+  it("a lane carries one dot per stage, in order, in the stage's own colour and status", () => {
+    const built = buildStages([
+      stage("a", { done: true }, 0),
+      stage("b", {}, 1),
+      stage("c", {}, 2),
+    ]);
+    const lane = buildLane({
+      ...base,
+      stages: built.stages,
+      currentId: built.currentId,
+    });
+    expect(lane.dots.map((d) => d.status)).toEqual([
+      "done",
+      "current",
+      expect.stringMatching(/next|blocked/),
+    ]);
+    expect(buildLane(base).dots).toEqual([]);
   });
 
   it("empty means no tasks at all; archived and activity pass through", () => {

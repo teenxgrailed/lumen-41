@@ -24,13 +24,11 @@
  * itself.
  *
  * Each stage wears one of the six folder looks (`folder-style.ts`): the one
- * the person set, else the looks in turn by position (1, 2 ... 6, 1 ...).
+ * the person set, else the looks in turn by position (see `STAGE_LOOKS`). The
+ * colour also goes by position, and the state (done, current, next, waiting)
+ * sets how strong it is (`roadmap-palette.ts`).
  */
-import {
-  FOLDER_STYLES,
-  type FolderStyleId,
-  isFolderStyle,
-} from "@/lib/needt3/folder-style";
+import { type FolderStyleId, isFolderStyle } from "@/lib/needt3/folder-style";
 
 export const ROADMAP_SOURCES = ["project", "projects", "goals"] as const;
 export type RoadmapSource = (typeof ROADMAP_SOURCES)[number];
@@ -43,10 +41,21 @@ export interface BlockedBy {
   title: string;
 }
 
+/**
+ * Where a pill comes from: a step of the stage task (`part`), a task linked
+ * to it (`linked`, `Task.roadmapStageId`: the only kind that can be taken
+ * out from the stage), a task that waits on it (`waits`, `dependsOnId`) or a
+ * task of a goal (`goal`).
+ */
+export type PillVia = "part" | "linked" | "waits";
+
 export interface StagePill {
   id: string;
   title: string;
   done: boolean;
+  via?: PillVia;
+  /** On a "linked" pill: the stage it is linked to (`Task.roadmapStageId`). */
+  roadmapStageId?: string;
 }
 
 /** What the service reads for one stage. */
@@ -135,7 +144,19 @@ export interface RoadmapLane {
   total: number;
   /** Open tasks of the project (what shows when it has no stages). */
   openTasks: number;
+  /** One dot per stage, in order (the row's small map; the dot wears the project's colour). */
+  dots: LaneDot[];
 }
+
+/** A stage as a dot on an "All projects" row. */
+export interface LaneDot {
+  id: string;
+  status: StageStatus;
+  title: string;
+}
+
+/** Dots a row draws at most; a longer roadmap shows its first stages. */
+export const LANE_DOTS_MAX = 8;
 
 export interface BuiltRoadmap {
   stages: RoadmapStage[];
@@ -240,6 +261,13 @@ export function stageStatus(
   return "next";
 }
 
+/**
+ * The looks in turn, for a stage the person has not styled. Five different
+ * ones come before any repeats (the sixth look, App icons, needs connected
+ * apps and falls back to Frosted white on a stage, so it is not in the turn).
+ */
+export const STAGE_LOOKS: readonly FolderStyleId[] = [2, 3, 4, 6, 1];
+
 /** The look a stage wears: the saved one, else the looks in turn. */
 export function stageStyle(
   id: string,
@@ -248,7 +276,7 @@ export function stageStyle(
 ): { style: FolderStyleId; set: boolean } {
   const saved = styles[id];
   if (isFolderStyle(saved)) return { style: saved, set: true };
-  return { style: FOLDER_STYLES[position % FOLDER_STYLES.length], set: false };
+  return { style: STAGE_LOOKS[position % STAGE_LOOKS.length], set: false };
 }
 
 export function buildStages(
@@ -346,5 +374,10 @@ export function buildLane(args: {
     done: stages.filter((s) => s.status === "done").length,
     total: stages.length,
     openTasks: args.openTasks,
+    dots: stages.slice(0, LANE_DOTS_MAX).map((s) => ({
+      id: s.id,
+      status: s.status,
+      title: s.title,
+    })),
   };
 }
