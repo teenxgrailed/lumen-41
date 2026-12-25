@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [desktop-light, desktop-dark, phone-light, phone-dark]
+        variant: [desktop-light, phone-light]
     env:
       CI: "true"
       DATABASE_URL: postgresql://needt:needt@localhost:5432/needt_test
@@ -121,8 +121,8 @@ jobs:
                ON CONFLICT (key) DO UPDATE SET enabled = true, \"rolloutPercentage\" = 100, \"updatedAt\" = now();"
           done
           mkdir -p .github/design-shots
-          cp ../tools/.github/design-shots/seed-funnel.ts .github/design-shots/
-          npx tsx .github/design-shots/seed-funnel.ts "$RUNNER_TEMP/users.json"
+          cp ../tools/.github/design-shots/seed-planner.ts .github/design-shots/
+          npx tsx .github/design-shots/seed-planner.ts "$RUNNER_TEMP/users.json"
 
       - uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
         with:
@@ -152,8 +152,8 @@ jobs:
         env:
           VARIANT: ${{ matrix.variant }}
         run: |
-          cp ../tools/.github/design-shots/onboarding.mjs ./onboarding.mjs
-          node ./onboarding.mjs "$VARIANT" "$RUNNER_TEMP/users.json" "$RUNNER_TEMP/shots"
+          cp ../tools/.github/design-shots/planner.mjs ./planner.mjs
+          node ./planner.mjs "$VARIANT" "$RUNNER_TEMP/users.json" "$RUNNER_TEMP/shots"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: ${{ always() }}
