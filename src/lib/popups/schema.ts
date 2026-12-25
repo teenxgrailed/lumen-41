@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { localPath } from "@/lib/auth/callback-url";
 import { REMIND_CHOICES } from "@/lib/whats-new/features";
 
 import {
@@ -14,15 +15,21 @@ import {
 const samePath = z
   .string()
   .max(300)
-  .regex(/^\/(?!\/)[^\s]*$/, "Use a path that starts with a single /");
+  .refine((v) => !/\s/.test(v) && localPath(v) !== null, {
+    message: "Use a path that starts with a single /",
+  });
 
 /** An image the app already serves, or an https URL. */
 const imageUrl = z
   .string()
   .max(500)
-  .refine((v) => /^\/(?!\/)[^\s]*$/.test(v) || /^https:\/\/[^\s]+$/.test(v), {
-    message: "Use an https URL or a path that starts with /",
-  });
+  .refine(
+    (v) =>
+      (!/\s/.test(v) && localPath(v) !== null) || /^https:\/\/[^\s]+$/.test(v),
+    {
+      message: "Use an https URL or a path that starts with /",
+    }
+  );
 
 const cta = z
   .object({
