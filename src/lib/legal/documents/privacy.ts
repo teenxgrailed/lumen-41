@@ -9,9 +9,9 @@ import { APPLE_LINKS } from "./terms";
 
 /** The Privacy Notice, as Markdown. Rendered by `src/app/privacy/page.tsx`. */
 export function privacyMarkdown(): string {
-  /* Last changed 15 November 2026: cookie banner and cookie table (Section 11). The Terms and
-     the subprocessor list keep the shared LEGAL_EFFECTIVE_DATE. */
-  const date = formatLegalDate("2026-11-15");
+  /* Last changed 24 December 2026: analytics (Sections 3, 4, 8 and 11). The Terms keep the
+     shared LEGAL_EFFECTIVE_DATE. */
+  const date = formatLegalDate("2026-12-24");
   return `# Needt Privacy Notice
 
 Last updated and effective: ${date}
@@ -125,11 +125,17 @@ If you send a bug report from inside Needt, we store what you wrote, any file yo
 - **Browser notifications.** If you allow notifications, we store your browser's push subscription (an endpoint address and keys) and its user-agent string.
 - **Notifications in the iOS app.** If you allow notifications in the app, we store the device token Apple gives that install of the app, the app it belongs to, and whether it is a test build. The token identifies that install of the app, is linked to your account so notifications reach you, and changes when the app is reinstalled.
 
-Our analytics is cookieless and aggregate: self-hosted Umami, no cookies, no personal identifiers, and your IP address is not stored.
+Our analytics is self-hosted Umami on our own server. It sets no cookies and does not store your IP address. It does use identifiers, described below.
 
-The only analytics script is **Umami**, self-hosted on our own server at stats.needt.app. It sets no cookies, keeps no personal profile, and counts aggregate page views (page address, referrer, browser, operating system, device type and country, derived from the request). The page-view counter does not collect your name, email or account, does not follow you across sites, and honours your browser's Do Not Track setting; Do Not Track applies to this counter only, because the product events below are recorded on our server and are not affected by it. It runs on needt.app and can run in the app. Fonts are served from our own server.
+The only analytics script is **Umami**, self-hosted on our own server at stats.needt.app. Fonts are served from our own server.
 
-**Product events.** In the app we also record a few events about how your account uses Needt: account created, calendar connected, task created, a suggested replan shown, kept or undone, and a Fill it placement applied, with the time. They are stored in our database with your account and sent to our own Umami under a pseudonymous ID, never your name or email. We use them only to see whether Needt works for new people. Legal basis: legitimate interest (Art. 6(1)(f) GDPR). No cookies, nothing read from your device. The database copy is deleted with your account; the pseudonymous copy in our Umami carries no name or email and is not deleted automatically with your account.
+**Page counter.** It counts page visits and some clicks. On needt.app it runs only after you accept the cookie banner, there or in the app (the choice is shared). In the app, including published pages, shared boards and booking pages, it may run without asking, whatever you chose in the banner. It can receive the page address and title, the page you came from, campaign tags, your screen size, your language and what you clicked. A page address in the app can include internal IDs and the name in a booking link; secret links to published pages, shared boards and booking cancellations are replaced before sending. From your connection, Umami works out your browser, operating system, device type, country, region and city, and a visitor code made from your IP address and browser details. We do not send it your email or the content of your work. Legal basis: your consent on needt.app, legitimate interest (Art. 6(1)(f) GDPR) in the app. Your browser's Do Not Track setting stops this counter.
+
+**Product events.** We record events about how your account uses Needt, for example: account created, calendar connected, task added or moved to Someday, a plan or replan shown, applied or undone, a day closed, an idea taken or skipped, and a reply from a linked messenger. Our database keeps the event name and time with your account. Our server may also send the event to our Umami, with short details such as a kind, a count or a date, whether the account is an administrator's, and a code that stands for your account. It never sends your name, email or anything you wrote. The same code is used again, so events from one account can be linked. Events about the Agents hub carry internal IDs of the agent or item instead of that code. We use product events to see whether Needt works for people, and the database records also to decide when to ask you for feedback. Legal basis: legitimate interest (Art. 6(1)(f) GDPR).
+
+**Turning it off.** *Share usage data* (Settings, Data & privacy) stops our server sending events about your account to Umami. Our database still records them. The switch does not stop the page counter's visit counts, and it does not stop counts that carry no account code: a new sign-up (sign-in method and, if you accepted the banner, campaign tags), a started trial (where it was started) and a purchase on the website (which plan). You can object to any of this by writing to ${PRIVACY_EMAIL}.
+
+**How long.** The records in our database are deleted with your account. What is in our Umami has no set deletion period and is not removed when you delete your account.
 
 ---
 
@@ -146,7 +152,8 @@ The only analytics script is **Umami**, self-hosted on our own server at stats.n
 | Push notifications | Consent, which you give in your browser or in iOS and can withdraw in Settings |
 | Security: rate limits, re-authentication, logs, error monitoring | Legitimate interest in a secure and working service |
 | Fix bugs you report | Legitimate interest; contract |
-| Product events: a few events about how your account uses Needt, to see whether Needt works for new people | Legitimate interest (Art. 6(1)(f)) |
+| Product events and counts of sign-ups, trials and purchases: to see whether Needt works for people; product events also to decide when to ask for feedback | Legitimate interest (Art. 6(1)(f)) |
+| Page counter: to see which pages and buttons are used | Consent on needt.app; legitimate interest (Art. 6(1)(f)) in the app |
 | Run the waitlist and invite you | Consent; you can withdraw it at any time |
 | Comply with the law and defend legal claims | Legal obligation; legitimate interest |
 
@@ -254,6 +261,8 @@ Google, Microsoft, Apple iCloud, your CalDAV server, your mail provider and any 
 | Application logs | 3 to 30 days depending on severity |
 | Server access logs | Up to 30 days |
 | Rate-limit counters | Minutes to hours |
+| Product events | In our database until you delete your account. The copy in our Umami has no set period |
+| Page counter statistics, and counts of sign-ups, trials and purchases | No set period |
 | Trial record | As a hash only (Section 3.7), until two years after the trial ended |
 | Billing records | Creem and Apple keep invoices and tax records as the law requires them to. We keep your plan history while your account exists |
 | App Store notifications | While your account exists. A notification that arrives after you delete your account is linked to no account; it holds only Apple's identifiers and dates, and we keep it as a billing record |
@@ -295,7 +304,7 @@ No system is perfectly secure. If a personal-data breach is likely to put you at
 
 ## 11. Cookies and storage on your device
 
-We use only what is needed to run Needt: no advertising or cross-site tracking cookies, no cookies for analytics. A cookie banner appears only for the one optional cookie in the table below (campaign tags). Our self-hosted Umami counter (stats.needt.app, Section 2) sets no cookie and stores nothing on your device, and the product events (Section 3) are recorded on our server and set no cookie either.
+We use only what is needed to run Needt: no advertising or cross-site tracking cookies, no cookies for analytics. The cookie banner covers the optional campaign cookie in the table below and, on needt.app, whether the page counter runs. Our self-hosted Umami counter (stats.needt.app, Section 3) sets no cookie, and the product events (Section 3) are recorded on our server and set no cookie either.
 
 | Name | Type | Purpose | Lifetime |
 | --- | --- | --- | --- |
@@ -310,6 +319,7 @@ We use only what is needed to run Needt: no advertising or cross-site tracking c
 | \`needt-ui\` | Cookie, preference | Remembers whether you chose the phone or desktop layout, if you choose one | Until you change it or clear site data |
 | \`theme\` and interface settings (calendar, task list, focus timer and similar) | Local storage | Remembers your interface preferences | Until you sign out or clear site data |
 | \`needt.dl.boost\` | Local storage, needt.app only | Keeps a decorative counter on the download page; it stays on your device | Until you clear site data |
+| \`umami.disabled\` | Local storage, needt.app only | Keeps the page counter off after you decline | Until you accept, or clear site data |
 | \`task-data-storage\`, \`project-store\`, and the service worker's offline cache | Local storage, cache, IndexedDB | Lets Needt open quickly and work offline; holds copies of your tasks, projects and pages | Until you sign out or clear site data |
 
 ---
