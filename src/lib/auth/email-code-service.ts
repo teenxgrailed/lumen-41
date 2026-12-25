@@ -28,6 +28,10 @@ import { EmailService } from "@/lib/email/email-service";
 import { getEmailCodeTemplate } from "@/lib/email/templates/email-code";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
+import {
+  recordSignupSource,
+  requestSignupSource,
+} from "@/lib/signup-source-server";
 import { markEmailVerifiedAndStartTrial } from "@/lib/trials/trial-service";
 import { sendUmamiSignupCompleted } from "@/lib/umami-server";
 
@@ -130,6 +134,7 @@ export async function authorizeEmailCode(input: {
   ageConfirmed?: unknown;
   timeZone?: unknown;
   locale?: unknown;
+  attribution?: unknown;
 }): Promise<EmailCodeUser | null> {
   if (typeof input.email !== "string") return null;
   const email = normalizeCodeEmail(input.email);
@@ -200,6 +205,10 @@ export async function authorizeEmailCode(input: {
     method: EMAIL_CODE_PROVIDER,
   });
   void sendUmamiSignupCompleted(EMAIL_CODE_PROVIDER, await requestUtm());
+  void recordSignupSource(
+    created.id,
+    await requestSignupSource(input.attribution)
+  );
   return { ...created, isNew: true };
 }
 

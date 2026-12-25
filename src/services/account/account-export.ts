@@ -90,6 +90,16 @@ function accountMetadataSelect() {
 // messages, calendar events and page revisions are unbounded for a large
 // account; stream them (or page them into several archive parts) before an
 // account big enough to exhaust memory exists.
+/** An account with no stored sign-up source exports as it did before. */
+export function withoutEmptySignupSource<T extends { signupSource?: unknown }>(
+  user: T
+) {
+  if (user.signupSource) return user;
+  const rest = { ...user };
+  delete rest.signupSource;
+  return rest;
+}
+
 export async function collectAccountExport(userId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -153,6 +163,16 @@ export async function collectAccountExport(userId: string) {
           webhookTaskComplete: true,
           createdAt: true,
           updatedAt: true,
+        },
+      },
+      signupSource: {
+        select: {
+          source: true,
+          medium: true,
+          campaign: true,
+          content: true,
+          referrerHost: true,
+          createdAt: true,
         },
       },
       subscription: {
@@ -493,7 +513,7 @@ export async function collectAccountExport(userId: string) {
       files:
         "File contents are not inlined. pageAssets, taskAttachments, moodboardAssets and bugReports[].attachments list each file by id, name, size and type; ask support for the files themselves.",
     },
-    account: user,
+    account: withoutEmptySignupSource(user),
     data: {
       connectedAccounts,
       calendars,

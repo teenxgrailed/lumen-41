@@ -44,6 +44,15 @@ export const FOCUS_BLOCKING = "focus_blocking";
 export const ONBOARDING_V3 = "onboarding_v3";
 
 /**
+ * Where a new account came from (`SignupSource`, src/lib/signup-source*.ts):
+ * campaign labels and the referring host name, written once at account
+ * creation. Off unless a FeatureFlag row turns it on for everybody (read with
+ * `isFeatureEnabledForEveryone`). Turn it on only after the privacy page says
+ * what it stores.
+ */
+export const SIGNUP_SOURCE = "signup_source";
+
+/**
  * Every flag the code reads, with what it does. The admin API lists these and
  * creates the row on the first write, so a flag with no row yet (default off)
  * can still be turned on from `/api/admin/feature-flags/[key]`.
@@ -318,9 +327,12 @@ export const UNCACHED_FLAGS: ReadonlySet<string> = new Set([
   WHATS_NEW_V2,
   PERSONAL_PRESETS_VISIBLE,
   PROJECT_ROADMAP,
+  SIGNUP_SOURCE,
 ]);
 
 export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
+  [SIGNUP_SOURCE]:
+    "Stores where a new account came from (off until the privacy page says so; needs 100% rollout).",
   [WORKSPACES]:
     "Workspaces: shared and personal workspaces instead of one account scope.",
   [BILLING_CHECKOUT]: "The paywall's checkout button.",

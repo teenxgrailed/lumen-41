@@ -69,6 +69,7 @@ function statsBody(over: Record<string, unknown> = {}) {
       granted: { total: 9, pro: 6, lifetime: 2, gifts: 1 },
       free: 90,
       waitlist: 33,
+      signupSources: [{ source: "tiktok", signups: 5, trials: 3, paid: 1 }],
       weeklyActives: 16,
       funnel: [
         { name: "account_created", users7Days: 12, users30Days: 40 },
@@ -161,6 +162,22 @@ describe("OverviewScreen", () => {
     expect(
       host.querySelectorAll("[data-admin-growth-trend] tbody tr")
     ).toHaveLength(2);
+  });
+
+  it("lists sign-ups, trials and paid per source", async () => {
+    await renderWith({ ok: true, status: 200, body: statsBody() });
+    expect(
+      [...host.querySelectorAll('[data-admin-source="tiktok"] td')].map(
+        (td) => td.textContent
+      )
+    ).toEqual(["tiktok", "5", "3", "1"]);
+  });
+
+  it("has no sources section while signup_source is off", async () => {
+    const body = statsBody({ signupSources: undefined });
+    await renderWith({ ok: true, status: 200, body });
+    expect(host.querySelector("[data-admin-sources]")).toBeNull();
+    expect(host.textContent).not.toContain("Sign-up sources");
   });
 
   it("shows the activation funnel in order with 7 and 30 days", async () => {

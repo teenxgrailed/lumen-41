@@ -7,6 +7,7 @@ import {
   getAdminOverview,
   getAdminSignupStats,
 } from "@/services/admin/overview";
+import { getSignupSourceCounts } from "@/services/admin/overview-stats-data";
 import { getAdminUserDetail, searchAdminUsers } from "@/services/admin/users";
 import { listBugReports } from "@/services/bug-reports/bug-report-service";
 import { createAnnouncement } from "@/services/popups/announcements";
@@ -162,13 +163,18 @@ export const ADMIN_TOOLS: McpTool[] = [
     input: z.object({}).strict(),
     invoke: (ctx) =>
       audited(ctx, "needt_admin_overview", {}, async () => {
-        const [overview, signups, flags, growth] = await Promise.all([
+        const [overview, signups, flags, growth, sources] = await Promise.all([
           getAdminOverview(),
           getAdminSignupStats(),
           listAdminFeatureFlags(),
           /* Growth is extra: it never fails the overview. */
           getAdminGrowth().catch(async (error) => {
             await logger.error("Admin growth failed", { error }, LOG_SOURCE);
+            return null;
+          }),
+          /* Null while the signup_source flag is off; the key is then absent. */
+          getSignupSourceCounts().catch(async (error) => {
+            await logger.error("Admin sources failed", { error }, LOG_SOURCE);
             return null;
           }),
         ]);
@@ -187,6 +193,7 @@ export const ADMIN_TOOLS: McpTool[] = [
           signupsOpen: signups.signupsOpen,
           mrr: null,
           growth,
+          ...(sources ? { signupSources: sources } : {}),
           flags: flags.map((flag) => ({
             key: flag.key,
             enabled: flag.enabled,

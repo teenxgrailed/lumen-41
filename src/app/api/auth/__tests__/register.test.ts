@@ -9,6 +9,7 @@ import { replaceUnprovenPassword } from "@/lib/auth/unproven-password";
 import { sendEmailVerification } from "@/lib/email/email-verification";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { prisma } from "@/lib/prisma";
+import { recordSignupSource } from "@/lib/signup-source-server";
 import { sendUmamiSignupCompleted } from "@/lib/umami-server";
 
 jest.mock("@/lib/auth/public-signup", () => ({
@@ -36,6 +37,10 @@ jest.mock("@/lib/prisma", () => ({
 jest.mock("@/lib/auth/unproven-password", () => ({
   ...jest.requireActual("@/lib/auth/unproven-password"),
   replaceUnprovenPassword: jest.fn(),
+}));
+jest.mock("@/lib/signup-source-server", () => ({
+  ...jest.requireActual("@/lib/signup-source-server"),
+  recordSignupSource: jest.fn(),
 }));
 jest.mock("@/lib/umami-server", () => ({
   sendUmamiSignupCompleted: jest.fn(),
@@ -378,6 +383,29 @@ describe("public registration", () => {
         .mockResolvedValue(unconfirmed(30 * DAY, null) as never);
       await register();
       expect(replaceUnprovenPassword).not.toHaveBeenCalled();
+    });
+  });
+
+  it("hands the carried campaign labels to the sign-up source", async () => {
+    jest.mocked(isPublicSignupEnabled).mockResolvedValue(true);
+    jest.mocked(hash).mockResolvedValue("hashed" as never);
+    jest.mocked(prisma.user.create).mockResolvedValue({ id: "u1" } as never);
+    jest.mocked(isFeatureEnabled).mockResolvedValue(false);
+
+    await POST(
+      registrationRequest({
+        email: "new@example.com",
+        password: "secure-password",
+        attribution: "utm_source=pinterest&utm_term=private",
+      })
+    );
+
+    expect(recordSignupSource).toHaveBeenCalledWith("u1", {
+      source: "pinterest",
+      medium: null,
+      campaign: null,
+      content: null,
+      referrerHost: null,
     });
   });
 });

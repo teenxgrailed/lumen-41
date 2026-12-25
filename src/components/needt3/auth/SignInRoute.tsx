@@ -38,6 +38,7 @@ import {
   ONBOARDING_RESUME_PATH,
   isOnboardingEntry,
 } from "@/lib/onboarding/paths";
+import { attributionField, carriedAttribution } from "@/lib/signup-source";
 import { useStoreDistribution } from "@/lib/use-store-distribution";
 
 import { brandGlyph, brandMonoGlyph } from "../brand";
@@ -252,6 +253,7 @@ export function V3SignInRoute({
               email,
               password: input.password,
               ageConfirmed: true,
+              attribution: carriedAttribution(),
               ...browserLocale(),
             }),
           });
@@ -393,6 +395,7 @@ export function V3SignInRoute({
       try {
         const result = await signIn("google-onetap", {
           credential,
+          ...attributionField(),
           redirect: false,
           callbackUrl: safeCallbackUrl,
         });
@@ -469,6 +472,7 @@ export function V3SignInRoute({
             code,
             ageConfirmed: ageConfirmed ? "true" : "false",
             ...browserLocale(),
+            ...attributionField(),
             redirect: false,
             callbackUrl: safeCallbackUrl,
           });

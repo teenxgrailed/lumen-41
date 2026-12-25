@@ -13,6 +13,10 @@ import { areSignupsOpen } from "@/lib/auth/signups";
 import { newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
+import {
+  recordSignupSource,
+  requestSignupSource,
+} from "@/lib/signup-source-server";
 
 const LOG_SOURCE = "GoogleOneTap";
 
@@ -63,6 +67,8 @@ interface Deps {
   nowMs?: number;
   /** Tests: the nonce the cookie would hold (null: no valid cookie). */
   nonce?: string | null;
+  /** Campaign labels the visit arrived with (signup-source-server.ts). */
+  attribution?: unknown;
 }
 
 /**
@@ -183,6 +189,10 @@ export async function signInWithGoogleCredential(
       },
     });
     isNew = true;
+    void recordSignupSource(
+      user.id,
+      await requestSignupSource(deps.attribution)
+    );
   }
 
   return {

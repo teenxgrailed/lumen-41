@@ -31,6 +31,10 @@ import {
   enforceRateLimits,
   ipRule,
 } from "@/lib/security/rate-limit";
+import {
+  recordSignupSource,
+  signupSourceFrom,
+} from "@/lib/signup-source-server";
 import { sendUmamiSignupCompleted } from "@/lib/umami-server";
 
 const LOG_SOURCE = "RegisterAPI";
@@ -47,6 +51,8 @@ const registrationSchema = z.object({
   ageConfirmed: z.unknown().refine((value) => value === true, {
     message: AGE_CONFIRM_REQUIRED_MESSAGE,
   }),
+  // Campaign labels the visit arrived with; cleaned in signup-source-server.
+  attribution: z.unknown().optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -192,6 +198,13 @@ export async function POST(request: NextRequest) {
     void sendUmamiSignupCompleted(
       "credentials",
       consentedUtmFromCookieHeader(request.headers.get("cookie"))
+    );
+    void recordSignupSource(
+      user.id,
+      signupSourceFrom(
+        (name) => request.headers.get(name),
+        parsed.data.attribution
+      )
     );
     try {
       await sendEmailVerification({
