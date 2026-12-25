@@ -25,8 +25,9 @@ const bodySchema = z.object({
 
 /**
  * Creates the picked tasks, repeats (as habits), projects, work schedules and
- * reminders, then lets the account's scheduler place them. Running it again
- * replaces what an earlier run made and leaves everything else alone.
+ * reminders, then lets the account's scheduler place them. The same answers
+ * sent again write nothing; other answers replace what an earlier run made and
+ * leave everything else alone.
  */
 export async function POST(request: NextRequest) {
   const auth = await authenticateRequest(request, LOG_SOURCE, {

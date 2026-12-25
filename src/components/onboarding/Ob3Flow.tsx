@@ -518,7 +518,7 @@ export function Ob3Flow({
               a.calendars.length
                 ? "/connections"
                 : r.opensOn
-                  ? `/calendar?date=${r.opensOn}`
+                  ? `/calendar?date=${r.opensOn}&week=${r.opensWeek}`
                   : "/calendar"
             );
         }, wait);

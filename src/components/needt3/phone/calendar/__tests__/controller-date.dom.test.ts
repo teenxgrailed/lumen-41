@@ -42,6 +42,13 @@ it("opens on the asked day, the week on its Monday", () => {
   });
 });
 
+it("takes the week it is told, for weeks that start on Sunday", () => {
+  expect(read("date=2026-10-25&week=2026-10-25")).toMatchObject({
+    picked: "2026-10-25",
+    weekFrom: "2026-10-25",
+  });
+});
+
 it.each(["", "date=soon", "date=2026-13-40"])("ignores %p", (query) => {
   expect(read(query)).toMatchObject({
     picked: null,

@@ -270,7 +270,8 @@ export function scheduleTable(a: OnboardingAnswers): ScheduleTable {
 /** Less than this left of a day's hours, and the first week starts tomorrow. */
 const MIN_HOURS_LEFT = 0.5;
 
-/** The first day of a first week: today while it has time left, else tomorrow. */
+/** The first day of a first week: today while it has time left, else the next
+    day the person plans (a day off counts only when weekends are on). */
 export function firstPlanDay(
   a: OnboardingAnswers,
   now: Date,
@@ -282,7 +283,12 @@ export function firstPlanDay(
   const left =
     days.includes(d) &&
     hoursOf(d)[1] - clockHour(now, timeZone) >= MIN_HOURS_LEFT;
-  return left ? today : addCalendarDays(today, 1, timeZone);
+  if (left) return today;
+  for (let ahead = 1; ahead <= 7; ahead++) {
+    const next = addCalendarDays(today, ahead, timeZone);
+    if (days.includes(weekdayOf(next, timeZone))) return next;
+  }
+  return addCalendarDays(today, 1, timeZone);
 }
 
 /** The engine counts days from Sunday = 0; the design from Monday = 0. */
@@ -450,23 +456,27 @@ export function planWeek(input: PlanInput): WeekPlan {
     const focusy = t.minutes >= FOCUS_MIN_MINUTES && kind === "work";
     const off = (seed * 0.37 + rankIndex * 0.29 + t.title.length * 0.13) % 1;
     const habit = t.ritual || t.rep > 1;
-    const order = [...allowed].sort((x, y) => offsetOf(x) - offsetOf(y));
+    const soonest = [...allowed].sort((x, y) => offsetOf(x) - offsetOf(y))[0];
     for (let k = 0; k < n; k++) {
       /* In a first week a one-off has no reason to wait: the engine takes it
          from the first free time on. Repeats still spread, and "Plan it
-         differently" spreads everything. */
-      const idx =
+         differently" spreads everything. The spread picks weekdays from the
+         answers alone: they become a habit's permanent days, so the moment of
+         planning must not move them. */
+      const target =
         input.fromNow && !habit && seed === 0
-          ? 0
-          : Math.floor(((k + off) * order.length) / n) % order.length;
+          ? soonest
+          : allowed[
+              Math.floor(((k + off) * allowed.length) / n) % allowed.length
+            ];
       instances.push({
         key: `${t.id}~${k}`,
         task: t,
         kind,
         n,
         k,
-        target: order[idx],
-        offset: offsetOf(order[idx]),
+        target,
+        offset: offsetOf(target),
         pref: t.when || (focusy ? a.focus : ""),
         focusy,
         habit,

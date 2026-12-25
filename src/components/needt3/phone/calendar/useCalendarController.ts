@@ -26,12 +26,16 @@ export type CalendarFold = { past: boolean; loose: boolean };
  */
 export function useCalendarController() {
   /* `/calendar?date=YYYY-MM-DD` opens there (onboarding, when this week holds
-     nothing yet); paging and Today work as usual afterwards. */
-  const date = useSearchParams()?.get("date") ?? "";
-  const asked =
-    /^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(date))
-      ? date
+     nothing yet); paging and Today work as usual afterwards. `week` is that
+     week's first day for someone whose weeks may start on Sunday. */
+  const params = useSearchParams();
+  const dayParam = (name: string) => {
+    const value = params?.get(name) ?? "";
+    return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value))
+      ? value
       : null;
+  };
+  const asked = dayParam("date");
   const [view, setView] = useState<CalView>("schedule");
   const [picked, setPicked] = useState<string | null>(asked);
   const [fold, setFold] = useState<CalendarFold>({ past: true, loose: true });
@@ -43,7 +47,7 @@ export function useCalendarController() {
   const [hideLocal, setHideLocal] = useState<boolean | null>(null);
   const [nLocal, setNLocal] = useState<AgendaSize | null>(null);
   const [weekFrom, setWeekFrom] = useState<string | null>(
-    asked ? weekStart(asked, "monday") : null
+    asked ? (dayParam("week") ?? weekStart(asked, "monday")) : null
   );
   const [narrowFrom, setNarrowFrom] = useState<string | null>(asked);
   const [agendaFrom, setAgendaFrom] = useState<string | null>(null);

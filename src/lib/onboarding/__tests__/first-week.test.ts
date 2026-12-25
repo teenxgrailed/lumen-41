@@ -46,6 +46,9 @@ jest.mock("@/lib/prisma", () => {
   });
   return {
     prisma: {
+      $transaction: jest.fn(async (run: (tx: unknown) => unknown) =>
+        run({ $executeRaw: jest.fn() })
+      ),
       user: delegate(),
       task: delegate(),
       userSettings: delegate(),
@@ -147,9 +150,11 @@ function account(over: { completedAt?: Date; ownTask?: boolean } = {}) {
   for (const model of Object.values(
     prisma as unknown as Record<string, Record<string, jest.Mock>>
   )) {
+    if (typeof model === "function") continue;
     for (const method of Object.values(model)) method.mockResolvedValue(row);
     model.findMany.mockResolvedValue([]);
   }
+  jest.mocked(prisma.habit.findFirst).mockResolvedValue(null);
   jest.mocked(prisma.user.findUnique).mockResolvedValue({
     onboardingCompletedAt: over.completedAt ?? null,
     userSettings: null,
@@ -227,5 +232,180 @@ describe("commitOnboarding", () => {
         },
       })
     );
+  });
+});
+
+/** An account whose rows survive between commits. */
+function store(weekStartDay = "monday") {
+  account();
+  const db = {
+    completedAt: null as Date | null,
+    prefs: {} as Record<string, unknown>,
+    habits: [] as { id: string; title: string }[],
+    tasks: [] as { habitId?: string; habitOccurrenceAt?: Date }[],
+  };
+  const fake = (mock: unknown, run: (args: never) => unknown) =>
+    (mock as jest.Mock).mockImplementation(async (args: never) => run(args));
+  fake(prisma.user.findUnique, () => ({
+    onboardingCompletedAt: db.completedAt,
+    userSettings: { prefs: db.prefs },
+  }));
+  fake(prisma.user.update, (q: { data: { onboardingCompletedAt: Date } }) => {
+    db.completedAt = q.data.onboardingCompletedAt;
+  });
+  fake(prisma.userSettings.findUnique, () => ({
+    timeZone: TZ,
+    weekStartDay,
+    prefs: db.prefs,
+  }));
+  fake(prisma.userSettings.update, (q: { data: { prefs?: never } }) => {
+    if (q.data.prefs) db.prefs = q.data.prefs;
+  });
+  fake(prisma.habit.findFirst, (q: { where: { title: string } }) =>
+    db.habits.find((h) => h.title === q.where.title)
+  );
+  fake(prisma.habit.create, (q: { data: { title: string } }) => {
+    const habit = { id: `habit-${db.habits.length}`, title: q.data.title };
+    db.habits.push(habit);
+    return habit;
+  });
+  fake(prisma.task.create, (q: { data: (typeof db.tasks)[number] }) => {
+    db.tasks.push(q.data);
+    return { id: `task-${db.tasks.length}` };
+  });
+  fake(
+    prisma.task.findFirst,
+    (q: { where: { habitId?: string; habitOccurrenceAt?: Date } }) => {
+      if (q.where.habitId)
+        return db.tasks.find(
+          (t) =>
+            t.habitId === q.where.habitId &&
+            t.habitOccurrenceAt?.getTime() ===
+              q.where.habitOccurrenceAt?.getTime()
+        );
+      /* The person has nothing of their own; onboarding's rows are there. */
+      return "source" in q.where ? db.tasks[0] : null;
+    }
+  );
+  return db;
+}
+
+describe("a commit sent twice", () => {
+  it("writes once, and says the same thing again", async () => {
+    const db = store();
+    const first = await commit(FRIDAY_2PM);
+    const rows = db.tasks.length;
+    const habits = db.habits.length;
+    /* The reply was lost; "Try again" after the day's hours have ended. */
+    const again = await commit(FRIDAY_END);
+    expect(again).toEqual(first);
+    expect(again.firstWeek).toBe(true);
+    expect(db.tasks).toHaveLength(rows);
+    expect(db.habits).toHaveLength(habits);
+    expect(prisma.task.deleteMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("from two tabs at once writes once", async () => {
+    const db = store();
+    const [first, second] = await Promise.all([
+      commit(FRIDAY_2PM),
+      commit(FRIDAY_2PM),
+    ]);
+    expect(second).toEqual(first);
+    expect(prisma.task.deleteMany).toHaveBeenCalledTimes(1);
+    expect(new Set(db.habits.map((h) => h.title)).size).toBe(db.habits.length);
+  });
+
+  it("with other answers stays in the same week and doubles no habit", async () => {
+    const db = store();
+    await commit(FRIDAY_2PM);
+    const habits = db.habits.length;
+    expect(habits).toBeGreaterThan(0);
+    const occurrences = () =>
+      db.tasks
+        .filter((t) => t.habitId)
+        .map((t) => `${t.habitId}@${t.habitOccurrenceAt?.toISOString()}`);
+    const result = await commitOnboarding({
+      userId: "user-1",
+      workspace,
+      answers: { ...startingAnswers(), buffer: 0 },
+      timeZone: TZ,
+      now: FRIDAY_2PM,
+    });
+    expect(result.firstWeek).toBe(true);
+    expect(db.habits).toHaveLength(habits);
+    /* (habit, day) is unique in the database. */
+    expect(new Set(occurrences()).size).toBe(occurrences().length);
+  });
+
+  it("is an ordinary next-week run a day later", async () => {
+    store();
+    await commit(FRIDAY_2PM);
+    const later = new Date(FRIDAY_2PM.getTime() + 25 * 3600 * 1000);
+    expect((await commit(later)).firstWeek).toBe(false);
+  });
+});
+
+describe("a habit's weekdays", () => {
+  const weekdays = (now: Date, fromNow: boolean) =>
+    preview(now, fromNow)
+      .tasks.filter((t) => t.habit)
+      .map((t) => [t.title, [...t.targets].sort()]);
+
+  it.each([
+    ["twenty minutes before the day ends", new Date("2026-10-23T15:20:00Z")],
+    ["twenty minutes later", new Date("2026-10-23T15:40:00Z")],
+    ["confirmed the next day", new Date("2026-10-24T10:00:00Z")],
+  ])("are the same %s", (_name, now) => {
+    expect(weekdays(now, true)).toEqual(weekdays(FRIDAY_2PM, true));
+    /* ...and the same when the account turns out not to be new. */
+    expect(weekdays(now, false)).toEqual(weekdays(FRIDAY_2PM, true));
+  });
+});
+
+describe("weekends off", () => {
+  const answers = { ...startingAnswers(), weekends: false };
+
+  it("late on Friday the week starts on Monday and says next week", async () => {
+    expect(day(firstPlanDay(answers, FRIDAY_END, TZ))).toBe("2026-10-26");
+    store();
+    jest
+      .mocked(prisma.task.findMany)
+      .mockResolvedValue([
+        { scheduledStart: new Date("2026-10-26T08:00:00Z") },
+      ] as never);
+    const result = await commitOnboarding({
+      userId: "user-1",
+      workspace,
+      answers,
+      timeZone: TZ,
+      now: FRIDAY_END,
+    });
+    expect(result).toMatchObject({ nextWeek: true, opensOn: "2026-10-26" });
+  });
+});
+
+describe("a week that starts on Sunday", () => {
+  /* Saturday night: everything lands from Sunday on. */
+  const SATURDAY_NIGHT = new Date("2026-10-24T21:00:00Z");
+
+  it("opens on the week that holds the first tasks", async () => {
+    store("sunday");
+    scheduledOn("2026-10-25T09:00:00Z", "2026-10-26T08:00:00Z");
+    expect(await commit(SATURDAY_NIGHT)).toMatchObject({
+      nextWeek: true,
+      opensOn: "2026-10-25",
+      opensWeek: "2026-10-25",
+    });
+  });
+
+  it("stays on this week for a Monday-first person", async () => {
+    store("monday");
+    scheduledOn("2026-10-25T09:00:00Z");
+    expect(await commit(SATURDAY_NIGHT)).toMatchObject({
+      nextWeek: false,
+      opensOn: null,
+      opensWeek: null,
+    });
   });
 });

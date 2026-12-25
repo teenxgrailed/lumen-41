@@ -5,12 +5,16 @@ import {
   pushedBlockExternalIds,
   resolveBusyFeedIds,
 } from "@/services/scheduling/busy-feeds";
+import { withUserLock } from "@/services/scheduling/user-schedule-lock";
 import {
   type Prisma,
   SchedulingEnergyLevel,
   SchedulingTaskPriority,
   TaskReminderKind,
 } from "@prisma/client";
+import { createHash } from "node:crypto";
+
+import { weekStart as weekOf } from "@/components/needt3/calendar/layout";
 
 import { recordActivation } from "@/lib/activation-events";
 import type { WorkspaceAccess } from "@/lib/auth/workspace-auth";
@@ -47,12 +51,41 @@ const FEED_NAMES: Record<string, string> = {
   CALDAV: "iCloud Calendar",
 };
 
+/** `UserSettings.prefs` key: what the last commit wrote. */
+const COMMIT_PREF = "onboardingCommit";
+/** How long after a commit another one still counts as the same run. */
+const SAME_RUN_MS = 24 * 60 * 60 * 1000;
+
+interface CommitRecord {
+  /** Hash of the answers that were written. */
+  answers: string;
+  at: string;
+  result: CommitResult;
+}
+
+const answersKey = (a: OnboardingAnswers) =>
+  createHash("sha256").update(JSON.stringify(a)).digest("hex");
+
+function recentCommit(prefs: unknown, now: Date): CommitRecord | null {
+  const record = (prefs as { [COMMIT_PREF]?: CommitRecord } | null)?.[
+    COMMIT_PREF
+  ];
+  if (!record?.result) return null;
+  const age = now.getTime() - Date.parse(record.at);
+  return age >= 0 && age < SAME_RUN_MS ? record : null;
+}
+
 /**
  * A first week: the account never finished any onboarding and holds no task of
  * its own. Only such a plan starts from now; an account that has run this
- * before, or already plans here, gets next week as it always did.
+ * before, or already plans here, gets next week as it always did. It stays a
+ * first week for a day after it was written, so that "Try again" or a second
+ * tab lands in the same week.
  */
-export async function isFirstWeek(userId: string): Promise<boolean> {
+export async function isFirstWeek(
+  userId: string,
+  now: Date = newDate()
+): Promise<boolean> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {
@@ -60,8 +93,14 @@ export async function isFirstWeek(userId: string): Promise<boolean> {
       userSettings: { select: { prefs: true } },
     },
   });
-  if (!user || user.onboardingCompletedAt) return false;
-  const prefs = user.userSettings?.prefs as { onboarded?: unknown } | null;
+  if (!user) return false;
+  const stored = user.userSettings?.prefs;
+  if (
+    user.onboardingCompletedAt &&
+    !recentCommit(stored, now)?.result.firstWeek
+  )
+    return false;
+  const prefs = stored as { onboarded?: unknown } | null;
   if (prefs?.onboarded === true) return false;
   const own = await prisma.task.findFirst({
     where: {
@@ -158,7 +197,8 @@ export async function previewWeek(input: {
   const now = input.now ?? newDate();
   /* A visitor without an account yet is about to have their first week. */
   const fromNow =
-    input.firstWeek ?? (input.userId ? await isFirstWeek(input.userId) : true);
+    input.firstWeek ??
+    (input.userId ? await isFirstWeek(input.userId, now) : true);
   const real = input.userId
     ? await loadWeekEvents(
         input.userId,
@@ -236,30 +276,86 @@ export interface CommitResult {
   lunch: boolean;
   /** This account's first week: it starts from the nearest time left. */
   firstWeek: boolean;
-  /** Whether the days written begin with next Monday or later. */
+  /** Whether everything written falls after the person's current week. */
   nextWeek: boolean;
   /** Where the calendar should open when this week holds none of the tasks:
       the first day that does (yyyy-MM-dd), else null. */
   opensOn: string | null;
+  /** The first day of that day's week, by the person's own week start. */
+  opensWeek: string | null;
 }
 
-/**
- * Writes the first week for real: settings, work schedules, projects, habits
- * and tasks, then runs the account's own scheduler over them. Safe to run
- * again: rows an earlier run made (source "onboarding", still open) are
- * replaced, nothing else is touched.
- */
-export async function commitOnboarding(input: {
+interface CommitInput {
   userId: string;
   workspace: WorkspaceAccess;
   answers: OnboardingAnswers;
   timeZone: string;
   now?: Date;
-}): Promise<CommitResult> {
+}
+
+/**
+ * Writes the first week for real: settings, work schedules, projects, habits
+ * and tasks, then runs the account's own scheduler over them. Safe to run
+ * again: the same answers within a day write nothing and report what the first
+ * run did; other answers replace the rows an earlier run made (source
+ * "onboarding", still open). Habits are reused by name, never doubled.
+ */
+export async function commitOnboarding(
+  input: CommitInput
+): Promise<CommitResult> {
+  /* One at a time per person: a second tab, or "Try again" while the first
+     request still runs, must see what the first one wrote. */
+  return withUserLock("needt-onboarding", input.userId, () => writeWeek(input));
+}
+
+/** The result of an identical commit whose rows are still there. */
+async function writtenBefore(
+  userId: string,
+  workspaceId: string,
+  key: string,
+  now: Date
+): Promise<CommitResult | null> {
+  const settings = await prisma.userSettings.findUnique({
+    where: { userId },
+    select: { prefs: true },
+  });
+  const record = recentCommit(settings?.prefs, now);
+  if (record?.answers !== key) return null;
+  if (record.result.tasks > 0) {
+    const kept = await prisma.task.findFirst({
+      where: { userId, workspaceId, source: ONBOARDING_SOURCE },
+      select: { id: true },
+    });
+    if (!kept) return null;
+  }
+  return record.result;
+}
+
+async function rememberCommit(userId: string, record: CommitRecord) {
+  const settings = await prisma.userSettings.findUnique({
+    where: { userId },
+    select: { prefs: true },
+  });
+  const prefs = settings?.prefs as Prisma.JsonObject | null | undefined;
+  await prisma.userSettings.update({
+    where: { userId },
+    data: {
+      prefs: {
+        ...prefs,
+        [COMMIT_PREF]: record as unknown as Prisma.InputJsonObject,
+      },
+    },
+  });
+}
+
+async function writeWeek(input: CommitInput): Promise<CommitResult> {
   const { userId, workspace, answers: a } = input;
   const now = input.now ?? newDate();
   const timeZone = normalizeUserTimeZone(input.timeZone);
-  const firstWeek = await isFirstWeek(userId);
+  const key = answersKey(a);
+  const before = await writtenBefore(userId, workspace.workspaceId, key, now);
+  if (before) return before;
+  const firstWeek = await isFirstWeek(userId, now);
   const weekStart = firstWeek
     ? firstPlanDay(a, now, timeZone)
     : nextWeekStart(now, timeZone);
@@ -438,8 +534,24 @@ export async function commitOnboarding(input: {
       isAutoScheduled: true,
       source: ONBOARDING_SOURCE,
     };
+    /* A habit an earlier run made is used again, as the person has it now. */
+    const known = t.habit
+      ? await prisma.habit.findFirst({
+          where: {
+            userId,
+            workspaceId,
+            title: t.title,
+            archivedAt: null,
+            isSample: false,
+          },
+          select: { id: true },
+        })
+      : null;
     let habitId: string | null = null;
-    if (t.habit && habitSlots > 0) {
+    if (known) {
+      habitId = known.id;
+      habits += 1;
+    } else if (t.habit && habitSlots > 0) {
       const habit = await prisma.habit.create({
         data: {
           userId,
@@ -463,6 +575,15 @@ export async function commitOnboarding(input: {
 
     for (const { offset, part } of t.slots) {
       const start = addCalendarDays(weekStart, offset, timeZone);
+      /* A day of that habit already ticked (or still open elsewhere) stays. */
+      if (
+        known &&
+        (await prisma.task.findFirst({
+          where: { habitId: known.id, habitOccurrenceAt: start },
+          select: { id: true },
+        }))
+      )
+        continue;
       const created = await prisma.task.create({
         data: {
           ...common,
@@ -506,8 +627,19 @@ export async function commitOnboarding(input: {
   /* The account's own scheduler places what was written. */
   let placed = 0;
   let unplaced = 0;
+  /* The person's own week (Monday or Sunday first), which the calendar opens
+     on: when it holds none of the tasks, open the first day that does. */
+  const settings = await prisma.userSettings.findUnique({
+    where: { userId },
+    select: { weekStartDay: true },
+  });
+  const startDay =
+    settings?.weekStartDay === "sunday" ? "sunday" : ("monday" as const);
+  const dateOf = (d: Date) => formatInTimeZone(d, timeZone, "yyyy-MM-dd");
+  const thisWeek = weekOf(dateOf(now), startDay);
+  const later = (d: Date) => weekOf(dateOf(d), startDay) > thisWeek;
   let opensOn: string | null = null;
-  const nextMonday = nextWeekStart(now, timeZone);
+  let nextWeek = later(weekStart);
   try {
     await scheduleAllTasksForUserDetailed(userId, { workspaceId });
     /* A first week can reach a second one: a repeat that no longer fitted
@@ -529,8 +661,9 @@ export async function commitOnboarding(input: {
         .flatMap((m) => (m.scheduledStart ? [m.scheduledStart] : []))
         .filter((at) => at >= weekStart)
         .sort((x, y) => x.getTime() - y.getTime())[0];
-      if (first && first >= nextMonday) {
-        opensOn = formatInTimeZone(first, timeZone, "yyyy-MM-dd");
+      if (first) {
+        nextWeek = later(first);
+        if (nextWeek) opensOn = dateOf(first);
       }
     }
   } catch (error) {
@@ -542,7 +675,7 @@ export async function commitOnboarding(input: {
     unplaced = tasks;
   }
 
-  return {
+  const result: CommitResult = {
     weekStart: plan.weekStart,
     tasks,
     habits,
@@ -552,7 +685,14 @@ export async function commitOnboarding(input: {
     unplaced,
     lunch,
     firstWeek,
-    nextWeek: weekStart >= nextMonday,
+    nextWeek,
     opensOn,
+    opensWeek: opensOn ? weekOf(opensOn, startDay) : null,
   };
+  await rememberCommit(userId, {
+    answers: key,
+    at: now.toISOString(),
+    result,
+  });
+  return result;
 }
