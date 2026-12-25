@@ -202,6 +202,7 @@ jobs:
           OAUTH_INTEGRATION: "1"
           AGENT_HUB_INTEGRATION: "1"
           SANDBOX_INTEGRATION: "1"
+          ONBOARDING_INTEGRATION: "1"
       - run: npm run build:collaboration
       - run: npm run check:collaboration-runtime
 

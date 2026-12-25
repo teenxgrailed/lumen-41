@@ -53,6 +53,10 @@ jest.mock("@/lib/prisma", () => {
       {},
       {
         get(_t, key: string) {
+          if (key === "$transaction")
+            return async (run: (tx: unknown) => unknown) =>
+              run({ $executeRaw: jest.fn() });
+          if (key === "$executeRaw") return async () => 1;
           if (!delegates.has(key)) delegates.set(key, delegate());
           return delegates.get(key);
         },
