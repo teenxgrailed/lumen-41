@@ -9,7 +9,7 @@ const DEFAULT_CALLBACK_PATH = "/";
  */
 export function localPath(value: unknown): string | null {
   if (typeof value !== "string" || !value.startsWith("/")) return null;
-  if (value.startsWith("//") || value.includes("\\")) return null;
+  if (value.startsWith("//") || /[\\\t\n\r]/.test(value)) return null;
   try {
     const url = new URL(value, "https://needt.invalid");
     return url.origin === "https://needt.invalid" &&
