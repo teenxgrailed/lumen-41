@@ -134,14 +134,16 @@ export async function todayOnboardingGuard(
 /**
  * Where "Continue to Needt" leads somebody who confirmed their address while
  * still inside `/start`, or null for everybody else (they land in Settings).
- * `signedIn`: this browser holds the account's session; another one signs in
- * first. With confirmation not required an unconfirmed account can already be
+ * `browser`: whose session the confirming browser holds. Signed in as somebody
+ * else, it gets null, so that account's onboarding is never opened; signed
+ * out, it signs in first. With confirmation not required an unconfirmed account can already be
  * using the app (the banner's Resend), so only saved answers count there.
  */
 export async function afterConfirmPath(
   email: string,
-  signedIn: boolean
+  browser: "same" | "other" | "none"
 ): Promise<string | null> {
+  if (browser === "other") return null;
   const user = await prisma.user.findUnique({
     where: { email: email.trim().toLowerCase() },
     select: { id: true, userSettings: { select: { onboarding: true } } },
@@ -155,7 +157,7 @@ export async function afterConfirmPath(
   ) {
     return null;
   }
-  return signedIn
+  return browser === "same"
     ? AFTER_CONFIRM_PATH
     : `/auth/signin?callbackUrl=${encodeURIComponent(AFTER_CONFIRM_PATH)}`;
 }

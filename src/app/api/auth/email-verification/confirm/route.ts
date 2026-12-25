@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { passwordSchema } from "@/lib/auth/password-schema";
-import { isSigningUpSession } from "@/lib/auth/signing-up-session";
+import { browserAccount } from "@/lib/auth/signing-up-session";
 import { confirmEmailVerification } from "@/lib/email/email-verification";
 import { logger } from "@/lib/logger";
 import { afterConfirmPath } from "@/lib/onboarding/entry";
@@ -32,26 +32,24 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const sameSession = await isSigningUpSession(request, email);
+    const browser = await browserAccount(request, email);
     const result = await confirmEmailVerification({
       email,
       token,
       newPassword,
-      sameSession,
+      sameSession: browser === "same",
     });
     if (result.status !== "verified") return NextResponse.json(result);
     /* The address is confirmed either way: a failed read only loses the way
        back into onboarding. */
-    const next = await afterConfirmPath(email, sameSession).catch(
-      async (error) => {
-        await logger.warn(
-          "Could not read where to go after confirming",
-          { error: error instanceof Error ? error.message : "Unknown error" },
-          LOG_SOURCE
-        );
-        return null;
-      }
-    );
+    const next = await afterConfirmPath(email, browser).catch(async (error) => {
+      await logger.warn(
+        "Could not read where to go after confirming",
+        { error: error instanceof Error ? error.message : "Unknown error" },
+        LOG_SOURCE
+      );
+      return null;
+    });
     return NextResponse.json(next ? { ...result, next } : result);
   } catch (error) {
     await logger.error(

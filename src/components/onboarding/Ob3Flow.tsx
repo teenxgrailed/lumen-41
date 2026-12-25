@@ -58,6 +58,11 @@ import {
   startGift,
 } from "./ob3-api";
 import {
+  clearOwnedDraft,
+  readOwnedDraft,
+  writeOwnedDraft,
+} from "./ob3-owned-draft";
+import {
   ACCOUNT_STEP_INDEX,
   COUNTED3,
   DARK_STEPS,
@@ -241,10 +246,19 @@ export function Ob3Flow({
      link in a new tab or another browser), reads what the account saved:
      nothing may write the defaults meanwhile. */
   const [restored, setRestored] = useState(false);
+  /* Whose answers these are, once there is an account: a new tab reads them
+     back by this address. */
+  const owner = useRef(session?.email ?? null);
   /* A draft survives the sign-in redirect and the checkout return. The
      answers also survive a reload: the flow starts over, already filled in. */
   useEffect(() => {
-    const d = readDraft();
+    const tab = readDraft();
+    /* This tab's own answers first, else what the account left in another. */
+    const d =
+      tab?.a && !untouched(tab.a)
+        ? tab
+        : ((owner.current ? readOwnedDraft<Draft>(owner.current) : null) ??
+          tab);
     if (d?.a) setA(d.a);
     if (d && (isStep(startStep) ? STEPS3.indexOf(startStep) > 9 : false)) {
       setBilling(d.billing);
@@ -277,7 +291,9 @@ export function Ob3Flow({
   }, []);
   useEffect(() => {
     if (!restored) return;
-    writeDraft({ a, billing, planSel, acct, giftEnd: giftEnd.toISOString() });
+    const d = { a, billing, planSel, acct, giftEnd: giftEnd.toISOString() };
+    writeDraft(d);
+    if (owner.current && !untouched(a)) writeOwnedDraft(owner.current, d);
   }, [restored, a, billing, planSel, acct, giftEnd]);
 
   const tasks = useMemo(() => planTasks(a), [a]);
@@ -429,7 +445,7 @@ export function Ob3Flow({
     setAuthBusy("email");
     setAuthErr(null);
     try {
-      await registerEmail(email.trim(), password, nm, true, a);
+      await registerEmail(email.trim(), password, nm, true);
       const r = await signIn("credentials", {
         email: email.trim(),
         password,
@@ -437,6 +453,7 @@ export function Ob3Flow({
       });
       if (r?.error) throw new Error("Could not sign you in.");
       signedIn.current = true;
+      owner.current = email.trim();
       setAcct("email");
       goTo("verify");
     } catch (e) {
@@ -477,7 +494,8 @@ export function Ob3Flow({
     if (step !== "gift" || !restored) return;
     setGift(false);
     let alive = true;
-    void saveAnswersRemote(a).catch(() => undefined);
+    /* Opening defaults say nothing: never write them over saved answers. */
+    if (!untouched(a)) void saveAnswersRemote(a).catch(() => undefined);
     void startGift().then((g) => {
       if (!alive) return;
       if (g.started) {
@@ -534,6 +552,9 @@ export function Ob3Flow({
     const started = Date.now();
     commitWeek(a)
       .then((r) => {
+        /* Onboarding is complete: the kept answers have done their work. */
+        owner.current = null;
+        clearOwnedDraft();
         if (!alive) return;
         setCommit({ state: "ok", r });
         const wait = Math.max(0, 3200 - (Date.now() - started));

@@ -1,18 +1,27 @@
 /**
  * @jest-environment jsdom
  *
- * Back from the confirmation link in a tab with no draft (a new tab, another
- * browser): /start carries on from what the account saved and never writes
- * the opening defaults over it.
+ * Back from the confirmation link in a new tab: /start reads the answers this
+ * browser kept for that account, asks again when there are none, and never
+ * writes the opening defaults over saved answers. Nothing is sent to the
+ * server for an account that has not confirmed its address.
  */
 import { act, createElement as h } from "react";
+
+import { signIn } from "next-auth/react";
 
 import { type Root, createRoot } from "react-dom/client";
 
 import { startingAnswers } from "@/lib/onboarding/answers";
+import { clearUserScopedStorage } from "@/lib/pwa/offline-client";
 
 import { Ob3Flow } from "../Ob3Flow";
-import { fetchSavedAnswers, saveAnswersRemote } from "../ob3-api";
+import {
+  commitWeek,
+  fetchSavedAnswers,
+  registerEmail,
+  saveAnswersRemote,
+} from "../ob3-api";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -22,7 +31,7 @@ jest.mock("@/styles/onboarding/ob3-desk.css", () => ({}));
 jest.mock("@/styles/onboarding/ob3.css", () => ({}));
 jest.mock("@/styles/v3-entry.css", () => ({}));
 jest.mock("@/lib/needt3/fonts", () => ({ V3_FONT_CLASSES: "" }));
-jest.mock("next-auth/react", () => ({ signIn: jest.fn() }));
+jest.mock("next-auth/react", () => ({ signIn: jest.fn(async () => ({})) }));
 jest.mock("../Ob3Sky", () => ({ Ob3Sky: () => null }));
 jest.mock("@/components/needt3/phone/auth/BarStyleStep", () => ({
   BarStyleStep: () => null,
@@ -32,26 +41,32 @@ jest.mock("../ob3-api", () => ({
   fetchPlan: jest.fn(() => new Promise(() => undefined)),
   fetchSavedAnswers: jest.fn(),
   saveAnswersRemote: jest.fn(async () => undefined),
+  commitWeek: jest.fn(),
   startGift: jest.fn(async () => ({
     started: true,
     endsAt: "2099-01-01T00:00:00.000Z",
   })),
   signInProviders: jest.fn(async () => []),
   publicSignupOpen: jest.fn(async () => true),
+  registerEmail: jest.fn(async () => undefined),
+  emailVerified: jest.fn(async () => false),
 }));
 
 const SESSION = { userId: "u1", verified: true, email: "a@example.com" };
 const MINE = { ...startingAnswers(), name: "Sam", areas: ["work"] };
+const DAY = 24 * 60 * 60 * 1000;
 
 let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.mocked(fetchSavedAnswers).mockResolvedValue(null);
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
   window.sessionStorage.clear();
+  window.localStorage.clear();
   window.history.replaceState(null, "", "/start?step=gift&from=confirm");
 });
 
@@ -61,32 +76,125 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-const mount = () =>
+const mount = (startStep = "gift", session: typeof SESSION | null = SESSION) =>
   act(async () => {
-    root.render(h(Ob3Flow, { session: SESSION, startStep: "gift" }));
+    root.render(h(Ob3Flow, { session, startStep }));
   });
 
-const draftName = () =>
-  JSON.parse(window.sessionStorage.getItem("ob3-draft")!).a.name;
+/** What another tab of this browser left behind. */
+const keep = (over: { email?: string; expires?: number } = {}) =>
+  window.localStorage.setItem(
+    "ob3-draft-owned",
+    JSON.stringify({
+      a: MINE,
+      email: "A@Example.com",
+      expires: Date.now() + DAY,
+      ...over,
+    })
+  );
 
-it("with no draft, the saved answers are what the gift step keeps", async () => {
-  jest.mocked(fetchSavedAnswers).mockResolvedValue(MINE);
-  await mount();
-  expect(saveAnswersRemote).toHaveBeenCalledTimes(1);
-  expect(saveAnswersRemote).toHaveBeenCalledWith(MINE);
-  expect(draftName()).toBe("Sam");
-});
+const kept = () =>
+  JSON.parse(window.localStorage.getItem("ob3-draft-owned") ?? "null");
 
-it("this tab's own answers win, on the gift step too", async () => {
-  window.sessionStorage.setItem("ob3-draft", JSON.stringify({ a: MINE }));
+const asksTheName = () => {
+  expect(saveAnswersRemote).not.toHaveBeenCalled();
+  expect(host.textContent).toMatch(/What should we call you/);
+};
+
+it("a new tab goes on at the gift with this account's answers", async () => {
+  keep();
   await mount();
   expect(fetchSavedAnswers).not.toHaveBeenCalled();
   expect(saveAnswersRemote).toHaveBeenCalledWith(MINE);
 });
 
-it("with nothing to plan from it asks, and writes no default week", async () => {
-  jest.mocked(fetchSavedAnswers).mockResolvedValue(null);
+it.each([
+  ["no draft", () => undefined],
+  ["another account's draft", () => keep({ email: "b@example.com" })],
+  ["a draft older than a day", () => keep({ expires: Date.now() - 1 })],
+  [
+    "an unreadable draft",
+    () => window.localStorage.setItem("ob3-draft-owned", "{not json"),
+  ],
+])("with %s it asks the name and writes nothing", async (_n, arrange) => {
+  arrange();
+  await mount();
+  asksTheName();
+});
+
+it("an unreadable draft leaves the server's answers as they are", async () => {
+  window.localStorage.setItem("ob3-draft-owned", "{not json");
+  jest.mocked(fetchSavedAnswers).mockResolvedValue(MINE);
+  await mount();
+  expect(saveAnswersRemote).toHaveBeenCalledTimes(1);
+  expect(saveAnswersRemote).toHaveBeenCalledWith(MINE);
+});
+
+it("never saves the opening defaults, on any way in", async () => {
+  window.history.replaceState(null, "", "/start?step=gift");
   await mount();
   expect(saveAnswersRemote).not.toHaveBeenCalled();
-  expect(host.textContent).toMatch(/What should we call you/);
+});
+
+it("this tab's own answers win over the kept ones", async () => {
+  keep();
+  const tab = { ...MINE, name: "Alex" };
+  window.sessionStorage.setItem("ob3-draft", JSON.stringify({ a: tab }));
+  await mount();
+  expect(saveAnswersRemote).toHaveBeenCalledWith(tab);
+});
+
+it("signing up by email keeps the answers in the browser only", async () => {
+  window.history.replaceState(null, "", "/start?step=account");
+  window.sessionStorage.setItem("ob3-draft", JSON.stringify({ a: MINE }));
+  await mount("account", null);
+  expect(kept()).toBeNull();
+
+  const button = (label: string) =>
+    Array.from(host.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes(label)
+    )!;
+  const type = (label: string, value: string) => {
+    const input = host.querySelector<HTMLInputElement>(
+      `input[aria-label=${label}]`
+    )!;
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value"
+    )!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  await act(async () => button("Continue with email").click());
+  await act(async () => {
+    host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click();
+    type("Email", "a@example.com");
+    type("Password", "long enough");
+  });
+  await act(async () => button("Create account").click());
+
+  expect(signIn).toHaveBeenCalled();
+  expect(registerEmail).toHaveBeenCalledWith(
+    "a@example.com",
+    "long enough",
+    "Sam",
+    true
+  );
+  expect(kept()).toMatchObject({ email: "a@example.com", a: MINE });
+  expect(kept().expires).toBeGreaterThan(Date.now() + DAY - 60_000);
+  expect(kept().expires).toBeLessThanOrEqual(Date.now() + DAY);
+});
+
+it("writing the week removes the kept answers", async () => {
+  keep();
+  jest.mocked(commitWeek).mockResolvedValue({ tasks: 1 } as never);
+  window.history.replaceState(null, "", "/start?step=opening");
+  await mount("opening");
+  expect(commitWeek).toHaveBeenCalledWith(MINE);
+  expect(kept()).toBeNull();
+});
+
+it("sign-out removes the kept answers", () => {
+  keep();
+  clearUserScopedStorage(window.localStorage);
+  expect(kept()).toBeNull();
 });

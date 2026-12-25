@@ -99,6 +99,15 @@ describe("where Continue to Needt goes after confirming", () => {
     expect(confirmedNext(null, next)).toBe(next);
   });
 
+  it("a browser signed in as another account keeps to Settings", async () => {
+    jest.mocked(getToken).mockResolvedValue({ sub: "somebody-else" });
+    const body = await confirm();
+    expect(body.next).toBeUndefined();
+    expect(confirmedNext(null, body.next)).toBe(
+      "/settings?emailVerification=verified"
+    );
+  });
+
   it("a remembered buy link still wins", async () => {
     signedInHere();
     const buy = "/settings?section=billing&checkout=pro-year";

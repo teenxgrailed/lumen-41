@@ -53,7 +53,7 @@ export async function fetchPlan(
   return (await json<{ plan: WeekPlan }>(res)).plan;
 }
 
-/** What this account saved: at sign-up, or on the gift step. */
+/** What this account saved itself, on the gift step. */
 export async function fetchSavedAnswers(): Promise<OnboardingAnswers | null> {
   const res = await fetch("/api/onboarding/answers");
   return (await json<{ answers: OnboardingAnswers | null }>(res)).answers;
@@ -135,8 +135,7 @@ export async function registerEmail(
   email: string,
   password: string,
   name: string,
-  ageConfirmed: boolean,
-  answers?: OnboardingAnswers
+  ageConfirmed: boolean
 ) {
   // The account starts in the browser's zone, week and clock, not UTC.
   const res = await post("/api/auth/register", {
@@ -144,7 +143,6 @@ export async function registerEmail(
     password,
     ageConfirmed,
     ...(name ? { name } : {}),
-    ...(answers ? { answers } : {}),
     ...browserLocale(),
   });
   try {

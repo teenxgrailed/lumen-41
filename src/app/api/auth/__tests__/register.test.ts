@@ -1,7 +1,6 @@
 import { NextRequest } from "next/server";
 
 import { POST } from "@/app/api/auth/register/route";
-import { Prisma } from "@prisma/client";
 import { hash } from "bcryptjs";
 
 import { isPublicSignupEnabled } from "@/lib/auth/public-signup";
@@ -30,7 +29,6 @@ jest.mock("@/lib/email/email-verification", () => ({
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     user: { create: jest.fn(), findUnique: jest.fn(), update: jest.fn() },
-    userSettings: { updateMany: jest.fn() },
     verificationToken: { deleteMany: jest.fn() },
     $transaction: jest.fn(),
   },
@@ -166,43 +164,6 @@ describe("public registration", () => {
     await POST(request);
 
     expect(sendUmamiSignupCompleted).toHaveBeenCalledWith("credentials", {});
-  });
-
-  it("keeps what /start asked, and drops answers it cannot read", async () => {
-    jest.mocked(isPublicSignupEnabled).mockResolvedValue(true);
-    jest.mocked(hash).mockResolvedValue("password-hash" as never);
-    jest
-      .mocked(prisma.user.create)
-      .mockResolvedValue({ id: "user-1" } as never);
-    const body = { email: "user@example.com", password: "secure-password" };
-    type Written = {
-      data: {
-        userSettings: { create: { onboarding?: unknown; theme: string } };
-      };
-    };
-    const settings = () =>
-      (
-        jest
-          .mocked(prisma.user.create)
-          .mock.calls.at(-1)![0] as unknown as Written
-      ).data.userSettings.create;
-
-    await POST(
-      registrationRequest({
-        ...body,
-        answers: { areas: ["work"], name: "Sam" },
-      })
-    );
-    expect(settings().onboarding).toEqual(
-      expect.objectContaining({ areas: ["work"], name: "Sam" })
-    );
-    expect(settings().theme).toBe("dark");
-
-    const response = await POST(
-      registrationRequest({ ...body, answers: { areas: ["no-such-area"] } })
-    );
-    expect(response.status).toBe(201);
-    expect(settings().onboarding).toBeUndefined();
   });
 
   it("creates a credentials account and default user settings", async () => {
@@ -389,11 +350,6 @@ describe("public registration", () => {
         expect.objectContaining({ userId: "user-9" })
       );
       expect(prisma.user.create).not.toHaveBeenCalled();
-      /* The earlier registrant's /start answers do not stay on the account. */
-      expect(prisma.userSettings.updateMany).toHaveBeenCalledWith({
-        where: { userId: "user-9" },
-        data: { onboarding: Prisma.DbNull },
-      });
     });
 
     it("sooner than that nothing changes and the answer is the same", async () => {
