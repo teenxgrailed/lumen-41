@@ -16,6 +16,18 @@ export type CreemBillingEventType =
   | "subscription.paused"
   | "subscription.update";
 
+/**
+ * Reasons a billing event changes nothing and that is the right answer: a
+ * replay, a late event for an older state, or a plan the person already has.
+ */
+export const HARMLESS_IGNORES: ReadonlySet<string> = new Set([
+  "replayed_event",
+  "stale_event",
+  "equal_time_weaker_event",
+  "apple_active",
+  "lifetime_preserved",
+]);
+
 export type CreemBillingEvent = {
   id: string;
   createdAt: number;

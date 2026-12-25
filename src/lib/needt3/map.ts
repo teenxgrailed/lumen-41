@@ -378,7 +378,9 @@ export function taskFromApi(row: ApiTask, tz: string): V3Task {
     scheduledEnd: isoToStamp(row.scheduledEnd, tz),
     isFixed: row.scheduleLocked ?? false,
     auto: row.isAutoScheduled ?? false,
-    noSlot: row.noSlot ?? false,
+    // "Task for later" on a message used to save `noSlot`, which every list
+    // leaves out. Those rows read as ordinary tasks: undated, so in Inbox.
+    noSlot: row.originKind === "mail" ? false : (row.noSlot ?? false),
     atRisk: row.scheduleAtRisk ?? false,
     entry: displayEntry(row.entry, row.title),
     entryDone: !!row.entryDoneAt,

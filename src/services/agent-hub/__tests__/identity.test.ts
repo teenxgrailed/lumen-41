@@ -94,7 +94,7 @@ describe("agent identity of a personal token", () => {
   it("counts a first registration once, with ids only, and not a later call", async () => {
     await agentForConnection(personal(), "ws-1");
     expect(trackHub).toHaveBeenCalledTimes(1);
-    expect(trackHub).toHaveBeenCalledWith({
+    expect(trackHub).toHaveBeenCalledWith("user-1", {
       name: "agent_registered",
       agentId: "agent-1",
       kind: "other",

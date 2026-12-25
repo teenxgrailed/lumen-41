@@ -7,28 +7,32 @@ import {
   type FlatSubscriptionEvent,
   Webhook,
 } from "@creem_io/nextjs";
+import * as Sentry from "@sentry/nextjs";
 
 import {
   type CreemRevocationEventType,
   processCreemRevocationEvent,
 } from "@/lib/creem/revocation";
-import { CreemBillingEventType } from "@/lib/creem/webhook-mapping";
+import {
+  CreemBillingEventType,
+  HARMLESS_IGNORES,
+} from "@/lib/creem/webhook-mapping";
 import { processCreemBillingEvent } from "@/lib/creem/webhook-processor";
 import { logger } from "@/lib/logger";
+import {
+  PAYMENT_ALERT_TAG,
+  type PaymentAlert,
+} from "@/lib/sentry/payment-alert";
 
 const LOG_SOURCE = "CreemWebhookAPI";
 
-/**
- * Reasons a billing event changes nothing and that is the right answer: a
- * replay, a late event for an older state, or a plan the person already has.
- */
-const HARMLESS_IGNORES = new Set([
-  "replayed_event",
-  "stale_event",
-  "equal_time_weaker_event",
-  "apple_active",
-  "lifetime_preserved",
-]);
+/** Names the problem in Sentry; the ids are in the log line beside it. */
+function signal(name: PaymentAlert) {
+  Sentry.captureMessage(name, {
+    level: "error",
+    tags: { [PAYMENT_ALERT_TAG]: name },
+  });
+}
 
 async function handleEvent(
   eventType: CreemBillingEventType,
@@ -85,6 +89,7 @@ async function handleRevocation(
     webhookId: object.webhookId,
   };
   if (result.outcome === "missing_subscription") {
+    signal("refund-not-applied");
     await logger.error(
       "Creem refund or dispute matched no subscription",
       details,
@@ -98,6 +103,7 @@ async function handleRevocation(
 export async function POST(request: NextRequest) {
   const webhookSecret = process.env.CREEM_WEBHOOK_SECRET?.trim();
   if (!webhookSecret) {
+    signal("webhook-failed");
     return NextResponse.json(
       { error: "Creem webhook is not configured." },
       { status: 503 }
@@ -128,6 +134,8 @@ export async function POST(request: NextRequest) {
 
   const response = await handler(request);
   if (!response.ok) {
+    // Only our own failure: anyone can post here with a wrong signature.
+    if (response.status >= 500) signal("webhook-failed");
     await logger.warn(
       "Creem webhook request failed verification or processing",
       { status: response.status },

@@ -68,7 +68,7 @@ describe("searchMail", () => {
 });
 
 describe("tasks made from mail", () => {
-  it("the draft is the desktop's: origin mail, 15 min, today or no slot", () => {
+  it("the draft is the desktop's: origin mail, 15 min, today or undated", () => {
     expect(mailTaskDraft(msg(), "today", TODAY)).toEqual({
       title: "Invoice 42",
       dueDate: TODAY,
@@ -81,7 +81,7 @@ describe("tasks made from mail", () => {
     ).toMatchObject({
       title: "Sign the invoice",
       dueDate: null,
-      noSlot: true,
+      noSlot: false,
     });
   });
   it("a message without a subject still gets a title", () => {
