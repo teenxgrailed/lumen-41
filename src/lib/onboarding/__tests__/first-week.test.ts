@@ -7,6 +7,7 @@ import * as engine from "@/services/scheduling/engine";
 import { WorkspaceKind, WorkspaceRole } from "@prisma/client";
 
 import type { WorkspaceAccess } from "@/lib/auth/workspace-auth";
+import { formatInTimeZone } from "@/lib/date-utils";
 import { prisma } from "@/lib/prisma";
 
 import { type OnboardingAnswers, startingAnswers } from "../answers";
@@ -619,8 +620,14 @@ describe("a first week, whenever it starts", () => {
           (d) => !on.includes(d) && !(startsToday && d === today)
         );
         const at = `${now.toISOString()} ${task.title}`;
-        /* Today's own session, with no time left for it, waits a week. */
-        const waits = startsToday && task.targets.includes(today) ? 1 : 0;
+        /* Once today's hours have begun, today's own session with no time
+           left for it waits a week. */
+        const { hours, daysOff, workdays } = startingAnswers();
+        const begun =
+          Number(formatInTimeZone(now, TZ, "H")) >
+          (workdays.includes(today) ? hours : daysOff).start;
+        const waits =
+          startsToday && begun && task.targets.includes(today) ? 1 : 0;
         if (on.length < task.slots.length - waits && free.length) lost.push(at);
         if (on.length > new Set(on).size && free.length) doubled.push(at);
       }
@@ -654,5 +661,54 @@ describe("the preview's cost", () => {
     /* Nor does it look past the week it shows. */
     expect(spy.mock.calls[0][0].prefs.searchDays).toBeLessThanOrEqual(8);
     spy.mockRestore();
+  });
+});
+
+describe("narrow weeks", () => {
+  /* Monday 4 Jan 2027, 00:00 in Berlin, then every three hours for a week. */
+  const starts = Array.from(
+    { length: 56 },
+    (_, n) => new Date(Date.UTC(2027, 0, 3, 23) + n * 3 * 3600 * 1000)
+  );
+  const narrow = (workdays: number[], end: number): OnboardingAnswers => ({
+    ...startingAnswers(),
+    weekends: false,
+    workdays,
+    hours: { start: 9, end },
+  });
+  const plan = (answers: OnboardingAnswers, now: Date, repairPasses?: number) =>
+    planWeek({
+      answers,
+      events: null,
+      timeZone: TZ,
+      now,
+      fromNow: true,
+      repairPasses,
+    });
+
+  it.each([
+    ["weekdays 9 to 12", [0, 1, 2, 3, 4], 12],
+    ["weekdays 9 to 13", [0, 1, 2, 3, 4], 13],
+    ["Monday to Wednesday 9 to 13", [0, 1, 2], 13],
+  ])("%s: repair never leaves out more", (_name, workdays, end) => {
+    const answers = narrow(workdays, end);
+    const worse = starts.flatMap((now) => {
+      const without = plan(answers, now, 0).left.length;
+      const repaired = plan(answers, now).left.length;
+      return repaired > without
+        ? [`${now.toISOString()} ${repaired} > ${without}`]
+        : [];
+    });
+    expect(worse).toEqual([]);
+  });
+
+  it("treats today as any day until its hours begin", () => {
+    /* Monday 08:00: the run has no room today and Wednesday has. */
+    const got = plan(
+      narrow([0, 1, 2, 3, 4], 12),
+      new Date("2027-01-04T07:00:00Z")
+    );
+    expect(got.placed.map((p) => p.title)).toContain("Run 5 km");
+    expect(got.left.length).toBeLessThanOrEqual(5);
   });
 });

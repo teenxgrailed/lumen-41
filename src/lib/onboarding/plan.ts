@@ -269,6 +269,9 @@ export function scheduleTable(a: OnboardingAnswers): ScheduleTable {
 
 /** Less than this left of a day's hours, and the first week starts tomorrow. */
 const MIN_HOURS_LEFT = 0.5;
+/** Engine runs spent moving repeats, at most. Two more cost about a tenth of
+    the preview's time and only now and then save a doubled day. */
+const REPAIR_PASSES = 5;
 /** A week of more sessions than this gets no second look at its repeats: the
     public preview would spend many engine runs on a plan no one can keep. */
 const MAX_REPAIRED_SESSIONS = 150;
@@ -313,6 +316,8 @@ export interface PlanInput {
   fromNow?: boolean;
   /** "Plan it differently" bumps this; it changes where repeats start. */
   seed?: number;
+  /** Engine runs spent moving repeats; tests pass 0 to compare without. */
+  repairPasses?: number;
 }
 
 interface Instance {
@@ -373,6 +378,9 @@ export function planWeek(input: PlanInput): WeekPlan {
     byKey: workHoursBySchedule,
     latestEnd,
   } = table;
+
+  /* Until today's hours begin, today is a day like any other. */
+  const started = today !== null && gone > hoursOf(today)[0];
 
   const prefs: SchedulingPreferences = {
     workHours: workHoursBySchedule[scheduleKey("life", "")],
@@ -588,17 +596,49 @@ export function planWeek(input: PlanInput): WeekPlan {
     if (keep) usedPref.add(i.key);
   }
   /* Step 2: the plan itself, one engine run over those schedules (the first
-     run again when nothing changed). This is the run the account's own
-     scheduler repeats once the same tasks exist. A repeat that still misses its
-     day gives up its part, then moves to an allowed day with room that this
-     repeat does not use yet. Its weekday as a habit stays. */
+     run again when nothing changed). A repeat that misses its day then gives up
+     its part, or moves to an allowed day this repeat does not use yet, and the
+     best of those runs is kept. Its weekday as a habit stays. */
   let finalBy = instances.every((i) => assigned.get(i.key) === asked.get(i.key))
     ? askedBy
     : blocksBy(run(instances, assigned, []).blocks);
   const tried = new Set<string>();
-  const todayOver = (i: Instance) => i.offset === 0 && today !== null;
-  const passes = instances.length > MAX_REPAIRED_SESSIONS ? 0 : 7;
-  for (let pass = 0; pass < passes; pass++) {
+  const todayOver = (i: Instance) => i.offset === 0 && started;
+  /* Today's repeat that no longer fits into what is left of it. */
+  const isLate = (i: Instance, bl: ScheduledBlock[] | undefined) =>
+    todayOver(i) && !onItsDay(i, bl);
+  /* A run and what made it, judged by the sessions it leaves out and then by
+     the days that hold one repeat twice. */
+  const snapshot = (by: Map<string, ScheduledBlock[]>) => {
+    let left = 0;
+    let doubled = 0;
+    const held = new Set<string>();
+    for (const i of instances) {
+      const bl = by.get(i.key);
+      if (!bl || !inWeek(bl) || isLate(i, bl)) {
+        left += 1;
+        continue;
+      }
+      const on = `${i.task.id}@${weekdayOf(bl[0].start, timeZone)}`;
+      if (held.has(on)) doubled += 1;
+      else held.add(on);
+    }
+    return {
+      left,
+      doubled,
+      by,
+      parts: new Map(assigned),
+      preferred: [...usedPref],
+      offsets: instances.map((i) => i.offset),
+    };
+  };
+  let best = snapshot(finalBy);
+  const passes =
+    instances.length > MAX_REPAIRED_SESSIONS
+      ? 0
+      : (input.repairPasses ?? REPAIR_PASSES);
+  /* Nothing left out and nothing doubled cannot be bettered. */
+  for (let pass = 0; pass < passes && (best.left || best.doubled); pass++) {
     const changed = new Set<Instance>();
     for (const i of instances) {
       if (onItsDay(i, finalBy.get(i.key))) continue;
@@ -634,13 +674,25 @@ export function planWeek(input: PlanInput): WeekPlan {
     const again =
       instances.length - fits.length > MAX_LEFT_RERUN ? fits : instances;
     finalBy = blocksBy(run(again, assigned, []).blocks);
+    const found = snapshot(finalBy);
+    if (
+      found.left < best.left ||
+      (found.left === best.left && found.doubled < best.doubled)
+    )
+      best = found;
   }
+  /* Back to the best run; the earliest of equals. */
+  finalBy = best.by;
+  instances.forEach((i, at) => (i.offset = best.offsets[at]));
+  for (const [key, part] of best.parts) assigned.set(key, part);
+  usedPref.clear();
+  for (const key of best.preferred) usedPref.add(key);
   const settled = new Map<string, ScheduledBlock[]>();
   for (const i of instances) {
     const bl = finalBy.get(i.key);
     /* A repeat that no longer fits into today waits a week rather than being
        written overdue, or doubled onto tomorrow. */
-    const late = todayOver(i) && !onItsDay(i, bl);
+    const late = isLate(i, bl);
     if (bl && inWeek(bl) && !late) settled.set(i.key, bl);
     else {
       usedPref.delete(i.key);
