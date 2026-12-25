@@ -132,7 +132,7 @@ export async function previewWeek(input: {
     events: real?.events ?? null,
     calendarName: real?.calendarName ?? null,
     timeZone,
-    seed: input.seed,
+    seed: input.seed ?? input.answers.seed,
     now,
   });
 }
@@ -420,7 +420,7 @@ export async function commitOnboarding(input: {
         select: { id: true },
       });
       tasks += 1;
-      if (a.reminders !== "brief") {
+      if (a.reminders === "5" || a.reminders === "0") {
         reminderRows.push({
           userId,
           taskId: created.id,

@@ -199,7 +199,8 @@ export function Ob3Flow({
   );
   const [tab, setTab] = useState("work");
   const [draft, setDraft] = useState("");
-  const [seed, setSeed] = useState(0);
+  /* Kept with the answers, so the commit plans what the week step showed. */
+  const seed = a.seed ?? 0;
   const [plan, setPlan] = useState<WeekPlan | null>(null);
   const [planErr, setPlanErr] = useState<string | null>(null);
   const [think, setThink] = useState(0);
@@ -580,6 +581,8 @@ export function Ob3Flow({
       if (t.tagName === "INPUT") return;
       if (
         e.key === "Enter" &&
+        /* A focused button or link does its own action, nothing else. */
+        !t.closest?.("button, a[href]") &&
         canNext &&
         !["thinking", "opening", "verify", "card", "account"].includes(step)
       )
@@ -1347,7 +1350,7 @@ export function Ob3Flow({
   } else if (step === "week") {
     cta = "Looks good";
     const again = () => {
-      setSeed(seed + 1);
+      set({ seed: (seed + 1) % 1000 });
       goTo("thinking");
     };
     alt = (
@@ -1439,9 +1442,18 @@ export function Ob3Flow({
     );
   } else if (step === "notify") {
     const f = shown.placed[0];
+    /* After "Not now" the picker and the preview still show a time. */
+    const mode = a.reminders === "off" ? "5" : a.reminders;
     cta = "Turn on reminders";
     alt = (
-      <button type="button" className="ob3-link" onClick={next}>
+      <button
+        type="button"
+        className="ob3-link"
+        onClick={() => {
+          set({ reminders: "off" });
+          next();
+        }}
+      >
         Not now
       </button>
     );
@@ -1450,7 +1462,7 @@ export function Ob3Flow({
         <div className="ob3-phone-n" aria-hidden="true">
           <span className="ob3-lock-t">
             {f
-              ? hhmm(Math.max(0, f.start - (a.reminders === "5" ? 5 / 60 : 0)))
+              ? hhmm(Math.max(0, f.start - (mode === "5" ? 5 / 60 : 0)))
               : "08:55"}
           </span>
           <span className="ob3-lock-d">
@@ -1458,20 +1470,20 @@ export function Ob3Flow({
               ? shown.days.find((d) => d.day === f.day)?.long || "Monday"
               : "Monday"}
           </span>
-          <div key={a.reminders} className="ob3-notif">
+          <div key={mode} className="ob3-notif">
             <Mark3 size={34} />
             <span>
               <b>
-                {a.reminders === "brief"
+                {mode === "brief"
                   ? `${nm ? nm + ", today" : "Today"}: ${shown.placed.filter((p) => p.day === (f ? f.day : 0)).length} tasks`
                   : f
                     ? f.title
                     : "Reply to emails"}
               </b>
               <small>
-                {a.reminders === "brief"
+                {mode === "brief"
                   ? `first at ${f ? hhmm(f.start) : "09:00"}`
-                  : a.reminders === "0"
+                  : mode === "0"
                     ? "Starting now · " + (f ? dur(f.minutes) : "30 min")
                     : "In 5 min · " + (f ? dur(f.minutes) : "30 min")}
               </small>
@@ -1480,7 +1492,7 @@ export function Ob3Flow({
           </div>
         </div>
         <Seg
-          value={a.reminders}
+          value={mode}
           onChange={(v) => set({ reminders: v })}
           options={[
             ["5", "5 min before"],
@@ -2019,6 +2031,7 @@ export function Ob3Flow({
   }
 
   function onCta() {
+    if (step === "notify" && a.reminders === "off") set({ reminders: "5" });
     if (store && step === "gift") {
       goTo("bar");
       return;

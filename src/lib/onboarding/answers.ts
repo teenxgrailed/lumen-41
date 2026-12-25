@@ -20,7 +20,8 @@ export const FOCUS_PARTS = ["m", "a", "e"] as const;
 export const MAX_BLOCKS = [45, 60, 90, 120] as const;
 export const BUFFERS = [0, 10, 15, 30] as const;
 export const CALENDAR_LINKS = ["google", "icloud", "outlook"] as const;
-export const REMINDER_MODES = ["5", "0", "brief"] as const;
+/** "off" is "Not now" on the notify step. */
+export const REMINDER_MODES = ["5", "0", "brief", "off"] as const;
 
 const hour = z
   .number()
@@ -77,6 +78,9 @@ export const onboardingAnswersSchema = z.object({
   /** Which calendars the person wants connected. Real connection happens in an account. */
   calendars: z.array(z.enum(CALENDAR_LINKS)).max(3).default([]),
   reminders: z.enum(REMINDER_MODES).default("5"),
+  /** How many times "Plan it differently" was pressed: it changes which days
+      the repeats fall on, so the week written is the week that was shown. */
+  seed: z.number().int().min(0).max(1000).default(0),
 });
 
 export type OnboardingAnswers = z.infer<typeof onboardingAnswersSchema>;

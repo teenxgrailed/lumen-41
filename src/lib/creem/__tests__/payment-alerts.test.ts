@@ -94,7 +94,10 @@ describe("the paid, not granted alert", () => {
 
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0][0].to).toBe("hello@needt.app");
-    expect(Sentry.captureMessage).toHaveBeenCalledWith(MESSAGE, "fatal");
+    expect(Sentry.captureMessage).toHaveBeenCalledWith(MESSAGE, {
+      level: "fatal",
+      tags: { payment_alert: "paid-not-granted" },
+    });
     expect(logger.error).toHaveBeenCalledWith(
       "Paid but no plan granted.",
       { accountId: "user_1", checkoutId: "ch_1" },
@@ -181,7 +184,7 @@ describe("a checkout Creem cannot report", () => {
     expect(send.mock.calls[0][0].to).toBe("hello@needt.app");
     expect(Sentry.captureMessage).toHaveBeenCalledWith(
       "Creem cannot report a checkout, so no new one is sold. Account user_1, Creem checkout ch_1.",
-      "fatal"
+      { level: "fatal", tags: { payment_alert: "checkout-unchecked" } }
     );
   });
 });
