@@ -597,7 +597,7 @@ async function writeWeek(input: CommitInput): Promise<CommitResult> {
         select: { id: true },
       });
       tasks += 1;
-      if (a.reminders !== "brief") {
+      if (a.reminders === "5" || a.reminders === "0") {
         reminderRows.push({
           userId,
           taskId: created.id,
