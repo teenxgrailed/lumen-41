@@ -462,7 +462,11 @@ describe("a Pro payment on a Lifetime account", () => {
       expect.any(String),
       "critical",
       "Paid for Pro on a Lifetime account, and it renews. Account u1, Creem checkout ch_1.",
-      { fallbackTo: "hello@needt.app", requireDelivery: true }
+      {
+        fallbackTo: "hello@needt.app",
+        requireDelivery: true,
+        payment: "pro-on-lifetime",
+      }
     );
   });
 

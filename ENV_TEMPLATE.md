@@ -113,12 +113,16 @@ Resend is optional for local development unless testing password reset or email 
 
 ```bash
 OPERATOR_POSTAL_ADDRESS=""   # one line; the operator's postal address
+TRIAL_EMAILS_SINCE=""        # YYYY-MM-DD; only trials started on or after this day are mailed
 ```
 
 `OPERATOR_POSTAL_ADDRESS` goes in the footer of every commercial email (trial
-reminders and anything else that sells Pro). While it is empty no commercial
-email is sent at all: the worker logs "Commercial email not sent" and the trial
-reminders wait. Transactional mail (verify, password reset, receipts, data
+reminders and anything else that sells Pro). While it is empty these
+emails are not sent. The email programme and broadcasts take their address from
+System Settings instead. The older trial reminders also need
+`TRIAL_EMAILS_SINCE`: without a valid day they mail nobody, and they skip a
+trial that started before that day or ended more than three days ago.
+Transactional mail (verify, password reset, receipts, data
 export, reminders) does not depend on it. The older `EMAIL_FOOTER_ADDRESS` is
 still read as a fallback.
 

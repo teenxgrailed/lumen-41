@@ -15,7 +15,9 @@ export function safeCallbackPath(value: string | null | undefined): string {
 
   try {
     const url = new URL(value, "https://needt.invalid");
-    return url.origin === "https://needt.invalid"
+    // Checked after parsing too: dot segments resolve only here.
+    return url.origin === "https://needt.invalid" &&
+      !url.pathname.startsWith("//")
       ? `${url.pathname}${url.search}${url.hash}`
       : DEFAULT_CALLBACK_PATH;
   } catch {

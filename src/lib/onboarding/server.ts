@@ -173,7 +173,7 @@ export async function previewWeek(input: {
     events: real?.events ?? null,
     calendarName: real?.calendarName ?? null,
     timeZone,
-    seed: input.seed,
+    seed: input.seed ?? input.answers.seed,
     now,
     fromNow,
   });
