@@ -77,6 +77,9 @@ export const onboardingAnswersSchema = z.object({
   /** Which calendars the person wants connected. Real connection happens in an account. */
   calendars: z.array(z.enum(CALENDAR_LINKS)).max(3).default([]),
   reminders: z.enum(REMINDER_MODES).default("5"),
+  /** How many times "Plan it differently" was pressed: it changes which days
+      the repeats fall on, so the week written is the week that was shown. */
+  seed: z.number().int().min(0).max(1000).default(0),
 });
 
 export type OnboardingAnswers = z.infer<typeof onboardingAnswersSchema>;
