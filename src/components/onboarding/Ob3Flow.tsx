@@ -48,6 +48,7 @@ import {
   confirmAge,
   emailVerified,
   fetchPlan,
+  fetchSavedAnswers,
   publicSignupOpen,
   registerEmail,
   resendVerification,
@@ -57,6 +58,12 @@ import {
   startGift,
 } from "./ob3-api";
 import {
+  clearOwnedDraft,
+  readOwnedDraft,
+  writeOwnedDraft,
+} from "./ob3-owned-draft";
+import {
+  ACCOUNT_STEP_INDEX,
   COUNTED3,
   DARK_STEPS,
   PHASES,
@@ -115,6 +122,9 @@ const readDraft = (): Draft | null => {
     return null;
   }
 };
+/** A draft still holding the opening defaults says nothing about the person. */
+const untouched = (a: OnboardingAnswers) =>
+  JSON.stringify(a) === JSON.stringify(startingAnswers());
 const writeDraft = (d: Draft) => {
   try {
     sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d));
@@ -233,10 +243,23 @@ export function Ob3Flow({
   const step: Step3 = STEPS3[k];
   const GIFT_END = longDate(giftEnd);
 
+  /* False while a later screen, opened with no draft of its own (the mail
+     link in a new tab or another browser), reads what the account saved:
+     nothing may write the defaults meanwhile. */
+  const [restored, setRestored] = useState(false);
+  /* That read failed. Nothing goes on until it works: answers saved from
+     another device would be written over with what this browser has. */
+  const [readFailed, setReadFailed] = useState(false);
+  /* Whose answers these are, once there is an account: a new tab reads them
+     back by this address. */
+  const owner = useRef(session?.email ?? null);
   /* A draft survives the sign-in redirect and the checkout return. The
      answers also survive a reload: the flow starts over, already filled in. */
   useEffect(() => {
-    const d = readDraft();
+    const tab = readDraft();
+    const mine = owner.current ? readOwnedDraft<Draft>(owner.current) : null;
+    /* This tab's own answers first, else what the account left in another. */
+    const d = tab?.a && !untouched(tab.a) ? tab : (mine ?? tab);
     if (d?.a) setA(d.a);
     if (d && (isStep(startStep) ? STEPS3.indexOf(startStep) > 9 : false)) {
       setBilling(d.billing);
@@ -249,11 +272,58 @@ export function Ob3Flow({
     if (q === "apple" || q === "google") setAcct(q);
     if (params.get("billing") === "success") setPaid(true);
     if (window.innerWidth >= 680) setView("list");
+    const late =
+      signedIn.current &&
+      isStep(startStep) &&
+      STEPS3.indexOf(startStep) > ACCOUNT_STEP_INDEX;
+    if (!late || (d?.a && !untouched(d.a))) {
+      setRestored(true);
+      return;
+    }
+    // Confirmed with nothing to plan from: ask, rather than invent a week.
+    // Kept at sign-up counts, even with every default left as it was.
+    readSaved(!mine && params.get("from") === "confirm");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const askName = useRef(false);
+  const readSaved = (ask: boolean) => {
+    askName.current = ask;
+    setReadFailed(false);
+    void fetchSavedAnswers().then(
+      (saved) => {
+        if (saved) setA(saved);
+        else if (askName.current) setK(STEPS3.indexOf("name"));
+        setRestored(true);
+      },
+      (e: Error & { status?: number }) => {
+        /* Signed out meanwhile, or the address not confirmed: trying again
+           cannot help, so go where it is put right. The drafts stay. */
+        if (e.status === 401) {
+          const here = window.location.pathname + window.location.search;
+          window.location.assign(
+            `/auth/signin?callbackUrl=${encodeURIComponent(here)}`
+          );
+        } else if (e.status === 403) {
+          readAfterConfirm.current = true;
+          setAcct("email");
+          setK(STEPS3.indexOf("verify"));
+        } else setReadFailed(true);
+      }
+    );
+  };
+  const readAfterConfirm = useRef(false);
   useEffect(() => {
-    writeDraft({ a, billing, planSel, acct, giftEnd: giftEnd.toISOString() });
-  }, [a, billing, planSel, acct, giftEnd]);
+    if (!readAfterConfirm.current || step === "verify" || step === "account")
+      return;
+    readAfterConfirm.current = false;
+    readSaved(askName.current);
+  }, [step]);
+  useEffect(() => {
+    if (!restored) return;
+    const d = { a, billing, planSel, acct, giftEnd: giftEnd.toISOString() };
+    writeDraft(d);
+    if (owner.current && !untouched(a)) writeOwnedDraft(owner.current, d);
+  }, [restored, a, billing, planSel, acct, giftEnd]);
 
   const tasks = useMemo(() => planTasks(a), [a]);
   const weekly = tasks.reduce((s, t) => s + t.minutes * t.rep, 0);
@@ -412,6 +482,15 @@ export function Ob3Flow({
       });
       if (r?.error) throw new Error("Could not sign you in.");
       signedIn.current = true;
+      owner.current = email.trim();
+      /* Kept even with every default: the mail link opens another tab. */
+      writeOwnedDraft(owner.current, {
+        a,
+        billing,
+        planSel,
+        acct: "email",
+        giftEnd: giftEnd.toISOString(),
+      });
       setAcct("email");
       goTo("verify");
     } catch (e) {
@@ -449,10 +528,11 @@ export function Ob3Flow({
 
   /* gift: save the answers, start the 14 days (once, after the email is confirmed) */
   useEffect(() => {
-    if (step !== "gift") return;
+    if (step !== "gift" || !restored) return;
     setGift(false);
     let alive = true;
-    void saveAnswersRemote(a).catch(() => undefined);
+    /* Opening defaults say nothing: never write them over saved answers. */
+    if (!untouched(a)) void saveAnswersRemote(a).catch(() => undefined);
     void startGift().then((g) => {
       if (!alive) return;
       if (g.started) {
@@ -466,7 +546,7 @@ export function Ob3Flow({
       clearTimeout(t);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step]);
+  }, [step, restored]);
 
   /* card: ask whether checkout is open before offering a card */
   useEffect(() => {
@@ -503,12 +583,15 @@ export function Ob3Flow({
 
   /* opening: write the week for real, then land in the calendar */
   useEffect(() => {
-    if (step !== "opening") return;
+    if (step !== "opening" || !restored) return;
     let alive = true;
     setCommit({ state: "run" });
     const started = Date.now();
     commitWeek(a)
       .then((r) => {
+        /* Onboarding is complete: the kept answers have done their work. */
+        owner.current = null;
+        clearOwnedDraft();
         if (!alive) return;
         setCommit({ state: "ok", r });
         const wait = Math.max(0, 3200 - (Date.now() - started));
@@ -526,7 +609,7 @@ export function Ob3Flow({
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, commitTry]);
+  }, [step, commitTry, restored]);
 
   useEffect(() => {
     const kd = (e: KeyboardEvent) => {
@@ -537,6 +620,7 @@ export function Ob3Flow({
         /* A focused button or link does its own action, nothing else. */
         !t.closest?.("button, a[href]") &&
         canNext &&
+        !readFailed &&
         !["thinking", "opening", "verify", "card", "account"].includes(step)
       )
         onCta();
@@ -1980,6 +2064,25 @@ export function Ob3Flow({
           </ul>
         )}
       </div>
+    );
+  }
+
+  if (readFailed) {
+    cta = null;
+    alt = null;
+    body = (
+      <>
+        <p className="ob3-err" role="alert">
+          Could not read your saved answers.
+        </p>
+        <button
+          type="button"
+          className="ob3-link"
+          onClick={() => readSaved(askName.current)}
+        >
+          Try again
+        </button>
+      </>
     );
   }
 

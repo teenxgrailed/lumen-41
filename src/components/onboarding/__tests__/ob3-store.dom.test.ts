@@ -31,6 +31,7 @@ jest.mock("../ob3-api", () => ({
   browserZone: () => "UTC",
   fetchPlan: jest.fn(() => new Promise(() => undefined)),
   saveAnswersRemote: jest.fn(async () => undefined),
+  fetchSavedAnswers: jest.fn(async () => null),
   commitWeek: jest.fn(() => new Promise(() => undefined)),
   startGift: jest.fn(async () => ({
     ok: true,

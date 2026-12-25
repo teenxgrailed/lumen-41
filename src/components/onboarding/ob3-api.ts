@@ -53,6 +53,12 @@ export async function fetchPlan(
   return (await json<{ plan: WeekPlan }>(res)).plan;
 }
 
+/** What this account saved itself, on the gift step. */
+export async function fetchSavedAnswers(): Promise<OnboardingAnswers | null> {
+  const res = await fetch("/api/onboarding/answers");
+  return (await json<{ answers: OnboardingAnswers | null }>(res)).answers;
+}
+
 export async function saveAnswersRemote(answers: OnboardingAnswers) {
   const res = await fetch("/api/onboarding/answers", {
     method: "PUT",
