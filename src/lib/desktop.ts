@@ -1,3 +1,5 @@
+import { localPath } from "@/lib/auth/callback-url";
+
 /**
  * Detection and thin bridges for the Needt desktop app (the Tauri shell in
  * `apps/desktop`). Every export is a safe no-op in a normal browser tab, on
@@ -104,7 +106,7 @@ export async function sendDesktopNotification(
     api.sendNotification({
       title,
       body,
-      ...(url && /^\/(?!\/)/.test(url) ? { url } : {}),
+      ...(url && localPath(url) ? { url } : {}),
       ...(options.tag ? { tag: options.tag } : {}),
       ...(options.banner ? { banner: true } : {}),
     });
@@ -243,7 +245,7 @@ export function parseDesktopCommand(raw: unknown): DesktopCommand | null {
     case "navigate":
       return typeof path === "string" &&
         NAVIGABLE.test(path) &&
-        !path.startsWith("//") &&
+        localPath(path) !== null &&
         path.length <= 512
         ? { type, path }
         : null;
