@@ -3,10 +3,7 @@
  * and the Creem checkout id, nothing about who the buyer is, and reach
  * hello@needt.app while NEEDT_ALERT_EMAIL is unset.
  */
-import {
-  MONEY_ALERT_FALLBACK,
-  raiseOperationsAlert,
-} from "@/services/operations/alerts";
+import { raiseOperationsAlert } from "@/services/operations/alerts";
 
 import { newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
@@ -14,6 +11,9 @@ import { prisma } from "@/lib/prisma";
 import type { PaymentAlert } from "@/lib/sentry/payment-alert";
 
 const LOG_SOURCE = "CreemPaymentAlerts";
+
+/** Where these alerts, and only these, go without NEEDT_ALERT_EMAIL. */
+export const FALLBACK_RECIPIENT = "hello@needt.app";
 
 /** A claim older than this is taken again: its sender may have crashed. */
 const CLAIM_MS = 24 * 60 * 60 * 1000;
@@ -63,7 +63,7 @@ async function alertAboutPayment(
       `${key}:${paid.checkoutId}`,
       "critical",
       message,
-      { fallbackTo: MONEY_ALERT_FALLBACK, requireDelivery: true, payment: key }
+      { fallbackTo: FALLBACK_RECIPIENT, requireDelivery: true, payment: key }
     );
     // Give the claim back so the buyer's next checkout attempt sends it. A
     // redelivered webhook does not: the route answers 200 to a refusal, and an
@@ -111,6 +111,6 @@ export async function reportCheckoutUnchecked(checkout: {
     "checkout-unchecked",
     "critical",
     `Creem cannot report a checkout, so no new one is sold. Account ${checkout.accountId}, Creem checkout ${checkout.checkoutId}.`,
-    { fallbackTo: MONEY_ALERT_FALLBACK, payment: "checkout-unchecked" }
+    { fallbackTo: FALLBACK_RECIPIENT, payment: "checkout-unchecked" }
   );
 }

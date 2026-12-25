@@ -18,9 +18,6 @@ const DEDUPE_SECONDS = 300;
 /** ioredis queues commands while Redis is down instead of failing them. */
 const CLAIM_TIMEOUT_MS = 3_000;
 
-/** Where alerts about money go without NEEDT_ALERT_EMAIL. */
-export const MONEY_ALERT_FALLBACK = "hello@needt.app";
-
 export function alertRecipient(): string | null {
   return process.env.NEEDT_ALERT_EMAIL?.trim() || null;
 }

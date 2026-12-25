@@ -5,11 +5,11 @@
  * capture, no billing row.
  */
 import {
-  MONEY_ALERT_FALLBACK,
   alertMailRecipient,
   sendAlertMail,
 } from "@/services/operations/alerts";
 
+import { FALLBACK_RECIPIENT } from "@/lib/creem/payment-alerts";
 import { EmailService } from "@/lib/email/email-service";
 import { logger } from "@/lib/logger";
 import { getRedisConnection } from "@/lib/queue/connection";
@@ -30,7 +30,7 @@ export type TestAlertResult =
   | { sent: false; to: string; status: 429 | 502 | 503; error: string };
 
 export function testAlertRecipient(): string {
-  return alertMailRecipient(MONEY_ALERT_FALLBACK);
+  return alertMailRecipient(FALLBACK_RECIPIENT);
 }
 
 function resendProblem(): string | null {
