@@ -64,6 +64,43 @@ it('"Not now" saves reminders as off', async () => {
   expect(saved()).toBe("off");
 });
 
+const find = (label: string) =>
+  Array.from(host.querySelectorAll("button")).find((b) =>
+    b.textContent?.startsWith(label)
+  )!;
+
+/* What a browser does with Enter on a focused button: the key event first,
+   then the button's own click. */
+const enter = async (button: HTMLElement) => {
+  button.focus();
+  await act(async () => {
+    button.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true })
+    );
+  });
+  await act(async () => button.click());
+};
+
+it('Enter on "Not now" is "Not now"', async () => {
+  await enter(find("Not now"));
+  expect(saved()).toBe("off");
+});
+
+it("Enter on another button does only that button's action", async () => {
+  await enter(find("Morning plan only"));
+  expect(saved()).toBe("brief");
+  expect(find("Turn on reminders")).toBeDefined();
+});
+
+it("Enter with no button focused still goes on", async () => {
+  await act(async () => {
+    document.body.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true })
+    );
+  });
+  expect(find("Turn on reminders")).toBeUndefined();
+});
+
 it('"Turn on reminders" keeps them on', async () => {
   await press("Turn on reminders");
   expect(saved()).toBe("5");

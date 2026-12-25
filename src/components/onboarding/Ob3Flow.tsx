@@ -533,6 +533,8 @@ export function Ob3Flow({
       if (t.tagName === "INPUT") return;
       if (
         e.key === "Enter" &&
+        /* A focused button or link does its own action, nothing else. */
+        !t.closest?.("button, a[href]") &&
         canNext &&
         !["thinking", "opening", "verify", "card", "account"].includes(step)
       )
