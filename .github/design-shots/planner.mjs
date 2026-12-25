@@ -24,7 +24,15 @@ const page = await ctx.newPage();
 await page.clock.setFixedTime(new Date("2027-01-12T10:20:00+01:00"));
 await page.goto(HOST + "/calendar", { waitUntil: "domcontentloaded", timeout: 90_000 });
 await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => {});
-await page.waitForTimeout(5000);
+await page.waitForTimeout(8000);
+// The one-off nudge in the Ask Needt corner is not part of the planner.
+await page.addStyleTag({ content: "[data-nudge],[data-island]{visibility:hidden!important}" });
+await page.evaluate(() => {
+  const hit = [...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Change in Settings");
+  let box = hit;
+  while (box && getComputedStyle(box).position !== "fixed" && getComputedStyle(box).position !== "absolute") box = box.parentElement;
+  if (box) box.style.visibility = "hidden";
+});
 await page.screenshot({ path: `${out}/planner--${variant}.png` });
 // Names cut by an ellipsis would read as unfinished on a landing page.
 const cut = await page.evaluate(() =>
