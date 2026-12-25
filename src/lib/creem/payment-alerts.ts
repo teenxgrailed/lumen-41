@@ -13,7 +13,7 @@ import type { PaymentAlert } from "@/lib/sentry/payment-alert";
 const LOG_SOURCE = "CreemPaymentAlerts";
 
 /** Where these alerts, and only these, go without NEEDT_ALERT_EMAIL. */
-const FALLBACK_RECIPIENT = "hello@needt.app";
+export const FALLBACK_RECIPIENT = "hello@needt.app";
 
 /** A claim older than this is taken again: its sender may have crashed. */
 const CLAIM_MS = 24 * 60 * 60 * 1000;
