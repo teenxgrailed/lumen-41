@@ -68,11 +68,16 @@ export function shortWhen(iso: string | null | undefined) {
   if (!iso) return "never";
   const date = newDate(iso);
   if (isNaN(date.getTime())) return "never";
-  return `${formatShortDate(date)}, ${formatDateToLocal(date).slice(11, 16)}`;
+  const local = formatDateToLocal(date);
+  const otherYear =
+    local.slice(0, 4) !== formatDateToLocal(newDate()).slice(0, 4);
+  return `${formatShortDate(date, otherYear)}, ${local.slice(11, 16)}`;
 }
 
+/* A stamp that stands as a word of its own. One inside a URL or a name
+ * ("/runs/<stamp>/log", "?at=<stamp>", "backup-<stamp>.tar") is left alone. */
 const ISO_STAMP =
-  /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})/g;
+  /(?<![^\s([{"'“”„«»`*—–])\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})(?=$|[\s)\]}"'“”«»`*—–。]|[.,;:!?…]+(?:$|[\s)\]}"'“”«»`*—–]))/g;
 
 /**
  * An event's words with the stamps the hub wrote into them ("Claimed until
@@ -95,7 +100,8 @@ export function sentences(
     .reduce((line, part) => {
       if (!line) return part;
       const head = line.replace(/[\s,;:]+$/, "");
-      return `${head}${/[.!?…]["'”’)\]]*$/.test(head) ? " " : ". "}${part}`;
+      const ended = /[.!?…。]["'”’“»`*)\]]*$/.test(head);
+      return `${head}${ended ? " " : ". "}${part}`;
     }, "");
 }
 

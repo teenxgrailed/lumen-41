@@ -314,6 +314,11 @@
   height: calc(var(--pk-pop-gap, 0px) + var(--v3-sab, 0px));
   background: inherit;
 }
+/* Near the upper stop the card ends above the screen edge: the bar and its
+ * backing are cut to the card, rounded corners included. */
+.needt-v3 .pk-sheet:has(> .pk-sheet-foot.is-pinned) {
+  overflow: clip;
+}
 /* Room for the riding footer: a class that flips once (PkSheet), not a
  * padding written every frame. --pk-pin-max is set on the layer in measure(). */
 .needt-v3 .pk-sheet-body.has-pin {

@@ -220,9 +220,10 @@ export function statusLabel(
 function latest(item: HubItemRow) {
   const event = item.latestEvent;
   if (!event) return "No updates yet";
-  if (isMissed(item)) return eventWords(event.message ?? "Missed");
+  const message = event.message?.trim();
+  if (isMissed(item)) return eventWords(message || "Missed");
   const who = event.actor?.name ?? event.actor?.kind ?? "system";
-  return `${who}: ${eventWords(event.message ?? event.type.replace(/_/g, " "))}`;
+  return `${who}: ${eventWords(message || event.type.replace(/_/g, " "))}`;
 }
 
 /** The views on the sticky bar, as the reference draws them. */

@@ -10,7 +10,7 @@ import { act, createElement as h } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type Root, createRoot } from "react-dom/client";
 
-import { shortWhen } from "../AgParts";
+import { eventWords, shortWhen } from "../AgParts";
 import { type HubItemRow, NO_FILTERS, TasksTab } from "../TasksTab";
 
 (
@@ -122,7 +122,20 @@ it("writes the history's stamps like the rest of the screen", () => {
 });
 
 it("puts one full stop between the parts of the row, whatever they end with", () => {
-  const ends = ["", ".", "?", "!", "…", '."', ":"];
+  const ends = [
+    "",
+    ".",
+    "?",
+    "!",
+    "…",
+    '."',
+    ".“",
+    ".»",
+    ".`",
+    ".**",
+    "。",
+    ":",
+  ];
   const flags = [false, true];
   for (const end of ends)
     for (const held of flags)
@@ -161,4 +174,59 @@ it("puts one full stop between the parts of the row, whatever they end with", ()
               [first, rest.join(". ")].filter(Boolean).join(" ")
             );
           }
+});
+
+it("says the event's kind, not a bare name, when its message is empty", () => {
+  for (const message of ["", "  "]) {
+    openRow(
+      item({
+        status: "claimed",
+        latestEvent: {
+          at: STAMP,
+          type: "lease_renewed",
+          message,
+          actor: { kind: "agent", name: "Claude" },
+        },
+      } as unknown as Partial<HubItemRow>)
+    );
+    expect(host.querySelector(".ag-tt-sub")?.textContent).toBe(
+      "Claude: lease renewed. Held by Claude"
+    );
+  }
+});
+
+it("leaves a stamp inside a URL or a name as it was written", () => {
+  for (const text of [
+    `https://ci.example/runs/${STAMP}`,
+    `https://ci.example/runs/${STAMP}/log`,
+    `https://ci.example/log?since=${STAMP}&all=1`,
+    `backup-${STAMP}.tar`,
+    `run_${STAMP}`,
+    `${STAMP}.json`,
+  ])
+    expect(eventWords(`See ${text} now`)).toBe(`See ${text} now`);
+});
+
+it("still rewrites a stamp that stands on its own", () => {
+  const when = shortWhen(STAMP);
+  for (const [before, after] of [
+    ["", ""],
+    ["Until ", "."],
+    ["Due (", ")."],
+    ['At "', '",'],
+    ["**", "**"],
+    ["From ", "—then"],
+  ])
+    expect(eventWords(`${before}${STAMP}${after}`)).toBe(
+      `${before}${when}${after}`
+    );
+  expect(eventWords(`${STAMP} ${STAMP}`)).toBe(`${when} ${when}`);
+});
+
+it("shows the year only when it is not this year", () => {
+  const year = new Date().getFullYear();
+  expect(shortWhen(`${year}-03-05T10:00:00.000Z`)).not.toContain(String(year));
+  expect(shortWhen("2001-03-05T10:00:00.000Z")).toMatch(
+    /^5 Mar 2001, \d{2}:00$/
+  );
 });
