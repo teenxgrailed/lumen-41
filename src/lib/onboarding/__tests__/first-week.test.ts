@@ -8,7 +8,7 @@ import { WorkspaceKind, WorkspaceRole } from "@prisma/client";
 import type { WorkspaceAccess } from "@/lib/auth/workspace-auth";
 import { prisma } from "@/lib/prisma";
 
-import { startingAnswers } from "../answers";
+import { type OnboardingAnswers, startingAnswers } from "../answers";
 import { firstPlanDay, planWeek } from "../plan";
 import { commitOnboarding, isFirstWeek } from "../server";
 
@@ -49,6 +49,7 @@ jest.mock("@/lib/prisma", () => {
       $transaction: jest.fn(async (run: (tx: unknown) => unknown) =>
         run({ $executeRaw: jest.fn() })
       ),
+      $executeRaw: jest.fn(),
       user: delegate(),
       task: delegate(),
       userSettings: delegate(),
@@ -235,14 +236,29 @@ describe("commitOnboarding", () => {
   });
 });
 
+type Habit = {
+  id: string;
+  title: string;
+  archivedAt?: Date | null;
+  isActive?: boolean;
+  daysOfWeek?: number[];
+  targetOccurrencesPerWeek?: number;
+};
+type Row = {
+  title?: string;
+  habitId?: string;
+  habitOccurrenceAt?: Date;
+  trashedAt?: Date | null;
+};
+
 /** An account whose rows survive between commits. */
 function store(weekStartDay = "monday") {
   account();
   const db = {
     completedAt: null as Date | null,
     prefs: {} as Record<string, unknown>,
-    habits: [] as { id: string; title: string }[],
-    tasks: [] as { habitId?: string; habitOccurrenceAt?: Date }[],
+    habits: [] as Habit[],
+    tasks: [] as Row[],
   };
   const fake = (mock: unknown, run: (args: never) => unknown) =>
     (mock as jest.Mock).mockImplementation(async (args: never) => run(args));
@@ -258,24 +274,50 @@ function store(weekStartDay = "monday") {
     weekStartDay,
     prefs: db.prefs,
   }));
-  fake(prisma.userSettings.update, (q: { data: { prefs?: never } }) => {
-    if (q.data.prefs) db.prefs = q.data.prefs;
-  });
-  fake(prisma.habit.findFirst, (q: { where: { title: string } }) =>
-    db.habits.find((h) => h.title === q.where.title)
+  /* `prefs = prefs || patch`, the one statement that writes them. */
+  (prisma.$executeRaw as unknown as jest.Mock).mockImplementation(
+    async (_sql: unknown, patch: string) => {
+      db.prefs = { ...db.prefs, ...JSON.parse(patch) };
+      return 1;
+    }
   );
-  fake(prisma.habit.create, (q: { data: { title: string } }) => {
-    const habit = { id: `habit-${db.habits.length}`, title: q.data.title };
+  fake(
+    prisma.habit.findFirst,
+    (q: { where: { title: string; id: { in: string[] } } }) =>
+      db.habits.find(
+        (h) =>
+          h.title === q.where.title &&
+          q.where.id.in.includes(h.id) &&
+          !h.archivedAt &&
+          h.isActive !== false
+      ) ?? null
+  );
+  fake(prisma.habit.create, (q: { data: Omit<Habit, "id"> }) => {
+    const habit = { ...q.data, id: `habit-${db.habits.length}` };
     db.habits.push(habit);
     return habit;
   });
-  fake(prisma.task.create, (q: { data: (typeof db.tasks)[number] }) => {
+  fake(
+    prisma.habit.update,
+    (q: { where: { id: string }; data: Partial<Habit> }) =>
+      Object.assign(db.habits.find((h) => h.id === q.where.id)!, q.data)
+  );
+  fake(prisma.task.create, (q: { data: Row }) => {
     db.tasks.push(q.data);
     return { id: `task-${db.tasks.length}` };
   });
+  fake(prisma.task.deleteMany, () => {
+    db.tasks = [];
+  });
   fake(
     prisma.task.findFirst,
-    (q: { where: { habitId?: string; habitOccurrenceAt?: Date } }) => {
+    (q: {
+      where: {
+        habitId?: string;
+        habitOccurrenceAt?: Date;
+        trashedAt?: null;
+      };
+    }) => {
       if (q.where.habitId)
         return db.tasks.find(
           (t) =>
@@ -284,11 +326,21 @@ function store(weekStartDay = "monday") {
               q.where.habitOccurrenceAt?.getTime()
         );
       /* The person has nothing of their own; onboarding's rows are there. */
-      return "source" in q.where ? db.tasks[0] : null;
+      if (!("source" in q.where)) return null;
+      return db.tasks.find((t) => !("trashedAt" in q.where) || !t.trashedAt);
     }
   );
   return db;
 }
+
+const commitWith = (answers: OnboardingAnswers, now = FRIDAY_2PM) =>
+  commitOnboarding({
+    userId: "user-1",
+    workspace,
+    answers,
+    timeZone: TZ,
+    now,
+  });
 
 describe("a commit sent twice", () => {
   it("writes once, and says the same thing again", async () => {
@@ -407,5 +459,132 @@ describe("a week that starts on Sunday", () => {
       opensOn: null,
       opensWeek: null,
     });
+  });
+});
+
+describe("habits a commit writes", () => {
+  const ownGym: OnboardingAnswers = {
+    ...startingAnswers(),
+    own: [
+      { id: "own-gym", area: "fitness", title: "Gym", minutes: 60, rep: 3 },
+    ],
+  };
+  const sessions = (db: ReturnType<typeof store>, title: string) =>
+    db.tasks.filter((t) => t.title === title).length;
+
+  it("writes every session of two entries with one name", async () => {
+    const shown = planWeek({
+      answers: ownGym,
+      events: null,
+      timeZone: TZ,
+      now: FRIDAY_2PM,
+      fromNow: true,
+    });
+    const planned = shown.tasks
+      .filter((t) => t.title === "Gym")
+      .reduce((sum, t) => sum + t.slots.length, 0);
+    expect(planned).toBe(6);
+    const db = store();
+    await commitWith(ownGym);
+    expect(sessions(db, "Gym")).toBe(planned);
+    expect(db.habits.filter((h) => h.title === "Gym")).toHaveLength(2);
+    /* Again with other answers: the same two habits, still six sessions. */
+    await commitWith({ ...ownGym, buffer: 0 });
+    expect(sessions(db, "Gym")).toBe(planned);
+    expect(db.habits.filter((h) => h.title === "Gym")).toHaveLength(2);
+  });
+
+  it("leaves a habit the person made themselves alone", async () => {
+    const db = store();
+    db.habits.push({ id: "mine", title: "Gym", daysOfWeek: [6] });
+    await commitWith(startingAnswers());
+    expect(db.tasks.filter((t) => t.habitId === "mine")).toHaveLength(0);
+    expect(db.habits[0]).toEqual({
+      id: "mine",
+      title: "Gym",
+      daysOfWeek: [6],
+    });
+    expect(db.habits.filter((h) => h.title === "Gym")).toHaveLength(2);
+  });
+
+  it("does not wake a habit that was switched off", async () => {
+    const db = store();
+    await commitWith(startingAnswers());
+    const gym = db.habits.find((h) => h.title === "Gym")!;
+    gym.isActive = false;
+    await commitWith({ ...startingAnswers(), buffer: 0 });
+    expect(db.tasks.filter((t) => t.habitId === gym.id)).toHaveLength(0);
+    expect(db.habits.filter((h) => h.title === "Gym")).toHaveLength(2);
+  });
+
+  it("gives a reused habit the new days and times a week", async () => {
+    const db = store();
+    await commitWith(startingAnswers());
+    const gym = db.habits.find((h) => h.title === "Gym")!;
+    const before = gym.targetOccurrencesPerWeek!;
+    const pick = startingAnswers().picks.find((id) => {
+      const plan = preview(FRIDAY_2PM);
+      return plan.tasks.some((t) => t.id === id && t.title === "Gym");
+    })!;
+    await commitWith({ ...startingAnswers(), reps: { [pick]: before + 2 } });
+    expect(gym.targetOccurrencesPerWeek).toBe(before + 2);
+    expect(gym.daysOfWeek).toHaveLength(before + 2);
+  });
+
+  it("writes tasks again after they were all put in the trash", async () => {
+    const db = store();
+    const first = await commitWith(startingAnswers());
+    for (const t of db.tasks) t.trashedAt = FRIDAY_2PM;
+    const again = await commitWith(startingAnswers());
+    expect(again.tasks).toBe(first.tasks);
+    expect(db.tasks.filter((t) => !t.trashedAt)).toHaveLength(first.tasks);
+  });
+
+  it("writes its own preference keys and no others", async () => {
+    const db = store();
+    db.prefs = { taskView: "list" };
+    await commitWith(startingAnswers());
+    expect(db.prefs.taskView).toBe("list");
+    for (const [, patch] of (prisma.$executeRaw as unknown as jest.Mock).mock
+      .calls)
+      expect(Object.keys(JSON.parse(patch))).toEqual([
+        expect.stringMatching(/^onboarding(Commit|Habits)$/),
+      ]);
+    expect(prisma.userSettings.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ prefs: expect.anything() }),
+      })
+    );
+  });
+});
+
+describe("a daily repeat", () => {
+  /** (repeat, day) pairs used twice. */
+  const doubled = (plan: ReturnType<typeof planWeek>) =>
+    plan.tasks
+      .filter((t) => t.habit)
+      .flatMap((t) => {
+        const days = plan.placed.filter((p) => p.id === t.id).map((p) => p.day);
+        return days.length === new Set(days).size ? [] : [[t.title, days]];
+      });
+
+  it.each([
+    ["next week", "2026-10-23T12:00:00Z", false],
+    ["from Friday", "2026-10-23T12:00:00Z", true],
+    ["from Friday, early", "2026-10-23T02:00:00Z", true],
+    ["from Saturday", "2026-10-24T02:00:00Z", true],
+  ])("sits at most once a day, %s", (_name, now, fromNow) => {
+    for (const seed of [0, 1, 2]) {
+      const plan = planWeek({
+        answers: startingAnswers(),
+        events: null,
+        timeZone: "Europe/Zurich",
+        now: new Date(now),
+        fromNow,
+        seed,
+      });
+      expect(doubled(plan)).toEqual([]);
+      expect(plan.stats.maxRepeatPerDay).toBe(1);
+    }
   });
 });

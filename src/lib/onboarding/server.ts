@@ -53,6 +53,8 @@ const FEED_NAMES: Record<string, string> = {
 
 /** `UserSettings.prefs` key: what the last commit wrote. */
 const COMMIT_PREF = "onboardingCommit";
+/** `UserSettings.prefs` key: the habits onboarding itself made. */
+const HABITS_PREF = "onboardingHabits";
 /** How long after a commit another one still counts as the same run. */
 const SAME_RUN_MS = 24 * 60 * 60 * 1000;
 
@@ -298,7 +300,8 @@ interface CommitInput {
  * and tasks, then runs the account's own scheduler over them. Safe to run
  * again: the same answers within a day write nothing and report what the first
  * run did; other answers replace the rows an earlier run made (source
- * "onboarding", still open). Habits are reused by name, never doubled.
+ * "onboarding", still open). A habit an earlier run made is brought up to date
+ * rather than made again.
  */
 export async function commitOnboarding(
   input: CommitInput
@@ -323,7 +326,12 @@ async function writtenBefore(
   if (record?.answers !== key) return null;
   if (record.result.tasks > 0) {
     const kept = await prisma.task.findFirst({
-      where: { userId, workspaceId, source: ONBOARDING_SOURCE },
+      where: {
+        userId,
+        workspaceId,
+        source: ONBOARDING_SOURCE,
+        trashedAt: null,
+      },
       select: { id: true },
     });
     if (!kept) return null;
@@ -331,21 +339,29 @@ async function writtenBefore(
   return record.result;
 }
 
-async function rememberCommit(userId: string, record: CommitRecord) {
+/**
+ * Writes one `prefs` key, merged by Postgres in one statement, so a preference
+ * saved at the same moment by the app is not written over.
+ */
+async function mergePref(userId: string, key: string, value: unknown) {
+  const patch = JSON.stringify({ [key]: value });
+  await prisma.$executeRaw`
+    UPDATE "UserSettings"
+    SET "prefs" = COALESCE("prefs", '{}'::jsonb) || ${patch}::jsonb
+    WHERE "userId" = ${userId}`;
+}
+
+async function onboardingHabitIds(userId: string): Promise<string[]> {
   const settings = await prisma.userSettings.findUnique({
     where: { userId },
     select: { prefs: true },
   });
-  const prefs = settings?.prefs as Prisma.JsonObject | null | undefined;
-  await prisma.userSettings.update({
-    where: { userId },
-    data: {
-      prefs: {
-        ...prefs,
-        [COMMIT_PREF]: record as unknown as Prisma.InputJsonObject,
-      },
-    },
-  });
+  const ids = (settings?.prefs as { [HABITS_PREF]?: unknown } | null)?.[
+    HABITS_PREF
+  ];
+  return Array.isArray(ids)
+    ? ids.filter((id): id is string => typeof id === "string")
+    : [];
 }
 
 async function writeWeek(input: CommitInput): Promise<CommitResult> {
@@ -510,6 +526,10 @@ async function writeWeek(input: CommitInput): Promise<CommitResult> {
   let habits = 0;
   let habitsAsTasks = 0;
   const reminderRows: Prisma.TaskReminderCreateManyInput[] = [];
+  /* Only habits onboarding made are its to change: one the person made with
+     the same name gets no tasks, days or history from here. */
+  const ownHabits = await onboardingHabitIds(userId);
+  const usedHabits = new Set<string>();
   const room = await canCreateHabit(userId);
   let habitSlots = room.remaining === null ? Infinity : room.remaining;
 
@@ -534,35 +554,43 @@ async function writeWeek(input: CommitInput): Promise<CommitResult> {
       isAutoScheduled: true,
       source: ONBOARDING_SOURCE,
     };
-    /* A habit an earlier run made is used again, as the person has it now. */
-    const known = t.habit
-      ? await prisma.habit.findFirst({
-          where: {
-            userId,
-            workspaceId,
-            title: t.title,
-            archivedAt: null,
-            isSample: false,
-          },
-          select: { id: true },
-        })
-      : null;
+    /* A habit an earlier run made is used again, with these answers' days.
+       Never twice in one run: two entries of one name are two habits. */
+    const known =
+      t.habit && ownHabits.length
+        ? await prisma.habit.findFirst({
+            where: {
+              id: { in: ownHabits.filter((id) => !usedHabits.has(id)) },
+              userId,
+              workspaceId,
+              title: t.title,
+              archivedAt: null,
+              isActive: true,
+            },
+            orderBy: { createdAt: "asc" },
+            select: { id: true },
+          })
+        : null;
+    const cadence = {
+      targetOccurrencesPerWeek: Math.min(7, Math.max(1, t.n)),
+      daysOfWeek: [...new Set(t.targets.map(toEngineDay))].sort(),
+      estimatedMinutes: t.minutes,
+      scheduleId,
+    };
     let habitId: string | null = null;
     if (known) {
+      await prisma.habit.update({ where: { id: known.id }, data: cadence });
       habitId = known.id;
       habits += 1;
     } else if (t.habit && habitSlots > 0) {
       const habit = await prisma.habit.create({
         data: {
+          ...cadence,
           userId,
           workspaceId,
           title: t.title,
-          targetOccurrencesPerWeek: Math.min(7, Math.max(1, t.n)),
-          daysOfWeek: [...new Set(t.targets.map(toEngineDay))].sort(),
-          estimatedMinutes: t.minutes,
           energyRequired: common.energyRequired,
           priority: common.priorityLevel,
-          scheduleId,
           projectId: common.projectId,
           color: areaById(t.area)?.color ?? null,
         },
@@ -571,7 +599,11 @@ async function writeWeek(input: CommitInput): Promise<CommitResult> {
       habitId = habit.id;
       habitSlots -= 1;
       habits += 1;
+      /* Noted at once, so a run that stops half way still knows its own. */
+      ownHabits.push(habit.id);
+      await mergePref(userId, HABITS_PREF, ownHabits.slice(-50));
     } else if (t.habit) habitsAsTasks += 1;
+    if (habitId) usedHabits.add(habitId);
 
     for (const { offset, part } of t.slots) {
       const start = addCalendarDays(weekStart, offset, timeZone);
@@ -689,10 +721,11 @@ async function writeWeek(input: CommitInput): Promise<CommitResult> {
     opensOn,
     opensWeek: opensOn ? weekOf(opensOn, startDay) : null,
   };
-  await rememberCommit(userId, {
+  const record: CommitRecord = {
     answers: key,
     at: now.toISOString(),
     result,
-  });
+  };
+  await mergePref(userId, COMMIT_PREF, record);
   return result;
 }

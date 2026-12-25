@@ -547,32 +547,80 @@ export function planWeek(input: PlanInput): WeekPlan {
     instances.map((i) => [i.key, partGone(i) ? "" : i.pref])
   );
   const askedBy = blocksBy(run(instances, asked, []).blocks);
+  /* A repeat belongs to its own day: its task carries that day's deadline,
+     and the engine would otherwise slide it onto another one. */
+  const onItsDay = (i: Instance, bl: ScheduledBlock[] | undefined) =>
+    !i.habit ||
+    Boolean(
+      bl?.every((b) => b.end <= wallAt(weekStart, i.offset + 1, 0, timeZone))
+    );
+  /* The preferred part of one day can be taken (a brunch over the morning):
+     that day takes the whole day, and the other days keep the part. */
+  const dayTaken = (i: Instance) =>
+    Boolean(i.habit && i.pref) && !onItsDay(i, askedBy.get(i.key));
   const assigned = new Map<string, DayPart>();
   const usedPref = new Set<string>();
   const taskFits = new Map<string, boolean>();
   for (const i of instances) {
-    if (partGone(i)) continue;
+    if (partGone(i) || dayTaken(i)) continue;
     const bl = askedBy.get(i.key);
     const fits = Boolean(i.pref && bl && inWeek(bl));
     taskFits.set(i.task.id, (taskFits.get(i.task.id) ?? true) && fits);
   }
   for (const i of instances) {
-    const keep = !partGone(i) && i.pref && (taskFits.get(i.task.id) ?? false);
+    const keep =
+      !partGone(i) &&
+      !dayTaken(i) &&
+      i.pref &&
+      (taskFits.get(i.task.id) ?? false);
     assigned.set(i.key, keep ? i.pref : "");
     if (keep) usedPref.add(i.key);
   }
   /* Step 2: the plan itself, one engine run over those schedules. This is the
-     run the account's own scheduler repeats once the same tasks exist. */
-  const finalBy = blocksBy(run(instances, assigned, []).blocks);
+     run the account's own scheduler repeats once the same tasks exist. A
+     repeat that still misses its day gives up its part, then moves to an
+     allowed day this repeat does not use yet. Its weekday as a habit stays. */
+  let finalBy = blocksBy(run(instances, assigned, []).blocks);
+  const tried = new Set<string>();
+  const todayOver = (i: Instance) => i.offset === 0 && today !== null;
+  for (let pass = 0; pass < 7; pass++) {
+    let changed = false;
+    for (const i of instances) {
+      if (onItsDay(i, finalBy.get(i.key))) continue;
+      if (assigned.get(i.key)) {
+        assigned.set(i.key, "");
+        usedPref.delete(i.key);
+        changed = true;
+        continue;
+      }
+      /* Today's waits for next week instead, below. */
+      if (todayOver(i)) continue;
+      tried.add(`${i.key}@${i.offset}`);
+      const used = new Set(
+        instances.filter((o) => o.task === i.task).map((o) => o.offset)
+      );
+      const free = days
+        .filter((d) => i.kind === "life" || workdaySet.has(d))
+        .map(offsetOf)
+        .sort((x, y) => x - y)
+        .find((o) => !used.has(o) && !tried.has(`${i.key}@${o}`));
+      if (free === undefined) continue;
+      i.offset = free;
+      changed = true;
+    }
+    if (!changed) break;
+    finalBy = blocksBy(run(instances, assigned, []).blocks);
+  }
   const settled = new Map<string, ScheduledBlock[]>();
   for (const i of instances) {
     const bl = finalBy.get(i.key);
-    if (bl && inWeek(bl)) settled.set(i.key, bl);
+    /* A repeat that no longer fits into today waits a week rather than being
+       written overdue, or doubled onto tomorrow. */
+    const late = todayOver(i) && !onItsDay(i, bl);
+    if (bl && inWeek(bl) && !late) settled.set(i.key, bl);
     else {
       usedPref.delete(i.key);
-      /* A repeat that no longer fits into today waits a week rather than
-         being written overdue. */
-      if (i.habit && i.offset === 0 && today !== null) i.offset = 7;
+      if (late) i.offset = 7;
     }
   }
 
