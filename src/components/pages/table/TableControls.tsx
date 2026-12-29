@@ -241,7 +241,7 @@ export function TableControls({
         if (editor.isDestroyed) return;
         const wrapper = element.closest?.(".tableWrapper");
         setHover((previous) => {
-          let found =
+          let found: HTMLElement | null =
             wrapper && layer.current?.parentElement?.contains(wrapper)
               ? wrapper.querySelector("tbody")
               : null;

@@ -13,12 +13,14 @@ import {
 } from "@tiptap/pm/state";
 import {
   TableMap,
+  type TableRect,
   addColumn,
   addRow,
   removeColumn,
   removeRow,
 } from "@tiptap/pm/tables";
 import { ySyncPluginKey } from "@tiptap/y-tiptap";
+import type { Doc } from "yjs";
 
 import {
   TABLE_MAX_OPTIONS,
@@ -67,11 +69,19 @@ function tableFor(editor: Editor, tablePos: number) {
   return table && isTable(table) ? table : null;
 }
 
-const rectOf = (table: ProseMirrorNode, tablePos: number) => ({
-  table,
-  tableStart: tablePos + 1,
-  map: TableMap.get(table),
-});
+/** The whole table, as prosemirror-tables' row and column commands want it. */
+function rectOf(table: ProseMirrorNode, tablePos: number): TableRect {
+  const map = TableMap.get(table);
+  return {
+    left: 0,
+    top: 0,
+    right: map.width,
+    bottom: map.height,
+    table,
+    tableStart: tablePos + 1,
+    map,
+  };
+}
 
 /** Put the caret in a cell of the table as it is in `tr`. */
 function caretTo(
@@ -198,7 +208,9 @@ function commitStages(
   editor: Editor,
   stages: readonly ((tr: Transaction) => void)[]
 ) {
-  const ydoc = ySyncPluginKey.getState(editor.state)?.doc;
+  const ydoc = (
+    ySyncPluginKey.getState(editor.state) as { doc?: Doc } | undefined
+  )?.doc;
   if (!ydoc) {
     const tr = editor.state.tr;
     for (const stage of stages) stage(tr);
