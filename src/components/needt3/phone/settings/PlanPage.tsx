@@ -354,7 +354,9 @@ function PurchasePlanPage() {
           {b?.canManageBilling ? (
             <PsRow
               title={
-                b.paymentFailed ? "Manage billing" : "Invoices and payment"
+                b.paymentFailed
+                  ? "Manage billing"
+                  : "Manage or cancel subscription"
               }
               disabled={busy}
               onOpen={() => void portal()}

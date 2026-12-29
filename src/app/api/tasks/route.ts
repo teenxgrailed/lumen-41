@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { queueEasyStart } from "@/services/easy-start/queue";
+import { checkStageLink } from "@/services/roadmap/stage-link";
 import { hasForeignTagIds } from "@/services/tasks/labels";
 import { partsWaitsInclude } from "@/services/tasks/parts-waits";
 import {
@@ -209,6 +210,20 @@ export async function POST(request: NextRequest) {
       }))
     ) {
       return new NextResponse("Invalid dependency", { status: 400 });
+    }
+    // A step of a stage: the stage must be a milestone of this project.
+    const stageLink = await checkStageLink({
+      userId,
+      workspace: auth.workspace,
+      before: { projectId: null, isMilestone: false, roadmapStageId: null },
+      patch: {
+        projectId: taskData.projectId,
+        isMilestone: taskData.isMilestone,
+        roadmapStageId: taskData.roadmapStageId,
+      },
+    });
+    if (!stageLink.ok) {
+      return new NextResponse(stageLink.error, { status: 400 });
     }
     if (
       assigneeId === null &&

@@ -15,7 +15,9 @@ export const notices = {
   markedUnread: screen._module.marked_as_unread,
   markedRead: phone.pmlActions.marked_as_read,
   taskForLater: screen.mlMakeTask.task_made_for_later,
-  taskInInbox: screen.mlMakeTask.task_made_its_in_inbox,
+  // A task for today carries a date, so it is on Today and not in Inbox
+  // (Inbox is the undated list): the phone prototype's words for it.
+  taskForToday: phone.pmlActions.task_made_today,
   addedToCalendar: screen.mlToCalendar.added_to_calendar_tomorrow_10_00,
   noSubject: screen.MailScreen.no_subject,
   // not in the prototype
@@ -30,6 +32,16 @@ export const notices = {
   mailboxLimit: "Your plan has no room for another mailbox.",
   nothingToSync: "There is no connected account to sync.",
   syncFailed: "Could not start the sync. Try again in a moment.",
+} as const;
+
+/**
+ * The "Make a task" menu's calendar row. The prototype's "Calendar event" next
+ * to "Tomorrow 10:00 · 30 min" left the title one letter wide, so both are
+ * shorter rather than the menu wider.
+ */
+export const makeMenuCopy = {
+  event: "Event",
+  eventWhen: "Tomorrow 10:00",
 } as const;
 
 /**

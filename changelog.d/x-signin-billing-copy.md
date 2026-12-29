@@ -1,0 +1,1 @@
+- The billing button in Plan & billing now reads "Manage or cancel subscription" (was "Invoices and payment"); the cancel path in Terms and the student emails says the same.

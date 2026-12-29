@@ -12,13 +12,14 @@ export const metadata = {
 export default async function ConfirmEmailPage({
   searchParams,
 }: {
-  searchParams: Promise<{ email?: string; token?: string }>;
+  searchParams: Promise<{ email?: string; token?: string; add?: string }>;
 }) {
-  const { email = "", token = "" } = await searchParams;
+  const { email = "", token = "", add } = await searchParams;
   return (
     <V3ConfirmEmailRoute
       email={email}
       token={token}
+      add={add === "1"}
       {...await requestPhoneUi()}
     />
   );

@@ -109,3 +109,14 @@
   overflow-wrap: anywhere;
   min-width: 0;
 }
+
+/* phone-mail.css:46-59, the reader's bar: under 360 px "Reply" and "Made" were
+ * cut. The two word buttons give up side padding there, and only there. */
+@media (max-width: 359px) {
+  .needt-v3
+    .pml-sheet
+    .pk-sheet-foot
+    > :is([data-pml-act="reply"], [data-pml-act="task"]) {
+    padding: 0 12px;
+  }
+}

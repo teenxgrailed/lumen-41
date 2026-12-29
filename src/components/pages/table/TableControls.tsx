@@ -640,7 +640,7 @@ export function TableControls({
           <PopoverContent
             align="start"
             container={container}
-            className="w-64 p-1.5"
+            className="needt-table-overlay w-64 p-1.5"
             aria-label="Labels"
             onCloseAutoFocus={(event) => {
               event.preventDefault();
@@ -653,7 +653,10 @@ export function TableControls({
       )}
       {picker && phone && (
         <BottomSheet open onOpenChange={(open) => !open && close()}>
-          <BottomSheetContent container={container}>
+          <BottomSheetContent
+            container={container}
+            className="needt-table-overlay"
+          >
             <BottomSheetTitle>Label</BottomSheetTitle>
             <BottomSheetDescription className="sr-only">
               Choose, create or edit a label.
@@ -730,6 +733,7 @@ function CellDate({
         onChange={onChange}
         ariaLabel="Cell date"
         container={container}
+        contentClassName="needt-table-overlay"
       />
     </span>
   );

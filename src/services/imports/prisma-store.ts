@@ -164,14 +164,28 @@ export function createPrismaImportStore(input: {
       if (existingId) {
         const owned = await prisma.task.findFirst({
           where: { id: existingId, userId, workspaceId },
-          select: { id: true },
+          select: { id: true, projectId: true, isMilestone: true },
         });
         if (owned) {
+          // A re-import that moves the task to another project takes it out of
+          // the stage it was a step of (a stage belongs to one project), and a
+          // stage that moves frees its steps.
+          const moved = owned.projectId !== projectId;
           // Tags are only added: a tag the person put on locally stays.
           await prisma.task.update({
             where: { id: existingId },
-            data: { ...data, ...(tags ? { tags } : {}) },
+            data: {
+              ...data,
+              ...(moved ? { roadmapStageId: null } : {}),
+              ...(tags ? { tags } : {}),
+            },
           });
+          if (moved && owned.isMilestone) {
+            await prisma.task.updateMany({
+              where: { roadmapStageId: existingId },
+              data: { roadmapStageId: null },
+            });
+          }
           return { id: existingId };
         }
       }
