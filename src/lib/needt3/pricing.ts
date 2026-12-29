@@ -47,10 +47,11 @@ export interface PriceStrings {
 
 /**
  * Where a subscriber cancels: Settings opens on "Plan & billing", and
- * "Invoices and payment" there opens the Creem billing portal
+ * "Manage or cancel subscription" there opens the Creem billing portal
  * (`POST /api/billing/portal`). It is the same path on desktop and phone.
  */
-export const CANCEL_PATH = "Settings → Plan & billing → Invoices and payment";
+export const CANCEL_PATH =
+  "Settings → Plan & billing → Manage or cancel subscription";
 
 /** The slice of NEEDT_PRICING the strings need; a test can pass its own. */
 export interface PricingInput {

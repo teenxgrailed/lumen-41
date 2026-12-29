@@ -53,6 +53,7 @@ const baseRow: NeedtTaskRow = {
   autoScheduled: false,
   isMilestone: false,
   roadmapOrder: null,
+  roadmapStageId: null,
   isAutoScheduled: false,
   scheduleLocked: false,
   scheduledStart: null,

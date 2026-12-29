@@ -47,6 +47,16 @@ export async function POST(request: NextRequest) {
         : { id: "" },
     select: { id: true, email: true },
   });
+  if (user && !user.email && !requestedEmail) {
+    /* A signed-in account with no address (an X sign-in): nothing can be
+       sent, so say so instead of pretending. A typed address that matches
+       nobody keeps the same {sent:true} answer, so the form cannot probe for
+       accounts. The screen for this account asks for an address instead. */
+    return NextResponse.json(
+      { sent: false, error: "no-email" },
+      { status: 409 }
+    );
+  }
   if (!user?.email) {
     return NextResponse.json({ sent: true });
   }

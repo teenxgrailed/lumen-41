@@ -401,7 +401,9 @@ function PurchasePlanSection() {
           {b?.canManageBilling ? (
             <span className="settings-grid-3 is-one">
               <SBtn disabled={busy === "portal"} onClick={() => void portal()}>
-                {paymentFailed ? "Manage billing" : "Invoices and payment"}
+                {paymentFailed
+                  ? "Manage billing"
+                  : "Manage or cancel subscription"}
               </SBtn>
             </span>
           ) : null}
