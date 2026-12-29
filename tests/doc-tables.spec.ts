@@ -1878,9 +1878,20 @@ async function expectCaret(page: Page, at: string) {
   expect(await picked(page)).toEqual([]);
 }
 
+/*
+ * A point of a cell beside what it shows: the chip of a date opens the
+ * calendar and a box ticks, so a person clicks next to them to select.
+ */
+async function beside(cell: Locator) {
+  const box = (await cell.boundingBox())!;
+  return { position: { x: box.width - 8, y: box.height - 4 } };
+}
+
 /** Selects a cell from whatever is in it: a click, then Escape if written. */
 async function select(page: Page, table: Locator, row: number, column: number) {
-  await clickCell(page, table, row, column);
+  const cell = cellOf(table, row, column);
+  await cell.click(await beside(cell));
+  await expect.poll(() => caretCell(page)).toBe(`${row}:${column}`);
   if (!(await picked(page)).includes(`${row}:${column}`)) {
     await page.keyboard.press("Escape");
   }
@@ -1950,7 +1961,8 @@ test("Sheet: a click selects values and empty cells, words take a caret, keys mo
     [4, 4],
   ]) {
     await page.mouse.move(5, 5);
-    await cellOf(table, row, column).click();
+    const cell = cellOf(table, row, column);
+    await cell.click(await beside(cell));
     await expectPicked(page, `${row}:${column}`);
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
@@ -2419,7 +2431,8 @@ for (const keys of ["ControlOrMeta+v", "ControlOrMeta+Shift+v"]) {
 
       // A single line with a tab over a selected cell is two cells, as in a
       // spreadsheet.
-      if (clip.what === "a tab inside a line") return;
+      // A link over a selected cell has its own test below.
+      if (/a tab inside a line|a link/.test(clip.what)) return;
       // Over a selected filled cell: that cell alone changes.
       await select(page, table, 1, 1);
       await pasteKeys(page, keys);
@@ -2432,6 +2445,205 @@ for (const keys of ["ControlOrMeta+v", "ControlOrMeta+Shift+v"]) {
       expect(rows[1]).toEqual(before[1]);
     });
   }
+}
+
+/* A caret in a drawn cell: a click selects it, a later click goes inside. */
+async function caretInDrawn(
+  page: Page,
+  table: Locator,
+  row: number,
+  column: number
+) {
+  await page.mouse.move(5, 5);
+  const cell = cellOf(table, row, column);
+  await cell.click(await beside(cell));
+  await expectPicked(page, `${row}:${column}`);
+  // Not a double click, which would open the calendar.
+  await page.waitForTimeout(700);
+  await cell.click(await beside(cell));
+  await expectCaret(page, `${row}:${column}`);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+const ONE_CELL: {
+  what: string;
+  column: number;
+  clip: { text: string; html?: string };
+  value: string;
+}[] = [
+  {
+    what: "an Excel date",
+    column: 4,
+    clip: excelClip([[{ shown: "05.01.2027", num: 46392 }]]),
+    value: "2027-01-05",
+  },
+  {
+    what: "a Google Sheets date",
+    column: 4,
+    clip: sheetsClip([[{ shown: "1/5/2027", num: 46392 }]]),
+    value: "2027-01-05",
+  },
+  {
+    what: "a date as bare text",
+    column: 4,
+    clip: { text: "2027-01-05" },
+    value: "2027-01-05",
+  },
+  {
+    what: "an Excel FALSE",
+    column: 3,
+    clip: excelClip([[{ shown: "FALSE" }]]),
+    value: "No",
+  },
+  {
+    what: "a Google Sheets FALSE",
+    column: 3,
+    clip: sheetsClip([[{ shown: "FALSE", bool: false }]]),
+    value: "No",
+  },
+];
+
+for (const { what, column: col, clip, value } of ONE_CELL) {
+  test(`Sheet: ${what} pasted at a caret replaces what the cell holds`, async ({
+    page,
+    context,
+  }) => {
+    const { doc, table } = await sheet(page, "sheet-one");
+    await toClipboard(context, clip);
+    await caretInDrawn(page, table, 1, col);
+    await pasteKeys(page);
+    const changed = SHEET_ROWS.map((r) => [...r]);
+    changed[0][col] = value;
+    await rowsAre(doc.id, changed);
+    await page.waitForTimeout(1_000);
+    await rowsAre(doc.id, changed);
+    await page.keyboard.press("ControlOrMeta+z");
+    await rowsAre(doc.id, SHEET_ROWS);
+  });
+}
+
+for (const [what, col] of [
+  ["a date", 4],
+  ["a checkbox", 3],
+] as const) {
+  test(`Sheet: ${what} copied from our table replaces the one pasted on`, async ({
+    page,
+    context,
+  }) => {
+    const { doc, table } = await sheet(page, "sheet-own");
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+      origin: BASE,
+    });
+    // Row 2 holds another value than row 1.
+    await select(page, table, 2, col);
+    await page.keyboard.press("ControlOrMeta+c");
+    await caretInDrawn(page, table, 1, col);
+    await pasteKeys(page);
+    const changed = SHEET_ROWS.map((r) => [...r]);
+    changed[0][col] = SHEET_ROWS[1][col];
+    await rowsAre(doc.id, changed);
+    await page.waitForTimeout(1_000);
+    await rowsAre(doc.id, changed);
+    // The same value again must not double it.
+    await pasteKeys(page);
+    await page.waitForTimeout(1_000);
+    await rowsAre(doc.id, changed);
+  });
+}
+
+for (const [what, col, typed] of [
+  ["a date", 4, "2027"],
+  ["a checkbox", 3, "Maybe"],
+] as const) {
+  test(`Sheet: Escape while typing over ${what} brings the value and its drawing back`, async ({
+    page,
+  }) => {
+    const { doc, table } = await sheet(page, "sheet-escape");
+    await select(page, table, 1, col);
+    await page.keyboard.type(typed, { delay: 40 });
+    await expect(cellOf(table, 1, col)).toHaveText(typed);
+    await page.keyboard.press("Escape");
+    await expectPicked(page, `1:${col}`);
+    await rowsAre(doc.id, SHEET_ROWS);
+    // Drawn again, not left as the stored text.
+    await expect(cellOf(table, 1, col)).toHaveAttribute("data-cell-drawn", "");
+  });
+}
+
+test("Sheet: one long Excel number pasted into text keeps every digit", async ({
+  page,
+  context,
+}) => {
+  const user = await account(page, "sheet-long");
+  const doc = await seedPage(user, "Long number", [
+    paragraph("Above the table"),
+    paragraph("Id "),
+  ]);
+  await openDoc(page, doc.id, "Above the table");
+  await toClipboard(
+    context,
+    excelClip([[{ shown: "1.23457E+14", num: 123456789012345 }]])
+  );
+  await editorOf(page).locator("p").nth(1).click();
+  await page.keyboard.press("End");
+  await pasteKeys(page);
+  await expect.poll(() => savedText(doc.id), SAVE).toContain("123456789012345");
+  await expect(editorOf(page).locator("table")).toHaveCount(0);
+});
+
+test("Sheet: Ctrl+D on a column chosen with its header leaves the header behind", async ({
+  page,
+}) => {
+  const { doc, table } = await sheet(
+    page,
+    "sheet-header",
+    FILL_COLUMNS,
+    FILL_ROWS
+  );
+  const header = () =>
+    savedTables(doc.id).then((t) => t[0].columns.map((c) => c.name));
+
+  // The header and one row: nothing to copy.
+  await select(page, table, 0, 1);
+  await page.keyboard.press("Shift+ArrowDown");
+  await page.keyboard.press("ControlOrMeta+d");
+  await page.waitForTimeout(1_500);
+  await rowsAre(doc.id, FILL_ROWS);
+  expect(await header()).toEqual(["Item", "Cost", "Note"]);
+
+  await page.keyboard.press("Shift+ArrowDown");
+  await page.keyboard.press("Shift+ArrowDown");
+  await page.keyboard.press("ControlOrMeta+d");
+  await rowsAre(doc.id, withColumn(["10", "10", "10", "", "99", ""]));
+  expect(await header()).toEqual(["Item", "Cost", "Note"]);
+});
+
+for (const [what, row, column] of [
+  ["a filled", 1, 0],
+  ["an empty", 4, 0],
+] as const) {
+  test(`Sheet: a link pasted on ${what} selected text cell ends up in it`, async ({
+    page,
+    context,
+  }) => {
+    const link = "https://example.com/item?id=7";
+    const { doc, table } = await sheet(page, "sheet-link");
+    await toClipboard(context, { text: link });
+    await select(page, table, row, column);
+    await pasteKeys(page);
+    await page.waitForTimeout(3_000);
+    const saved = await savedText(doc.id);
+    console.log(
+      `link on ${what} cell: text ${JSON.stringify(
+        (await savedRows(doc.id))[row - 1][column]
+      )}, linked ${saved.includes('"href"')}`
+    );
+    await expect
+      .poll(async () => (await savedRows(doc.id))[row - 1][column], {
+        timeout: 5_000,
+      })
+      .toBe(link);
+  });
 }
 
 /* ───────── 8.5 the fill handle and Ctrl+D ───────── */
@@ -2599,7 +2811,11 @@ for (const way of ["a paste", "a fill"] as const) {
     await signInAs(other, user);
     const otherErrors = watchErrors(other);
     await openDoc(other, doc.id, "Above the table");
-    await expect.poll(() => liveSessions(doc.id), SAVE).toBeGreaterThan(1);
+    // Both in the room: what one types, the other shows.
+    await editorOf(other).locator("p", { hasText: "Below the table" }).click();
+    await other.keyboard.press("End");
+    await other.keyboard.type(" joined");
+    await expect(editorOf(page)).toContainText("Below the table joined", SAVE);
 
     await select(other, tableOf(other), 5, 2);
     await page.bringToFront();
@@ -2758,6 +2974,8 @@ for (const theme of ["light", "dark"] as const) {
     await near("fill-preview-first-column");
     await page.keyboard.press("Escape");
     await page.mouse.up();
+    // Out of the range first: its formatting bar lies over the header.
+    await editorOf(page).locator("p", { hasText: "Below the table" }).click();
     await select(page, table, 0, 0);
     await page.mouse.move(5, 5);
     await near("ring-header");
