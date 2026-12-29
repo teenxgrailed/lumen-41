@@ -300,6 +300,25 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
+/* The sheet rests clear of the screen edge (the pop-up's gap, the home
+ * indicator's inset), so the riding footer stops that far up. Its backing runs
+ * on to the edge: the bar and what is under it are one surface. A pseudo-element
+ * inside the sheet, so no fixed or sticky layer is added, in the ground colour
+ * the page itself wears at that edge. */
+.needt-v3 .pk-sheet-foot.is-pinned::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: calc(var(--pk-pop-gap, 0px) + var(--v3-sab, 0px));
+  background: inherit;
+}
+/* Near the upper stop the card ends above the screen edge: the bar and its
+ * backing are cut to the card, rounded corners included. */
+.needt-v3 .pk-sheet:has(> .pk-sheet-foot.is-pinned) {
+  overflow: clip;
+}
 /* Room for the riding footer: a class that flips once (PkSheet), not a
  * padding written every frame. --pk-pin-max is set on the layer in measure(). */
 .needt-v3 .pk-sheet-body.has-pin {
