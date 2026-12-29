@@ -97,7 +97,8 @@ export function mailTaskDraft(
   return {
     title: m.suggestedTask || m.subject || "No subject",
     dueDate: when === "later" ? null : today,
-    noSlot: when === "later",
+    // "Later" is an undated Inbox task; `noSlot` would hide it from every list.
+    noSlot: false,
     estimatedMinutes: 15,
     source: { kind: "mail" as const, id: m.id, quote: null },
   };

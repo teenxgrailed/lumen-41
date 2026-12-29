@@ -1,12 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import * as Sentry from "@sentry/nextjs";
+
 import { logger } from "@/lib/logger";
 
 import { POST } from "../route";
 
+let answer = 200;
 const processBilling = jest.fn();
 const processRevocation = jest.fn();
 
+jest.mock("@sentry/nextjs", () => ({ captureMessage: jest.fn() }));
 jest.mock("@creem_io/nextjs", () => ({
   Webhook:
     (options: Record<string, (event: unknown) => Promise<void>>) =>
@@ -14,7 +18,7 @@ jest.mock("@creem_io/nextjs", () => ({
       await options.onCheckoutCompleted({ webhookId: "evt_1" });
       await options.onSubscriptionPaid({ webhookId: "evt_2" });
       await options.onRefundCreated({ webhookId: "evt_3" });
-      return NextResponse.json({ message: "Webhook received" });
+      return NextResponse.json({ message: "x" }, { status: answer });
     },
 }));
 jest.mock("@/lib/creem/webhook-processor", () => ({
@@ -33,6 +37,7 @@ const request = () =>
 
 beforeEach(() => {
   jest.clearAllMocks();
+  answer = 200;
   process.env.CREEM_WEBHOOK_SECRET = "whsec_test";
   processRevocation.mockResolvedValue({
     processed: true,
@@ -94,5 +99,42 @@ describe("Creem webhook logging", () => {
       expect.objectContaining({ outcome: "missing_subscription" }),
       "CreemWebhookAPI"
     );
+  });
+});
+
+describe("what Sentry is told", () => {
+  const names = () =>
+    (Sentry.captureMessage as jest.Mock).mock.calls.map(
+      ([, context]) => context.tags.payment_alert
+    );
+
+  beforeEach(() => processBilling.mockResolvedValue({ processed: true }));
+
+  it("names a refund that took no plan back", async () => {
+    processRevocation.mockResolvedValue({
+      processed: false,
+      outcome: "missing_subscription",
+    });
+    await POST(request());
+    expect(names()).toEqual(["refund-not-applied"]);
+  });
+
+  it("names a webhook we failed to process", async () => {
+    answer = 500;
+    await POST(request());
+    expect(names()).toEqual(["webhook-failed"]);
+  });
+
+  it("names a webhook that lost its secret", async () => {
+    delete process.env.CREEM_WEBHOOK_SECRET;
+    expect((await POST(request())).status).toBe(503);
+    expect(names()).toEqual(["webhook-failed"]);
+  });
+
+  it("says nothing about a wrong signature or a normal event", async () => {
+    await POST(request());
+    answer = 400;
+    await POST(request());
+    expect(names()).toEqual([]);
   });
 });

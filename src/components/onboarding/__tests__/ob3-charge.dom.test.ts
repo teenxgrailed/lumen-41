@@ -31,6 +31,7 @@ jest.mock("@/components/needt3/phone/auth/BarStyleStep", () => ({
 jest.mock("../ob3-api", () => ({
   browserZone: () => "UTC",
   fetchPlan: jest.fn(() => new Promise(() => undefined)),
+  fetchSavedAnswers: jest.fn(async () => null),
   saveAnswersRemote: jest.fn(async () => undefined),
   startGift: jest.fn(async () => ({ started: true })),
   checkoutState: jest.fn(),

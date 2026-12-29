@@ -14,7 +14,9 @@ import {
 } from "@/lib/security/rate-limit";
 
 export async function POST(request: NextRequest) {
-  const auth = await authenticateAccountRequest(request);
+  const auth = await authenticateAccountRequest(request, {
+    allowWithoutEmail: true,
+  });
   if (auth.response) return auth.response;
   const limited = await enforceRateLimits(
     [
@@ -65,7 +67,9 @@ export async function POST(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const auth = await authenticateAccountRequest(request);
+  const auth = await authenticateAccountRequest(request, {
+    allowWithoutEmail: true,
+  });
   if (auth.response) return auth.response;
   try {
     await cancelAccountDeletion(auth.user.id);

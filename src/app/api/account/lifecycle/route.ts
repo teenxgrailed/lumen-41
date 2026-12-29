@@ -12,7 +12,9 @@ import { authenticateAccountRequest } from "@/lib/auth/account-request-auth";
 import { prisma } from "@/lib/prisma";
 
 export async function GET(request: NextRequest) {
-  const auth = await authenticateAccountRequest(request);
+  const auth = await authenticateAccountRequest(request, {
+    allowWithoutEmail: true,
+  });
   if (auth.response) return auth.response;
   const [accounts, deletion, subscription] = await Promise.all([
     prisma.account.findMany({

@@ -88,6 +88,20 @@ describe("Paywall checkout refusal", () => {
     expect(host.querySelector("[data-pw-retry]")).toBeNull();
   });
 
+  it.each([
+    [409, "PAYMENT_RECEIVED", "Your payment went through."],
+    [409, "PAYMENT_PROCESSING", "A payment is still being processed."],
+    [502, "CHECKOUT_UNCHECKED", "We couldn't check your last checkout."],
+  ])(
+    "says only the server's sentence when money may have moved (%i %s)",
+    async (status, code, sentence) => {
+      send.mockRejectedValue(new ApiError(status, sentence, code));
+      await openAndBuy();
+      const shown = host.querySelector("[data-pw-error] .pw-state-t")!;
+      expect(shown.textContent).toBe(sentence);
+    }
+  );
+
   it("keeps Retry for a server-side failure", async () => {
     send.mockRejectedValue(new ApiError(502, "Could not start checkout."));
     await openAndBuy();

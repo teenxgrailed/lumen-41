@@ -5,6 +5,7 @@
  * minutes apart, never while the panel is open, the agent is mid-run, a
  * notice is already speaking, or the person is in a setup or money place.
  */
+import { localPath } from "@/lib/auth/callback-url";
 import type { ApiNudge, NudgeType } from "@/lib/needt3/hooks/nudges";
 
 export const TIP_FIRST_MS = 9_000;
@@ -38,7 +39,7 @@ const ACT_LABEL: Record<NudgeType, string> = {
 
 /** A same-origin path, or "/today": a deep link is data, never trusted. */
 export function safeHref(link: string): string {
-  return /^\/(?!\/)/.test(link) ? link : "/today";
+  return localPath(link) ? link : "/today";
 }
 
 export function noteFromNudge(n: ApiNudge): TipNote {

@@ -1,4 +1,4 @@
-import { sendUmamiEvent } from "@/lib/umami-server";
+import { sendAccountEvent } from "@/lib/usage-sharing";
 
 /**
  * Activation events for the Agents hub, sent through the same server-side
@@ -12,10 +12,13 @@ export type HubMetric =
   | { name: "hub_item_completed"; itemId: string; outcome: "done" | "failed" }
   | { name: "escalation_answered"; itemId: string };
 
-/** Fire and forget: a failed event never reaches the hub call. */
-export function trackHub(metric: HubMetric): void {
+/**
+ * Fire and forget: a failed event never reaches the hub call. `userId` is the
+ * hub's owner: it is not sent, it only says whose sharing switch applies.
+ */
+export function trackHub(userId: string, metric: HubMetric): void {
   const { name, ...data } = metric;
   /* The app website, not the landing one: hub activity is product-internal
      and must not mix into the acquisition funnel. */
-  void sendUmamiEvent(name, data, "app");
+  void sendAccountEvent(userId, name, data);
 }

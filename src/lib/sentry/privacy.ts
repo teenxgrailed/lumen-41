@@ -1,3 +1,5 @@
+import { PAYMENT_ALERT_TAG, paymentAlertOf } from "@/lib/sentry/payment-alert";
+
 type SentryEventLike = {
   event_id?: string;
   timestamp?: number;
@@ -9,6 +11,7 @@ type SentryEventLike = {
   dist?: string;
   environment?: string;
   type?: unknown;
+  message?: unknown;
   tags?: Record<string, unknown>;
   debug_meta?: { images?: Array<SentryDebugImageLike> };
   exception?: {
@@ -185,15 +188,19 @@ export function safeErrorCode(error: unknown): string | undefined {
  * tag is added from the original error when it is a bare identifier. The exception's
  * `value` and the event `message` are still dropped: those are written by our
  * code and by libraries, and either can quote the data that caused the error.
+ * A payment alert gets a title built from its name in PAYMENT_ALERTS, never
+ * from the message it was sent with.
  */
 export function scrubSentryEvent<T extends SentryEventLike>(
   event: T,
   hint?: SentryHintLike
 ): T {
   const service = event.tags?.service;
+  const paymentAlert = paymentAlertOf(event.tags?.[PAYMENT_ALERT_TAG]);
   const tags = omitUndefined({
     service: typeof service === "string" ? service : undefined,
     error_code: safeErrorCode(hint?.originalException),
+    [PAYMENT_ALERT_TAG]: paymentAlert,
   });
 
   return omitUndefined({
@@ -201,6 +208,7 @@ export function scrubSentryEvent<T extends SentryEventLike>(
     timestamp: event.timestamp,
     start_timestamp: event.start_timestamp,
     level: event.level,
+    message: paymentAlert ? `Payment alert: ${paymentAlert}` : undefined,
     platform: event.platform,
     logger: event.logger,
     release: event.release,

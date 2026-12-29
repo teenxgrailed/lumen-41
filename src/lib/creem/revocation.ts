@@ -67,13 +67,36 @@ function metadataUserId(object: Record<string, unknown>): string | null {
   return null;
 }
 
+/**
+ * What the buyer was charged, in the currency of `refund_amount`. An order's
+ * own amounts are in the product's currency; what was charged in another one
+ * is in its `fx_` fields. `amount_paid` includes tax, `amount` does not.
+ * Null when nothing in the event compares.
+ */
+function chargedAmount(object: Record<string, unknown>): number | null {
+  const currency = stringValue(object.refund_currency);
+  const transaction = asRecord(object.transaction);
+  const order = asRecord(object.order);
+
+  const paid = numberValue(transaction?.amount_paid);
+  const paidIn = stringValue(transaction?.currency);
+  if (paid !== null && (!paidIn || !currency || paidIn === currency)) {
+    return paid;
+  }
+  if (!currency) return null;
+  if (stringValue(order?.fx_currency) === currency) {
+    return numberValue(order?.fx_amount_paid);
+  }
+  return stringValue(order?.currency) === currency
+    ? numberValue(order?.amount_paid)
+    : null;
+}
+
 export function mapCreemRevocationEvent(
   event: CreemRevocationEvent
 ): CreemRevocation | null {
   const object = event.object;
   const kind = event.eventType === "refund.created" ? "refund" : "dispute";
-  const transaction = asRecord(object.transaction);
-  const order = asRecord(object.order);
 
   const creemSubscriptionId = entityId(object.subscription);
   const creemCustomerId = entityId(object.customer);
@@ -88,7 +111,7 @@ export function mapCreemRevocationEvent(
       kind === "refund"
         ? numberValue(object.refund_amount)
         : numberValue(object.amount),
-    paidAmount: numberValue(order?.amount) ?? numberValue(transaction?.amount),
+    paidAmount: chargedAmount(object),
   };
 }
 
@@ -128,10 +151,31 @@ export async function processCreemRevocationEvent(
     revocation.paidAmount !== null &&
     revocation.returnedAmount < revocation.paidAmount;
 
+  if (
+    revocation.kind === "refund" &&
+    revocation.returnedAmount !== null &&
+    revocation.paidAmount === null
+  ) {
+    void logger.warn(
+      "Refund amount compares with nothing paid; treating it as full",
+      { eventId: event.id },
+      LOG_SOURCE
+    );
+  }
+
   const eventCreatedAt = newDate(event.createdAt);
+  const checkoutId = entityId(event.object.checkout);
 
   return prisma.$transaction(
     async (tx) => {
+      // The money went back, so this account may buy again, whether or not
+      // that checkout was ever granted: Creem still calls it "completed".
+      if (checkoutId && !partial) {
+        await tx.creemCheckoutAttempt.deleteMany({
+          where: { creemCheckoutId: checkoutId },
+        });
+      }
+
       const existing = await tx.subscription.findFirst({
         where: {
           OR: [

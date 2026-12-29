@@ -19,7 +19,9 @@ const LOG_SOURCE = "Needt3Hooks";
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
-    message: string
+    message: string,
+    /** The body's `code`, when the route sends one. */
+    public readonly code?: string
   ) {
     super(message);
     this.name = "ApiError";
@@ -40,12 +42,14 @@ export async function fetchJson<T>(
   });
   if (!res.ok) {
     let message = res.statusText || `Request failed (${res.status})`;
+    let code: string | undefined;
     try {
       const text = await res.text();
       if (text) {
         try {
-          const body = JSON.parse(text) as { error?: unknown };
+          const body = JSON.parse(text) as { error?: unknown; code?: unknown };
           message = typeof body.error === "string" ? body.error : text;
+          if (typeof body.code === "string") code = body.code;
         } catch {
           message = text;
         }
@@ -53,7 +57,7 @@ export async function fetchJson<T>(
     } catch {
       /* keep the status text */
     }
-    throw new ApiError(res.status, message);
+    throw new ApiError(res.status, message, code);
   }
   if (res.status === 204) return undefined as T;
   const text = await res.text();

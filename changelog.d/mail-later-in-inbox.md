@@ -1,0 +1,1 @@
+- "Task for later" on an email now shows the task in Inbox. Tasks saved this way earlier appear there too.

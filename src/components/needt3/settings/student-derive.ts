@@ -47,7 +47,7 @@ export function studentPanel(
         : "Your sign-in email is from a university";
     const note =
       running && !b.discountApplied
-        ? `Your plan started before the student price, and our payment provider can't add a discount to a running subscription. To switch, turn off renewal in Invoices and payment; when the plan ends, choose one here and ${pct} off applies.`
+        ? `Your plan started before the student price, and our payment provider can't add a discount to a running subscription. To switch, turn off renewal in Manage or cancel subscription; when the plan ends, choose one here and ${pct} off applies.`
         : null;
     return {
       line: `${who} · ${pct} off Pro monthly and yearly`,

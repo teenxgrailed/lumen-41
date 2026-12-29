@@ -4,6 +4,8 @@ import React, { createContext, useContext, useEffect } from "react";
 
 import { usePathname } from "next/navigation";
 
+import { safeHref } from "@/components/needt3/corner/nudge-tip";
+
 import { isAuthPath } from "@/lib/auth/auth-path";
 import { notify } from "@/lib/notifications";
 
@@ -77,7 +79,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({
             action: {
               label: "Open",
               onClick: () => {
-                window.location.assign(first.deepLink);
+                window.location.assign(safeHref(first.deepLink));
               },
             },
           });

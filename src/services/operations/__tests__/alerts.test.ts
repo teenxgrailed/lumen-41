@@ -92,4 +92,31 @@ describe("raising an operations alert", () => {
       raiseOperationsAlert("db", "critical", "database unreachable")
     ).resolves.toBe(true);
   });
+
+  it("uses a fallback recipient only for the alert that names one", async () => {
+    delete process.env.NEEDT_ALERT_EMAIL;
+
+    await raiseOperationsAlert("payment:ch_1", "critical", "paid, no plan", {
+      fallbackTo: "hello@needt.app",
+    });
+    await raiseOperationsAlert("queue:mail", "critical", "mail stuck");
+    await raiseOperationsAlert("cron:reschedule", "critical", "cron missed");
+
+    expect(EmailService.sendEmail).toHaveBeenCalledTimes(1);
+    expect(EmailService.sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ to: "hello@needt.app" })
+    );
+  });
+
+  it("tells a caller that needs delivery when the mail failed", async () => {
+    (EmailService.sendEmail as jest.Mock).mockRejectedValue(
+      new Error("resend down")
+    );
+
+    await expect(
+      raiseOperationsAlert("payment:ch_1", "critical", "paid, no plan", {
+        requireDelivery: true,
+      })
+    ).resolves.toBe(false);
+  });
 });

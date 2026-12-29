@@ -103,3 +103,47 @@ describe("/api/account/deletion for a sandbox account", () => {
     expect(cancelAccountDeletion).toHaveBeenCalledWith("sandbox-1");
   });
 });
+
+describe("/api/account/deletion for an account with no email (X sign-in)", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(authenticateAccountRequest).mockResolvedValue({
+      user: { id: "x-user", email: null, isActive: true },
+      sessionHash: "session-hash",
+    });
+    jest.mocked(scheduleAccountDeletion).mockResolvedValue({
+      id: "request-9",
+      status: "SCHEDULED",
+      scheduledFor: SCHEDULED_FOR,
+    } as never);
+    jest.mocked(enqueueAccountDeletion).mockResolvedValue({} as never);
+  });
+
+  it("asks the account check to let an account without an address through", async () => {
+    await POST(call("POST"));
+    await DELETE(call("DELETE"));
+    for (const [, options] of jest.mocked(authenticateAccountRequest).mock
+      .calls) {
+      expect(options).toEqual({ allowWithoutEmail: true });
+    }
+    expect(authenticateAccountRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it("schedules the deletion with the same recent re-authentication", async () => {
+    const response = await POST(call("POST"));
+    expect(response.status).toBe(202);
+    expect(scheduleAccountDeletion).toHaveBeenCalledWith(
+      "x-user",
+      "session-hash"
+    );
+  });
+
+  it("without that re-authentication it is refused, no email or not", async () => {
+    jest
+      .mocked(scheduleAccountDeletion)
+      .mockRejectedValue(new Error("RECENT_AUTHENTICATION_REQUIRED"));
+    const response = await POST(call("POST"));
+    expect(response.status).toBe(403);
+    expect(enqueueAccountDeletion).not.toHaveBeenCalled();
+  });
+});

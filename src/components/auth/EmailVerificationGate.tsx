@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 
+import { AddEmailScreen } from "@/components/needt3/auth/AddEmailScreen";
 import { CheckInboxScreen } from "@/components/needt3/auth/CheckInboxScreen";
 import { Button } from "@/components/ui/button";
 
@@ -135,6 +136,19 @@ export function EmailVerificationGate({
     } finally {
       setSending(false);
     }
+  }
+
+  /* An account with no address at all (X sign-in): there is nothing to
+     resend, so it is asked for one first. */
+  if (status?.required && !status.verified && !status.email) {
+    return (
+      <AddEmailScreen
+        linksFor={inboxLinks}
+        onSignOut={() => void signOutOfNeedt("/start")}
+        initialUi={ui?.initialUi}
+        uiForced={ui?.uiForced}
+      />
+    );
   }
 
   if (status?.required && !status.verified) {
