@@ -1880,11 +1880,12 @@ async function expectCaret(page: Page, at: string) {
 
 /*
  * A point of a cell beside what it shows: the chip of a date opens the
- * calendar and a box ticks, so a person clicks next to them to select.
+ * calendar and a box ticks. The strip above them is clear of both, of the
+ * fill handle in the corner and of the column borders that resize.
  */
 async function beside(cell: Locator) {
   const box = (await cell.boundingBox())!;
-  return { position: { x: box.width - 8, y: box.height - 4 } };
+  return { position: { x: box.width / 2, y: 3 } };
 }
 
 /** Selects a cell from whatever is in it: a click, then Escape if written. */
@@ -2789,6 +2790,16 @@ test("Sheet: a copied range is tab separated text and an HTML table", async ({
 
 /* ───────── 8.7 two browsers ───────── */
 
+/** A cell's words without the name label of the other person's cursor. */
+const wordsIn = (cell: Locator) => () =>
+  cell.evaluate((element) => {
+    const copy = element.cloneNode(true) as Element;
+    copy
+      .querySelectorAll('[class*="collaboration-carets"]')
+      .forEach((node) => node.remove());
+    return copy.textContent;
+  });
+
 for (const way of ["a paste", "a fill"] as const) {
   test(`Sheet: two browsers, ${way} in one while the other types, and undo`, async ({
     page,
@@ -2857,8 +2868,8 @@ for (const way of ["a paste", "a fill"] as const) {
     both[4][2] = words;
     await rowsAre(doc.id, both);
     for (const view of [page, other]) {
-      await expect(cellOf(tableOf(view), 5, 2)).toHaveText(words);
-      await expect(cellOf(tableOf(view), 3, 1)).toHaveText("30");
+      await expect.poll(wordsIn(cellOf(tableOf(view), 5, 2))).toBe(words);
+      await expect.poll(wordsIn(cellOf(tableOf(view), 3, 1))).toBe("30");
     }
 
     await page.waitForTimeout(700);
@@ -2867,8 +2878,8 @@ for (const way of ["a paste", "a fill"] as const) {
     mine[4][2] = words;
     await rowsAre(doc.id, mine);
     for (const view of [page, other]) {
-      await expect(cellOf(tableOf(view), 5, 2)).toHaveText(words);
-      await expect(cellOf(tableOf(view), 3, 1)).toHaveText("");
+      await expect.poll(wordsIn(cellOf(tableOf(view), 5, 2))).toBe(words);
+      await expect.poll(wordsIn(cellOf(tableOf(view), 3, 1))).toBe("");
     }
     expect([...errors, ...otherErrors]).toEqual([]);
     await second.close();
