@@ -390,6 +390,8 @@ function caretKey(editor: Editor, view: EditorView, event: KeyboardEvent) {
         from + context.cell.content.size,
         session.original.content
       );
+      // The old value is back, so the cell is drawn again, not typed into.
+      tr.setMeta(cellDisplayKey, { cell: null });
       commit(editor, tr.setSelection(CellSelection.create(tr.doc, from - 1)));
     } else selectCell(view, context.cellPos);
     return true;
@@ -611,7 +613,8 @@ function paste(
   const words = (value: SourceCell) => {
     const { schema, tr } = view.state;
     const content =
-      value.content ?? cellContent(schema, value.text, value.link);
+      value.content ??
+      cellContent(schema, convertCell(value, "text"), value.link);
     view.dispatch(
       tr.replaceSelection(new Slice(content, 1, 1)).scrollIntoView()
     );
