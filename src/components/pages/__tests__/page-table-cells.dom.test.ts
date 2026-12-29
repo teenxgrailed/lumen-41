@@ -405,6 +405,24 @@ describe("typing, deleting and pasting", () => {
     expect(column(2)).toEqual(["Yes", "No", "No"]);
   });
 
+  it("leaves a drawn date alone when the text goes into another cell", () => {
+    // The browser is ahead of the editor's caret right after a click.
+    make(table(GOOD));
+    caretIn(3);
+    const { view } = editor!;
+    let other = 0;
+    editor!.state.doc.firstChild!.child(1).forEach((_, offset, c) => {
+      if (c === 0)
+        other =
+          1 + editor!.state.doc.firstChild!.child(0).nodeSize + 1 + offset + 2;
+    });
+    const handled = view.someProp("handleTextInput", (handler) =>
+      handler(view, other, other, "4", () => view.state.tr)
+    );
+    expect(handled).toBeFalsy();
+    expect(texts(1)).toEqual(GOOD);
+  });
+
   it("pastes plain text over a drawn value", () => {
     make(table(GOOD));
     caretIn(3);

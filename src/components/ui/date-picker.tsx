@@ -41,6 +41,8 @@ interface DatePickerProps {
   accent?: boolean;
   showIcon?: boolean;
   labelFormat?: string;
+  /** Where the calendar is mounted; the body when omitted (the v3 scope passes its layer). */
+  container?: HTMLElement | null;
 }
 
 interface Shortcut {
@@ -87,6 +89,7 @@ export function DatePicker({
   accent = false,
   showIcon = true,
   labelFormat,
+  container,
 }: DatePickerProps) {
   const [open, setOpen] = useState(false);
   const isMobile = useIsMobile(640);
@@ -121,7 +124,7 @@ export function DatePicker({
     return (
       <BottomSheet open={open} onOpenChange={setOpen}>
         <BottomSheetTrigger asChild>{trigger}</BottomSheetTrigger>
-        <BottomSheetContent className="max-h-[88dvh] p-0">
+        <BottomSheetContent container={container} className="max-h-[88dvh] p-0">
           <BottomSheetTitle className="sr-only">{ariaLabel}</BottomSheetTitle>
           <BottomSheetDescription className="sr-only">
             Pick a date or choose a shortcut.
@@ -144,6 +147,7 @@ export function DatePicker({
       <PopoverContent
         align="start"
         sideOffset={6}
+        container={container}
         className="w-[443px] overflow-hidden p-0"
       >
         <DatePickerPanel
@@ -171,10 +175,7 @@ function DatePickerPanel({
   mobile?: boolean;
 }) {
   const weekStartsOn = useWeekStartDay() === "sunday" ? 0 : 1;
-  const shortcuts = useMemo(
-    () => shortcutDates(weekStartsOn),
-    [weekStartsOn]
-  );
+  const shortcuts = useMemo(() => shortcutDates(weekStartsOn), [weekStartsOn]);
   const selectDate = (date: Date | undefined) => {
     if (!date) return;
     onChange(withExistingTime(date, value));
@@ -202,7 +203,9 @@ function DatePickerPanel({
         >
           <div className="flex min-w-0 items-center gap-1">
             <CalendarDays className="h-4 w-4 flex-none text-[var(--text-muted)]" />
-            <span className="truncate font-normal">{formatHeaderDate(value)}</span>
+            <span className="truncate font-normal">
+              {formatHeaderDate(value)}
+            </span>
           </div>
           {value && (
             <button
@@ -232,7 +235,9 @@ function DatePickerPanel({
         {includeTime && (
           <div className="mt-2 flex min-h-12 items-center gap-2 border-t border-[var(--menu-border)] px-3 py-2">
             <Clock3 className="h-4 w-4 text-[var(--text-muted)]" />
-            <span className="text-[13px] text-[var(--text-secondary)]">Time</span>
+            <span className="text-[13px] text-[var(--text-secondary)]">
+              Time
+            </span>
             <input
               type="time"
               value={value ? format(value, "HH:mm") : ""}
@@ -282,9 +287,7 @@ function DatePickerPanel({
             }}
             className={cn(
               "flex items-center justify-between gap-2 rounded-md text-left text-[13px] leading-[18px] text-[var(--text-primary)] transition-colors duration-150 hover:bg-[var(--menu-item-hover)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--control-border)]",
-              mobile
-                ? "min-h-12 px-3 last:col-span-2"
-                : "h-[30px] px-2 py-1.5"
+              mobile ? "min-h-12 px-3 last:col-span-2" : "h-[30px] px-2 py-1.5"
             )}
           >
             <span className="font-normal">{shortcut.label}</span>

@@ -36,9 +36,12 @@ BottomSheetOverlay.displayName = "BottomSheetOverlay";
 
 const BottomSheetContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
-  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>
->(({ className, children, ...props }, ref) => (
-  <BottomSheetPortal>
+  React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & {
+    /** Where the sheet is mounted; the body when omitted (the v3 scope passes its layer). */
+    container?: HTMLElement | null;
+  }
+>(({ className, children, container, ...props }, ref) => (
+  <BottomSheetPortal container={container ?? undefined}>
     <BottomSheetOverlay />
     <DialogPrimitive.Content
       ref={ref}
