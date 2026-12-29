@@ -22,7 +22,7 @@ import { CellSelection, TableMap } from "@tiptap/pm/tables";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 import { type TableColumnType, matchOption } from "@/lib/pages/table-columns";
-import { TABLE_MAX_CELL_LENGTH } from "@/lib/pages/table-data";
+import { TABLE_MAX_CELL_LENGTH, isWebAddress } from "@/lib/pages/table-data";
 
 import { type SourceCell, convertCell } from "./cell-convert";
 import { caretInDrawnCell, cellDisplayKey } from "./cell-display";
@@ -47,7 +47,7 @@ import {
   isTable,
   plainCellText,
 } from "./table-model";
-import { commit, insertRow, setCellText } from "./table-ops";
+import { commit, commitWithTyping, insertRow, setCellText } from "./table-ops";
 import {
   cellContent,
   cellString,
@@ -289,7 +289,9 @@ function settle(editor: Editor, context: CellContext) {
     const spec = columnSpecs(context.table)[context.column];
     value = matchOption(spec, text)?.label ?? text;
   }
-  if (value !== text) setCellText(editor, context.cellPos, value);
+  if (value !== text) {
+    setCellText(editor, context.cellPos, value, commitWithTyping);
+  }
 }
 
 /* ───────── keys ───────── */
@@ -635,10 +637,17 @@ function paste(
 
   let block = grid?.cells;
   if (size <= 1) {
-    const value = block?.[0][0] ?? { text: text.replace(/\n+$/, "") };
+    const address = text.trim();
+    const value: SourceCell = block?.[0][0] ?? {
+      text: text.replace(/\n+$/, ""),
+      ...(isWebAddress(address) ? { link: address } : {}),
+    };
     if (cells) {
       // Formatted words into one text cell: the editor keeps the formatting.
-      if (!grid && (!text || (oneCell(cells) && typeOf(context) === "text"))) {
+      // An address alone replaces them: the editor would only link the old ones.
+      const formatted =
+        !value.link && oneCell(cells) && typeOf(context) === "text";
+      if (!grid && (!text || formatted)) {
         return false;
       }
     } else {

@@ -40,9 +40,10 @@ RUN npm run build:collaboration
 # Web builder stage - adds the Next build on top of the shared runtime build.
 FROM runtime-builder AS builder
 WORKDIR /app
-# Next.js type checking can exceed Node's default ~2 GiB heap in Coolify's
-# source build. Match the dedicated production Dockerfile's build allowance.
-ENV NODE_OPTIONS=--max-old-space-size=4096
+# The web build outgrew 4 GiB: two of three release builds on 2026-12-29 died
+# with "heap out of memory" at about 3.4 GiB in use. ci.yml runs the same build
+# with 6 GiB, so the release image gets the same.
+ENV NODE_OPTIONS=--max-old-space-size=6144
 # Release images are built in CI and passed NEEDT_BUILD_SHA; Coolify's own
 # source build passes SOURCE_COMMIT instead, which stays as the fallback.
 ARG SOURCE_COMMIT=local

@@ -8,6 +8,7 @@
 import { Editor, type JSONContent } from "@tiptap/core";
 import Collaboration from "@tiptap/extension-collaboration";
 import { CellSelection, TableMap } from "@tiptap/pm/tables";
+import { yUndoPluginKey } from "@tiptap/y-tiptap";
 import * as Y from "yjs";
 
 import {
@@ -1382,6 +1383,48 @@ it("keeps every digit of one shortened number pasted into the text", () => {
     text: "1.23457E+11",
   });
   expect(editor.getText()).toBe("123456789012");
+});
+
+it.each<[number, string, string, string]>([
+  [4, "new", "New", ""],
+  [3, "5.1.2027", "2027-01-05", "2026-12-29"],
+  [2, "x", "Yes", "No"],
+])(
+  "undoes a typed value in column %i together with its spelling",
+  (column, typed, written, held) => {
+    const editor = pair(stock()).first;
+    // Yjs keeps its own clock: move its last change into the past instead.
+    const manager = () =>
+      yUndoPluginKey.getState(editor.state)!.undoManager as {
+        lastChange: number;
+        stopCapturing: () => void;
+      };
+    if (!held) {
+      select(editor, 1, column);
+      press(editor, "Delete");
+    }
+    manager().stopCapturing();
+    select(editor, 1, column);
+    type(editor, typed);
+    // a pause before Enter
+    manager().lastChange -= 10_000;
+    press(editor, "Enter");
+    expect(grid(editor)[1][column]).toBe(written);
+    editor.commands.undo();
+    expect(grid(editor)[1][column]).toBe(held);
+  }
+);
+
+it("replaces a selected cell with a pasted address", () => {
+  const editor = make(stock());
+  select(editor, 1, 0);
+  paste(editor, { text: "https://example.com/a" });
+  expect(grid(editor)[1][0]).toBe("https://example.com/a");
+  expect(grid(editor)[1][1]).toBe("45");
+  // the caret in words keeps the editor's own way
+  caret(editor, 2, 0);
+  paste(editor, { text: "https://example.com/b" });
+  expect(grid(editor)[2][0]).toContain("Jeans");
 });
 
 it("fills down from the first data row when the header is selected too", () => {
