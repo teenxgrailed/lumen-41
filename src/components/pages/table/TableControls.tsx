@@ -86,6 +86,8 @@ interface Popup extends Target {
   kind: TableRequestKind;
   /** What the row or column held, to notice someone else's change. */
   print: string;
+  /** Counts the requests: a new one opens a fresh picker. */
+  request?: number;
 }
 
 interface Drag {
@@ -149,6 +151,7 @@ export function TableControls({
     to: number | null;
   } | null>(null);
   const swallowClick = useRef(false);
+  const requests = useRef(0);
 
   const target = popup ?? hover;
   const body = target?.body ?? null;
@@ -213,6 +216,7 @@ export function TableControls({
       const axis = axisOf(request.kind);
       setPopup({
         kind: request.kind,
+        request: (requests.current += 1),
         body: found,
         row: request.row,
         column: request.column,
@@ -241,7 +245,7 @@ export function TableControls({
         if (editor.isDestroyed) return;
         const wrapper = element.closest?.(".tableWrapper");
         setHover((previous) => {
-          let found =
+          let found: HTMLElement | null =
             wrapper && layer.current?.parentElement?.contains(wrapper)
               ? wrapper.querySelector("tbody")
               : null;
@@ -637,7 +641,8 @@ export function TableControls({
 
       {popup?.kind === "date" && cell && (
         <CellDate
-          key={cell.cellPos}
+          // Not the cell's position: typing above the table moves that.
+          key={popup.request}
           value={parseCellDate(cellText)}
           anchor={menuAnchor()}
           onChange={(date) =>

@@ -11,7 +11,6 @@ import { parseColumnOptions, parseColumnType } from "@/lib/pages/table-columns";
 
 import { cellDisplay } from "./cell-display";
 import { keepColumnTypes } from "./keep-column-types";
-import { requestTable } from "./table-events";
 import { cellContext } from "./table-model";
 import { moveColumn, moveRow } from "./table-ops";
 
@@ -63,13 +62,13 @@ export const PageTableHeader = TableHeader.extend({
   },
 });
 
-/** Move the row or column at the caret one step. False outside a table. */
+/** Move the row or column at the caret one step. False when nothing moved. */
 function step(editor: Editor, axis: "row" | "column", by: -1 | 1) {
   const at = cellContext(editor.state.selection.$from);
-  if (!at || !editor.isEditable) return false;
-  if (axis === "row") moveRow(editor, at.tablePos, at.row, at.row + by);
-  else moveColumn(editor, at.tablePos, at.column, at.column + by);
-  return true;
+  if (!at) return false;
+  return axis === "row"
+    ? moveRow(editor, at.tablePos, at.row, at.row + by)
+    : moveColumn(editor, at.tablePos, at.column, at.column + by);
 }
 
 export const PageTableColumns = Extension.create({
@@ -77,11 +76,13 @@ export const PageTableColumns = Extension.create({
 
   addKeyboardShortcuts() {
     return {
-      "Alt-Shift-ArrowUp": () => step(this.editor, "row", -1),
-      "Alt-Shift-ArrowDown": () => step(this.editor, "row", 1),
-      "Alt-Shift-ArrowLeft": () => step(this.editor, "column", -1),
-      "Alt-Shift-ArrowRight": () => step(this.editor, "column", 1),
-      // The toolbar pattern's key: from the cell to the table bar.
+      // Not Alt+Shift+arrows alone: on macOS that selects text.
+      "Mod-Alt-Shift-ArrowUp": () => step(this.editor, "row", -1),
+      "Mod-Alt-Shift-ArrowDown": () => step(this.editor, "row", 1),
+      "Mod-Alt-Shift-ArrowLeft": () => step(this.editor, "column", -1),
+      "Mod-Alt-Shift-ArrowRight": () => step(this.editor, "column", 1),
+      // The toolbar pattern's key: from the cell to the table bar, where the
+      // row and column menus are.
       "Alt-F10": () => {
         if (!cellContext(this.editor.state.selection.$from)) return false;
         const first = this.editor.view.dom.ownerDocument.querySelector(
@@ -89,17 +90,6 @@ export const PageTableColumns = Extension.create({
         );
         (first as HTMLElement | null)?.focus();
         return !!first;
-      },
-      "Mod-Alt-m": () => {
-        const at = cellContext(this.editor.state.selection.$from);
-        if (!at || !this.editor.isEditable) return false;
-        requestTable(this.editor, {
-          kind: "column",
-          tablePos: at.tablePos,
-          row: at.row,
-          column: at.column,
-        });
-        return true;
       },
     };
   },

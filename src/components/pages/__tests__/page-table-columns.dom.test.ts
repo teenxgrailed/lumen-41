@@ -275,16 +275,21 @@ describe("moving columns", () => {
   it("works from the keyboard", () => {
     const editor = make(batch());
     caret(editor, "Jeans");
-    const press = (key: string) =>
+    // True when the editor left the key alone.
+    const press = (key: string, ctrlKey = true) =>
       editor.view.dom.dispatchEvent(
         new KeyboardEvent("keydown", {
           key,
+          ctrlKey,
           altKey: true,
           shiftKey: true,
           bubbles: true,
           cancelable: true,
         })
       );
+    // macOS selects text with Alt+Shift+arrows
+    expect(press("ArrowUp", false)).toBe(true);
+    expect(grid(editor)[1][0]).toBe("Jacket");
     press("ArrowUp");
     expect(grid(editor).map((r) => r[0])).toEqual([
       "Item",
@@ -295,6 +300,8 @@ describe("moving columns", () => {
     // the caret went with the row
     press("ArrowRight");
     expect(grid(editor)[1]).toEqual(["60", "Jeans", "Sold"]);
+    // nothing to move above the header: the key stays with the browser
+    expect(press("ArrowUp")).toBe(true);
   });
 });
 
@@ -533,4 +540,138 @@ describe("undo and collaboration", () => {
     expect(a.getJSON()).toEqual(b.getJSON());
     expect(grid(a)[0]).toEqual(["Cap", "15", "New"]);
   });
+});
+
+describe("a move while someone else types", () => {
+  /** Append a mark to every cell outside the row or column being moved. */
+  function typeOutside(
+    editor: Editor,
+    keep: (r: number, c: number) => boolean
+  ) {
+    const ends: number[] = [];
+    editor.state.doc.nodeAt(tablePos(editor))!.forEach((row, rowAt, r) => {
+      row.forEach((node, cellAtOffset, c) => {
+        if (keep(r, c)) return;
+        const start = tablePos(editor) + 1 + rowAt + 1 + cellAtOffset;
+        ends.push(start + node.nodeSize - 2);
+      });
+    });
+    ends
+      .reverse()
+      .forEach((end) =>
+        editor.view.dispatch(editor.state.tr.insertText("0", end))
+      );
+  }
+
+  const shifted = <T>(list: T[], from: number, to: number) => {
+    const next = [...list];
+    next.splice(to, 0, ...next.splice(from, 1));
+    return next;
+  };
+
+  it.each([
+    ["the menu", (a: Editor) => insertRow(a, tablePos(a), 0)],
+    [
+      "the table bar",
+      (a: Editor) => {
+        a.commands.setTextSelection(tablePos(a) + 4);
+        return runTableAction(a, "rowAbove");
+      },
+    ],
+  ])(
+    "keeps edits to the old first row in it when %s adds one above",
+    (_, add) => {
+      const one = new Y.Doc();
+      const two = new Y.Doc();
+      const sync = () => {
+        Y.applyUpdate(
+          two,
+          Y.encodeStateAsUpdate(one, Y.encodeStateVector(two))
+        );
+        Y.applyUpdate(
+          one,
+          Y.encodeStateAsUpdate(two, Y.encodeStateVector(one))
+        );
+      };
+      const a = collaborator(one);
+      a.commands.setContent(batch(false));
+      sync();
+      const b = collaborator(two);
+      const before = grid(a);
+
+      expect(add(a)).toBe(true);
+      typeOutside(b, () => false);
+      sync();
+
+      expect(grid(a)).toEqual([
+        ["", "", ""],
+        ...before.map((row) => row.map((text) => `${text}0`)),
+      ]);
+      expect(types(a)).toEqual(TYPED);
+      expect(strays(a)).toEqual([]);
+      expect(b.getJSON()).toEqual(a.getJSON());
+    }
+  );
+
+  const cases: [string, "row" | "column", boolean, number, number][] = [];
+  for (const header of [true, false]) {
+    const rows = header ? [1, 2, 3] : [0, 1, 2];
+    for (const from of rows) {
+      for (const to of rows) {
+        if (from !== to) cases.push(["rows", "row", header, from, to]);
+      }
+    }
+    for (const from of [0, 1, 2]) {
+      for (const to of [0, 1, 2]) {
+        if (from !== to) cases.push(["columns", "column", header, from, to]);
+      }
+    }
+  }
+
+  it.each(cases)(
+    "%s: keeps every other %s's edits in place (header %s, %i to %i)",
+    (_, axis, header, from, to) => {
+      const one = new Y.Doc();
+      const two = new Y.Doc();
+      const sync = () => {
+        Y.applyUpdate(
+          two,
+          Y.encodeStateAsUpdate(one, Y.encodeStateVector(two))
+        );
+        Y.applyUpdate(
+          one,
+          Y.encodeStateAsUpdate(two, Y.encodeStateVector(one))
+        );
+      };
+      const a = collaborator(one);
+      a.commands.setContent(batch(header));
+      sync();
+      const b = collaborator(two);
+      const before = grid(a);
+      const moved = (r: number, c: number) => (axis === "row" ? r : c) === from;
+
+      const move = axis === "row" ? moveRow : moveColumn;
+      expect(move(a, tablePos(a), from, to)).toBe(true);
+      typeOutside(b, moved);
+      sync();
+
+      const typed = before.map((row, r) =>
+        row.map((text, c) => (moved(r, c) ? text : `${text}0`))
+      );
+      const expected =
+        axis === "row"
+          ? shifted(typed, from, to)
+          : typed.map((row) => shifted(row, from, to));
+      expect(grid(a)).toEqual(expected);
+      expect(b.getJSON()).toEqual(a.getJSON());
+      expect(strays(a)).toEqual([]);
+
+      // one undo puts the order back and keeps what was typed
+      a.commands.undo();
+      sync();
+      expect(grid(a)).toEqual(typed);
+      expect(b.getJSON()).toEqual(a.getJSON());
+      expect(strays(a)).toEqual([]);
+    }
+  );
 });

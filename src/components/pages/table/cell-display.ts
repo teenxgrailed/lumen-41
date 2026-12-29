@@ -5,7 +5,13 @@
  */
 import type { Editor } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
-import { type EditorState, Plugin, PluginKey } from "@tiptap/pm/state";
+import {
+  type EditorState,
+  Plugin,
+  PluginKey,
+  TextSelection,
+  type Transaction,
+} from "@tiptap/pm/state";
 import { TableMap } from "@tiptap/pm/tables";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
@@ -13,6 +19,7 @@ import {
   CHECKBOX_OFF,
   CHECKBOX_ON,
   type TableColumnSpec,
+  type TableColumnType,
   matchOption,
 } from "@/lib/pages/table-columns";
 
@@ -42,6 +49,33 @@ const TYPE_NAMES: Record<string, string> = {
   url: "Link column",
 };
 
+interface CellDisplayState {
+  /**
+   * The position of the checkbox or date cell being typed into, or null. Such
+   * a cell shows its plain text until the caret leaves, so what is typed is
+   * seen and "No" does not turn into a box halfway through "Not yet".
+   */
+  typing: number | null;
+  /** Kept up to date while the page is edited; null until the first change. */
+  set: DecorationSet | null;
+}
+
+export const cellDisplayKey = new PluginKey<CellDisplayState>(
+  "needtCellDisplay"
+);
+
+const typingIn = (state: EditorState) =>
+  cellDisplayKey.getState(state)?.typing ?? null;
+
+/** Checkbox and date cells hide their text once drawn. */
+const hidesText = (type: TableColumnType) =>
+  type === "checkbox" || type === "date";
+
+function stopTyping(view: EditorView) {
+  if (typingIn(view.state) === null) return;
+  view.dispatch(view.state.tr.setMeta(cellDisplayKey, { cell: null }));
+}
+
 /** The cell a widget sits in, from the widget's own position. */
 function contextAt(view: EditorView, pos: number | undefined) {
   return pos === undefined ? null : cellContext(view.state.doc.resolve(pos));
@@ -62,6 +96,7 @@ function openPicker(
   kind: "select" | "date",
   context: CellContext
 ) {
+  stopTyping(editor.view);
   requestTable(editor, {
     kind,
     tablePos: context.tablePos,
@@ -289,43 +324,88 @@ function drawCell(
   out.push(Decoration.node(cellPos, cellPos + cell.nodeSize, attrs));
 }
 
-function drawTable(
+/** What the cells of a table are drawn from, besides their own text. */
+interface Frame {
+  map: TableMap;
+  specs: TableColumnSpec[];
+  header: boolean;
+  titles: string[];
+  /** Rows drawn under one key stay right under an equal one. */
+  key: string;
+}
+
+const frames = new WeakMap<ProseMirrorNode, Frame | null>();
+
+/** Null when every column is text, so nothing is drawn. */
+function frameOf(table: ProseMirrorNode) {
+  let frame = frames.get(table);
+  if (frame !== undefined) return frame;
+  const specs = columnSpecs(table);
+  if (specs.every((spec) => spec.type === "text")) frame = null;
+  else {
+    const map = TableMap.get(table);
+    const header = isHeaderRow(table);
+    const titles = specs.map((spec, column) =>
+      spec.type === "text"
+        ? ""
+        : (header
+            ? table.nodeAt(map.map[column])?.textContent.trim()
+            : undefined) || TYPE_NAMES[spec.type].replace(" column", "")
+    );
+    const key = JSON.stringify([specs, titles, header]);
+    frame = { map, specs, header, titles, key };
+  }
+  frames.set(table, frame);
+  return frame;
+}
+
+interface Row {
+  table: ProseMirrorNode;
+  row: ProseMirrorNode;
+  rowPos: number;
+  /** From the start of the table's content, as `TableMap` counts. */
+  offset: number;
+  index: number;
+}
+
+function tableRows(doc: ProseMirrorNode) {
+  const rows: Row[] = [];
+  doc.descendants((table, pos) => {
+    if (isTable(table)) {
+      table.forEach((row, offset, index) =>
+        rows.push({ table, row, offset, index, rowPos: pos + 1 + offset })
+      );
+    }
+    return !table.isTextblock;
+  });
+  return rows;
+}
+
+function drawRow(
   editor: Editor,
   editable: boolean,
   out: Decoration[],
-  table: ProseMirrorNode,
-  tablePos: number
+  { table, row, rowPos, offset, index }: Row
 ) {
-  const specs = columnSpecs(table);
-  if (specs.every((spec) => spec.type === "text")) return;
-  const map = TableMap.get(table);
-  const header = isHeaderRow(table);
-  const seen = new Set<number>();
-  for (let row = 0; row < map.height; row += 1) {
-    for (let column = 0; column < map.width; column += 1) {
-      const offset = map.map[row * map.width + column];
-      if (seen.has(offset)) continue;
-      seen.add(offset);
-      const spec = specs[column];
-      if (spec.type === "text") continue;
-      const cell = table.nodeAt(offset)!;
-      const cellPos = tablePos + 1 + offset;
-      if (row === 0 && header) {
-        out.push(
-          Decoration.node(cellPos, cellPos + cell.nodeSize, {
-            "data-col-head": spec.type,
-            "aria-description": TYPE_NAMES[spec.type],
-          })
-        );
-        continue;
-      }
-      const title =
-        (header
-          ? table.nodeAt(map.map[column])?.textContent.trim()
-          : undefined) || TYPE_NAMES[spec.type].replace(" column", "");
-      drawCell(editor, editable, out, cell, cellPos, spec, title);
+  const frame = frameOf(table);
+  if (!frame) return;
+  row.forEach((cell, cellOffset) => {
+    const column = frame.map.colCount(offset + 1 + cellOffset);
+    const spec = frame.specs[column];
+    if (spec.type === "text") return;
+    const cellPos = rowPos + 1 + cellOffset;
+    if (index === 0 && frame.header) {
+      out.push(
+        Decoration.node(cellPos, cellPos + cell.nodeSize, {
+          "data-col-head": spec.type,
+          "aria-description": TYPE_NAMES[spec.type],
+        })
+      );
+      return;
     }
-  }
+    const title = frame.titles[column];
+    drawCell(editor, editable, out, cell, cellPos, spec, title);
+  });
 }
 
 export function tableDecorations(
@@ -334,11 +414,49 @@ export function tableDecorations(
   editable: boolean
 ) {
   const out: Decoration[] = [];
-  doc.descendants((node, pos) => {
-    if (isTable(node)) drawTable(editor, editable, out, node, pos);
-    return !node.isTextblock;
-  });
+  for (const row of tableRows(doc)) drawRow(editor, editable, out, row);
   return DecorationSet.create(doc, out);
+}
+
+/** The decorations wholly inside a node that runs from `from` to `to`. */
+const inside = (set: DecorationSet, from: number, to: number) =>
+  set.find(from, to).filter((item) => item.from >= from && item.to <= to);
+
+/**
+ * The editable page's decorations after a change. Rows the change did not
+ * touch keep theirs, moved along; only the others are drawn again, so a
+ * keystroke in a long table costs one row.
+ */
+function redraw(
+  editor: Editor,
+  old: DecorationSet,
+  tr: Transaction,
+  before: ProseMirrorNode
+) {
+  const set = old.map(tr.mapping, tr.doc);
+  const back = tr.mapping.invert();
+  const rows = tableRows(tr.doc);
+  const changed = rows.filter(({ table, row, rowPos, index }) => {
+    const was = back.map(rowPos, 1);
+    const now = tr.mapping.mapResult(was, 1);
+    if (now.pos !== rowPos || now.deletedAfter) return true;
+    if (before.nodeAt(was) !== row) return true;
+    const $was = before.resolve(was);
+    return (
+      ($was.index() === 0) !== (index === 0) ||
+      frameOf($was.parent)?.key !== frameOf(table)?.key
+    );
+  });
+  // Most of it changed (somebody else's edit rewrites the page): start over.
+  if (changed.length * 2 > rows.length) {
+    return tableDecorations(editor, tr.doc, true);
+  }
+  const fresh: Decoration[] = [];
+  const stale = changed.flatMap((item) => {
+    drawRow(editor, true, fresh, item);
+    return inside(set, item.rowPos, item.rowPos + item.row.nodeSize);
+  });
+  return set.remove(stale).add(tr.doc, fresh);
 }
 
 /** The drawn cell the caret is in, outlined because its caret is hidden. */
@@ -355,56 +473,142 @@ function activeCell(state: EditorState, set: DecorationSet) {
   ]);
 }
 
-/** The typed body cell at the caret, with what it holds. */
+/** The typed cell shows its text while it is typed into, without controls. */
+function asText(state: EditorState, set: DecorationSet, cellPos: number) {
+  const context = cellContext(state.doc.resolve(cellPos + 2));
+  if (!context) return set;
+  const spec = columnSpecs(context.table)[context.column];
+  const text = (plainCellText(context.cell) ?? "").trim();
+  const bad =
+    spec.type === "checkbox"
+      ? checkboxValue(text) === null
+      : !!text && !parseCellDate(text);
+  const end = cellPos + context.cell.nodeSize;
+  return set.remove(inside(set, cellPos, end)).add(state.doc, [
+    Decoration.node(cellPos, end, {
+      "data-cell-type": spec.type,
+      ...(bad ? { "data-cell-bad": "" } : {}),
+    }),
+  ]);
+}
+
+/**
+ * The typed body cell at the caret, with what it holds. Selected cells are not
+ * a caret: the table deletes and pastes those itself.
+ */
 function typedCell(view: EditorView) {
-  if (!view.editable) return null;
-  const context = cellContext(view.state.selection.$from);
+  const { selection } = view.state;
+  if (!view.editable || !(selection instanceof TextSelection)) return null;
+  if (!selection.$from.sameParent(selection.$to)) return null;
+  const context = cellContext(selection.$from);
   if (!context) return null;
   if (context.row === 0 && isHeaderRow(context.table)) return null;
   const spec = columnSpecs(context.table)[context.column];
   const raw = plainCellText(context.cell);
   if (spec.type === "text" || raw === null) return null;
   const text = raw.trim();
-  // "Drawn" cells hide their text, so typing into them would be blind.
+  const typing = typingIn(view.state) === context.cellPos;
+  // "Drawn" cells hide their text.
   const drawn =
-    (spec.type === "checkbox" && !!text && checkboxValue(text) !== null) ||
-    (spec.type === "date" && !!parseCellDate(text));
-  return { context, spec, text, drawn };
+    !typing &&
+    ((spec.type === "checkbox" && !!text && checkboxValue(text) !== null) ||
+      (spec.type === "date" && !!parseCellDate(text)));
+  return { context, spec, raw, text, typing, drawn };
 }
 
-export const cellDisplayKey = new PluginKey("needtCellDisplay");
+/** The cell being typed into once `tr` is applied. */
+function typingAfter(
+  tr: Transaction,
+  typing: number | null,
+  state: EditorState
+) {
+  const meta = tr.getMeta(cellDisplayKey) as
+    | { cell: number | null }
+    | undefined;
+  if (meta) return meta.cell;
+  // A phone keyboard or input method writes straight into the page.
+  const composing = tr.docChanged && tr.getMeta("composition") !== undefined;
+  if (!composing && typing === null) return null;
+  const context = cellContext(state.selection.$from);
+  if (!context) return null;
+  if (composing) {
+    const spec = columnSpecs(context.table)[context.column];
+    return hidesText(spec.type) ? context.cellPos : null;
+  }
+  // Somebody else's change rewrites the whole page: follow the caret.
+  if (tr.getMeta("y-sync$")) return context.cellPos;
+  return typing !== null && context.cellPos === tr.mapping.map(typing)
+    ? context.cellPos
+    : null;
+}
 
 export function cellDisplay(editor: Editor) {
   const cache = new WeakMap<ProseMirrorNode, Map<boolean, DecorationSet>>();
-  return new Plugin({
+  const drawn = (doc: ProseMirrorNode, editable: boolean) => {
+    let entry = cache.get(doc);
+    if (!entry) cache.set(doc, (entry = new Map()));
+    let set = entry.get(editable);
+    if (!set) {
+      set = tableDecorations(editor, doc, editable);
+      entry.set(editable, set);
+    }
+    return set;
+  };
+  return new Plugin<CellDisplayState>({
     key: cellDisplayKey,
+    state: {
+      init: () => ({ typing: null, set: null }),
+      apply(tr, value, before, state) {
+        const typing = typingAfter(tr, value.typing, state);
+        let { set } = value;
+        if (tr.docChanged) {
+          set = editor.isEditable
+            ? redraw(editor, set ?? drawn(before.doc, true), tr, before.doc)
+            : null;
+        }
+        return { typing, set };
+      },
+    },
     props: {
       decorations(state) {
-        const editable = editor.isEditable;
-        let entry = cache.get(state.doc);
-        if (!entry) cache.set(state.doc, (entry = new Map()));
-        let set = entry.get(editable);
-        if (!set) {
-          set = tableDecorations(editor, state.doc, editable);
-          entry.set(editable, set);
-        }
-        return editable ? activeCell(state, set) : set;
+        if (!editor.isEditable) return drawn(state.doc, false);
+        const set =
+          cellDisplayKey.getState(state)?.set ?? drawn(state.doc, true);
+        const typing = typingIn(state);
+        return typing === null
+          ? activeCell(state, set)
+          : asText(state, set, typing);
+      },
+      handleDOMEvents: {
+        blur(view) {
+          stopTyping(view);
+          return false;
+        },
       },
       handleKeyDown(view, event) {
         const at = typedCell(view);
         if (!at || event.isComposing) return false;
-        const { context, spec, text, drawn } = at;
+        const { context, spec, text, typing, drawn } = at;
         const plain = !event.ctrlKey && !event.metaKey && !event.shiftKey;
         if (!plain) return false;
         const enter = event.key === "Enter" && !event.altKey;
         const space = event.key === " " && !event.altKey;
         const open = event.altKey && event.key === "ArrowDown";
+        // Enter after typing a value that fits draws it.
+        const fits =
+          spec.type === "checkbox"
+            ? checkboxValue(text) !== null
+            : spec.type === "date" && !!parseCellDate(text);
+        if (typing && enter && fits) {
+          stopTyping(view);
+          return true;
+        }
         if (spec.type === "checkbox") {
-          if ((enter || space) && checkboxValue(text) !== null) {
+          if (!typing && (enter || space) && checkboxValue(text) !== null) {
             return toggle(editor, context);
           }
         } else if (spec.type === "date") {
-          if (open || ((enter || space) && (drawn || !text))) {
+          if (open || (!typing && (enter || space) && (drawn || !text))) {
             openPicker(editor, "date", context);
             return true;
           }
@@ -425,11 +629,35 @@ export function cellDisplay(editor: Editor) {
         }
         return false;
       },
-      handleTextInput(view) {
-        return typedCell(view)?.drawn ?? false;
+      handleTextInput(view, from, to, input) {
+        const at = typedCell(view);
+        if (!at || view.composing || !hidesText(at.spec.type)) return false;
+        const { cellPos } = at.context;
+        // Typing over a drawn value replaces it, as in a spreadsheet.
+        const start = at.drawn ? cellPos + 2 : from;
+        const end = at.drawn ? cellPos + 2 + at.raw.length : to;
+        const tr = view.state.tr.insertText(input, start, end);
+        view.dispatch(
+          tr
+            .setSelection(TextSelection.create(tr.doc, start + input.length))
+            .setMeta(cellDisplayKey, { cell: cellPos })
+            .scrollIntoView()
+        );
+        return true;
       },
-      handlePaste(view) {
-        return typedCell(view)?.drawn ?? false;
+      handlePaste(view, _event, slice) {
+        // Cells paste as cells. Anything else replaces a drawn value.
+        if (slice?.content.firstChild?.type.spec.tableRole) return false;
+        const at = typedCell(view);
+        if (at?.drawn) {
+          const start = at.context.cellPos + 2;
+          view.dispatch(
+            view.state.tr.setSelection(
+              TextSelection.create(view.state.doc, start, start + at.raw.length)
+            )
+          );
+        }
+        return false;
       },
     },
   });

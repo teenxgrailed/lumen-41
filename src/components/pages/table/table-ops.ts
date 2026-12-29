@@ -1,7 +1,7 @@
 /**
  * Everything the handles, the menus and the keyboard do to a table. Each
- * function is one transaction and one undo step, and returns false (changing
- * nothing) when it cannot be done safely.
+ * function is one undo step, and returns false (changing nothing) when it
+ * cannot be done safely.
  */
 import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
@@ -12,15 +12,15 @@ import {
   type Transaction,
 } from "@tiptap/pm/state";
 import {
-  CellSelection,
   TableMap,
+  type TableRect,
   addColumn,
   addRow,
-  moveTableColumn,
-  moveTableRow,
   removeColumn,
   removeRow,
 } from "@tiptap/pm/tables";
+import { ySyncPluginKey } from "@tiptap/y-tiptap";
+import type { Doc } from "yjs";
 
 import {
   TABLE_MAX_OPTIONS,
@@ -69,11 +69,19 @@ function tableFor(editor: Editor, tablePos: number) {
   return table && isTable(table) ? table : null;
 }
 
-const rectOf = (table: ProseMirrorNode, tablePos: number) => ({
-  table,
-  tableStart: tablePos + 1,
-  map: TableMap.get(table),
-});
+/** The whole table, as prosemirror-tables' row and column commands want it. */
+function rectOf(table: ProseMirrorNode, tablePos: number): TableRect {
+  const map = TableMap.get(table);
+  return {
+    left: 0,
+    top: 0,
+    right: map.width,
+    bottom: map.height,
+    table,
+    tableStart: tablePos + 1,
+    map,
+  };
+}
 
 /** Put the caret in a cell of the table as it is in `tr`. */
 function caretTo(
@@ -144,6 +152,82 @@ export function canMoveColumn(limits: TableLimits, from: number, to: number) {
 
 /* ───────── rows and columns ───────── */
 
+/** Where the child at `index` starts, for a parent that starts at `pos`. */
+function childStart(parent: ProseMirrorNode, pos: number, index: number) {
+  let at = pos + 1;
+  for (let i = 0; i < index; i += 1) at += parent.child(i).nodeSize;
+  return at;
+}
+
+/**
+ * Move one child of each of `parents` in two steps: take it out, then put it
+ * back. Returns the two changes. They are applied apart on purpose, see
+ * `commitStages`.
+ */
+function moveChildren(
+  table: ProseMirrorNode,
+  tablePos: number,
+  axis: "row" | "column",
+  from: number,
+  to: number
+): ((tr: Transaction) => void)[] {
+  const moved: ProseMirrorNode[] = [];
+  /** The table itself for a row move, every row (last first) for a column. */
+  const each = (
+    doc: ProseMirrorNode,
+    run: (parent: ProseMirrorNode, pos: number, index: number) => void
+  ) => {
+    const current = doc.nodeAt(tablePos)!;
+    if (axis === "row") return run(current, tablePos, 0);
+    for (let row = current.childCount - 1; row >= 0; row -= 1) {
+      run(current.child(row), childStart(current, tablePos, row), row);
+    }
+  };
+  return [
+    (tr) =>
+      each(tr.doc, (parent, pos, index) => {
+        moved[index] = parent.child(from);
+        const at = childStart(parent, pos, from);
+        tr.delete(at, at + moved[index].nodeSize);
+      }),
+    (tr) =>
+      each(tr.doc, (parent, pos, index) => {
+        tr.insert(childStart(parent, pos, to), moved[index]);
+      }),
+  ];
+}
+
+/**
+ * Apply several changes as one undo step. With Yjs each goes out as its own
+ * transaction inside one Yjs transaction: a move written as a single change
+ * is read as every displaced cell being retyped, and what somebody else is
+ * typing into one record then lands in another. Taken out and put back, only
+ * the moved cells are new.
+ */
+function commitStages(
+  editor: Editor,
+  stages: readonly ((tr: Transaction) => void)[]
+) {
+  const ydoc = (
+    ySyncPluginKey.getState(editor.state) as { doc?: Doc } | undefined
+  )?.doc;
+  if (!ydoc) {
+    const tr = editor.state.tr;
+    for (const stage of stages) stage(tr);
+    commit(editor, tr);
+    return;
+  }
+  endUndoStep(editor.state);
+  ydoc.transact(() => {
+    for (const stage of stages) {
+      const tr = editor.state.tr;
+      stage(tr);
+      editor.view.dispatch(tr);
+    }
+  }, ySyncPluginKey);
+  endUndoStep(editor.state);
+}
+
 function move(
   editor: Editor,
   tablePos: number,
@@ -156,35 +240,23 @@ function move(
   const limits = tableLimits(table);
   const allowed = axis === "row" ? canMoveRow : canMoveColumn;
   if (!allowed(limits, from, to)) return false;
-  const { state } = editor;
-  const map = TableMap.get(table);
-  const source = map.map[axis === "row" ? from * map.width : from];
-  const cellPos = tablePos + 1 + source;
-  // prosemirror-tables finds the table from the selection, so it is given one
-  // inside this table without touching the real selection.
-  const probe = state.apply(
-    state.tr.setSelection(CellSelection.create(state.doc, cellPos))
+  const columns = columnAttrs(table);
+  const stages = [
+    ...moveChildren(table, tablePos, axis, from, to),
+    (tr: Transaction) => {
+      // Rows of a table with no header row carry the types only while first.
+      if (axis === "row") writeColumnAttrs(tr, tablePos, columns);
+      caretTo(tr, tablePos, axis === "row" ? to : 0, axis === "row" ? 0 : to);
+      tr.scrollIntoView();
+    },
+  ];
+  commitStages(
+    editor,
+    stages.map((stage) => (tr: Transaction) => {
+      tr.setMeta(TYPES_META, true);
+      stage(tr);
+    })
   );
-  const command = (axis === "row" ? moveTableRow : moveTableColumn)({
-    from,
-    to,
-    select: false,
-    pos: cellPos + 1,
-  });
-  let moved: Transaction | null = null;
-  command(probe, (tr) => {
-    moved = tr;
-  });
-  if (!moved) return false;
-  const tr = state.tr;
-  for (const step of (moved as Transaction).steps) tr.step(step);
-  if (axis === "row") {
-    // Rows of a table with no header row carry the types only while first.
-    writeColumnAttrs(tr, tablePos, columnAttrs(table));
-  }
-  tr.setMeta(TYPES_META, true);
-  caretTo(tr, tablePos, axis === "row" ? to : 0, axis === "row" ? 0 : to);
-  commit(editor, tr);
   return true;
 }
 
@@ -208,8 +280,24 @@ export function insertRow(editor: Editor, tablePos: number, index: number) {
   if (!table) return false;
   const limits = tableLimits(table);
   if (index < (limits.headerRow ? 1 : 0) || index > limits.rows) return false;
-  const tr = addRow(editor.state.tr, rectOf(table, tablePos), index);
-  commit(editor, caretTo(tr, tablePos, index, 0));
+  const add = (tr: Transaction) =>
+    addRow(tr, rectOf(tr.doc.nodeAt(tablePos)!, tablePos), index);
+  const columns = columnAttrs(table);
+  if (index > 0 || !columns.some((column) => column.colType)) {
+    const tr = add(editor.state.tr);
+    commit(editor, caretTo(tr, tablePos, index, 0));
+    return true;
+  }
+  // A new first row takes the types. Written apart from the insert, so the
+  // old first row is not read as retyped (see `commitStages`).
+  commitStages(editor, [
+    (tr) => add(tr.setMeta(TYPES_META, true)),
+    (tr) => {
+      tr.setMeta(TYPES_META, true);
+      writeColumnAttrs(tr, tablePos, columns);
+      caretTo(tr, tablePos, index, 0).scrollIntoView();
+    },
+  ]);
   return true;
 }
 

@@ -7,6 +7,7 @@ import type { Editor } from "@tiptap/core";
 
 import { requestTable } from "./table/table-events";
 import { cellContext } from "./table/table-model";
+import { insertRow } from "./table/table-ops";
 
 export type TableActionId =
   | "rowAbove"
@@ -79,8 +80,16 @@ export function runTableAction(editor: Editor, id: TableActionId): boolean {
   if (!info) return false;
   const chain = editor.chain().focus();
   switch (id) {
-    case "rowAbove":
+    case "rowAbove": {
+      // The first row holds the column types. `insertRow` hands them up
+      // without disturbing what others are typing into the row they were on.
+      const at = cellContext(editor.state.selection.$from);
+      if (at?.row === 0 && !info.headerRow) {
+        editor.commands.focus();
+        return insertRow(editor, at.tablePos, 0);
+      }
       return chain.addRowBefore().run();
+    }
     case "rowBelow":
       return chain.addRowAfter().run();
     case "deleteRow":
