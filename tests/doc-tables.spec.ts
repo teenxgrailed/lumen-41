@@ -237,6 +237,16 @@ async function setType(
   await expect(page.getByRole("menu")).toHaveCount(0);
 }
 
+/** "row:column" of the cell the text caret is in. */
+const caretCell = (page: Page) =>
+  page.evaluate(() => {
+    const node = window.getSelection()?.anchorNode;
+    const element = node instanceof Element ? node : node?.parentElement;
+    const cell = element?.closest<HTMLTableCellElement>("td, th");
+    const row = cell?.parentElement as HTMLTableRowElement | undefined;
+    return cell && row ? `${row.sectionRowIndex}:${cell.cellIndex}` : "outside";
+  });
+
 async function typeInCell(page: Page, cell: Locator, text: string) {
   await cell.click();
   await page.keyboard.type(text);
@@ -320,7 +330,8 @@ test("Tables: insert from /, set types, fill cells, everything survives a reload
   await cellOf(table, 1, 3)
     .getByRole("button", { name: "Arrived: pick a date" })
     .click();
-  await page.getByRole("button", { name: /^Today/ }).click();
+  // The calendar's day is "Today, ...", the shortcut "Today Tue Dec 29".
+  await page.getByRole("button", { name: /^Today [A-Z]/ }).click();
   await expect(cellOf(table, 1, 3).locator(".needt-cell-date")).toBeVisible();
   await cellOf(table, 2, 3).hover();
   await cellOf(table, 2, 3)
@@ -443,6 +454,12 @@ test("Tables: drag a row and a column, add with both + edges, undo once", async 
 
   // One undo takes back the last step only: the column, not the row.
   await page.keyboard.press("ControlOrMeta+z");
+  await expect.soft(head, "Ctrl+Z straight after the + edge").toHaveCount(5);
+  if ((await head.count()) === 6) {
+    // Back into the table by hand, to see what one undo takes away.
+    await cellOf(table, 2, 1).click();
+    await page.keyboard.press("ControlOrMeta+z");
+  }
   await expect(head).toHaveCount(5);
   await expect(rowsOf(table)).toHaveCount(6);
   await expect.poll(async () => (await savedRows(doc.id)).length, SAVE).toBe(5);
@@ -484,7 +501,8 @@ async function post(page: Page, url: string, data: unknown) {
 }
 
 async function storedAfterLeaving(page: Page, pageId: string) {
-  await page.goto("about:blank");
+  // Not about:blank: the sign-in script cannot use its sessionStorage.
+  await page.goto("/robots.txt");
   if (LIVE) await expect.poll(() => liveSessions(pageId), SAVE).toBe(0);
 }
 
@@ -701,6 +719,17 @@ test("Tables: an old table without column types opens unchanged and stays editab
   // The editor puts the caret back after a click within 50 ms of typing.
   await page.waitForTimeout(300);
   await cellOf(table, 2, 3).click();
+  await expect.soft
+    .poll(() => caretCell(page), {
+      message: "caret after a click on the empty last cell",
+      timeout: 3_000,
+    })
+    .toBe("2:3");
+  if ((await caretCell(page)) !== "2:3") {
+    console.log("click left the caret in", await caretCell(page));
+    await cellOf(table, 2, 3).locator("p").click({ force: true });
+    console.log("after a second click:", await caretCell(page));
+  }
   await page.keyboard.press("Tab");
   await page.keyboard.type("Stone Island crewneck");
   await expect(rowsOf(table)).toHaveCount(4);
@@ -781,7 +810,7 @@ test("Tables: the published page shows the table with no controls", async ({
   await expect(
     table.locator("button, input, select, [role=checkbox]")
   ).toHaveCount(0);
-  await shot(visitor, info, "public-page-1440-light");
+  await shot(visitor, info, "public-page-1440");
   expect(errors).toEqual([]);
   await context.close();
 });
@@ -854,19 +883,62 @@ test("Tables on a phone: the table scrolls sideways, not the page, and its bar w
   });
 
   // A finger swipe over the table moves the table.
-  const box = (await cellOf(table, 2, 1).boundingBox())!;
   const cdp = await context.newCDPSession(page);
-  await cdp.send("Input.synthesizeScrollGesture", {
-    x: Math.round(box.x + box.width / 2),
-    y: Math.round(box.y + box.height / 2),
-    xDistance: -180,
-    yDistance: 0,
-    gestureSourceType: "touch",
+  const swipeLeft = async (x: number, y: number) => {
+    await cdp.send("Input.synthesizeScrollGesture", {
+      x: Math.round(x),
+      y: Math.round(y),
+      xDistance: -180,
+      yDistance: 0,
+      gestureSourceType: "touch",
+    });
+    await page.waitForTimeout(600);
+  };
+  const box = (await cellOf(table, 2, 1).boundingBox())!;
+  const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await swipeLeft(at.x, at.y);
+  const moved = await wrapper.evaluate((el) => el.scrollLeft);
+  // The same gesture on a plain scroller of the test's own, to know that the
+  // gesture itself works here.
+  await page.evaluate(() => {
+    const control = document.createElement("div");
+    control.id = "e2e-swipe";
+    control.style.cssText =
+      "position:fixed;left:0;top:300px;width:390px;height:120px;" +
+      "overflow-x:auto;z-index:2147483647;background:#ddd";
+    control.innerHTML = '<div style="width:1200px;height:100px"></div>';
+    document.body.appendChild(control);
   });
-  await expect
-    .poll(() => wrapper.evaluate((el) => el.scrollLeft))
+  await swipeLeft(200, 360);
+  const control = await page.evaluate(() => {
+    const element = document.getElementById("e2e-swipe")!;
+    const left = element.scrollLeft;
+    element.remove();
+    return left;
+  });
+  const under = await page.evaluate(({ x, y }) => {
+    const chain: string[] = [];
+    let element = document.elementFromPoint(x, y);
+    for (; element; element = element.parentElement) {
+      const style = getComputedStyle(element);
+      if (style.touchAction !== "auto" || style.overflowX !== "visible") {
+        chain.push(
+          `${element.tagName}.${element.classList[0] ?? ""}` +
+            ` touch=${style.touchAction} x=${style.overflowX}`
+        );
+      }
+    }
+    return chain.join(" < ");
+  }, at);
+  console.log(`swipe: table ${moved}, control ${control}; ${under}`);
+  expect
+    .soft(control, "the gesture moves a plain scroller")
     .toBeGreaterThan(40);
+  expect.soft(moved, "the swipe moves the table").toBeGreaterThan(40);
   expect(await page.evaluate(() => window.scrollX)).toBe(0);
+  // Scrolled by code, the table still has to reach its last column.
+  await wrapper.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+  await expect(cellOf(table, 1, 4)).toBeInViewport();
   await shot(page, info, "phone-scrolled-390-light");
   await wrapper.evaluate((el) => el.scrollTo({ left: 0 }));
 
