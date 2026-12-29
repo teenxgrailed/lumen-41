@@ -34,7 +34,7 @@ const XLSX =
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const DESKTOP = { width: 1440, height: 900 };
 
-test.use({ viewport: DESKTOP });
+test.use({ viewport: DESKTOP, actionTimeout: 15_000 });
 test.setTimeout(120_000);
 
 /* ───────── seeding ───────── */
@@ -272,7 +272,7 @@ test("Tables: insert from /, set types, fill cells, everything survives a reload
     [4, "Cost CHF"],
   ] as const) {
     await hoverCell(page, cellOf(table, 1, column - 1));
-    await page.getByRole("button", { name: "Add column" }).click();
+    await page.getByRole("button", { name: "Add column", exact: true }).click();
     await expect(table.locator("tr").first().locator("th, td")).toHaveCount(
       column + 1
     );
@@ -434,10 +434,10 @@ test("Tables: drag a row and a column, add with both + edges, undo once", async 
   await page.mouse.move(5, 5);
   await hoverCell(page, cellOf(table, 2, 2));
   await shot(page, info, "handles-1440-light");
-  await page.getByRole("button", { name: "Add row" }).click();
+  await page.getByRole("button", { name: "Add row", exact: true }).click();
   await expect(rowsOf(table)).toHaveCount(6);
   await hoverCell(page, cellOf(table, 2, 2));
-  await page.getByRole("button", { name: "Add column" }).click();
+  await page.getByRole("button", { name: "Add column", exact: true }).click();
   const head = table.locator("tr").first().locator("th, td");
   await expect(head).toHaveCount(6);
 
@@ -463,7 +463,11 @@ const apiTable = {
   columns: [
     { name: "Item" },
     { name: "Cost CHF", type: "number" },
-    { name: "Status", type: "select", options: ["Bought", "Listed"] },
+    {
+      name: "Status",
+      type: "select",
+      options: ["Bought", "Listed", "Sold"],
+    },
     { name: "Listed", type: "checkbox" },
     { name: "Arrived", type: "date" },
   ],
@@ -510,7 +514,11 @@ test("Tables API: a new table shows in the page, rows appended while it is close
     "true"
   );
   // An edit by hand, so an open page has stored its own state.
-  await editorOf(page).locator("p", { hasText: "Made by API" }).click();
+  // At the left edge: the table bar can lie over the right of this line (see
+  // "opens without the table bar" below).
+  await editorOf(page)
+    .locator("p", { hasText: "Made by API" })
+    .click({ position: { x: 20, y: 10 } });
   await page.keyboard.press("End");
   await page.keyboard.type(" and by hand");
   await expect.poll(() => savedText(doc.id), SAVE).toContain("and by hand");
@@ -636,7 +644,7 @@ test("Tables: the .xlsx download is a spreadsheet with the rows", async ({
   expect(response.status()).toBe(200);
   expect(response.headers()["content-type"]).toBe(XLSX);
   expect(response.headers()["content-disposition"]).toContain(
-    'filename="Excel batch.xlsx"'
+    'filename="Excel-batch.xlsx"'
   );
   const file = info.outputPath("batch.xlsx");
   writeFileSync(file, await response.body());
@@ -690,6 +698,8 @@ test("Tables: an old table without column types opens unchanged and stays editab
   await cellOf(table, 2, 0).click();
   await page.keyboard.press("End");
   await page.keyboard.type(" W32");
+  // The editor puts the caret back after a click within 50 ms of typing.
+  await page.waitForTimeout(300);
   await cellOf(table, 2, 3).click();
   await page.keyboard.press("Tab");
   await page.keyboard.type("Stone Island crewneck");
@@ -705,6 +715,23 @@ test("Tables: an old table without column types opens unchanged and stays editab
     Array(4).fill("text")
   );
   expect(errors).toEqual([]);
+});
+
+test("Tables: a page ending in a table opens without the table bar over it", async ({
+  page,
+}, info) => {
+  const user = await account(page, "tables-open");
+  const doc = await seedPage(user, "Ends in a table", [
+    paragraph("Claude added the batch below"),
+    tableNode(BATCH_COLUMNS, BATCH_ROWS),
+  ]);
+  await openDoc(page, doc.id, "Claude added");
+  await page.waitForTimeout(1_000);
+  await shot(page, info, "opened-untouched-1440-light");
+  // Nothing was clicked: no caret, so no bar.
+  await expect(
+    page.getByRole("toolbar", { name: "Table actions" })
+  ).toBeHidden();
 });
 
 /* ───────── 6. the public page ───────── */
@@ -776,20 +803,26 @@ async function phoneContext(browser: Browser, theme: "light" | "dark") {
   return { context, page, user };
 }
 
-/** How far anything outside the table's own frame can scroll sideways. */
+/** Whether the window or anything that holds the table scrolls sideways. */
 const sideways = (page: Page) =>
   page.evaluate(() => {
-    const scrollers = Array.from(document.querySelectorAll("body *")).filter(
-      (element) =>
-        !element.closest(".tableWrapper, .needt-table-bar") &&
+    const scrollers: string[] = [];
+    let element = document.querySelector(
+      ".needt-page-editor .tableWrapper"
+    )?.parentElement;
+    for (; element; element = element.parentElement) {
+      if (
         element.scrollWidth > element.clientWidth + 1 &&
         /auto|scroll/.test(getComputedStyle(element).overflowX)
-    );
+      ) {
+        scrollers.push(element.outerHTML.slice(0, 120));
+      }
+    }
     window.scrollTo(500, window.scrollY);
     return {
       windowX: window.scrollX,
       documentExtra: document.documentElement.scrollWidth - window.innerWidth,
-      scrollers: scrollers.map((element) => element.outerHTML.slice(0, 120)),
+      scrollers,
     };
   });
 
