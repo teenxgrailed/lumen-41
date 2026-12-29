@@ -275,16 +275,21 @@ describe("moving columns", () => {
   it("works from the keyboard", () => {
     const editor = make(batch());
     caret(editor, "Jeans");
-    const press = (key: string) =>
+    // True when the editor left the key alone.
+    const press = (key: string, ctrlKey = true) =>
       editor.view.dom.dispatchEvent(
         new KeyboardEvent("keydown", {
           key,
+          ctrlKey,
           altKey: true,
           shiftKey: true,
           bubbles: true,
           cancelable: true,
         })
       );
+    // macOS selects text with Alt+Shift+arrows
+    expect(press("ArrowUp", false)).toBe(true);
+    expect(grid(editor)[1][0]).toBe("Jacket");
     press("ArrowUp");
     expect(grid(editor).map((r) => r[0])).toEqual([
       "Item",
@@ -295,6 +300,8 @@ describe("moving columns", () => {
     // the caret went with the row
     press("ArrowRight");
     expect(grid(editor)[1]).toEqual(["60", "Jeans", "Sold"]);
+    // nothing to move above the header: the key stays with the browser
+    expect(press("ArrowUp")).toBe(true);
   });
 });
 
