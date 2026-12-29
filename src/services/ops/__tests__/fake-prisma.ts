@@ -229,6 +229,14 @@ export function createFakePrisma() {
     if (select) {
       // A child list asked for in `select` (parts: { select, orderBy }).
       for (const key of Object.keys(select)) {
+        // A parent row asked for in `select` (plan: { select: { date } }).
+        const relation = RELATIONS[model]?.[key];
+        if (relation && select[key] && out[key] === undefined) {
+          const parent = tables[relation.model].find(
+            (candidate) => candidate.id === row[relation.key]
+          );
+          out[key] = parent ? clone(parent) : null;
+        }
         const child = CHILDREN[model]?.[key];
         if (child && select[key] && out[key] === undefined) {
           out[key] = tables[child.model]

@@ -1,3 +1,4 @@
+import { openPlanWhere } from "@/services/day-plan/open-plan";
 import { queueEasyStart } from "@/services/easy-start/queue";
 import { IDEA_NO_DATES } from "@/services/ideas/rules";
 import type { Task } from "@prisma/client";
@@ -13,6 +14,7 @@ import {
   taskInclude,
   taskView,
   touched,
+  userTimeZone,
 } from "../helpers";
 import type { OpContext, OpRunOutput } from "../types";
 import {
@@ -218,10 +220,11 @@ export async function convertTask(
   if (task.isSample) {
     throw new OpError("INVALID_INPUT", "An example task cannot be an idea");
   }
+  // A plan from a day that is over (a skipped review) does not hold the task.
   const inPlan = await ctx.tx.dayPlanItem.count({
     where: {
       taskId: task.id,
-      plan: { status: { in: ["draft", "active"] } },
+      plan: openPlanWhere(now, await userTimeZone(ctx.tx, ctx.userId)),
     },
   });
   if (inPlan > 0) {
