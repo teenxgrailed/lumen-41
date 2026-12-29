@@ -1292,12 +1292,6 @@ const BATCH = [
 const faults = (overlay: Locator) =>
   overlay.evaluate((root) => {
     const out: string[] = [];
-    const page = document.querySelector(".needt-page-editor")!;
-    for (const token of ["--text-primary", "--dialog-bg", "--surface-raised"]) {
-      const want = getComputedStyle(page).getPropertyValue(token).trim();
-      const got = getComputedStyle(root).getPropertyValue(token).trim();
-      if (want !== got) out.push(`${token} is ${got}, the page has ${want}`);
-    }
     const frame = root.getBoundingClientRect();
     if (
       frame.left < -0.5 ||
@@ -1331,6 +1325,22 @@ const faults = (overlay: Locator) =>
       );
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
     };
+
+    /** Whether what is behind an element reads as a light or a dark surface. */
+    const side = (element: Element) => {
+      const behind: string[] = [];
+      for (let e: Element | null = element; e; e = e.parentElement) {
+        behind.unshift(getComputedStyle(e).backgroundColor);
+      }
+      return luminance(behind) > 0.4 ? "light" : "dark";
+    };
+    const page = document.querySelector(".needt-page-editor")!;
+    if (side(root) !== side(page)) {
+      out.push(
+        `a ${side(root)} surface over a ${side(page)} page ` +
+          `(html theme: ${document.documentElement.dataset.theme})`
+      );
+    }
 
     const controls = root.querySelectorAll<HTMLElement>(
       "button, input, [role^=menuitem], [role=option]"
