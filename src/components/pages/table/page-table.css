@@ -3,10 +3,6 @@
  * handles, menus and pickers around it. Shared by the editor (doc-opened.css
  * imports it) and the public view. Every grey is the text colour at a ladder
  * step; the accent is only ever a mark, a line or a 24% fill.
- *
- * Three looks exist for screenshots, switched by `data-table-look` on any
- * ancestor: none or "a" is the default (thin lines in a rounded frame), "b"
- * rows only, "c" soft header with zebra rows.
  */
 
 .needt-page-editor,
@@ -14,10 +10,7 @@
 .needt-table-menu,
 .needt-table-picker {
   --nt-line: color-mix(in srgb, var(--text-primary) 8%, transparent);
-  --nt-line-soft: color-mix(in srgb, var(--text-primary) 6%, transparent);
   --nt-line-strong: color-mix(in srgb, var(--text-primary) 12%, transparent);
-  --nt-fill-2: color-mix(in srgb, var(--text-primary) 2%, transparent);
-  --nt-fill-3: color-mix(in srgb, var(--text-primary) 3%, transparent);
   --nt-fill-4: color-mix(in srgb, var(--text-primary) 4%, transparent);
   --nt-fill-6: color-mix(in srgb, var(--text-primary) 6%, transparent);
   --nt-text-3: color-mix(in srgb, var(--text-primary) 70%, transparent);
@@ -38,8 +31,8 @@
   /* room under the table for the "+" edge */
   margin: 10px 0 22px;
   overflow-x: auto;
-  border: 1px solid var(--nt-line);
-  border-radius: 10px;
+  border: 0;
+  border-radius: 0;
 }
 .needt-page-editor.ProseMirror .tableWrapper table {
   width: 100%;
@@ -53,8 +46,7 @@
   min-width: 0;
   padding: 7px 10px;
   border: 0;
-  border-top: 1px solid var(--nt-line-soft);
-  border-left: 1px solid var(--nt-line-soft);
+  border-top: 1px solid var(--nt-line);
   text-align: left;
   vertical-align: top;
   overflow-wrap: break-word;
@@ -63,16 +55,19 @@
   border-top: 0;
 }
 .needt-page-editor.ProseMirror .tableWrapper tr > :first-child {
-  border-left: 0;
+  padding-left: 2px;
+}
+.needt-page-editor.ProseMirror .tableWrapper tr:last-child > * {
+  border-bottom: 1px solid var(--nt-line);
 }
 .needt-page-editor.ProseMirror .tableWrapper th {
-  background: var(--nt-fill-2);
+  background: transparent;
   color: var(--nt-text-3);
   font-size: 12px;
   font-weight: 500;
 }
 .needt-page-editor.ProseMirror .tableWrapper tr:first-child > th {
-  border-bottom: 1px solid var(--nt-line);
+  border-bottom: 1px solid var(--nt-line-strong);
 }
 .needt-page-editor.ProseMirror .tableWrapper :is(th, td) > p {
   margin: 0;
@@ -82,58 +77,6 @@
 
 .needt-page-editor.ProseMirror .tableWrapper tr:hover {
   background: transparent;
-}
-
-/* B: rows only */
-[data-table-look="b"] .needt-page-editor.ProseMirror .tableWrapper {
-  border: 0;
-  border-radius: 0;
-}
-[data-table-look="b"] .needt-page-editor.ProseMirror .tableWrapper :is(th, td) {
-  border-left: 0;
-  border-top-color: var(--nt-line);
-}
-[data-table-look="b"]
-  .needt-page-editor.ProseMirror
-  .tableWrapper
-  tr
-  > :first-child {
-  padding-left: 2px;
-}
-[data-table-look="b"] .needt-page-editor.ProseMirror .tableWrapper th {
-  background: transparent;
-}
-[data-table-look="b"]
-  .needt-page-editor.ProseMirror
-  .tableWrapper
-  tr:first-child
-  > th {
-  border-bottom-color: var(--nt-line-strong);
-}
-[data-table-look="b"]
-  .needt-page-editor.ProseMirror
-  .tableWrapper
-  tr:last-child
-  > * {
-  border-bottom: 1px solid var(--nt-line);
-}
-
-/* C: soft header, zebra rows */
-[data-table-look="c"] .needt-page-editor.ProseMirror .tableWrapper {
-  border: 0;
-}
-[data-table-look="c"] .needt-page-editor.ProseMirror .tableWrapper :is(th, td) {
-  border: 0;
-}
-[data-table-look="c"] .needt-page-editor.ProseMirror .tableWrapper th {
-  background: var(--nt-fill-6);
-}
-[data-table-look="c"]
-  .needt-page-editor.ProseMirror
-  .tableWrapper
-  tr:nth-child(odd):not(:first-child)
-  > * {
-  background: var(--nt-fill-3);
 }
 
 /* ───────── typed cells ───────── */
