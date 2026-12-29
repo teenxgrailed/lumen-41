@@ -247,7 +247,9 @@ export function writeBlock(
   commitStages(
     editor,
     stages.map((stage) => (tr: Transaction) => {
-      tr.setMeta(TYPES_META, true);
+      // The link extension reads every change against every other one for
+      // addresses to link: seconds for a large block, and not asked for.
+      tr.setMeta(TYPES_META, true).setMeta("preventAutolink", true);
       stage(tr);
     })
   );

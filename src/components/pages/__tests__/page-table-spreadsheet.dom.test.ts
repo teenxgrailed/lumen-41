@@ -1430,3 +1430,25 @@ describe("copying for Excel", () => {
     expect(grid(editor)[2]).toEqual(values);
   });
 });
+
+describe("a large block", () => {
+  it("is not read through for links, cell by cell", () => {
+    const editor = make(table(["A", "B"], ["", ""]));
+    const seen: unknown[] = [];
+    editor.on("transaction", ({ transaction }) => {
+      if (transaction.docChanged) {
+        seen.push(transaction.getMeta("preventAutolink"));
+      }
+    });
+    select(editor, 1, 0);
+    paste(editor, { text: "a\tb\nc\td" });
+    select(editor, 1, 0, 2, 1);
+    press(editor, "Delete");
+    expect(grid(editor).slice(1)).toEqual([
+      ["", ""],
+      ["", ""],
+    ]);
+    // The paste and the Delete: one change each, both marked.
+    expect(seen).toEqual([true, true]);
+  });
+});

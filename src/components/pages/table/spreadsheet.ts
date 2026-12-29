@@ -171,7 +171,7 @@ function clear(editor: Editor, selection: CellSelection) {
     if (!isBlank(cell)) cells.push({ cell, pos });
   });
   if (!cells.length) return;
-  const tr = editor.state.tr;
+  const tr = editor.state.tr.setMeta("preventAutolink", true);
   cells
     .sort((a, b) => b.pos - a.pos)
     .forEach(({ cell, pos }) =>
