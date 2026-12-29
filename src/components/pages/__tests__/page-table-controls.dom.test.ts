@@ -7,7 +7,9 @@
 import { Fragment, act, createElement } from "react";
 
 import { Editor } from "@tiptap/core";
+import Collaboration from "@tiptap/extension-collaboration";
 import { type Root, createRoot } from "react-dom/client";
+import * as Y from "yjs";
 
 import { runTableAction } from "@/components/pages/page-table";
 import { TableControls } from "@/components/pages/table/TableControls";
@@ -21,6 +23,12 @@ jest.mock(
   () =>
     new Proxy({ __esModule: true }, { get: (t, k) => k in t || (() => null) })
 );
+
+// The real picker reads the user's settings; a button stands in for it.
+jest.mock("@/components/ui/date-picker", () => ({
+  DatePicker: () =>
+    jest.requireActual("react").createElement("button", { type: "button" }),
+}));
 
 let editor: Editor;
 let root: Root;
@@ -64,15 +72,19 @@ const frames = () =>
   act(() => new Promise<void>((done) => setTimeout(done, 20)));
 
 /** The editor and the controls side by side, as the page lays them out. */
-async function mount() {
+const TABLE =
+  "<table><tr><th>Item</th><th>Price</th></tr><tr><td>Jacket</td><td>45</td></tr><tr><td>Cap</td><td>15</td></tr></table>";
+
+async function mount(content = TABLE, shared?: Y.Doc) {
   const host = document.createElement("main");
   document.body.appendChild(host);
   const element = document.createElement("div");
   editor = new Editor({
     element,
-    extensions: pageEditorExtensions,
-    content:
-      "<table><tr><th>Item</th><th>Price</th></tr><tr><td>Jacket</td><td>45</td></tr><tr><td>Cap</td><td>15</td></tr></table>",
+    extensions: shared
+      ? [...pageEditorExtensions, Collaboration.configure({ document: shared })]
+      : pageEditorExtensions,
+    content: shared ? undefined : content,
   });
   await act(async () => {
     root = createRoot(host);
@@ -148,4 +160,35 @@ it("opens the column menu asked for by the table bar", async () => {
   });
   await frames();
   expect(editor.getHTML()).toContain('data-col-type="number"');
+});
+
+it("keeps the date picker while somebody types above the table", async () => {
+  const mine = new Y.Doc();
+  await mount(TABLE, mine);
+  await act(async () => {
+    editor.commands.setContent(
+      '<p data-block-id="a">Above</p><table data-block-id="b"><tr><th data-col-type="date">Listed</th></tr><tr><td>2026-12-29</td></tr></table>'
+    );
+  });
+  await frames();
+  await act(async () => {
+    editor.view.dom.querySelector<HTMLElement>(".needt-cell-date")!.click();
+  });
+  await frames();
+  const picker = document.querySelector(".needt-table-date-anchor");
+  expect(picker).not.toBeNull();
+
+  const theirs = new Y.Doc();
+  Y.applyUpdate(theirs, Y.encodeStateAsUpdate(mine));
+  const above = theirs.getXmlFragment("default").get(0) as Y.XmlElement;
+  (above.get(0) as Y.XmlText).insert(0, "Typed ");
+  await act(async () => {
+    Y.applyUpdate(
+      mine,
+      Y.encodeStateAsUpdate(theirs, Y.encodeStateVector(mine))
+    );
+  });
+  await frames();
+  expect(editor.state.doc.firstChild!.textContent).toBe("Typed Above");
+  expect(document.querySelector(".needt-table-date-anchor")).toBe(picker);
 });
