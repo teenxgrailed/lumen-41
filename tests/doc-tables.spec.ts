@@ -1642,6 +1642,84 @@ for (const theme of ["light", "dark"] as const) {
   });
 }
 
+/* ───────── the calendar: a chosen today, and the month arrows ───────── */
+
+const monthName = (ahead: number) => {
+  const now = new Date();
+  return new Date(
+    now.getFullYear(),
+    now.getMonth() + ahead,
+    1
+  ).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+};
+
+/** Today chosen, the calendar opened again, then both arrows by hand. */
+async function chosenToday(
+  page: Page,
+  press: (target: Locator) => Promise<void>,
+  info: TestInfo,
+  name: string
+) {
+  const table = tableOf(page);
+  const calendar = page.getByRole("dialog");
+  const open = () =>
+    press(
+      table
+        .locator("tr")
+        .nth(2)
+        .getByRole("button", { name: /Change date/ })
+    );
+  await open();
+  await press(calendar.getByRole("button", { name: /^Today [A-Z]/ }));
+  await expect(calendar).toHaveCount(0);
+  await open();
+  await expect(calendar).toBeVisible();
+  await page.waitForTimeout(700);
+  await expect(
+    calendar.locator('[data-today][aria-selected="true"]')
+  ).toHaveCount(1);
+  await shot(page, info, `${name}-chosen-today`);
+  console.log(`${name} chosen today:`);
+  expect.soft(await faults(calendar), name).toEqual([]);
+
+  const month = (ahead: number) =>
+    calendar.getByText(monthName(ahead), { exact: true });
+  await expect(month(0)).toBeVisible();
+  await press(calendar.getByRole("button", { name: /Next Month/ }));
+  await expect(month(1)).toBeVisible();
+  await press(calendar.getByRole("button", { name: /Previous Month/ }));
+  await expect(month(0)).toBeVisible();
+  await press(calendar.getByRole("button", { name: /Previous Month/ }));
+  await expect(month(-1)).toBeVisible();
+}
+
+for (const theme of ["light", "dark"] as const) {
+  test(`Calendar on the desktop, ${theme}: a chosen today is readable, the arrows work`, async ({
+    page,
+  }, info) => {
+    await page.emulateMedia({ colorScheme: theme });
+    const user = await account(page, `tables-today-${theme}`, theme);
+    const doc = await seedPage(user, "December batch", BATCH);
+    await openDoc(page, doc.id, "Winter drop");
+    await chosenToday(
+      page,
+      (target) => target.click(),
+      info,
+      `desktop-${theme}`
+    );
+  });
+
+  test(`Calendar on a phone, ${theme}: a chosen today is readable, the arrows work`, async ({
+    browser,
+  }, info) => {
+    const { context, page, user } = await phoneContext(browser, theme);
+    const doc = await seedPage(user, "Phone batch", BATCH);
+    await openDoc(page, doc.id, "Winter drop");
+    await chosenToday(page, (target) => target.tap(), info, `phone-${theme}`);
+    await context.close();
+  });
+}
+
 /* ───────── the phone: dates in columns scrolled out of view ───────── */
 
 test("Tables on a phone: opening a date in a column scrolled out keeps the page's width", async ({
