@@ -335,9 +335,9 @@ describe("typing, deleting and pasting", () => {
     type("Yes");
     expect(row(1)[2].querySelector("button")).toBeNull();
     caretIn(0);
-    expect(row(1)[2].querySelector("button")?.ariaChecked ?? "").not.toBe(
-      "false"
-    );
+    expect(
+      row(1)[2].querySelector("button")?.getAttribute("aria-checked")
+    ).toBe("true");
     expect(row(1)[2].hasAttribute("data-cell-drawn")).toBe(true);
     expect(texts(1)[2]).toBe("Yes");
     // or on Enter, without adding a line to the cell
