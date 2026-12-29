@@ -11,6 +11,7 @@ import { parseColumnOptions, parseColumnType } from "@/lib/pages/table-columns";
 
 import { cellDisplay } from "./cell-display";
 import { keepColumnTypes } from "./keep-column-types";
+import { PageTableSpreadsheet } from "./spreadsheet";
 import { cellContext } from "./table-model";
 import { moveColumn, moveRow } from "./table-ops";
 
@@ -111,5 +112,6 @@ export function pageTableExtensions({ resizable }: { resizable: boolean }) {
     PageTableCell,
     PageTableHeader,
     PageTableColumns,
+    PageTableSpreadsheet,
   ];
 }

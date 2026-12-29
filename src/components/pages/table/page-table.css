@@ -654,3 +654,82 @@
     transition: none !important;
   }
 }
+
+/* ───────── selected cells ───────── */
+
+/* One cell: a ring. A range: a quiet fill and a frame round its edge. */
+.needt-page-editor.ProseMirror .tableWrapper .selectedCell::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  background: color-mix(in srgb, var(--nt-accent) 10%, transparent);
+  box-shadow:
+    inset 0 var(--nt-sel-t, 0px) 0 0 var(--nt-accent),
+    inset 0 calc(-1 * var(--nt-sel-b, 0px)) 0 0 var(--nt-accent),
+    inset var(--nt-sel-l, 0px) 0 0 0 var(--nt-accent),
+    inset calc(-1 * var(--nt-sel-r, 0px)) 0 0 0 var(--nt-accent);
+  pointer-events: none;
+}
+.needt-page-editor.ProseMirror
+  .tableWrapper
+  :is(.needt-sel-single, .needt-sel-active)::after {
+  background: transparent;
+}
+.needt-page-editor.ProseMirror .tableWrapper :is(th, td) {
+  --nt-sel-t: 0px;
+  --nt-sel-b: 0px;
+  --nt-sel-l: 0px;
+  --nt-sel-r: 0px;
+}
+.needt-page-editor.ProseMirror .tableWrapper .needt-sel-t {
+  --nt-sel-t: 1.5px;
+}
+.needt-page-editor.ProseMirror .tableWrapper .needt-sel-b {
+  --nt-sel-b: 1.5px;
+}
+.needt-page-editor.ProseMirror .tableWrapper .needt-sel-l {
+  --nt-sel-l: 1.5px;
+}
+.needt-page-editor.ProseMirror .tableWrapper .needt-sel-r {
+  --nt-sel-r: 1.5px;
+}
+/* The first column's words start at the table's edge: room for the ring to
+   stand off them. Margin and padding cancel, so the words do not move. */
+.needt-page-editor.ProseMirror .tableWrapper {
+  margin-left: -6px;
+  padding-left: 6px;
+}
+.needt-page-editor.ProseMirror
+  .tableWrapper
+  tr
+  > .needt-sel-l:first-child::after {
+  left: -6px;
+}
+
+/* the fill handle and the cells a drag of it will write */
+.needt-table-fill {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border: 1px solid var(--surface-raised);
+  border-radius: 2px;
+  background: var(--nt-accent);
+  cursor: crosshair;
+  touch-action: none;
+  pointer-events: auto;
+}
+.needt-table-fill::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+.needt-table-fill-area {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px dashed var(--nt-accent);
+  border-radius: 2px;
+}
