@@ -5,6 +5,9 @@
  * and link, bad values left as text, unsafe links, keys, and read-only pages.
  */
 import { Editor, type JSONContent } from "@tiptap/core";
+import Collaboration from "@tiptap/extension-collaboration";
+import { CellSelection } from "@tiptap/pm/tables";
+import * as Y from "yjs";
 
 import {
   cellUrl,
@@ -113,7 +116,7 @@ const caretIn = (column: number, index = 1) => {
   for (let c = 0; c < column; c += 1) at += node.child(index).child(c).nodeSize;
   // inside the cell's paragraph, at the end of its text
   editor!.commands.setTextSelection(
-    at + 1 + node.child(index).child(column).textContent.length
+    at + 2 + node.child(index).child(column).textContent.length
   );
 };
 const press = (key: string, init: KeyboardEventInit = {}) =>
@@ -259,5 +262,139 @@ describe("drawn cells", () => {
       ["date", 1, 3],
     ]);
     expect(texts(1)).toEqual(GOOD);
+  });
+});
+
+/** Type as a keyboard does: the keydown first, then the text if it is free. */
+function type(text: string) {
+  for (const char of text) {
+    if (!press(char)) continue;
+    const { view } = editor!;
+    const { from, to } = view.state.selection;
+    const insert = () => view.state.tr.insertText(char, from, to);
+    const handled = view.someProp("handleTextInput", (handler) =>
+      handler(view, from, to, char, insert)
+    );
+    if (!handled) view.dispatch(insert());
+  }
+}
+
+/** Select the cells of one column, from the first body row to the last. */
+function selectColumn(column: number) {
+  const starts: number[] = [];
+  editor!.state.doc.firstChild!.forEach((line, rowAt, r) => {
+    line.forEach((_, cellAtOffset, c) => {
+      if (r > 0 && c === column) starts.push(1 + rowAt + 1 + cellAtOffset);
+    });
+  });
+  editor!.view.dispatch(
+    editor!.state.tr.setSelection(
+      CellSelection.create(
+        editor!.state.doc,
+        starts[0],
+        starts[starts.length - 1]
+      )
+    )
+  );
+}
+
+const column = (index: number) => [1, 2, 3].map((r) => texts(r)[index]);
+
+describe("typing, deleting and pasting", () => {
+  // jsdom has no clipboard events, and pasteHTML makes one.
+  beforeAll(() => {
+    Object.assign(globalThis, { ClipboardEvent: class extends Event {} });
+  });
+
+  const ROW = ["1", "", "No", "2026-12-29", ""];
+
+  it.each([
+    ["an unticked checkbox cell", 2],
+    ["a filled date cell", 3],
+  ])("keeps every key typed into %s", (_, at) => {
+    make(table(ROW));
+    caretIn(at);
+    type("Not yet, Friday");
+    expect(texts(1)[at]).toBe("Not yet, Friday");
+    expect(row(1)[at].hasAttribute("data-cell-bad")).toBe(true);
+    expect(row(1)[at].querySelector(".needt-cell-raw")).toBeNull();
+  });
+
+  it("keeps every key typed into an empty checkbox or date cell", () => {
+    make(table(["1", "", "", "", ""]));
+    caretIn(2);
+    type("Not yet");
+    caretIn(3);
+    type("Not yet, Friday");
+    expect(texts(1).slice(2, 4)).toEqual(["Not yet", "Not yet, Friday"]);
+  });
+
+  it("draws a typed value that fits once the caret leaves", () => {
+    make(table(["1", "", "", "", ""]));
+    caretIn(2);
+    type("Yes");
+    expect(row(1)[2].querySelector("button")).toBeNull();
+    caretIn(0);
+    expect(row(1)[2].querySelector("button")?.ariaChecked ?? "").not.toBe(
+      "false"
+    );
+    expect(row(1)[2].hasAttribute("data-cell-drawn")).toBe(true);
+    expect(texts(1)[2]).toBe("Yes");
+    // or on Enter, without adding a line to the cell
+    caretIn(3);
+    type("2026-12-31");
+    press("Enter");
+    expect(row(1)[3].querySelector(".needt-cell-date")?.textContent).toBe(
+      "31 Dec 2026"
+    );
+    expect(texts(1)[3]).toBe("2026-12-31");
+  });
+
+  it("keeps the text being typed when somebody else edits the page", () => {
+    const one = new Y.Doc();
+    const element = document.createElement("div");
+    document.body.appendChild(element);
+    editor = new Editor({
+      element,
+      extensions: [
+        ...pageEditorExtensions,
+        Collaboration.configure({ document: one }),
+      ],
+    });
+    editor.commands.setContent(table(["1", "", "", "", ""]));
+    caretIn(2);
+    type("No");
+    const two = new Y.Doc();
+    Y.applyUpdate(two, Y.encodeStateAsUpdate(one));
+    two.getXmlFragment("default").insert(1, [new Y.XmlElement("paragraph")]);
+    Y.applyUpdate(one, Y.encodeStateAsUpdate(two, Y.encodeStateVector(one)));
+    type("t yet");
+    expect(texts(1)[2]).toBe("Not yet");
+  });
+
+  it("deletes every selected cell, not one", () => {
+    make(table(GOOD, GOOD, GOOD));
+    selectColumn(3);
+    press("Delete");
+    expect(column(3)).toEqual(["", "", ""]);
+  });
+
+  it("pastes cells over typed cells", () => {
+    make(table(GOOD, GOOD, GOOD));
+    const cells = "<table><tbody><tr><td>No</td></tr></tbody></table>";
+    selectColumn(2);
+    editor!.view.pasteHTML(cells);
+    expect(column(2)).toEqual(["No", "No", "No"]);
+    // and with just the caret in a drawn cell
+    caretIn(2);
+    editor!.view.pasteHTML(cells.replace("No", "Yes"));
+    expect(column(2)).toEqual(["Yes", "No", "No"]);
+  });
+
+  it("pastes plain text over a drawn value", () => {
+    make(table(GOOD));
+    caretIn(3);
+    editor!.view.pasteText("next week");
+    expect(texts(1)[3]).toBe("next week");
   });
 });

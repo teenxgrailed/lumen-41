@@ -5,7 +5,12 @@
  */
 import type { Editor } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
-import { type EditorState, Plugin, PluginKey } from "@tiptap/pm/state";
+import {
+  type EditorState,
+  Plugin,
+  PluginKey,
+  TextSelection,
+} from "@tiptap/pm/state";
 import { TableMap } from "@tiptap/pm/tables";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
@@ -13,6 +18,7 @@ import {
   CHECKBOX_OFF,
   CHECKBOX_ON,
   type TableColumnSpec,
+  type TableColumnType,
   matchOption,
 } from "@/lib/pages/table-columns";
 
@@ -42,6 +48,22 @@ const TYPE_NAMES: Record<string, string> = {
   url: "Link column",
 };
 
+/**
+ * The position of the checkbox or date cell being typed into, or null. Such a
+ * cell shows its plain text until the caret leaves, so what is typed is seen
+ * and "No" does not turn into a box halfway through "Not yet".
+ */
+export const cellDisplayKey = new PluginKey<number | null>("needtCellDisplay");
+
+/** Checkbox and date cells hide their text once drawn. */
+const hidesText = (type: TableColumnType) =>
+  type === "checkbox" || type === "date";
+
+function stopTyping(view: EditorView) {
+  if ((cellDisplayKey.getState(view.state) ?? null) === null) return;
+  view.dispatch(view.state.tr.setMeta(cellDisplayKey, { cell: null }));
+}
+
 /** The cell a widget sits in, from the widget's own position. */
 function contextAt(view: EditorView, pos: number | undefined) {
   return pos === undefined ? null : cellContext(view.state.doc.resolve(pos));
@@ -62,6 +84,7 @@ function openPicker(
   kind: "select" | "date",
   context: CellContext
 ) {
+  stopTyping(editor.view);
   requestTable(editor, {
     kind,
     tablePos: context.tablePos,
@@ -355,29 +378,80 @@ function activeCell(state: EditorState, set: DecorationSet) {
   ]);
 }
 
-/** The typed body cell at the caret, with what it holds. */
+/** The typed cell shows its text while it is typed into, without controls. */
+function asText(state: EditorState, set: DecorationSet, cellPos: number) {
+  const context = cellContext(state.doc.resolve(cellPos + 2));
+  if (!context) return set;
+  const spec = columnSpecs(context.table)[context.column];
+  const text = (plainCellText(context.cell) ?? "").trim();
+  const bad =
+    spec.type === "checkbox"
+      ? checkboxValue(text) === null
+      : !!text && !parseCellDate(text);
+  const end = cellPos + context.cell.nodeSize;
+  const drawn = set
+    .find(cellPos, end)
+    .filter((item) => item.from >= cellPos && item.to <= end);
+  return set.remove(drawn).add(state.doc, [
+    Decoration.node(cellPos, end, {
+      "data-cell-type": spec.type,
+      ...(bad ? { "data-cell-bad": "" } : {}),
+    }),
+  ]);
+}
+
+/**
+ * The typed body cell at the caret, with what it holds. Selected cells are not
+ * a caret: the table deletes and pastes those itself.
+ */
 function typedCell(view: EditorView) {
-  if (!view.editable) return null;
-  const context = cellContext(view.state.selection.$from);
+  const { selection } = view.state;
+  if (!view.editable || !(selection instanceof TextSelection)) return null;
+  if (!selection.$from.sameParent(selection.$to)) return null;
+  const context = cellContext(selection.$from);
   if (!context) return null;
   if (context.row === 0 && isHeaderRow(context.table)) return null;
   const spec = columnSpecs(context.table)[context.column];
   const raw = plainCellText(context.cell);
   if (spec.type === "text" || raw === null) return null;
   const text = raw.trim();
-  // "Drawn" cells hide their text, so typing into them would be blind.
+  const typing = cellDisplayKey.getState(view.state) === context.cellPos;
+  // "Drawn" cells hide their text.
   const drawn =
-    (spec.type === "checkbox" && !!text && checkboxValue(text) !== null) ||
-    (spec.type === "date" && !!parseCellDate(text));
-  return { context, spec, text, drawn };
+    !typing &&
+    ((spec.type === "checkbox" && !!text && checkboxValue(text) !== null) ||
+      (spec.type === "date" && !!parseCellDate(text)));
+  return { context, spec, raw, text, typing, drawn };
 }
-
-export const cellDisplayKey = new PluginKey("needtCellDisplay");
 
 export function cellDisplay(editor: Editor) {
   const cache = new WeakMap<ProseMirrorNode, Map<boolean, DecorationSet>>();
-  return new Plugin({
+  return new Plugin<number | null>({
     key: cellDisplayKey,
+    state: {
+      init: () => null,
+      apply(tr, typing, _old, state) {
+        const meta = tr.getMeta(cellDisplayKey) as
+          | { cell: number | null }
+          | undefined;
+        if (meta) return meta.cell;
+        // A phone keyboard or input method writes straight into the page.
+        const composing =
+          tr.docChanged && tr.getMeta("composition") !== undefined;
+        if (!composing && typing === null) return null;
+        const context = cellContext(state.selection.$from);
+        if (!context) return null;
+        if (composing) {
+          const spec = columnSpecs(context.table)[context.column];
+          return hidesText(spec.type) ? context.cellPos : null;
+        }
+        // Somebody else's change rewrites the whole page: follow the caret.
+        if (tr.getMeta("y-sync$")) return context.cellPos;
+        return typing !== null && context.cellPos === tr.mapping.map(typing)
+          ? context.cellPos
+          : null;
+      },
+    },
     props: {
       decorations(state) {
         const editable = editor.isEditable;
@@ -388,23 +462,42 @@ export function cellDisplay(editor: Editor) {
           set = tableDecorations(editor, state.doc, editable);
           entry.set(editable, set);
         }
-        return editable ? activeCell(state, set) : set;
+        if (!editable) return set;
+        const typing = cellDisplayKey.getState(state) ?? null;
+        return typing === null
+          ? activeCell(state, set)
+          : asText(state, set, typing);
+      },
+      handleDOMEvents: {
+        blur(view) {
+          stopTyping(view);
+          return false;
+        },
       },
       handleKeyDown(view, event) {
         const at = typedCell(view);
         if (!at || event.isComposing) return false;
-        const { context, spec, text, drawn } = at;
+        const { context, spec, text, typing, drawn } = at;
         const plain = !event.ctrlKey && !event.metaKey && !event.shiftKey;
         if (!plain) return false;
         const enter = event.key === "Enter" && !event.altKey;
         const space = event.key === " " && !event.altKey;
         const open = event.altKey && event.key === "ArrowDown";
+        // Enter after typing a value that fits draws it.
+        const fits =
+          spec.type === "checkbox"
+            ? checkboxValue(text) !== null
+            : spec.type === "date" && !!parseCellDate(text);
+        if (typing && enter && fits) {
+          stopTyping(view);
+          return true;
+        }
         if (spec.type === "checkbox") {
-          if ((enter || space) && checkboxValue(text) !== null) {
+          if (!typing && (enter || space) && checkboxValue(text) !== null) {
             return toggle(editor, context);
           }
         } else if (spec.type === "date") {
-          if (open || ((enter || space) && (drawn || !text))) {
+          if (open || (!typing && (enter || space) && (drawn || !text))) {
             openPicker(editor, "date", context);
             return true;
           }
@@ -425,11 +518,35 @@ export function cellDisplay(editor: Editor) {
         }
         return false;
       },
-      handleTextInput(view) {
-        return typedCell(view)?.drawn ?? false;
+      handleTextInput(view, from, to, input) {
+        const at = typedCell(view);
+        if (!at || view.composing || !hidesText(at.spec.type)) return false;
+        const { cellPos } = at.context;
+        // Typing over a drawn value replaces it, as in a spreadsheet.
+        const start = at.drawn ? cellPos + 2 : from;
+        const end = at.drawn ? cellPos + 2 + at.raw.length : to;
+        const tr = view.state.tr.insertText(input, start, end);
+        view.dispatch(
+          tr
+            .setSelection(TextSelection.create(tr.doc, start + input.length))
+            .setMeta(cellDisplayKey, { cell: cellPos })
+            .scrollIntoView()
+        );
+        return true;
       },
-      handlePaste(view) {
-        return typedCell(view)?.drawn ?? false;
+      handlePaste(view, _event, slice) {
+        // Cells paste as cells. Anything else replaces a drawn value.
+        if (slice.content.firstChild?.type.spec.tableRole) return false;
+        const at = typedCell(view);
+        if (at?.drawn) {
+          const start = at.context.cellPos + 2;
+          view.dispatch(
+            view.state.tr.setSelection(
+              TextSelection.create(view.state.doc, start, start + at.raw.length)
+            )
+          );
+        }
+        return false;
       },
     },
   });
