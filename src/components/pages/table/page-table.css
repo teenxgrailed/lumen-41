@@ -436,11 +436,27 @@
   --dialog-border: var(--nt-overlay-line);
   --overlay-surface-background: none;
   --color-accent: var(--accent);
+  /* weekdays and shortcut dates are read, not decoration */
+  --text-muted: var(--text-tertiary);
   --nt-overlay-line: rgba(var(--foreground-rgb), 0.12);
 }
 /* Keeps the month arrows beside the month, not in the sheet's corners. */
 .needt-v3 .needt-table-overlay [data-mode="single"] {
   position: relative;
+}
+.needt-v3 .needt-table-overlay [data-mode="single"] nav button {
+  /* above the month's name, which spans the whole row */
+  z-index: 1;
+}
+/* The app's button reset outranks the calendar's own colour classes. */
+.needt-v3 .needt-table-overlay [data-today] > button,
+.needt-v3 .needt-table-overlay [data-today] > button::before {
+  color: var(--accent);
+}
+.needt-v3 .needt-table-overlay [aria-selected="true"] > button,
+.needt-v3 .needt-table-overlay [aria-selected="true"] > button:hover,
+.needt-v3 .needt-table-overlay [aria-selected="true"] > button::before {
+  color: var(--surface-raised);
 }
 .needt-table-menu {
   z-index: 60;
@@ -458,7 +474,7 @@
 .needt-table-menu-note {
   margin: 0;
   padding: 6px 8px 4px;
-  color: var(--nt-text-4);
+  color: var(--nt-text-3);
   font-size: 12px;
 }
 .needt-table-menu-item {
