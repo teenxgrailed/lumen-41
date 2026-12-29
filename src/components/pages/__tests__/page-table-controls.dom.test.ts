@@ -128,6 +128,19 @@ it("shows handles and + edges under a mouse, and + adds at the end", async () =>
   expect(firstColumn()).toEqual(["Item", "Jacket", "Cap", ""]);
 });
 
+it.each(["Add row", "Add column"])(
+  "gives the focus back to the page after %s, so undo works",
+  async (label) => {
+    await mount();
+    await hoverFirstBodyRow();
+    const button = byLabel(label)!;
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    await act(async () => button.click());
+    expect(document.activeElement).toBe(editor.view.dom);
+  }
+);
+
 it("draws no handles where the pointer cannot hover", async () => {
   finePointer = false;
   await mount();
