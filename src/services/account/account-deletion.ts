@@ -713,9 +713,18 @@ export async function finalizeAccountDeletion(
             DELETE FROM "Log"
             WHERE "message" ILIKE ${`%${email}%`}
                OR COALESCE("metadata"::text, '') ILIKE ${`%${email}%`}
-               OR COALESCE("metadata"::text, '') LIKE ${`%${userId}%`}
           `;
         }
+        /* Rows that name the account by id, not by address. An account with no
+           email (X) reaches here with `email` null, and its logs and its open
+           "add your email" request still go. */
+        await tx.verificationToken.deleteMany({
+          where: { identifier: { startsWith: `add-email:${userId}:` } },
+        });
+        await tx.$executeRaw`
+          DELETE FROM "Log"
+          WHERE COALESCE("metadata"::text, '') LIKE ${`%${userId}%`}
+        `;
         await tx.$executeRaw`
           UPDATE "CronState"
           SET "pendingUserIds" = COALESCE(

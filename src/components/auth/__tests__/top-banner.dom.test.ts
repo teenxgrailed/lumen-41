@@ -22,6 +22,9 @@ import {
 jest.mock("@/components/needt3/auth/CheckInboxScreen", () => ({
   CheckInboxScreen: () => null,
 }));
+jest.mock("@/components/needt3/auth/AddEmailScreen", () => ({
+  AddEmailScreen: () => null,
+}));
 
 jest.mock("@/lib/notifications", () => ({
   notify: { success: jest.fn(), error: jest.fn() },
