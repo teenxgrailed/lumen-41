@@ -1069,3 +1069,59 @@ describe("a large table", () => {
     expect(filling).toBeLessThan(3000);
   });
 });
+
+/* ───────── nothing changes unasked ───────── */
+
+/** One row of an Excel table, read as the clipboard brings it. */
+const excelRow = (cells: string) =>
+  htmlGrid(excel([["x"]]).replace("<tr><td>x</td></tr>", `<tr>${cells}</tr>`))!
+    .cells[0];
+
+describe("a spreadsheet's number cell", () => {
+  it("takes its size from x:num and its decimals from the words", () => {
+    const row = excelRow(
+      [
+        ["1234", "1.234"],
+        ["1.234", "1,234"],
+        ["1234.5", "1'234.50"],
+        ["45", "45.00"],
+        ["1.23456", "1.23"],
+        ["1234567", "1,235"],
+        ["7", "007"],
+        ["0.5", "50%"],
+        ["5", "CHF 5.00"],
+      ]
+        .map(([num, shown]) => `<td x:num="${num}">${shown}</td>`)
+        .join("")
+    );
+    expect(row.map((c) => convertCell(c, "number"))).toEqual([
+      "1234",
+      "1.234",
+      "1234.50",
+      "45.00",
+      "1.23456",
+      "1234567",
+      "007",
+      "50%",
+      "CHF 5.00",
+    ]);
+  });
+
+  it("gives back the digits a narrow column cut off", () => {
+    const [id] = excelRow('<td x:num="123456789012">1.23457E+11</td>');
+    expect(convertCell(id, "text")).toBe("123456789012");
+    expect(convertCell(id, "number")).toBe("123456789012");
+  });
+
+  it("takes a day from the number only where the words leave it open", () => {
+    const serial = (Date.UTC(2030, 5, 15) - Date.UTC(1899, 11, 30)) / 864e5;
+    const date = (text: string, raw: number) =>
+      convertCell({ text, raw }, "date");
+    expect(date("15.06.30", serial)).toBe("2030-06-15");
+    expect(date("15.06", serial)).toBe("2030-06-15");
+    expect(date("15.06.2029", serial)).toBe("2029-06-15");
+    // A number is not a day.
+    expect(date("1.234", 1234)).toBe("1.234");
+    expect(date("45000", 45000)).toBe("45000");
+  });
+});

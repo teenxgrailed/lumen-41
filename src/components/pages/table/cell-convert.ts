@@ -41,8 +41,41 @@ export function plainNumber(input: string): string | null {
       ? text.replace(/,/g, "")
       : text.replace(",", ".");
   }
-  return /^-?\d+(\.\d+)?$/.test(text) ? text : String(value);
+  text = text.replace(/^\+/, "");
+  if (PLAIN.test(text)) return text;
+  // ".5", "1e3": rewritten only when no digit can get lost on the way.
+  return text.replace(/\D/g, "").length <= 15 ? String(value) : null;
 }
+
+const PLAIN = /^-?\d+(\.\d+)?$/;
+
+/** Every number the shown words could mean, the separators read each way. */
+function readings(text: string): string[] {
+  const compact = text.replace(/[\s'’\u00a0\u202f]/g, "").replace(/^\+/, "");
+  return [
+    compact.replace(/,/g, ""),
+    compact.replace(/\./g, "").replace(",", "."),
+    compact.replace(",", "."),
+    compact.replace(/[.,]/g, ""),
+  ].filter((reading) => PLAIN.test(reading));
+}
+
+/**
+ * A spreadsheet's number cell: the value behind it decides how big it is, the
+ * shown words how many decimals, where the two agree. Words that are not a
+ * bare number ("CHF 5", "50%") stay as they are.
+ */
+function numberFromRaw(text: string, raw: number): string {
+  const shown = readings(text.trim());
+  const same = shown.find((reading) => Number(reading) === raw);
+  if (same !== undefined) return same;
+  // Rounded or scaled by the cell's format: the value behind it.
+  const exact = String(Number(raw.toPrecision(15)));
+  return shown.length && PLAIN.test(exact) ? exact : text;
+}
+
+/** "1.23457E+11" is how a spreadsheet shows a long number in a narrow cell. */
+const SCIENTIFIC = /^-?\d+([.,]\d+)?E\+\d+$/i;
 
 const YES = new Set(["true", "yes", "1", "x", "✓", "✔", "wahr", "ja", "vrai"]);
 const NO = new Set(["false", "no", "0", "✗", "falsch", "nein", "faux"]);
@@ -136,28 +169,46 @@ export function readDate(input: string, serial?: number): string | null {
   if (match && month(match[1])) {
     return isoDay(Number(match[3]), month(match[1]), Number(match[2]));
   }
-  // "29-Dec", "Dec-26": the year is only in the number behind it.
-  return serial !== undefined &&
-    /\d/.test(text) &&
-    /\p{L}{3}|\d[./-]\d/u.test(text)
-    ? serialDay(serial)
-    : null;
+  // "29-Dec", "Dec-26", "29.12", "12/2026": the rest is in the number behind.
+  const partial =
+    /^\d{1,2}[./-]\d{1,2}\.?$|^\d{1,2}[/-]\d{4}$/.test(text) ||
+    (/\d/.test(text) && text.split(/[^\p{L}]+/u).some((word) => month(word)));
+  return serial !== undefined && partial ? serialDay(serial) : null;
+}
+
+function convertDate(text: string, serial?: number): string | null {
+  const written = readDate(text);
+  if (written && /\d{4}/.test(text)) return written;
+  if (serial === undefined) return written;
+  // A two digit year, or day and month either way round: the number knows.
+  return written ? (serialDay(serial) ?? written) : readDate(text, serial);
 }
 
 export function convertCell(source: SourceCell, type: TableColumnType): string {
   const { text, raw } = source;
   const trimmed = text.trim();
+  const number = typeof raw === "number" ? raw : undefined;
+  // A long number shown shortened: take all of its digits.
+  if (
+    number !== undefined &&
+    Number.isSafeInteger(number) &&
+    SCIENTIFIC.test(trimmed) &&
+    (type === "text" || type === "number" || type === "select")
+  ) {
+    return String(number);
+  }
   if (type === "text" || type === "select") return text;
-  if (type === "number") return plainNumber(trimmed) ?? text;
+  if (type === "number") {
+    if (number !== undefined) return numberFromRaw(text, number);
+    return plainNumber(trimmed) ?? text;
+  }
   if (type === "checkbox") {
     if (typeof raw === "boolean") return raw ? CHECKBOX_ON : CHECKBOX_OFF;
     const word = trimmed.toLowerCase();
     if (YES.has(word)) return CHECKBOX_ON;
     return NO.has(word) ? CHECKBOX_OFF : text;
   }
-  if (type === "date") {
-    return readDate(trimmed, typeof raw === "number" ? raw : undefined) ?? text;
-  }
+  if (type === "date") return convertDate(trimmed, number) ?? text;
   if (isWebAddress(trimmed)) return trimmed;
   return source.link && isWebAddress(source.link) ? source.link : text;
 }
