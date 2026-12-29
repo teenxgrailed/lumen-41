@@ -1354,6 +1354,36 @@ describe("one copied cell at a caret in a drawn cell", () => {
   });
 });
 
+it.each<[number, string, string, string]>([
+  [3, "2027", "05.01.2027", "2027-01-05"],
+  [2, "x", "TRUE", "Yes"],
+])(
+  "replaces a drawn cell also after an edit in column %i ended with Escape",
+  (column, typed, pasted, left) => {
+    const editor = make(stock());
+    const held = grid(editor)[1][column];
+    select(editor, 1, column);
+    type(editor, typed);
+    press(editor, "Escape");
+    expect(grid(editor)[1][column]).toBe(held);
+    caret(editor, 1, column);
+    paste(editor, { html: excel([[pasted]]), text: pasted });
+    expect(grid(editor)[1][column]).toBe(left);
+  }
+);
+
+it("keeps every digit of one shortened number pasted into the text", () => {
+  const editor = make({ type: "doc", content: [{ type: "paragraph" }] });
+  paste(editor, {
+    html: excel([["x"]]).replace(
+      "<td>x</td>",
+      '<td x:num="123456789012">1.23457E+11</td>'
+    ),
+    text: "1.23457E+11",
+  });
+  expect(editor.getText()).toBe("123456789012");
+});
+
 it("fills down from the first data row when the header is selected too", () => {
   const editor = make(table(["A", "B"], ["1", "x"], ["2", "y"], ["3", "z"]));
   select(editor, 0, 0, 3, 0);
