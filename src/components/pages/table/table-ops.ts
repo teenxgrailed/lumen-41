@@ -268,8 +268,24 @@ export function insertRow(editor: Editor, tablePos: number, index: number) {
   if (!table) return false;
   const limits = tableLimits(table);
   if (index < (limits.headerRow ? 1 : 0) || index > limits.rows) return false;
-  const tr = addRow(editor.state.tr, rectOf(table, tablePos), index);
-  commit(editor, caretTo(tr, tablePos, index, 0));
+  const add = (tr: Transaction) =>
+    addRow(tr, rectOf(tr.doc.nodeAt(tablePos)!, tablePos), index);
+  const columns = columnAttrs(table);
+  if (index > 0 || !columns.some((column) => column.colType)) {
+    const tr = add(editor.state.tr);
+    commit(editor, caretTo(tr, tablePos, index, 0));
+    return true;
+  }
+  // A new first row takes the types. Written apart from the insert, so the
+  // old first row is not read as retyped (see `commitStages`).
+  commitStages(editor, [
+    (tr) => add(tr.setMeta(TYPES_META, true)),
+    (tr) => {
+      tr.setMeta(TYPES_META, true);
+      writeColumnAttrs(tr, tablePos, columns);
+      caretTo(tr, tablePos, index, 0).scrollIntoView();
+    },
+  ]);
   return true;
 }
 

@@ -562,6 +562,50 @@ describe("a move while someone else types", () => {
     return next;
   };
 
+  it.each([
+    ["the menu", (a: Editor) => insertRow(a, tablePos(a), 0)],
+    [
+      "the table bar",
+      (a: Editor) => {
+        a.commands.setTextSelection(tablePos(a) + 4);
+        return runTableAction(a, "rowAbove");
+      },
+    ],
+  ])(
+    "keeps edits to the old first row in it when %s adds one above",
+    (_, add) => {
+      const one = new Y.Doc();
+      const two = new Y.Doc();
+      const sync = () => {
+        Y.applyUpdate(
+          two,
+          Y.encodeStateAsUpdate(one, Y.encodeStateVector(two))
+        );
+        Y.applyUpdate(
+          one,
+          Y.encodeStateAsUpdate(two, Y.encodeStateVector(one))
+        );
+      };
+      const a = collaborator(one);
+      a.commands.setContent(batch(false));
+      sync();
+      const b = collaborator(two);
+      const before = grid(a);
+
+      expect(add(a)).toBe(true);
+      typeOutside(b, () => false);
+      sync();
+
+      expect(grid(a)).toEqual([
+        ["", "", ""],
+        ...before.map((row) => row.map((text) => `${text}0`)),
+      ]);
+      expect(types(a)).toEqual(TYPED);
+      expect(strays(a)).toEqual([]);
+      expect(b.getJSON()).toEqual(a.getJSON());
+    }
+  );
+
   const cases: [string, "row" | "column", boolean, number, number][] = [];
   for (const header of [true, false]) {
     const rows = header ? [1, 2, 3] : [0, 1, 2];
