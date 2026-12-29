@@ -24,6 +24,8 @@ import {
 } from "./table-write";
 
 const SIZE = 9;
+/** A press that moved less than this is a click, not a drag. */
+const DRAG_PX = 4;
 /** Dragging this close to the edge of the scroller scrolls it. */
 const EDGE_PX = 48;
 
@@ -68,6 +70,7 @@ export function FillHandle({
   const [, setRevision] = useState(0);
   const dragging = useRef(false);
   const wanted = useRef<Target | null>(null);
+  const from = useRef({ x: 0, y: 0 });
 
   // Keep it on the corner through edits, selection, scrolling and resizing.
   useEffect(() => {
@@ -108,6 +111,8 @@ export function FillHandle({
         }
       }
     }
+    // Mid drag the handle stays put: losing it would leave the drag hanging.
+    if (!next && dragging.current) return;
     setAt((old) =>
       old?.left === next?.left && old?.top === next?.top ? old : next
     );
@@ -189,6 +194,13 @@ export function FillHandle({
 
   const move = (event: ReactPointerEvent) => {
     if (!dragging.current || !layer.current) return;
+    // The button came up somewhere we could not see.
+    if (!(event.buttons & 1)) return stop();
+    const moved = Math.hypot(
+      event.clientX - from.current.x,
+      event.clientY - from.current.y
+    );
+    if (!wanted.current && moved < DRAG_PX) return;
     const scroller = scrollParentOf(layer.current);
     if (scroller) {
       const view = scroller.getBoundingClientRect();
@@ -239,6 +251,7 @@ export function FillHandle({
           event.currentTarget.setPointerCapture?.(event.pointerId);
           dragging.current = true;
           wanted.current = null;
+          from.current = { x: event.clientX, y: event.clientY };
         }}
         onPointerMove={move}
         onPointerUp={release}

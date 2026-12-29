@@ -1452,3 +1452,17 @@ describe("a large block", () => {
     expect(seen).toEqual([true, true]);
   });
 });
+
+describe("an edit that changed nothing", () => {
+  it("leaves a value the column cannot read as it was after an edit", () => {
+    const editor = make(
+      table([{ name: "Done", colType: "checkbox" }], ["x"], ["maybe"])
+    );
+    select(editor, 2, 0);
+    press(editor, " ");
+    select(editor, 1, 0);
+    press(editor, "F2");
+    press(editor, "Enter");
+    expect(grid(editor).slice(1)).toEqual([["x"], ["maybe"]]);
+  });
+});

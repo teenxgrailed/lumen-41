@@ -379,8 +379,9 @@ function caretKey(editor: Editor, view: EditorView, event: KeyboardEvent) {
   }
   // Only an edit that began on a selected cell ends like a spreadsheet's.
   if (!session || !isWords(context.cell)) return false;
+  const typed = !context.cell.eq(session.original);
   if (key === "Enter" && !shiftKey) {
-    settle(editor, context);
+    if (typed) settle(editor, context);
     const at = cellStartingAt(view.state.doc, context.cellPos)!;
     const below = TableMap.get(at.table).nextCell(
       at.cellPos - at.tablePos - 1,
@@ -391,7 +392,7 @@ function caretKey(editor: Editor, view: EditorView, event: KeyboardEvent) {
     return true;
   }
   if (key === "Tab") {
-    settle(editor, context);
+    if (typed) settle(editor, context);
     tab(
       editor,
       cellStartingAt(view.state.doc, context.cellPos)!,
