@@ -9,7 +9,7 @@
  * Tab and Escape end.
  */
 import { type Editor, Extension } from "@tiptap/core";
-import type { Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
+import { type Node as ProseMirrorNode, Slice } from "@tiptap/pm/model";
 import {
   type EditorState,
   Plugin,
@@ -29,10 +29,12 @@ import { checkboxValue } from "./cell-values";
 import {
   type Grid,
   MAX_GRID_ROWS,
+  cellShaped,
   htmlGrid,
   looksTabular,
   textGrid,
   toTsv,
+  unhide,
 } from "./clipboard";
 import { requestTable, tableNotice } from "./table-events";
 import {
@@ -55,7 +57,7 @@ import {
 
 const MERGED = "Split the merged cells in this table first.";
 const CLIPPED =
-  "Some of it did not fit. A table holds up to 30 columns and 1000 rows.";
+  "Some of it did not fit. A table holds up to 30 columns, 1000 rows and 4000 characters a cell.";
 
 /** An edit that began on a selected cell, for Enter, Tab and Escape. */
 interface Session {
@@ -453,6 +455,7 @@ function sliceGrid(slice: Slice): Grid | null {
       ),
     clipped: cells.length > MAX_GRID_ROWS,
     spreadsheet: false,
+    even: true,
   };
 }
 
@@ -498,40 +501,47 @@ function paste(
   editor: Editor,
   view: EditorView,
   data: DataTransfer | null | undefined,
-  slice: Slice | null
+  slice: Slice | null,
+  plain: boolean
 ) {
   const { selection } = view.state;
   if (!view.editable || selection.$from.parent.type.spec.code) return false;
-  const html = data?.getData?.("text/html") ?? "";
-  const text = data?.getData?.("text/plain") ?? "";
+  // "Paste as plain text": the words alone, whatever else is on the clipboard.
+  const html = plain ? "" : (data?.getData?.("text/html") ?? "");
+  const text = (data?.getData?.("text/plain") ?? "").replace(/\r\n?/g, "\n");
   const ours = html.includes("data-pm-slice");
-  const grid = ours
-    ? slice && sliceGrid(slice)
-    : html
-      ? htmlGrid(html)
-      : textGrid(text);
-  const size = grid ? grid.cells.length * grid.cells[0].length : 0;
   const cells = selection instanceof CellSelection ? selection : null;
   const context = cells
     ? cellStartingAt(view.state.doc, cells.$anchorCell.pos)
     : cellContext(selection.$from);
+  let grid = ours
+    ? slice && sliceGrid(slice)
+    : html
+      ? htmlGrid(html)
+      : textGrid(text);
+  if (grid && !ours && html) grid = unhide(grid, text);
+  // Tabs in bare text are only cells when it is clearly a block of them.
+  if (grid && !html && context) {
+    const block = cells ? cellShaped(grid) : looksTabular(grid);
+    if (!block) grid = null;
+  }
+  const size = grid ? grid.cells.length * grid.cells[0].length : 0;
 
-  /** One spreadsheet cell is its words, not a table. */
-  const words = (value: string) =>
+  /** One copied cell is its words, not a table: line breaks and all. */
+  const words = (value: SourceCell) => {
+    const { schema, tr } = view.state;
+    const content =
+      value.content ?? cellContent(schema, value.text, value.link);
     view.dispatch(
-      view.state.tr
-        .replaceSelectionWith(
-          view.state.schema.text(value.replace(/\n/g, " ") || " "),
-          true
-        )
-        .scrollIntoView()
+      tr.replaceSelection(new Slice(content, 1, 1)).scrollIntoView()
     );
+  };
 
   if (!context) {
     // A spreadsheet block in the text becomes a table of its own.
-    if (!grid || ours) return false;
+    if (plain || !grid || ours) return false;
     if (size === 1 && grid.spreadsheet) {
-      words(grid.cells[0][0].text);
+      words(grid.cells[0][0]);
       return true;
     }
     if (size < 2) return false;
@@ -548,15 +558,15 @@ function paste(
       if (!grid && (!text || (oneCell(cells) && typeOf(context) === "text"))) {
         return false;
       }
-      block = [[value]];
     } else {
-      if (!grid || ours) return false;
+      if (!grid) return false;
+      // At a caret in a filled cell, one copied cell goes into its words.
       if (!isBlank(context.cell)) {
-        words(value.text);
+        words(value);
         return true;
       }
-      block = [[value]];
     }
+    block = [[value]];
   }
   if (!block) return false;
 
@@ -712,6 +722,8 @@ function sessionAfter(
 }
 
 export function spreadsheet(editor: Editor) {
+  /** Shift held with the last key: paste as plain text. */
+  let plain = false;
   /** Where the press that may select a cell began. */
   let press: { cellPos: number; selected: boolean } | null = null;
 
@@ -749,6 +761,19 @@ export function spreadsheet(editor: Editor) {
     props: {
       decorations,
       handleDOMEvents: {
+        keydown(_view, event) {
+          // Shift+Insert is the ordinary paste on Windows and Linux.
+          plain = event.shiftKey && event.key !== "Insert";
+          return false;
+        },
+        keyup(_view, event) {
+          plain = event.shiftKey;
+          return false;
+        },
+        blur() {
+          plain = false;
+          return false;
+        },
         mousedown(view, event) {
           const context = domCell(view, event.target);
           const { selection } = view.state;
@@ -838,7 +863,7 @@ export function spreadsheet(editor: Editor) {
         return true;
       },
       handlePaste: (view, event, slice) =>
-        paste(editor, view, event.clipboardData, slice),
+        paste(editor, view, event.clipboardData, slice, plain),
     },
   });
 }

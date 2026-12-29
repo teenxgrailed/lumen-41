@@ -1163,6 +1163,90 @@ describe("a series never rewrites what it cannot count", () => {
   });
 });
 
+describe("tabs that are not a table", () => {
+  const code = "if (x) {\n\treturn 1;\n}";
+
+  it("leaves pasted code outside a table as code", () => {
+    expect(looksTabular(textGrid(code)!)).toBe(false);
+    const editor = make({ type: "doc", content: [{ type: "paragraph" }] });
+    paste(editor, { text: code });
+    expect(editor.view.dom.querySelector("table")).toBeNull();
+    expect(editor.state.doc.textContent).toContain("return 1;");
+  });
+});
+
+describe("bare text pasted into a cell", () => {
+  it("stays in the cell unless it is clearly a block of cells", () => {
+    const editor = make(table(["A", "B"], ["one", "two"], ["three", "four"]));
+    for (const text of ["a\n\tb", "a\tb", "\ta\n\tb"]) {
+      caret(editor, 1, 0);
+      paste(editor, { text });
+      expect(grid(editor)[1][1]).toBe("two");
+      expect(grid(editor)[2]).toEqual(["three", "four"]);
+      editor.commands.setContent(
+        table(["A", "B"], ["one", "two"], ["three", "four"])
+      );
+    }
+    select(editor, 1, 0);
+    paste(editor, { text: "a\n\tb" });
+    expect(grid(editor)[1][1]).toBe("two");
+    expect(grid(editor)[2]).toEqual(["three", "four"]);
+  });
+
+  it("puts one copied page cell into the words at a caret", () => {
+    const editor = make(table(["A", "B"], ["new ", "word"]));
+    select(editor, 1, 1);
+    const data = copy(editor);
+    caret(editor, 1, 0);
+    paste(editor, {
+      html: data.get("text/html"),
+      text: data.get("text/plain"),
+    });
+    expect(grid(editor)[1]).toEqual(["new word", "word"]);
+  });
+
+  it("keeps the line breaks of one spreadsheet cell at a caret", () => {
+    const editor = make(table(["A"], ["at "]));
+    caret(editor, 1, 0);
+    paste(editor, { html: excel([["one<br>two"]]) });
+    expect(
+      editor.state.doc.nodeAt(cellPos(editor, 1, 0))!.toJSON()
+    ).toMatchObject({
+      content: [
+        {
+          content: [{ text: "at one" }, { type: "hardBreak" }, { text: "two" }],
+        },
+      ],
+    });
+  });
+
+  it("reads a column of #### from the plain text beside it", () => {
+    const editor = make(table(["A", "B"], ["", ""]));
+    select(editor, 1, 0);
+    paste(editor, {
+      html: excel([["####", "##"]]),
+      text: "1234.50\t29.12.2026\r\n",
+    });
+    expect(grid(editor)[1]).toEqual(["1234.50", "29.12.2026"]);
+    select(editor, 1, 0);
+    paste(editor, {
+      html: excel([["x"]]).replace("<td>x", '<td x:num="77">###'),
+    });
+    expect(grid(editor)[1][0]).toBe("77");
+  });
+
+  it("keeps the spaces and says when a cell was cut short", () => {
+    const spaced = excelRow(
+      "<td>a<span style='mso-spacerun:yes'>   </span>b</td>" +
+        `<td data-sheets-value='{"1":2,"2":"c   d"}'>c d</td>`
+    );
+    expect(spaced.map((c) => c.text)).toEqual(["a   b", "c   d"]);
+    const long = textGrid(`${"x".repeat(4001)}\ty`)!;
+    expect(long.cells[0][0].text).toHaveLength(4000);
+    expect(long.clipped).toBe(true);
+  });
+});
+
 describe("filling without being told how far", () => {
   it("stops before a cell that holds something", () => {
     const editor = make(
@@ -1186,5 +1270,33 @@ describe("filling without being told how far", () => {
     select(editor, 1, 0, 2, 0);
     press(editor, "d", { ctrlKey: true });
     expect(grid(editor).slice(1)).toEqual([["29.12.2026"], ["29.12.2026"]]);
+  });
+});
+
+describe("paste as plain text", () => {
+  it("takes the words alone while Shift is held", () => {
+    const editor = make(table(["A"], [""]));
+    const key = (name: string, keyName: string, init: KeyboardEventInit) =>
+      editor.view.dom.dispatchEvent(
+        new KeyboardEvent(name, { key: keyName, bubbles: true, ...init })
+      );
+    const data = { html: excel([["from html"]]), text: "from text" };
+    select(editor, 1, 0);
+    key("keydown", "V", { ctrlKey: true, shiftKey: true });
+    // What the browser and the editor do for "paste as plain text".
+    editor.view.pasteText(
+      data.text,
+      Object.assign(new Event("paste"), {
+        clipboardData: clipboard({
+          "text/html": data.html,
+          "text/plain": data.text,
+        }),
+      }) as unknown as ClipboardEvent
+    );
+    expect(grid(editor)[1][0]).toBe("from text");
+    key("keyup", "Shift", {});
+    select(editor, 1, 0);
+    paste(editor, data);
+    expect(grid(editor)[1][0]).toBe("from html");
   });
 });

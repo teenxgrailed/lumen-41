@@ -25,6 +25,8 @@ export interface Grid {
   clipped: boolean;
   /** Written by a spreadsheet, not by a web page that happens to have a table. */
   spreadsheet: boolean;
+  /** Every row came with the same number of cells, before any padding. */
+  even: boolean;
 }
 
 /** Rows made equally long and cut to what a table holds. */
@@ -33,18 +35,23 @@ function grid(rows: SourceCell[][], spreadsheet: boolean): Grid | null {
   const widest = rows.reduce((width, row) => Math.max(width, row.length), 0);
   if (!widest) return null;
   const width = Math.min(widest, TABLE_MAX_COLUMNS);
+  const long = rows.some((row) =>
+    row.some((cell) => cell.text.length > TABLE_MAX_CELL_LENGTH)
+  );
   return {
-    cells: rows
-      .slice(0, MAX_GRID_ROWS)
-      .map((row) =>
-        Array.from({ length: width }, (_, i) => row[i] ?? { text: "" })
-      ),
-    clipped: widest > width || rows.length > MAX_GRID_ROWS,
+    cells: rows.slice(0, MAX_GRID_ROWS).map((row) =>
+      Array.from({ length: width }, (_, i) => {
+        const cell = row[i] ?? { text: "" };
+        return cell.text.length > TABLE_MAX_CELL_LENGTH
+          ? { ...cell, text: cell.text.slice(0, TABLE_MAX_CELL_LENGTH) }
+          : cell;
+      })
+    ),
+    clipped: long || widest > width || rows.length > MAX_GRID_ROWS,
     spreadsheet,
+    even: rows.every((row) => row.length === widest),
   };
 }
-
-const cut = (text: string) => text.slice(0, TABLE_MAX_CELL_LENGTH);
 
 /* ───────── tab separated text ───────── */
 
@@ -107,23 +114,26 @@ export function toTsv(rows: readonly (readonly string[])[]): string {
 export function textGrid(text: string): Grid | null {
   if (!text.includes("\t")) return null;
   return grid(
-    parseTsv(text).map((row) => row.map((value) => ({ text: cut(value) }))),
+    parseTsv(text).map((row) => row.map((value) => ({ text: value }))),
     false
   );
 }
 
 /**
- * Whether text with tabs, pasted outside a table, is a table: at least two
- * rows of one width, and not just indented lines.
+ * Rows of one width, not all of them indented: what a spreadsheet copies, as
+ * against code or an outline with tabs in it.
  */
-export function looksTabular({ cells }: Grid): boolean {
-  if (cells.length < 2) return false;
-  const rows = cells.map((row) => row.map((cell) => cell.text));
+export function cellShaped({ cells, even }: Grid): boolean {
   return (
-    rows[0].length > 1 &&
-    rows.some((row) => row[0] !== "") &&
-    rows.every((row) => row.some((value) => value !== ""))
+    even &&
+    cells.some((row) => row[0].text !== "") &&
+    cells.every((row) => row.some((cell) => cell.text !== ""))
   );
+}
+
+/** Whether such text is a table on its own: two rows and two columns. */
+export function looksTabular(grid: Grid): boolean {
+  return cellShaped(grid) && grid.cells.length > 1 && grid.cells[0].length > 1;
 }
 
 /* ───────── HTML ───────── */
@@ -151,6 +161,11 @@ function visibleText(cell: Element): string {
       out += "\n";
       return;
     }
+    // Excel's run of spaces: each one counts.
+    if (/mso-spacerun:\s*yes/i.test(element.getAttribute("style") ?? "")) {
+      out += (element.textContent ?? "").replace(/[\t\n\f\r ]/g, "\u00a0");
+      return;
+    }
     if (BLOCKS.has(name)) breakLine();
     element.childNodes.forEach(walk);
     if (BLOCKS.has(name)) breakLine();
@@ -167,26 +182,40 @@ function visibleText(cell: Element): string {
   );
 }
 
+/** What Google Sheets says the cell holds. */
+function sheetsValue(cell: Element): Record<string, unknown> | null {
+  const json = cell.getAttribute("data-sheets-value");
+  if (!json) return null;
+  try {
+    return JSON.parse(json) as Record<string, unknown> | null;
+  } catch {
+    // Not Sheets' own shape: the shown words will do.
+    return null;
+  }
+}
+
 /** The value behind the shown words, where Excel or Sheets give one. */
 function rawValue(cell: Element): number | boolean | undefined {
   const bool = cell.getAttribute("x:bool");
   if (bool) return bool.toUpperCase() === "TRUE";
   const number = cell.getAttribute("x:num");
   if (number && Number.isFinite(Number(number))) return Number(number);
-  const sheets = cell.getAttribute("data-sheets-value");
-  if (!sheets) return undefined;
-  try {
-    const value = JSON.parse(sheets) as Record<string, unknown> | null;
-    if (value?.["1"] === 3 && typeof value["3"] === "number") return value["3"];
-    if (value?.["1"] === 4) return Boolean(value["4"]);
-  } catch {
-    // Not Sheets' own shape: the shown words will do.
-  }
+  const value = sheetsValue(cell);
+  if (value?.["1"] === 3 && typeof value["3"] === "number") return value["3"];
+  if (value?.["1"] === 4) return Boolean(value["4"]);
   return undefined;
 }
 
 function sourceCell(cell: Element): SourceCell {
-  const out: SourceCell = { text: cut(visibleText(cell)) };
+  // Words come from Sheets as they are: spaces and line breaks included.
+  const value = sheetsValue(cell);
+  const exact =
+    value?.["1"] === 2 && typeof value["2"] === "string"
+      ? value["2"]
+          .replace(/\r\n?/g, "\n")
+          .replace(/[\u0000-\u0008\u000b-\u001f]/g, "")
+      : null;
+  const out: SourceCell = { text: exact ?? visibleText(cell) };
   const raw = rawValue(cell);
   if (raw !== undefined) out.raw = raw;
   const href = cell.querySelector("a[href]")?.getAttribute("href");
@@ -242,6 +271,32 @@ export function htmlGrid(html: string): Grid | null {
     }
   });
   return grid(rows, SPREADSHEET.test(html));
+}
+
+/**
+ * "####" is how a narrow column shows a number. The plain text beside the
+ * HTML has the value, where it has the same shape; else the number behind it.
+ */
+export function unhide(found: Grid, text: string): Grid {
+  const hidden = (cell: SourceCell) => /^#+$/.test(cell.text);
+  if (!found.cells.some((row) => row.some(hidden))) return found;
+  const plain = parseTsv(text);
+  const same =
+    !!text &&
+    plain.length === found.cells.length &&
+    plain.every((row) => row.length === found.cells[0].length);
+  return {
+    ...found,
+    cells: found.cells.map((row, y) =>
+      row.map((cell, x) => {
+        if (!hidden(cell)) return cell;
+        if (same) return { ...cell, text: plain[y][x] };
+        return typeof cell.raw === "number"
+          ? { ...cell, text: String(cell.raw) }
+          : cell;
+      })
+    ),
+  };
 }
 
 /** Copied cells, not a picture: spreadsheets put both on the clipboard. */
