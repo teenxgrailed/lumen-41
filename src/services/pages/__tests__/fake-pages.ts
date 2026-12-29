@@ -68,7 +68,12 @@ export function fakePagesDb(seeds: Seed[]) {
       if (value === undefined) return true;
       if (value && typeof value === "object") {
         if ("in" in value) return value.in.includes(row[key]);
-        // Relation filters: every seeded page is the caller's own.
+        if ("some" in value) {
+          return (row[key] ?? []).some((item: any) =>
+            matches(item, value.some)
+          );
+        }
+        // Other relation filters are not modelled.
         return true;
       }
       return row[key] === value;
