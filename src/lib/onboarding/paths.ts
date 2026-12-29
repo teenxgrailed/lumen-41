@@ -7,6 +7,8 @@
 export const SETUP_PATH = "/setup";
 /** The 19-screen onboarding on the real planner (`onboarding_v3` on). */
 export const START_PATH = "/start";
+/** The screen that follows the confirmation mail's link inside `/start`. */
+export const AFTER_CONFIRM_PATH = `${START_PATH}?step=gift&from=confirm`;
 /**
  * Where a brand-new account is sent before anybody knows which flow it gets:
  * the resolver reads the session and the `onboarding_v3` flag for that user.

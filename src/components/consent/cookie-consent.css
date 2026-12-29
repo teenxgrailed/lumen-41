@@ -74,6 +74,38 @@
 html[data-display-mode="browser"][data-safari-bar="bottom"] .needt-consent {
   bottom: calc(166px + env(safe-area-inset-bottom, 0px));
 }
+/* Phone: the banner must not sit on a control until it is answered.
+ * `--needt-consent-space` is its height while it is open. */
+@media (max-width: 639.98px) {
+  /* Sign-in and onboarding have no dock: the banner goes to the bottom edge and
+   * the page ends above it, so "Create one" and Continue stay reachable. */
+  html:has([data-auth-screen], .ob3-host) .needt-consent {
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  html[data-display-mode="browser"][data-safari-bar="bottom"]:has(
+      [data-auth-screen],
+      .ob3-host
+    )
+    .needt-consent {
+    bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+  }
+  html .needt-v3 .ac-scroll {
+    padding-bottom: calc(28px + var(--needt-consent-space, 0px));
+  }
+  .ob3-host .ob3 {
+    box-sizing: border-box;
+    padding-bottom: var(--needt-consent-space, 0px);
+  }
+  /* In the app: every list can scroll past it, and Auto-fit stands above it. */
+  html .needt-v3[data-ui="phone"] .pk-tail {
+    height: calc(var(--v3-tail-h) + var(--needt-consent-space, 0px));
+  }
+  html .needt-v3[data-ui="phone"] .v2p-autofit {
+    bottom: calc(
+      var(--v3-tail-base) + var(--v3-sab, 0px) + var(--needt-consent-space, 0px)
+    );
+  }
+}
 /* Desktop: the sidebar and its footer (account, settings) fill the bottom-left
  * (--sidebar-w, 268-300px), so the banner goes bottom-right. */
 @media (min-width: 640px) {
