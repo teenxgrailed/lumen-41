@@ -25,6 +25,8 @@ import {
 
 const SIZE = 9;
 /** A press that moved less than this is a click, not a drag. */
+/** `.needt-sel-l:first-child::after` in page-table.css. */
+const FIRST_COLUMN_RING_PX = 6;
 const DRAG_PX = 4;
 /** Dragging this close to the edge of the scroller scrolls it. */
 const EDGE_PX = 48;
@@ -161,32 +163,43 @@ export function FillHandle({
     const up = top - Math.max(row, first);
     const across = column - right + 1;
     const back = left - column;
+    const area = (t: number, l: number, b: number, r: number) => {
+      const frame = around(rows, columns, t, l, b, r);
+      // The first column's ring stands out to the left; so does this.
+      return l > 0
+        ? frame
+        : {
+            ...frame,
+            left: frame.left - FIRST_COLUMN_RING_PX,
+            width: frame.width + FIRST_COLUMN_RING_PX,
+          };
+    };
     if (outY >= outX && down > 0) {
       return {
         direction: "down",
         count: down,
-        area: around(rows, columns, bottom, left, row + 1, right),
+        area: area(bottom, left, row + 1, right),
       };
     }
     if (outY >= outX && up > 0) {
       return {
         direction: "up",
         count: up,
-        area: around(rows, columns, top - up, left, top, right),
+        area: area(top - up, left, top, right),
       };
     }
     if (across > 0) {
       return {
         direction: "right",
         count: across,
-        area: around(rows, columns, top, right, bottom, column + 1),
+        area: area(top, right, bottom, column + 1),
       };
     }
     if (back > 0) {
       return {
         direction: "left",
         count: back,
-        area: around(rows, columns, top, column, bottom, left),
+        area: area(top, column, bottom, left),
       };
     }
     return null;
