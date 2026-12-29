@@ -417,6 +417,31 @@
 
 /* ───────── menus and the label picker ───────── */
 
+.needt-v3 .needt-table-overlay {
+  /* The shared popover, sheet and calendar read tokens that :root resolves
+   * from its own palette, not from the person's theme. Repeat them here on the
+   * v3 ladder, as admin.css does. */
+  --surface-control: var(--fill-3);
+  --surface-control-hover: var(--fill-4);
+  --surface-hover: var(--fill-4);
+  --surface-inverse: var(--text-primary);
+  --text-inverse: var(--surface-raised);
+  --border-control: var(--nt-overlay-line);
+  --control-border: var(--nt-overlay-line);
+  --menu-border: var(--nt-overlay-line);
+  --menu-item-hover: var(--fill-4);
+  --popover-bg: var(--surface-raised);
+  --popover-border: var(--nt-overlay-line);
+  --dialog-bg: var(--surface-raised);
+  --dialog-border: var(--nt-overlay-line);
+  --overlay-surface-background: none;
+  --color-accent: var(--accent);
+  --nt-overlay-line: rgba(var(--foreground-rgb), 0.12);
+}
+/* Keeps the month arrows beside the month, not in the sheet's corners. */
+.needt-v3 .needt-table-overlay [data-mode="single"] {
+  position: relative;
+}
 .needt-table-menu {
   z-index: 60;
   min-width: 224px;
