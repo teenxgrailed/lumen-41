@@ -22,6 +22,7 @@ import {
 import { ySyncPluginKey } from "@tiptap/y-tiptap";
 import type { Doc } from "yjs";
 
+import { newDate } from "@/lib/date-utils";
 import {
   TABLE_MAX_OPTIONS,
   TABLE_MAX_OPTION_LENGTH,
@@ -45,21 +46,37 @@ import {
   writeColumnAttrs,
 } from "./table-model";
 
-/** Keep this change apart from the typing before and after it. */
-function endUndoStep(state: EditorState) {
+function undoManagerOf(state: EditorState) {
   const plugin = state.plugins.find(
     (candidate) => (candidate as unknown as { key: string }).key === "y-undo$"
   );
-  (
+  return (
     plugin?.getState(state) as
-      | { undoManager?: { stopCapturing: () => void } }
+      | { undoManager?: { stopCapturing: () => void; lastChange: number } }
       | undefined
-  )?.undoManager?.stopCapturing();
+  )?.undoManager;
+}
+
+/** Keep this change apart from the typing before and after it. */
+function endUndoStep(state: EditorState) {
+  undoManagerOf(state)?.stopCapturing();
 }
 
 export function commit(editor: Editor, tr: Transaction) {
   endUndoStep(editor.state);
   editor.view.dispatch(closeHistory(tr).scrollIntoView());
+  endUndoStep(editor.state);
+}
+
+/** Let this change be undone together with the typing just before it. */
+export function commitWithTyping(editor: Editor, tr: Transaction) {
+  const manager = undoManagerOf(editor.state);
+  // Yjs joins changes that follow each other closely; a pause before Enter
+  // must not split the value from its spelling. 0 means a step just ended.
+  if (manager && manager.lastChange > 0) {
+    manager.lastChange = newDate().getTime();
+  }
+  editor.view.dispatch(tr.scrollIntoView());
   endUndoStep(editor.state);
 }
 
@@ -469,13 +486,18 @@ function writeCellText(tr: Transaction, cellPos: number, text: string) {
   return true;
 }
 
-export function setCellText(editor: Editor, cellPos: number, text: string) {
+export function setCellText(
+  editor: Editor,
+  cellPos: number,
+  text: string,
+  write = commit
+) {
   if (editor.isDestroyed || !editor.isEditable) return false;
   const tr = editor.state.tr;
   if (!writeCellText(tr, cellPos, text)) return false;
   // The caret goes to the end of the cell that changed.
   tr.setSelection(TextSelection.create(tr.doc, cellPos + 2 + text.length));
-  commit(editor, tr);
+  write(editor, tr);
   return true;
 }
 
