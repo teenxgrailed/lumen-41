@@ -1125,3 +1125,40 @@ describe("a spreadsheet's number cell", () => {
     expect(date("45000", 45000)).toBe("45000");
   });
 });
+
+describe("a series never rewrites what it cannot count", () => {
+  const next = (texts: string[]) =>
+    fillLine(texts, 2).map((value) =>
+      "text" in value ? value.text : texts[value.from]
+    );
+
+  it("keeps the zeros in front", () => {
+    expect(next(["007", "008"])).toEqual(["009", "010"]);
+    expect(next(["00", "05"])).toEqual(["10", "15"]);
+  });
+
+  it("copies numbers too long to add to", () => {
+    const id = "12345678901234567890";
+    expect(next([id, id])).toEqual([id, id]);
+    expect(next(["9007199254740992", "9007199254740993"])).toEqual([
+      "9007199254740992",
+      "9007199254740993",
+    ]);
+  });
+
+  it.each([
+    [["CHF 9.90", "CHF 9.95"]],
+    [["09:00", "09:30"]],
+    [["9h30", "9h45"]],
+    [["29.12", "30.12"]],
+    [["29.12.", "30.12."]],
+    [["29/12/2026", "30/12/2026"]],
+    [["CHF 1 998", "CHF 1 999"]],
+  ])("copies %j", (texts) => {
+    expect(next(texts)).toEqual(texts);
+  });
+
+  it("still counts decimals that are no date", () => {
+    expect(next(["9.90", "9.95"])).toEqual(["10.00", "10.05"]);
+  });
+});

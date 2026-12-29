@@ -20,11 +20,26 @@ function evenStep(values: number[]): number | null {
   return even ? step : null;
 }
 
+/** A number as people write one: thousands grouped or not, any decimals. */
+const NUMBER_TEXT =
+  /^-?(\d{1,3}(['’ \u00a0\u202f]\d{3})+|\d+)([.,]\d+)?$|^-?\d{1,3}(,\d{3})+(\.\d+)?$|^-?\d{1,3}(\.\d{3})+,\d+$/;
+/** "29.12": as likely a day and month as a decimal. */
+const DAY_MONTH = /^(0?[1-9]|[12]\d|3[01])\.(0[1-9]|1[0-2])$/;
+/** Past this many digits arithmetic changes them. */
+const MAX_DIGITS = 15;
+
 function numberSeries(texts: string[]): Series | null {
+  if (texts.every((text) => DAY_MONTH.test(text))) return null;
   const plain = texts.map((text) =>
-    /^-?[\d'’ .,]+$/.test(text) ? plainNumber(text) : null
+    NUMBER_TEXT.test(text) ? plainNumber(text) : null
   );
-  if (plain.some((value) => value === null)) return null;
+  if (
+    plain.some(
+      (value) => value === null || value.replace(/\D/g, "").length > MAX_DIGITS
+    )
+  ) {
+    return null;
+  }
   const values = plain.map(Number);
   const step = evenStep(values);
   if (step === null) return null;
@@ -33,15 +48,20 @@ function numberSeries(texts: string[]): Series | null {
     Math.max(...plain.map((value) => value!.split(".")[1]?.length ?? 0))
   );
   const comma = texts.some((text) => /\d,\d{1,2}$/.test(text));
-  const grouped = texts.some((text) => /\d['’]\d{3}/.test(text));
+  const group = /\d(['’ \u00a0\u202f])\d{3}/.exec(texts.join("|"))?.[1];
+  // "007", "008": the zeros in front are part of the value.
+  const width = texts.some((text) => /^-?0\d/.test(text))
+    ? plain[plain.length - 1]!.split(".")[0].replace("-", "").length
+    : 0;
   return (n) => {
-    const [digits, fraction] = (values[values.length - 1] + step * n)
-      .toFixed(decimals)
-      .split(".");
-    const whole = grouped
-      ? digits.replace(/\B(?=(\d{3})+(?!\d))/g, "'")
-      : digits;
-    return fraction ? `${whole}${comma ? "," : "."}${fraction}` : whole;
+    const next = values[values.length - 1] + step * n;
+    if (!Number.isSafeInteger(Math.round(next * 10 ** decimals))) return null;
+    const [digits, fraction] = Math.abs(next).toFixed(decimals).split(".");
+    let whole = digits.padStart(width, "0");
+    if (group) whole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, group);
+    const sign = next < 0 && Number(next.toFixed(decimals)) !== 0 ? "-" : "";
+    const tail = fraction ? `${comma ? "," : "."}${fraction}` : "";
+    return `${sign}${whole}${tail}`;
   };
 }
 
@@ -92,6 +112,14 @@ function labelSeries(texts: string[]): Series | null {
   if (parts.some((part) => !part)) return null;
   const [, before, digits, after] = parts[parts.length - 1]!;
   if (parts.some((part) => part![1] !== before || part![3] !== after)) {
+    return null;
+  }
+  // The end of a decimal, a time or a date ("CHF 9.95", "09:30"), or of a
+  // number grouped by spaces ("CHF 1 999"): counting on would break it.
+  if (
+    /\d[.,:/'’h-]$/i.test(before) ||
+    (digits.length === 3 && /\d[ \u00a0\u202f]$/.test(before))
+  ) {
     return null;
   }
   const step = evenStep(parts.map((part) => Number(part![2])));
