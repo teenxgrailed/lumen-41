@@ -52,8 +52,9 @@ const table = () =>
 describe("table as .xlsx", () => {
   const parts = unzip(tableToXlsx(readTable(table())));
   const sheet = parts.get("xl/worksheets/sheet1.xml")!;
+  const cells = sheet.match(/<c r="[^"]*"[^>]*?(\/>|>[\s\S]*?<\/c>)/g) ?? [];
   const cell = (ref: string) =>
-    new RegExp(`<c r="${ref}"[^>]*?(/>|>.*?</c>)`, "s").exec(sheet)?.[0];
+    cells.find((xml) => xml.startsWith(`<c r="${ref}"`));
 
   it("freezes a bold header", () => {
     expect(sheet).toContain('<pane ySplit="1" topLeftCell="A2"');
