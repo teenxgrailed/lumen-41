@@ -271,8 +271,8 @@ export function settingsNotices(search: string | URLSearchParams) {
     out.push({
       tone: "success",
       title: "Checkout complete",
-      description:
-        "Your plan updates here as soon as the payment is confirmed.",
+      // One line in a pill 390px wide: longer text is cut off.
+      description: "Plan updates shortly",
     });
   if (q.get("emailVerification") === "verified")
     out.push({ tone: "success", title: "Email confirmed" });

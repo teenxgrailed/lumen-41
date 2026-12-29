@@ -13,6 +13,7 @@ import { useSetPref, useSettings } from "@/lib/needt3/hooks/settings";
 import {
   type ProLimitFacts,
   isPro,
+  offersTrial,
   proLimitFull,
   proLimitText,
 } from "@/lib/needt3/paywall";
@@ -189,7 +190,7 @@ export function ProUpsell({
         data-pro-upsell-cta={id}
         onClick={() => openPaywall(feature)}
       >
-        {cta || "Try Pro free"}
+        {offersTrial(plan) ? cta || "Try Pro free" : "See plans"}
       </button>
       <button
         type="button"
