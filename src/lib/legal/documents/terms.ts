@@ -115,7 +115,7 @@ Paid plans bought on the website are sold by **Creem**, the trading name of **Ar
 ### 5.4 Renewal and cancellation
 
 - A Pro subscription bought on the website renews automatically at the end of each month or year until you cancel.
-- You can cancel at any time in Settings → Plan & billing → Invoices and payment (shown as Manage billing when a payment has failed), which opens Creem's customer portal. Cancelling stops the next renewal; you keep Pro until the end of the period you have paid for.
+- You can cancel at any time in Settings → Plan & billing → Manage or cancel subscription (shown as Manage billing when a payment has failed), which opens Creem's customer portal. Cancelling stops the next renewal; you keep Pro until the end of the period you have paid for.
 - If a renewal payment fails, you keep paid access until the end of the paid period while Creem retries. If it still fails, paid features stop until you update your payment method. Your data stays.
 - If you **delete your account**, a Pro subscription bought on the website is cancelled immediately. Deleting your account does **not** refund anything by itself; to get a refund, ask for it as described in 5.5. An App Store subscription is not cancelled by deleting your account: cancel it in your Apple ID settings.
 
