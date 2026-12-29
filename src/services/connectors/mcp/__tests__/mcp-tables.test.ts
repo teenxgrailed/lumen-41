@@ -158,6 +158,30 @@ describe("MCP table tools", () => {
     expect(db.page("plan").contentRevision).toBe(4);
   });
 
+  it("answers an update of an early row of a long table with that row", async () => {
+    const rows = (from: number, count: number) =>
+      Array.from({ length: count }, (_, i) => [`r${from + i}`]);
+    const { payload } = await call("needt_create_table", {
+      pageId: "plan",
+      columns,
+      rows: rows(1, 200),
+    });
+    const at = { pageId: "plan", tableId: payload.tableId };
+    await call("needt_add_table_rows", { ...at, rows: rows(201, 100) });
+    for (const row of [2, 150, 300]) {
+      const updated = await call("needt_update_table_row", {
+        ...at,
+        row,
+        values: { State: "done" },
+      });
+      expect(updated.payload).toMatchObject({
+        rowCount: 300,
+        firstRow: row,
+        rows: [[`r${row}`, "Done", ""]],
+      });
+    }
+  });
+
   it("makes a new page for a table", async () => {
     const created = await call("needt_create_table", {
       title: "Stock",

@@ -9,6 +9,11 @@ import { prisma } from "@/lib/prisma";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+// Jest runs a test in its own realm, but `structuredClone` comes from Node's:
+// its arrays fail Yjs' constructor check, which cannot happen outside Jest.
+global.structuredClone = <T>(value: T): T =>
+  value === undefined ? value : JSON.parse(JSON.stringify(value));
+
 interface Seed {
   id: string;
   parentId?: string | null;

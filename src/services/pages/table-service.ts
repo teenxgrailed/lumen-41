@@ -253,7 +253,9 @@ async function changeTable(
   pageId: string,
   tableId: string,
   createdBy: PageAuthor,
-  plan: (table: JSONContent) => TablePatch
+  plan: (table: JSONContent) => TablePatch,
+  /** Which rows of the changed table the answer carries. */
+  answer: (rowCount: number) => { offset: number; limit?: number }
 ) {
   const edited = await editPage<JSONContent>(actor, pageId, createdBy, {
     saved: (blocks) => {
@@ -284,8 +286,7 @@ async function changeTable(
     edited.result,
     edited.contentRevision,
     edited.live,
-    // Answer with the end of a long table, where appended rows are.
-    { offset: Math.max(0, readTable(edited.result).rows.length - 200) }
+    answer(readTable(edited.result).rows.length)
   );
 }
 
@@ -296,35 +297,33 @@ export function appendPageTableRows(
   rows: TableRowInput[],
   createdBy: PageAuthor
 ) {
-  return changeTable(actor, pageId, tableId, createdBy, (table) =>
-    planAppend(table, rows)
+  return changeTable(
+    actor,
+    pageId,
+    tableId,
+    createdBy,
+    (table) => planAppend(table, rows),
+    // The end of a long table, where the new rows are.
+    (rowCount) => ({ offset: Math.max(0, rowCount - 200) })
   );
 }
 
-export async function updatePageTableRow(
+export function updatePageTableRow(
   actor: PageActor,
   pageId: string,
   tableId: string,
   input: { row: number; values: TableRowInput; expect?: TableRowInput },
   createdBy: PageAuthor
 ) {
-  const updated = await changeTable(
+  return changeTable(
     actor,
     pageId,
     tableId,
     createdBy,
-    (table) => planUpdate(table, input.row, input.values, input.expect)
+    (table) => planUpdate(table, input.row, input.values, input.expect),
+    // The changed row alone, wherever it sits.
+    () => ({ offset: input.row - 1, limit: 1 })
   );
-  if (!updated) return null;
-  // Answer with the one row, not the whole table.
-  const index = input.row - updated.firstRow;
-  return index >= 0
-    ? {
-        ...updated,
-        firstRow: input.row,
-        rows: updated.rows.slice(index, index + 1),
-      }
-    : updated;
 }
 
 export interface NewTableInput {
