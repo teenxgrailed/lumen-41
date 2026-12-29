@@ -7,6 +7,7 @@ import {
   expect,
   test,
 } from "@playwright/test";
+import type { Editor } from "@tiptap/core";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -416,6 +417,97 @@ test("Tables: insert from /, set types, fill cells, everything survives a reload
   expect(errors).toEqual([]);
 });
 
+/* ───────── 1b. the cell clicked after a date was picked ───────── */
+
+/** Where the editor and the browser each think the caret is. */
+const whereIsTheCaret = (page: Page) =>
+  page.evaluate(() => {
+    const root = document.querySelector(".needt-page-editor") as HTMLElement & {
+      editor: Editor;
+    };
+    const { $from } = root.editor.state.selection;
+    let editor = "outside";
+    for (let depth = $from.depth; depth > 2; depth -= 1) {
+      const name = $from.node(depth).type.name;
+      if (name === "tableCell" || name === "tableHeader") {
+        editor = `${$from.index(depth - 2)}:${$from.index(depth - 1)}`;
+      }
+    }
+    const node = window.getSelection()?.anchorNode;
+    const element = node instanceof Element ? node : node?.parentElement;
+    const cell = element?.closest<HTMLTableCellElement>("td, th");
+    const row = cell?.parentElement as HTMLTableRowElement | undefined;
+    const focus = document.activeElement;
+    return {
+      editor,
+      browser:
+        cell && row ? `${row.sectionRowIndex}:${cell.cellIndex}` : "outside",
+      focus: `${focus?.tagName} ${focus?.getAttribute("aria-label") ?? ""}`,
+    };
+  });
+
+/* Everything here is done at a person's pace: a second between the steps. */
+for (const how of ["a calendar day", "the Today shortcut"] as const) {
+  test(`Tables: after picking ${how}, typing goes into the cell clicked next`, async ({
+    page,
+  }, info) => {
+    const user = await account(page, "tables-date");
+    const doc = await seedPage(user, "Date batch", [
+      paragraph("Above the table"),
+      tableNode(
+        [
+          { name: "Item" },
+          { name: "Arrived", type: "date" },
+          { name: "Cost CHF", type: "number" },
+        ],
+        [
+          ["Carhartt", "", ""],
+          ["Levi's", "", ""],
+        ]
+      ),
+      paragraph("Below the table"),
+    ]);
+    await openDoc(page, doc.id, "Above the table");
+    const table = tableOf(page);
+    await clickCell(page, table, 1, 0);
+    await page.keyboard.press("End");
+    await page.keyboard.type(" jacket", { delay: 80 });
+
+    await cellOf(table, 1, 1).hover();
+    await cellOf(table, 1, 1)
+      .getByRole("button", { name: "Arrived: pick a date" })
+      .click();
+    if (how === "a calendar day") {
+      await page
+        .getByRole("gridcell")
+        .getByRole("button")
+        .filter({ hasText: /^15$/ })
+        .click();
+    } else {
+      await page.getByRole("button", { name: /^Today [A-Z]/ }).click();
+    }
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.waitForTimeout(1_500);
+    console.log(how, "after the pick", await whereIsTheCaret(page));
+
+    await cellOf(table, 1, 2).click();
+    await page.waitForTimeout(1_000);
+    console.log(how, "after the click", await whereIsTheCaret(page));
+    await page.keyboard.type("45", { delay: 150 });
+    await page.waitForTimeout(500);
+    console.log(how, "after typing", await whereIsTheCaret(page));
+    await shot(page, info, `date-then-type-${how.split(" ").pop()}`);
+
+    await expect
+      .poll(async () => (await savedRows(doc.id))[0], SAVE)
+      .toEqual([
+        "Carhartt jacket",
+        expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        "45",
+      ]);
+  });
+}
+
 /* ───────── 2. dragging, "+", undo ───────── */
 
 test("Tables: drag a row and a column, add with both + edges", async ({
@@ -675,6 +767,9 @@ test("Tables API: a new table shows in the page, rows appended while it is close
   await editorOf(page)
     .locator("p", { hasText: "Made by API" })
     .click({ position: { x: 20, y: 10 } });
+  // Without a collaboration server the caret starts in the table's last cell:
+  // wait until it has left (see clickCell).
+  await expect.poll(() => caretCell(page)).toBe("outside");
   await page.keyboard.press("End");
   await page.keyboard.type(" and by hand");
   await expect.poll(() => savedText(doc.id), SAVE).toContain("and by hand");
