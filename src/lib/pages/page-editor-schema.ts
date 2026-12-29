@@ -2,7 +2,6 @@ import { getSchema } from "@tiptap/core";
 import ImageExtension from "@tiptap/extension-image";
 import LinkExtension from "@tiptap/extension-link";
 import { TaskList } from "@tiptap/extension-list";
-import { TableKit } from "@tiptap/extension-table";
 import StarterKit from "@tiptap/starter-kit";
 
 import { BlockFlash } from "@/components/documents/BlockFlash";
@@ -10,6 +9,7 @@ import { BlockIdentity } from "@/components/documents/BlockIdentity";
 import { PageBlockNode } from "@/components/pages/PageBlockNode";
 import { pageContainerBlocks } from "@/components/pages/blocks";
 import { pageColorMarks } from "@/components/pages/marks";
+import { pageTableExtensions } from "@/components/pages/table/table-extensions";
 import { NeedtTaskItem } from "@/components/pages/task-items/task-item-extension";
 
 /**
@@ -30,7 +30,7 @@ export const pageEditorExtensions = [
     defaultProtocol: "https",
     openOnClick: false,
   }),
-  TableKit.configure({ table: { resizable: true } }),
+  ...pageTableExtensions({ resizable: true }),
   BlockIdentity,
   BlockFlash,
   ...pageContainerBlocks,

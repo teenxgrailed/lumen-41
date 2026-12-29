@@ -117,6 +117,14 @@ import {
   PageRevisionConflictError,
   writePageBlocks,
 } from "@/services/pages/page-write-path";
+import { LiveTableUncertainError } from "@/services/pages/table-live";
+import {
+  appendPageTableRows,
+  createPageTable,
+  getPageTable,
+  listPageTables,
+  updatePageTableRow,
+} from "@/services/pages/table-service";
 import {
   personalBlockSelect,
   personalBlockView,
@@ -184,6 +192,19 @@ import {
 import { DOC_ORIGIN, withOriginPageId } from "@/lib/needt3/origin-page";
 import { ROADMAP_SOURCES } from "@/lib/needt3/roadmap-stages";
 import { PAGE_LIST_SORTS, type PageListSort } from "@/lib/pages/list-sort";
+import {
+  TABLE_COLUMN_TYPES,
+  TABLE_MAX_OPTIONS,
+} from "@/lib/pages/table-columns";
+import {
+  TABLE_MAX_CELL_LENGTH,
+  TABLE_MAX_COLUMNS,
+  TABLE_MAX_NAME_LENGTH,
+  TABLE_MAX_ROWS_PER_WRITE,
+  TableConflictError,
+  TableInputError,
+  TableNotFoundError,
+} from "@/lib/pages/table-data";
 import { PLAN_LIMITS } from "@/lib/plan-limits";
 import { prisma } from "@/lib/prisma";
 import type { RealtimeEventType } from "@/lib/realtime/channels";
@@ -1339,6 +1360,62 @@ function pageWriteError(error: unknown): McpToolResult {
   throw error;
 }
 
+/** Page and table refusals of the table tools, as tool errors. */
+function tableError(error: unknown): McpToolResult {
+  if (error instanceof TableInputError) {
+    return toolError({ status: 400, error: error.message });
+  }
+  if (error instanceof TableNotFoundError) {
+    return toolError({ status: 404, error: error.message });
+  }
+  if (
+    error instanceof TableConflictError ||
+    error instanceof LiveTableUncertainError
+  ) {
+    return toolError({ status: 409, error: error.message });
+  }
+  return pageWriteError(error);
+}
+
+const tableId = z
+  .string()
+  .min(1)
+  .describe("Table id, from needt_get_table or needt_create_table.");
+
+const tableColumn = z
+  .object({
+    name: z.string().min(1).max(TABLE_MAX_NAME_LENGTH).describe("Header."),
+    type: z
+      .enum(TABLE_COLUMN_TYPES)
+      .default("text")
+      .describe(
+        "select is a coloured label (give options); checkbox takes true/false; date is YYYY-MM-DD; url starts with http."
+      ),
+    options: z
+      .array(z.string().min(1).max(120))
+      .max(TABLE_MAX_OPTIONS)
+      .optional()
+      .describe("The labels of a select column, in order."),
+  })
+  .strict();
+
+const tableValue = z.union([
+  z.string().max(TABLE_MAX_CELL_LENGTH),
+  z.number(),
+  z.boolean(),
+  z.null(),
+]);
+
+const tableRow = z.union([
+  z.array(tableValue).max(TABLE_MAX_COLUMNS),
+  z.record(z.string(), tableValue),
+]);
+
+const TABLE_ROWS_HELP =
+  'Each row is a list in column order, or an object keyed by column name. "" or null leaves a cell empty.';
+
+const tableRows = () => z.array(tableRow).max(TABLE_MAX_ROWS_PER_WRITE);
+
 function pageSummary(
   written: {
     id: string;
@@ -1908,7 +1985,7 @@ const WRITE_TOOLS: McpTool[] = [
     {
       name: "needt_append_page",
       description:
-        "Append Markdown or plain text to the end of a page you can edit. Earlier content is kept, and the previous version stays in the page history. Pages in a private tree cannot be edited.",
+        "Append Markdown or plain text to the end of a page you can edit. A Markdown pipe table becomes a table (for typed columns use needt_create_table). Earlier content is kept, and the previous version stays in the page history. Pages in a private tree cannot be edited.",
       annotations: {
         title: "Append to page",
         readOnlyHint: false,
@@ -1948,6 +2025,175 @@ const WRITE_TOOLS: McpTool[] = [
     },
     ["docs-updated"]
   ),
+  defineTool(
+    {
+      name: "needt_create_table",
+      description:
+        "Add a table with typed columns at the end of a page you can edit (pageId), or on a new page (title). Give exactly one of the two. Rows may be filled right away; more are added with needt_add_table_rows. Pages in a private tree cannot be edited.",
+      annotations: {
+        title: "Create table",
+        readOnlyHint: false,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
+      input: z
+        .object({
+          pageId: z.string().min(1).optional().describe("Existing page id."),
+          title: z
+            .string()
+            .min(1)
+            .max(240)
+            .optional()
+            .describe("Title of a new page to put the table on."),
+          columns: z.array(tableColumn).min(1).max(TABLE_MAX_COLUMNS),
+          rows: tableRows().describe(TABLE_ROWS_HELP).optional(),
+        })
+        .strict(),
+      async invoke(ctx, args) {
+        if (Boolean(args.pageId) === Boolean(args.title)) {
+          return toolError({
+            status: 400,
+            error: "Give either pageId or title for a new page",
+          });
+        }
+        const access = await writeAccess(ctx);
+        if ("error" in access) return access.error;
+        try {
+          const table = await createPageTable(
+            mcpPageActor(ctx, access.workspace),
+            args,
+            PageAuthor.AI
+          );
+          return table
+            ? toolResult(table)
+            : toolError({ status: 404, error: AI_PAGE_NOT_EDITABLE });
+        } catch (error) {
+          return tableError(error);
+        }
+      },
+    },
+    ["docs-updated"]
+  ),
+  defineTool(
+    {
+      name: "needt_add_table_rows",
+      description:
+        "Add rows after the last row of a table in a page. Every value must fit its column's type; one bad value adds nothing and the answer says which. Rows already there, blank ones too, are kept: fill a blank one with needt_update_table_row. Works while the person has the page open.",
+      annotations: {
+        title: "Add table rows",
+        readOnlyHint: false,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
+      input: z
+        .object({
+          pageId: z.string().min(1).describe("Page id."),
+          tableId,
+          rows: tableRows().min(1).describe(TABLE_ROWS_HELP),
+        })
+        .strict(),
+      async invoke(ctx, args) {
+        const access = await writeAccess(ctx);
+        if ("error" in access) return access.error;
+        try {
+          const table = await appendPageTableRows(
+            mcpPageActor(ctx, access.workspace),
+            args.pageId,
+            args.tableId,
+            args.rows,
+            PageAuthor.AI
+          );
+          return table
+            ? toolResult(table)
+            : toolError({ status: 404, error: AI_PAGE_NOT_EDITABLE });
+        } catch (error) {
+          return tableError(error);
+        }
+      },
+    },
+    ["docs-updated"]
+  ),
+  defineTool(
+    {
+      name: "needt_update_table_row",
+      description:
+        'Change cells of one table row. row counts from 1 (the header is not a row). values as an object changes only the named columns; as a list it sets columns from the left. "" or null empties a cell. People can reorder rows, so pass expect with a value or two the row holds now: the change is refused if they no longer match. The previous version stays in the page history.',
+      annotations: {
+        title: "Update table row",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      input: z
+        .object({
+          pageId: z.string().min(1).describe("Page id."),
+          tableId,
+          row: z.number().int().min(1).describe("Row number, from 1."),
+          values: tableRow,
+          expect: tableRow
+            .optional()
+            .describe("Values the row must still hold."),
+        })
+        .strict(),
+      async invoke(ctx, args) {
+        const access = await writeAccess(ctx);
+        if ("error" in access) return access.error;
+        try {
+          const table = await updatePageTableRow(
+            mcpPageActor(ctx, access.workspace),
+            args.pageId,
+            args.tableId,
+            { row: args.row, values: args.values, expect: args.expect },
+            PageAuthor.AI
+          );
+          return table
+            ? toolResult(table)
+            : toolError({ status: 404, error: AI_PAGE_NOT_EDITABLE });
+        } catch (error) {
+          return tableError(error);
+        }
+      },
+    },
+    ["docs-updated"]
+  ),
+  defineTool({
+    name: "needt_get_table",
+    description:
+      "Read the tables of a page. Without tableId: each table's id, columns (name, type, select options) and row count. With tableId: its rows as plain text, in column order; page through a long one with offset and limit. Pages in a private tree are not readable.",
+    annotations: {
+      title: "Read table",
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    },
+    input: z
+      .object({
+        pageId: z.string().min(1).describe("Page id."),
+        tableId: tableId.optional(),
+        offset: z.number().int().min(0).optional().describe("Rows to skip."),
+        limit: z.number().int().min(1).max(200).optional(),
+      })
+      .strict(),
+    async invoke(ctx, args) {
+      const access = await readAccess(ctx);
+      if ("error" in access) return access.error;
+      const actor = mcpPageActor(ctx, access.workspace);
+      try {
+        const found = args.tableId
+          ? await getPageTable(actor, args.pageId, args.tableId, {
+              offset: args.offset,
+              limit: args.limit ?? 100,
+            })
+          : await listPageTables(actor, args.pageId);
+        return found
+          ? toolResult(found)
+          : toolError({ status: 404, error: AI_PAGE_UNAVAILABLE });
+      } catch (error) {
+        return tableError(error);
+      }
+    },
+  }),
   defineTool(
     {
       name: "needt_update_page",

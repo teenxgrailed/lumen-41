@@ -5,6 +5,10 @@
  */
 import type { Editor } from "@tiptap/core";
 
+import { requestTable } from "./table/table-events";
+import { cellContext } from "./table/table-model";
+import { insertRow } from "./table/table-ops";
+
 export type TableActionId =
   | "rowAbove"
   | "rowBelow"
@@ -14,6 +18,8 @@ export type TableActionId =
   | "deleteColumn"
   | "headerRow"
   | "headerColumn"
+  | "rowMenu"
+  | "columnMenu"
   | "deleteTable";
 
 export interface TableAction {
@@ -30,6 +36,8 @@ export const TABLE_ACTIONS: readonly TableAction[] = [
   { id: "deleteColumn", label: "Delete column" },
   { id: "headerRow", label: "Header row" },
   { id: "headerColumn", label: "Header column" },
+  { id: "rowMenu", label: "Row options: move, duplicate" },
+  { id: "columnMenu", label: "Column options: type, move, duplicate" },
   { id: "deleteTable", label: "Delete table" },
 ];
 
@@ -72,8 +80,16 @@ export function runTableAction(editor: Editor, id: TableActionId): boolean {
   if (!info) return false;
   const chain = editor.chain().focus();
   switch (id) {
-    case "rowAbove":
+    case "rowAbove": {
+      // The first row holds the column types. `insertRow` hands them up
+      // without disturbing what others are typing into the row they were on.
+      const at = cellContext(editor.state.selection.$from);
+      if (at?.row === 0 && !info.headerRow) {
+        editor.commands.focus();
+        return insertRow(editor, at.tablePos, 0);
+      }
       return chain.addRowBefore().run();
+    }
     case "rowBelow":
       return chain.addRowAfter().run();
     case "deleteRow":
@@ -95,6 +111,18 @@ export function runTableAction(editor: Editor, id: TableActionId): boolean {
       return chain.toggleHeaderColumn().run();
     case "deleteTable":
       return chain.deleteTable().run();
+    case "rowMenu":
+    case "columnMenu": {
+      const at = cellContext(editor.state.selection.$from);
+      if (!at) return false;
+      requestTable(editor, {
+        kind: id === "rowMenu" ? "row" : "column",
+        tablePos: at.tablePos,
+        row: at.row,
+        column: at.column,
+      });
+      return true;
+    }
     default:
       return false;
   }

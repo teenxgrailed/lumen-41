@@ -170,7 +170,11 @@ Every tool carries `readOnlyHint` and `destructiveHint` annotations.
 | `needt_remove_attachment`    | `needt.write`                                  | Remove a file from a task by `attachmentId` (ids are in `needt_get` with `type: task`). The file is deleted for good, so it needs `confirm: true`. `POST /api/connect/ops/task.detach`                                                                                                                        |
 | `needt_create_event`         | `needt.write`                                  | Event in a Needt calendar (personal workspace only; provider calendars refused)                                                                                                                                                                                                                               |
 | `needt_create_page`          | `needt.write`                                  | Page with a Markdown or plain-text body, optionally under `parentId`                                                                                                                                                                                                                                          |
-| `needt_append_page`          | `needt.write`                                  | Append Markdown or plain text to a page you can edit                                                                                                                                                                                                                                                          |
+| `needt_append_page`          | `needt.write`                                  | Append Markdown or plain text to a page you can edit; a Markdown pipe table becomes a table                                                                                                                                                                                                                   |
+| `needt_create_table`         | `needt.write`                                  | Add a table with typed columns to a page (`pageId`) or to a new page (`title`). See Tables in pages                                                                                                                                                                                                           |
+| `needt_add_table_rows`       | `needt.write`                                  | Add rows to a page table. See Tables in pages                                                                                                                                                                                                                                                                 |
+| `needt_update_table_row`     | `needt.write`                                  | Change cells of one row. See Tables in pages                                                                                                                                                                                                                                                                  |
+| `needt_get_table`            | `needt.read`                                   | A page's tables, or one table's rows. See Tables in pages                                                                                                                                                                                                                                                     |
 | `needt_update_page`          | `needt.write`                                  | Change a page you can edit: `title`, `icon` (null clears), `pinned`, `projectId` (null removes), `position`; at least one                                                                                                                                                                                     |
 | `needt_duplicate_page`       | `needt.write`                                  | Copy a page you can read ("Copy of …": icon, cover, look, parent, project and every block); answers the new `id`                                                                                                                                                                                              |
 | `needt_log_habit`            | `needt.write`                                  | Mark a habit kept for a day (default today), or not with `kept: false`; future days refused                                                                                                                                                                                                                   |
@@ -1027,6 +1031,71 @@ It answers the signed-in session, like the rest of `/api/pages/*`.
   live (try again once the editor has saved).
 - Home's **End day** uses it to put a note for tomorrow into tomorrow's daily
   note ("Daily note · 2 September 2026").
+
+## Tables in pages
+
+A table is addressed by its page and its **table id** (the id of its block,
+which stays the same when the page is edited). Only tables that sit directly on
+the page are addressed, not ones nested in a toggle, callout or column.
+
+```
+GET   /api/pages/:id/tables                          the page's tables
+POST  /api/pages/:id/tables                          add a table
+GET   /api/pages/:id/tables/:tableId                 rows (?offset=&limit=)
+GET   /api/pages/:id/tables/:tableId?format=xlsx     download as a spreadsheet
+POST  /api/pages/:id/tables/:tableId/rows            add rows
+PATCH /api/pages/:id/tables/:tableId/rows/:row       change one row
+```
+
+Unlike the rest of `/api/pages/*`, these also take a bearer token
+(`needt.read` to read, `needt.write` to write, the same 30 writes a minute as
+`/api/connect/*`). A token never reaches a Private page or one filed under it.
+The same operations are the MCP tools `needt_create_table`,
+`needt_add_table_rows`, `needt_update_table_row` and `needt_get_table`. A new
+page with a table is `POST /api/pages` and then this route, or
+`needt_create_table` with `title`.
+
+```bash
+curl -X POST "https://use.needt.app/api/pages/PAGE_ID/tables" \
+  -H "Authorization: Bearer $NEEDT_TOKEN" -H "Content-Type: application/json" \
+  -d '{"columns":[{"name":"Item"},
+                  {"name":"State","type":"select","options":["Open","Done"]},
+                  {"name":"Price","type":"number"}],
+       "rows":[["Coat","Open",120],{"Item":"Bag","Price":"49,90"}]}'
+```
+
+**Columns** have a `name` and a `type`: `text` (default), `number`, `select`,
+`checkbox`, `date`, `url`. A `select` column lists its `options` (labels, or
+`{ "label", "color" }`). Up to 30 columns.
+
+**Rows** are a list in column order or an object keyed by column name. `""` or
+`null` leaves a cell empty. Values are checked against the column: a number
+(`1 200,50` is read as `1200.5`), a real date as `YYYY-MM-DD`, one of the
+options, `true`/`false` (stored as `Yes`/`No`), an address starting with
+`http`. One bad value refuses the whole call with `400` and says which row and
+column. Limits: 200 rows a call, 1000 rows a table, 4000 characters a cell,
+100000 characters a call.
+
+**Reading** answers `{ tableId, columns, rowCount, firstRow, rows, live }`;
+rows are plain text in column order, numbered from 1 without the header.
+
+**Changing a row**: `{ "values": {"State":"Done"}, "expect": {"Item":"Coat"} }`.
+An object changes only the named columns. `expect` is optional: the change is
+refused with `409` when the row no longer holds those values (people can sort
+and reorder rows). The page history keeps the previous version. A table with
+merged cells can be read and downloaded but not written to.
+
+**Open pages.** While somebody has the page open, the change is made in the live
+document, so they see it appear; the answer says `"live": true`, and the page
+history records it as part of their editing session. If the live room cannot be
+reached the call answers `409 PAGE_COLLABORATION_ACTIVE`: try again once the
+page is closed. A `409` saying the change was sent but not confirmed means it
+may be in the page: read the table before retrying.
+
+**Spreadsheet.** `format=xlsx` answers a file with a bold frozen header, real
+numbers, dates and TRUE/FALSE, links, and a dropdown for each `select` column.
+Text is never written as a formula, including text that starts with `=`, `+`,
+`-` or `@`.
 
 ## Daily highlight
 

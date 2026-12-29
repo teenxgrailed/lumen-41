@@ -14,6 +14,8 @@
  * `[data-doc-sheet]`, so the old shell and the phone reader are untouched.
  */
 
+@import "../../components/pages/table/page-table.css";
+
 /* The page's scroller does not animate scrolls it did not ask for: the browser
  * reveals the caret on a click or a focus, and `.scroll-inner` is smooth, so a
  * tap on the page glided it (the page "sprang"). The outline and the find bar
@@ -304,37 +306,6 @@
   margin: 12px 0;
   border: 0;
   border-top: 1px solid var(--border);
-}
-
-/* table */
-.needt-v3 [data-doc-sheet] .needt-page-editor .tableWrapper {
-  margin: 0;
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-ring);
-  overflow-x: auto;
-}
-.needt-v3 [data-doc-sheet] .needt-page-editor table {
-  font: var(--type-ui);
-}
-.needt-v3 [data-doc-sheet] .needt-page-editor :is(th, td) {
-  min-width: 0;
-  padding: 7px 10px;
-  border: 0;
-  border-top: 1px solid var(--border);
-  border-left: 1px solid var(--border);
-}
-.needt-v3 [data-doc-sheet] .needt-page-editor tr:first-child > * {
-  border-top: 0;
-}
-.needt-v3 [data-doc-sheet] .needt-page-editor tr > :first-child {
-  border-left: 0;
-}
-.needt-v3 [data-doc-sheet] .needt-page-editor th {
-  background: var(--doc-block);
-  font: var(--type-ui-medium);
-}
-.needt-v3 [data-doc-sheet] .needt-page-editor :is(th, td) p {
-  margin: 0;
 }
 
 /* image */
@@ -1053,9 +1024,6 @@
 }
 
 /* table columns resize by their border: the cursor and the handle say so */
-.needt-v3 [data-doc-sheet] .needt-page-editor :is(th, td) {
-  position: relative;
-}
 .needt-v3 [data-doc-sheet] .needt-page-editor.resize-cursor {
   cursor: col-resize;
 }

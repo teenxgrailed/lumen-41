@@ -66,6 +66,9 @@ export function zodToJsonSchema(schema: z.ZodType): JsonSchema {
     if (isRealBound(schema.maxValue)) json.maximum = schema.maxValue;
     return withDescription(schema, json);
   }
+  if (schema instanceof z.ZodNull) {
+    return withDescription(schema, { type: "null" });
+  }
   if (schema instanceof z.ZodBoolean) {
     return withDescription(schema, { type: "boolean" });
   }

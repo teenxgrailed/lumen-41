@@ -1,0 +1,3 @@
+- Claude and the API can add tables to pages, fill them and change single rows, also while the page is open.
+- A table in a page can be downloaded as an Excel file (.xlsx) through the API.
+- Markdown pipe tables sent to a page now become real tables.

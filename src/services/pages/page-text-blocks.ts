@@ -4,6 +4,12 @@ import type { JSONContent } from "@tiptap/core";
 
 import { pageBlocksFromDocument } from "@/components/pages/page-document";
 
+import {
+  TABLE_MAX_COLUMNS,
+  TABLE_MAX_ROWS,
+  textContent,
+} from "@/lib/pages/table-data";
+
 /** Longest body one connector call may write, in characters. */
 export const PAGE_TEXT_MAX_LENGTH = 100_000;
 
@@ -31,9 +37,121 @@ const QUOTE = /^>\s?(.*)$/;
 const RULE = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/;
 const FENCE = /^```\s*([\w+-]*)\s*$/;
 
+const DELIMITER_CELL = /^:?-+:?$/;
+
+/**
+ * A pipe row split into its cells, or null when the line has no unescaped
+ * pipe. `\|` is a pipe inside a cell, `\\` a backslash, `<br>` a new line.
+ */
+function pipeCells(line: string): string[] | null {
+  const source = line.trim();
+  const cells: string[] = [];
+  let cell = "";
+  let pipes = 0;
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index];
+    const next = source[index + 1];
+    if (char === "\\" && (next === "|" || next === "\\")) {
+      cell += next;
+      index += 1;
+    } else if (char === "|") {
+      pipes += 1;
+      // The pipe that opens a row starts no cell.
+      if (index > 0) cells.push(cell);
+      cell = "";
+      if (index === source.length - 1) break;
+    } else {
+      cell += char;
+    }
+    if (index === source.length - 1) cells.push(cell);
+  }
+  if (!pipes) return null;
+  // Split, then trim: `\s*<br` as one pattern is quadratic on long blank runs.
+  return cells.map((value) =>
+    value
+      .split(/<br\s*\/?>/i)
+      .map((part) => part.trim())
+      .join("\n")
+      .trim()
+  );
+}
+
+/** A line that begins another kind of block, so no paragraph or table goes on. */
+const startsBlock = (line: string) =>
+  [FENCE, HEADING, RULE, BULLET, ORDERED, QUOTE].some((pattern) =>
+    pattern.test(line)
+  );
+
+/**
+ * The header cells of a GitHub-style table starting at `lines[start]`: a header
+ * row followed by a delimiter row with as many cells. Anything else that holds
+ * pipes is text. Looks at those two lines only, so it can be asked of every
+ * line without the parse growing quadratic.
+ */
+function tableHeader(lines: string[], start: number) {
+  const header = pipeCells(lines[start]);
+  const delimiter = pipeCells(lines[start + 1] ?? "");
+  if (
+    !header ||
+    !delimiter ||
+    header.length !== delimiter.length ||
+    header.length > TABLE_MAX_COLUMNS ||
+    !delimiter.every((cell) => DELIMITER_CELL.test(cell))
+  ) {
+    return null;
+  }
+  return header;
+}
+
+/**
+ * The table starting at `lines[start]`. It takes at most `TABLE_MAX_ROWS` rows;
+ * lines after that are read on as ordinary text, so nothing is lost.
+ */
+function pipeTable(lines: string[], start: number) {
+  const header = tableHeader(lines, start);
+  if (!header) return null;
+  const rows: string[][] = [];
+  let end = start + 2;
+  while (
+    end < lines.length &&
+    rows.length < TABLE_MAX_ROWS &&
+    !startsBlock(lines[end])
+  ) {
+    const cells = pipeCells(lines[end]);
+    if (!cells) break;
+    // A row with too many cells keeps them all, in the last column.
+    const extra = cells.splice(header.length - 1);
+    cells.push(extra.join(" | "));
+    while (cells.length < header.length) cells.push("");
+    rows.push(cells);
+    end += 1;
+  }
+
+  const row = (cells: string[], type: "tableHeader" | "tableCell") => ({
+    type: "tableRow",
+    content: cells.map((value) => ({
+      type,
+      attrs: { colspan: 1, rowspan: 1, colwidth: null },
+      content: textContent(value),
+    })),
+  });
+  const node: JSONContent = {
+    type: "table",
+    content: [
+      // An all-empty header is how a table without one is written.
+      ...(header.some(Boolean) || !rows.length
+        ? [row(header, "tableHeader")]
+        : []),
+      ...rows.map((cells) => row(cells, "tableCell")),
+    ],
+  };
+  return { node, end };
+}
+
 /**
  * Turns Markdown into the editor's document nodes: headings, bulleted,
- * numbered and check lists, quotes, code fences, rules and paragraphs. Inline
+ * numbered and check lists, quotes, code fences, rules, pipe tables and
+ * paragraphs. Inline
  * Markdown (bold, links) stays as literal text.
  */
 function markdownNodes(text: string): JSONContent[] {
@@ -121,16 +239,18 @@ function markdownNodes(text: string): JSONContent[] {
       nodes.push({ type: "blockquote", content: [paragraph(quoted)] });
       continue;
     }
+    const table = pipeTable(lines, index);
+    if (table) {
+      nodes.push(table.node);
+      index = table.end;
+      continue;
+    }
     const text: string[] = [];
     while (
       index < lines.length &&
       lines[index].trim() &&
-      !FENCE.test(lines[index]) &&
-      !HEADING.test(lines[index]) &&
-      !RULE.test(lines[index]) &&
-      !BULLET.test(lines[index]) &&
-      !ORDERED.test(lines[index]) &&
-      !QUOTE.test(lines[index])
+      !startsBlock(lines[index]) &&
+      !(text.length && tableHeader(lines, index))
     ) {
       text.push(lines[index]);
       index += 1;

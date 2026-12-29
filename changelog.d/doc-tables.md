@@ -1,0 +1,1 @@
+- Tables in docs: drag rows and columns, add them with "+" at the edges, and pick a column type (number, label with colours, checkbox, date, link).
