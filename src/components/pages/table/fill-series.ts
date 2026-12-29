@@ -92,6 +92,16 @@ function dateSeries(texts: string[]): Series | null {
       return write(year, m, Math.min(last[2], days));
     };
   }
+  // The last day of each month: 31 January, 28 February, 31 March.
+  const lastDay = (year: number, m: number) =>
+    newDate(Date.UTC(year, m, 0)).getUTCDate();
+  if (months && parts.every(([y, m, d]) => d === lastDay(y, m))) {
+    return (n) => {
+      const at = last[0] * 12 + last[1] - 1 + months * n;
+      const year = Math.floor(at / 12);
+      return write(year, (at % 12) + 1, lastDay(year, (at % 12) + 1));
+    };
+  }
   const days = evenStep(
     parts.map(([y, m, d]) => Date.UTC(y, m - 1, d) / 86_400_000)
   );

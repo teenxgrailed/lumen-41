@@ -25,7 +25,7 @@ import { type TableColumnType, matchOption } from "@/lib/pages/table-columns";
 import { TABLE_MAX_CELL_LENGTH } from "@/lib/pages/table-data";
 
 import { type SourceCell, convertCell } from "./cell-convert";
-import { cellDisplayKey } from "./cell-display";
+import { caretInDrawnCell, cellDisplayKey } from "./cell-display";
 import { checkboxValue } from "./cell-values";
 import {
   type Grid,
@@ -549,7 +549,7 @@ function insertTable(editor: Editor, grid: Grid) {
             null,
             cellContent(
               schema,
-              cell.text.slice(0, TABLE_MAX_CELL_LENGTH),
+              convertCell(cell, "text").slice(0, TABLE_MAX_CELL_LENGTH),
               cell.link
             )
           )
@@ -640,8 +640,9 @@ function paste(
       }
     } else {
       if (!grid) return false;
-      // At a caret in a filled cell, one copied cell goes into its words.
-      if (!isBlank(context.cell)) {
+      // At a caret in a filled cell, one copied cell goes into its words. A
+      // drawn date or checkbox shows no words: the copied cell replaces it.
+      if (!isBlank(context.cell) && !caretInDrawnCell(view)) {
         // A table's cell has a limit; a paragraph outside one has none.
         const long =
           !value.content && value.text.length > TABLE_MAX_CELL_LENGTH;
