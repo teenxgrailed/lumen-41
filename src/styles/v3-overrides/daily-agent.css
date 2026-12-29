@@ -31,6 +31,9 @@
   --ds-mark-wash-strong: var(--fill-accent-strong);
   --ds-raised-surface-bg: var(--surface-raised);
   --ds-flat-ring: var(--shadow-ring);
+  /* The panel also carries `.dark`, whose shadcn `--destructive` is a bare HSL
+     triple: the red dot and the red error text drew as nothing. */
+  --destructive: oklch(0.7 0.19 22);
   container-type: inline-size;
   container-name: dap;
   display: flex;
@@ -103,6 +106,24 @@
   font: var(--type-meta);
   color: var(--text-tertiary);
   text-wrap: pretty;
+}
+
+/* what to do next, under the reason */
+.needt-v3 .dap-hl-n {
+  margin-top: 6px;
+  font: var(--type-meta-medium);
+  color: var(--text-primary);
+  text-wrap: pretty;
+}
+.needt-v3 .dap-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  min-height: 32px;
+  font: var(--type-ui-medium);
+  color: var(--text-primary);
+  text-decoration: none;
 }
 
 /* one form-row geometry */
