@@ -10,7 +10,7 @@ import type {
 } from "@/lib/needt3/roadmap-stages";
 import { notify } from "@/lib/notifications";
 
-import { fetchJson, sendJson } from "./core";
+import { ApiError, fetchJson, sendJson } from "./core";
 
 /** The answer of `GET /api/roadmap` (see `services/roadmap/service.ts`). */
 export interface RoadmapData {
@@ -78,21 +78,49 @@ export function useSetRoadmap(
   });
 }
 
+/** A new stage and the tasks that become its steps. */
+export interface StageGroup {
+  title: string;
+  taskIds: string[];
+}
+
+/**
+ * The one toast for a failed "make stages" save, or null when the screen says it
+ * itself: a 409 is "changed under you"; anything else is one plain error.
+ */
+export function makeStagesFailure(
+  error: unknown,
+  screenSaysChanged: boolean
+): string | null {
+  const changed = error instanceof ApiError && error.status === 409;
+  if (changed && screenSaysChanged) return null;
+  return changed
+    ? "The roadmap changed while you were working. Nothing was saved."
+    : "Could not make those stages. Nothing was saved.";
+}
+
 /**
  * Make tasks stages in one request: the listed tasks, or (no ids) the plan
- * board's chained tasks. The answer carries the new roadmap.
+ * board's chained tasks, or new stages from groups of tasks (each group a new
+ * stage, its tasks linked to it). The answer carries the new roadmap.
  */
-export function useMakeStages(projectId?: string | null) {
+export function useMakeStages(
+  projectId?: string | null,
+  opts: { saysChanged?: boolean } = {}
+) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (taskIds?: string[]) =>
+    mutationFn: (what?: string[] | { groups: StageGroup[] }) =>
       sendJson<{
         marked: number;
-        from: "board" | "picked";
+        created?: number;
+        linked?: number;
+        from: "board" | "picked" | "groups";
         roadmap: RoadmapData;
       }>("/api/roadmap/stages", "POST", {
         projectId,
-        ...(taskIds ? { taskIds } : {}),
+        ...(Array.isArray(what) ? { taskIds: what } : {}),
+        ...(what && !Array.isArray(what) ? { groups: what.groups } : {}),
       }),
     onSuccess: async (data) => {
       client.setQueryData(qk.roadmap("project", projectId), data.roadmap);
@@ -101,6 +129,12 @@ export function useMakeStages(projectId?: string | null) {
         client.invalidateQueries({ queryKey: ["v3", "tasks"] }),
       ]);
     },
-    onError: () => notify.error("Could not make those tasks stages"),
+    // One message per failure. A 409 means the list changed under the person
+    // (`changed`); a screen that shows what changed itself passes `saysChanged`
+    // and gets no toast for it. Any other failure is one plain error.
+    onError: (error) => {
+      const text = makeStagesFailure(error, opts.saysChanged === true);
+      if (text) notify.error(text);
+    },
   });
 }
