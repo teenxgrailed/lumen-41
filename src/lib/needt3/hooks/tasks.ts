@@ -137,6 +137,7 @@ function applyLocal(t: V3Task, patch: V3TaskPatch): V3Task {
 const ROADMAP_FIELDS = [
   "done",
   "isMilestone",
+  "roadmapStageId",
   "blockedBy",
   "projectId",
   "trashedAt",

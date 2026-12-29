@@ -9,7 +9,15 @@ import { fetchJson, sendJson } from "@/lib/needt3/hooks/core";
 import { PLAN_LIMITS } from "@/lib/plan-limits";
 
 import { ProGate, ProLimit, useIsPro } from "../paywall/Pro";
-import { AgBtn, AgEmpty, AgSection, shortWhen, useAgentHue } from "./AgParts";
+import {
+  AgBtn,
+  AgEmpty,
+  AgSection,
+  eventWords,
+  sentences,
+  shortWhen,
+  useAgentHue,
+} from "./AgParts";
 import { ItemFiles } from "./ItemFiles";
 import { approveLabel } from "./new-task";
 import { hasUnconfirmedRisk } from "./unconfirmed-risk";
@@ -212,9 +220,10 @@ export function statusLabel(
 function latest(item: HubItemRow) {
   const event = item.latestEvent;
   if (!event) return "No updates yet";
-  if (isMissed(item)) return event.message ?? "Missed";
+  const message = event.message?.trim();
+  if (isMissed(item)) return eventWords(message || "Missed");
   const who = event.actor?.name ?? event.actor?.kind ?? "system";
-  return `${who}: ${event.message ?? event.type.replace(/_/g, " ")}`;
+  return `${who}: ${eventWords(message || event.type.replace(/_/g, " "))}`;
 }
 
 /** The views on the sticky bar, as the reference draws them. */
@@ -631,7 +640,21 @@ export function TasksTab({
   );
 }
 
+/**
+ * "Claude until 5 Nov, 14:20": who holds a live item, or null. A finished item
+ * keeps its last holder in the data but nobody holds it any more, and a hold
+ * with no expiry has no "until".
+ */
+function holderLine(item: HubItemRow) {
+  if (!item.heldBy || !isActive(item)) return null;
+  const until = item.leaseExpiresAt
+    ? ` until ${when(item.leaseExpiresAt)}`
+    : "";
+  return `${item.heldBy.name}${until}${item.leaseExpired ? " (expired)" : ""}`;
+}
+
 function itemMeta(item: HubItemRow) {
+  const holder = holderLine(item);
   return (
     <>
       {item.ownerUnread ? <span className="ag-new">New </span> : null}
@@ -640,15 +663,13 @@ function itemMeta(item: HubItemRow) {
           no confirmation{" "}
         </span>
       ) : null}
-      {`${latest(item)}${
-        item.heldBy
-          ? `. Held by ${item.heldBy.name} until ${when(item.leaseExpiresAt)}${
-              item.leaseExpired ? " (expired)" : ""
-            }`
-          : ""
-      }${item.noCapableAgent ? ". No capable agent" : ""}${
-        item.blockedBy?.length ? `. Waiting on ${item.blockedBy.length}` : ""
-      }${item.stale ? ". No update for over 4 hours" : ""}`}
+      {sentences([
+        latest(item),
+        holder && `Held by ${holder}`,
+        item.noCapableAgent && "No capable agent",
+        !!item.blockedBy?.length && `Waiting on ${item.blockedBy.length}`,
+        item.stale && "No update for over 4 hours",
+      ])}
     </>
   );
 }
@@ -670,6 +691,7 @@ function ItemDetail({ id, fallback }: { id: string; fallback: HubItemRow }) {
   const item = detail.data?.item ?? fallback;
   const recurrence = useRecurrences().data?.get(item.recurrenceId ?? "");
   const who = assigneeOf(item);
+  const holder = holderLine(item);
   const started = (item.events ?? []).find((e) =>
     ["claimed", "started", "in_progress"].includes(e.type)
   );
@@ -726,12 +748,10 @@ function ItemDetail({ id, fallback }: { id: string; fallback: HubItemRow }) {
               <dd>{when(started.at)}</dd>
             </>
           ) : null}
-          {item.heldBy ? (
+          {holder ? (
             <>
               <dt>Held</dt>
-              <dd>{`${item.heldBy.name} until ${when(item.leaseExpiresAt)}${
-                item.leaseExpired ? " (expired)" : ""
-              }`}</dd>
+              <dd>{holder}</dd>
             </>
           ) : null}
           {(item.relations ?? []).length ? (
@@ -772,9 +792,9 @@ function ItemDetail({ id, fallback }: { id: string; fallback: HubItemRow }) {
               {(item.events ?? []).map((event, index) => (
                 <span key={index} className="ag-detail-ev">
                   <span>{when(event.at)}</span>
-                  <span>{`${event.actor?.name ?? event.actor?.kind ?? "system"}: ${
+                  <span>{`${event.actor?.name ?? event.actor?.kind ?? "system"}: ${eventWords(
                     event.message ?? event.type.replace(/_/g, " ")
-                  }`}</span>
+                  )}`}</span>
                 </span>
               ))}
             </div>

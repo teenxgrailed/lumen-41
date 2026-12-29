@@ -8,7 +8,9 @@ import {
 import { authenticateAccountRequest } from "@/lib/auth/account-request-auth";
 
 export async function GET(request: NextRequest) {
-  const auth = await authenticateAccountRequest(request);
+  const auth = await authenticateAccountRequest(request, {
+    allowWithoutEmail: true,
+  });
   const redirect = new URL("/settings#account", request.url);
   if (auth.response) return NextResponse.redirect(redirect);
   const challenge = request.cookies.get(REAUTH_CHALLENGE_COOKIE)?.value;

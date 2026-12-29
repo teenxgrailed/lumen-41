@@ -46,7 +46,7 @@ import {
   providerLabel,
   providerLink,
 } from "./derive";
-import { headerCopy } from "./strings";
+import { headerCopy, makeMenuCopy } from "./strings";
 import type { Mailbox } from "./useMailbox";
 
 const copy = strings["MailScreen.jsx"];
@@ -587,8 +587,8 @@ export function MailScreen({ box }: { box: Mailbox }) {
                       },
                       {
                         key: "event",
-                        title: copy.MailScreen.calendar_event,
-                        sub: copy.MailScreen.tomorrow_10_00_30_min,
+                        title: makeMenuCopy.event,
+                        sub: makeMenuCopy.eventWhen,
                         icon: <FiCalendar size={16} />,
                         onSelect: () => void toCalendar(open),
                       },

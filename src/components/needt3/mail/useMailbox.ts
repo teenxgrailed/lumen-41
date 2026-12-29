@@ -201,7 +201,7 @@ export function useMailbox() {
             draft: mailTaskDraft(m, when, today),
           });
           undoable(
-            when === "later" ? notices.taskForLater : notices.taskInInbox,
+            when === "later" ? notices.taskForLater : notices.taskForToday,
             undo
           );
         } catch (error) {

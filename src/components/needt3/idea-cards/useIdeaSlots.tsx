@@ -36,6 +36,20 @@ export interface IdeaSlots {
   after: (n: number, total: number) => ReactNode;
 }
 
+/**
+ * The rows the idea cards count: the plan's when a plan is shown, the day's own
+ * lists otherwise. A day with none draws its cards once, at the top (`after(0,
+ * 0)`), whichever of the two is on screen: the plan's list draws cards only
+ * after a row, so it never draws that slot itself.
+ */
+export function visibleRowCount(
+  planShown: boolean,
+  planRows: number,
+  dayRows: number
+): number {
+  return planShown ? planRows : dayRows;
+}
+
 /** Where the task went, in the person's words. */
 function addedLine(took: IdeaTakeResult | null): string {
   if (!took) return IDEA_COPY.added;
