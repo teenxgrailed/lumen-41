@@ -61,6 +61,15 @@ afterEach(() => {
 });
 
 describe("CookieConsent", () => {
+  it("tells the page how much room it takes, only while it is open", () => {
+    const space = () =>
+      document.documentElement.style.getPropertyValue("--needt-consent-space");
+    mount();
+    expect(space()).toBe("8px");
+    act(() => button("Decline").click());
+    expect(space()).toBe("");
+  });
+
   it("shows on the first visit with two equal buttons and a privacy link", () => {
     mount();
     expect(banner()).not.toBeNull();

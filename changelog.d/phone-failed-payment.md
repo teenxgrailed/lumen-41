@@ -1,0 +1,1 @@
+- On a phone, a plan lapsed over a failed payment now has a "Manage billing" button to fix the card.
