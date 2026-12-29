@@ -238,20 +238,40 @@ async function setType(
   await expect(page.getByRole("menu")).toHaveCount(0);
 }
 
-/** "row:column" of the cell the text caret is in. */
-const caretCell = (page: Page) =>
+/** Where the editor and the browser each think the caret is. */
+const whereIsTheCaret = (page: Page) =>
   page.evaluate(() => {
+    const root = document.querySelector(".needt-page-editor") as HTMLElement & {
+      editor: Editor;
+    };
+    const { $from } = root.editor.state.selection;
+    let editor = "outside";
+    for (let depth = $from.depth; depth > 2; depth -= 1) {
+      const name = $from.node(depth).type.name;
+      if (name === "tableCell" || name === "tableHeader") {
+        editor = `${$from.index(depth - 2)}:${$from.index(depth - 1)}`;
+      }
+    }
     const node = window.getSelection()?.anchorNode;
     const element = node instanceof Element ? node : node?.parentElement;
     const cell = element?.closest<HTMLTableCellElement>("td, th");
     const row = cell?.parentElement as HTMLTableRowElement | undefined;
-    return cell && row ? `${row.sectionRowIndex}:${cell.cellIndex}` : "outside";
+    const focus = document.activeElement;
+    return {
+      editor,
+      browser:
+        cell && row ? `${row.sectionRowIndex}:${cell.cellIndex}` : "outside",
+      focus: `${focus?.tagName} ${focus?.getAttribute("aria-label") ?? ""}`,
+    };
   });
 
+/** "row:column" of the cell the editor's caret is in, or "outside". */
+const caretCell = async (page: Page) => (await whereIsTheCaret(page)).editor;
+
 /*
- * A key pressed in the same instant as a click can reach the editor before the
- * browser has told it where the caret went. No hand is that fast, so wait for
- * the caret, as a person in effect does.
+ * The editor learns of a click a few milliseconds after the browser does. A
+ * key sent in between is applied where the caret was before. No hand is that
+ * fast, so wait for the editor, as a person in effect does.
  */
 async function clickCell(
   page: Page,
@@ -419,33 +439,6 @@ test("Tables: insert from /, set types, fill cells, everything survives a reload
 
 /* ───────── 1b. the cell clicked after a date was picked ───────── */
 
-/** Where the editor and the browser each think the caret is. */
-const whereIsTheCaret = (page: Page) =>
-  page.evaluate(() => {
-    const root = document.querySelector(".needt-page-editor") as HTMLElement & {
-      editor: Editor;
-    };
-    const { $from } = root.editor.state.selection;
-    let editor = "outside";
-    for (let depth = $from.depth; depth > 2; depth -= 1) {
-      const name = $from.node(depth).type.name;
-      if (name === "tableCell" || name === "tableHeader") {
-        editor = `${$from.index(depth - 2)}:${$from.index(depth - 1)}`;
-      }
-    }
-    const node = window.getSelection()?.anchorNode;
-    const element = node instanceof Element ? node : node?.parentElement;
-    const cell = element?.closest<HTMLTableCellElement>("td, th");
-    const row = cell?.parentElement as HTMLTableRowElement | undefined;
-    const focus = document.activeElement;
-    return {
-      editor,
-      browser:
-        cell && row ? `${row.sectionRowIndex}:${cell.cellIndex}` : "outside",
-      focus: `${focus?.tagName} ${focus?.getAttribute("aria-label") ?? ""}`,
-    };
-  });
-
 /* Everything here is done at a person's pace: a second between the steps. */
 for (const how of ["a calendar day", "the Today shortcut"] as const) {
   test(`Tables: after picking ${how}, typing goes into the cell clicked next`, async ({
@@ -488,14 +481,11 @@ for (const how of ["a calendar day", "the Today shortcut"] as const) {
     }
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.waitForTimeout(1_500);
-    console.log(how, "after the pick", await whereIsTheCaret(page));
 
     await cellOf(table, 1, 2).click();
     await page.waitForTimeout(1_000);
-    console.log(how, "after the click", await whereIsTheCaret(page));
     await page.keyboard.type("45", { delay: 150 });
     await page.waitForTimeout(500);
-    console.log(how, "after typing", await whereIsTheCaret(page));
     await shot(page, info, `date-then-type-${how.split(" ").pop()}`);
 
     await expect
