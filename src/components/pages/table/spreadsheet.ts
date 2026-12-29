@@ -427,6 +427,13 @@ function selectionTsv(selection: CellSelection) {
   );
 }
 
+/**
+ * Text Excel would turn into something else: leading zeros, long ids, a "+"
+ * in front, a formula, "1/2" as a date.
+ */
+const EXCEL_WOULD_CHANGE =
+  /^(\+[\d\s().-]+|-?0\d+|-?\d{12,}|\d{1,2}[/-]\d{1,2})$|^=/;
+
 function copy(editor: Editor, view: EditorView, event: Event, cut: boolean) {
   const { selection } = view.state;
   const data = (event as ClipboardEvent).clipboardData;
@@ -450,6 +457,13 @@ function copy(editor: Editor, view: EditorView, event: Event, cut: boolean) {
       .forEach((br) =>
         br.setAttribute("style", "mso-data-placement:same-cell")
       );
+    if (EXCEL_WOULD_CHANGE.test(cell.textContent?.trim() ?? "")) {
+      const style = cell.getAttribute("style");
+      cell.setAttribute(
+        "style",
+        `${style ? `${style};` : ""}mso-number-format:"\\@"`
+      );
+    }
   });
   data.clearData();
   data.setData("text/html", dom.innerHTML);

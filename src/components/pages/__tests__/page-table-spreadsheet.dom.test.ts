@@ -1391,3 +1391,42 @@ describe("paste as plain text", () => {
     expect(grid(editor)[1][0]).toBe("from html");
   });
 });
+
+describe("copying for Excel", () => {
+  it("marks as text what Excel would turn into something else", () => {
+    const values = [
+      "007",
+      "123456789012345",
+      "+41 79 000 00 00",
+      "=1+1",
+      "1/2",
+      "45.00",
+      "0.5",
+      "29.12.2026",
+    ];
+    const editor = make(
+      table(
+        values.map((_, i) => `c${i}`),
+        values,
+        values.map(() => "")
+      )
+    );
+    select(editor, 1, 0, 1, values.length - 1);
+    const data = copy(editor);
+    const html = new DOMParser().parseFromString(
+      data.get("text/html")!,
+      "text/html"
+    );
+    expect(
+      Array.from(html.querySelectorAll("td"), (cell) =>
+        (cell.getAttribute("style") ?? "").includes('mso-number-format:"\\@"')
+      )
+    ).toEqual([true, true, true, true, true, false, false, false]);
+    select(editor, 2, 0);
+    paste(editor, {
+      html: data.get("text/html"),
+      text: data.get("text/plain"),
+    });
+    expect(grid(editor)[2]).toEqual(values);
+  });
+});
