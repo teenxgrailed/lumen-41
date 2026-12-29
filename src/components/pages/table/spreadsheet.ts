@@ -184,6 +184,36 @@ function clear(editor: Editor, selection: CellSelection) {
   commit(editor, tr.setMeta(cellDisplayKey, { cell: null }));
 }
 
+/**
+ * Space over several ticks: all on, or all off when all are on already. False
+ * when the selection has none.
+ */
+function toggleAll(editor: Editor, selection: CellSelection) {
+  const boxes: { cell: ProseMirrorNode; pos: number; checked: boolean }[] = [];
+  selection.forEachCell((cell, pos) => {
+    const context = cellStartingAt(editor.state.doc, pos);
+    if (!context || typeOf(context) !== "checkbox") return;
+    const text = plainCellText(cell);
+    const checked = text === null ? null : checkboxValue(text);
+    if (checked !== null) boxes.push({ cell, pos, checked });
+  });
+  if (!boxes.length) return false;
+  const on = !boxes.every((box) => box.checked);
+  const tr = editor.state.tr.setMeta("preventAutolink", true);
+  boxes
+    .filter((box) => box.checked !== on)
+    .sort((a, b) => b.pos - a.pos)
+    .forEach(({ cell, pos }) =>
+      tr.replaceWith(
+        pos + 1,
+        pos + cell.nodeSize - 1,
+        cellContent(editor.schema, on ? "Yes" : "No")
+      )
+    );
+  commit(editor, tr);
+  return true;
+}
+
 /** One cell over, or out of the table past its first or last row. */
 function move(
   view: EditorView,
@@ -305,8 +335,14 @@ function cellKey(
     clear(editor, selection);
     return true;
   }
-  if (key === " " && oneCell(selection) && typeOf(context) === "checkbox") {
-    if (toggle(editor, context)) return true;
+  if (key === " ") {
+    if (oneCell(selection) && typeOf(context) === "checkbox") {
+      toggle(editor, context);
+      return true;
+    }
+    // A stray Space must not wipe a value; over several ticks it sets them.
+    if (!oneCell(selection)) toggleAll(editor, selection);
+    if (!oneCell(selection) || !isBlank(context.cell)) return true;
   }
   // A character: the caret goes over the cell and the browser types it.
   if (key.length === 1) edit(view, cellPos, "replace");

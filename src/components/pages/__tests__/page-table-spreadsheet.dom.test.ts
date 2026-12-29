@@ -1341,6 +1341,29 @@ describe("typing over a linked cell", () => {
   });
 });
 
+describe("Space over selected cells", () => {
+  it("ticks every box selected, then clears them all", () => {
+    const editor = make(stock());
+    select(editor, 1, 2, 2, 2);
+    const boxes = () => [grid(editor)[1][2], grid(editor)[2][2]];
+    press(editor, " ");
+    expect(boxes()).toEqual(["Yes", "Yes"]);
+    press(editor, " ");
+    expect(boxes()).toEqual(["No", "No"]);
+    expect(where(editor)).toBe("cells 1,2 2,2");
+  });
+
+  it("writes no space over a value", () => {
+    const editor = make(stock());
+    const before = grid(editor);
+    select(editor, 1, 0, 2, 1);
+    expect(press(editor, " ")).toBe(true);
+    select(editor, 1, 0);
+    expect(press(editor, " ")).toBe(true);
+    expect(grid(editor)).toEqual(before);
+  });
+});
+
 describe("paste as plain text", () => {
   it("takes the words alone while Shift is held", () => {
     const editor = make(table(["A"], [""]));
