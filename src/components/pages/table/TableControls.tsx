@@ -403,6 +403,8 @@ export function TableControls({
     if (from < 0) return;
     const run = held.axis === "row" ? moveRow : moveColumn;
     run(editor, pos, from, held.to + (from - held.from));
+    // The handle took the focus; Ctrl+Z has to reach the editor.
+    refocus();
   };
 
   const openFromHandle = (axis: Axis, index: number) => {
@@ -651,7 +653,7 @@ export function TableControls({
       )}
       {picker && phone && (
         <BottomSheet open onOpenChange={(open) => !open && close()}>
-          <BottomSheetContent>
+          <BottomSheetContent container={container}>
             <BottomSheetTitle>Label</BottomSheetTitle>
             <BottomSheetDescription className="sr-only">
               Choose, create or edit a label.
@@ -667,6 +669,7 @@ export function TableControls({
           key={popup.request}
           value={parseCellDate(cellText)}
           anchor={menuAnchor()}
+          container={container}
           onChange={(date) =>
             setCellText(editor, cell.cellPos, date ? cellDateValue(date) : "")
           }
@@ -687,11 +690,13 @@ export function TableControls({
 function CellDate({
   value,
   anchor,
+  container,
   onChange,
   onClose,
 }: {
   value: Date | null;
   anchor: CSSProperties;
+  container?: HTMLElement | null;
   onChange: (date: Date | null) => void;
   onClose: () => void;
 }) {
@@ -720,7 +725,12 @@ function CellDate({
   }, []);
   return (
     <span ref={host} className="needt-table-date-anchor" style={anchor}>
-      <DatePicker value={value} onChange={onChange} ariaLabel="Cell date" />
+      <DatePicker
+        value={value}
+        onChange={onChange}
+        ariaLabel="Cell date"
+        container={container}
+      />
     </span>
   );
 }
