@@ -391,6 +391,8 @@ export function TableControls({
     if (from < 0) return;
     const run = held.axis === "row" ? moveRow : moveColumn;
     run(editor, pos, from, held.to + (from - held.from));
+    // The handle took the focus; Ctrl+Z has to reach the editor.
+    refocus();
   };
 
   const openFromHandle = (axis: Axis, index: number) => {
