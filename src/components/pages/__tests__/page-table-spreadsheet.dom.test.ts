@@ -1162,3 +1162,29 @@ describe("a series never rewrites what it cannot count", () => {
     expect(next(["9.90", "9.95"])).toEqual(["10.00", "10.05"]);
   });
 });
+
+describe("filling without being told how far", () => {
+  it("stops before a cell that holds something", () => {
+    const editor = make(
+      table(["No", "Name"], ["1", "a"], ["", "b"], ["keep", "c"], ["", "d"])
+    );
+    select(editor, 1, 0);
+    expect(fillToNeighbour(editor)).toBe(true);
+    expect(grid(editor).map((row) => row[0])).toEqual([
+      "No",
+      "1",
+      "1",
+      "keep",
+      "",
+    ]);
+  });
+
+  it("copies a cell down as it is, whatever the column would make of it", () => {
+    const editor = make(
+      table([{ name: "When", colType: "date" }], ["29.12.2026"], [""])
+    );
+    select(editor, 1, 0, 2, 0);
+    press(editor, "d", { ctrlKey: true });
+    expect(grid(editor).slice(1)).toEqual([["29.12.2026"], ["29.12.2026"]]);
+  });
+});

@@ -17,6 +17,8 @@ export interface SourceCell {
   link?: string | null;
   /** The cell's own content, when it was copied from a page. */
   content?: Fragment;
+  /** The column type it was filled from: a copy into the same is verbatim. */
+  type?: TableColumnType;
 }
 
 /**

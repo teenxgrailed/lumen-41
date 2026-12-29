@@ -71,6 +71,12 @@ export function cellContent(
 export const cellString = (cell: ProseMirrorNode) =>
   cell.textBetween(0, cell.content.size, "\n", "\n");
 
+/** One empty paragraph: nothing anybody put there. */
+export const isBlank = (cell: ProseMirrorNode) =>
+  cell.childCount === 1 &&
+  cell.firstChild!.type.name === "paragraph" &&
+  cell.firstChild!.content.size === 0;
+
 /** A table that can be written by row and column: nothing merged or missing. */
 export function writable(table: ProseMirrorNode) {
   return !hasMergedCells(table) && !TableMap.get(table).problems;
@@ -200,7 +206,9 @@ export function writeBlock(
         const source = block[row - top][column - left];
         const spec = header && row === 0 ? undefined : specs[column];
         const type = spec?.type ?? "text";
-        let content = type === "text" ? source.content : undefined;
+        // A copy into the same kind of column is the cell as it is.
+        let content =
+          type === "text" || source.type === type ? source.content : undefined;
         if (!content) {
           let value = convertCell(source, type);
           if (spec?.type === "select") {
@@ -252,12 +260,18 @@ export function cellsIn(
   { top, left, bottom, right }: Rect
 ): SourceCell[][] {
   const map = TableMap.get(table);
+  const header = isHeaderRow(table);
+  const specs = columnSpecs(table);
   return Array.from({ length: bottom - top }, (_, row) =>
     Array.from({ length: right - left }, (_, column) => {
       const cell = table.nodeAt(
         map.map[(top + row) * map.width + left + column]
       )!;
-      return { text: cellString(cell), content: cell.content };
+      const type =
+        header && top + row === 0
+          ? ("text" as const)
+          : specs[left + column].type;
+      return { text: cellString(cell), content: cell.content, type };
     })
   );
 }
@@ -360,7 +374,7 @@ export function fillDown(editor: Editor): boolean {
 
 /**
  * A double click on the fill handle: down as far as the column beside the
- * selection has something, the left one first.
+ * selection has something, the left one first, and only over empty cells.
  */
 export function fillToNeighbour(editor: Editor): boolean {
   const selected = selectedRect(editor);
@@ -369,12 +383,20 @@ export function fillToNeighbour(editor: Editor): boolean {
   const map = TableMap.get(table);
   for (const column of [rect.left - 1, rect.right]) {
     if (column < 0 || column >= map.width) continue;
+    const at = (row: number, x: number) =>
+      table.nodeAt(map.map[row * map.width + x])!;
+    const empty = (row: number) => {
+      for (let x = rect.left; x < rect.right; x += 1) {
+        if (!isBlank(at(row, x))) return false;
+      }
+      return true;
+    };
     let count = 0;
-    while (rect.bottom + count < map.height) {
-      const cell = table.nodeAt(
-        map.map[(rect.bottom + count) * map.width + column]
-      );
-      if (!cell || !cellString(cell).trim()) break;
+    while (
+      rect.bottom + count < map.height &&
+      cellString(at(rect.bottom + count, column)).trim() &&
+      empty(rect.bottom + count)
+    ) {
       count += 1;
     }
     if (count) return fillFrom(editor, tablePos, rect, "down", count);

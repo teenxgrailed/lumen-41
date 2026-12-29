@@ -45,7 +45,13 @@ import {
   plainCellText,
 } from "./table-model";
 import { commit, insertRow, setCellText } from "./table-ops";
-import { cellContent, cellString, fillDown, writeBlock } from "./table-write";
+import {
+  cellContent,
+  cellString,
+  fillDown,
+  isBlank,
+  writeBlock,
+} from "./table-write";
 
 const MERGED = "Split the merged cells in this table first.";
 const CLIPPED =
@@ -77,11 +83,6 @@ function isWords(cell: ProseMirrorNode) {
   });
   return words;
 }
-
-const isBlank = (cell: ProseMirrorNode) =>
-  cell.childCount === 1 &&
-  cell.firstChild!.type.name === "paragraph" &&
-  cell.firstChild!.content.size === 0;
 
 /** The column type a body cell has; the header row is words. */
 function typeOf(context: CellContext): TableColumnType {
