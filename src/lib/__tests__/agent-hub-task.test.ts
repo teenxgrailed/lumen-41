@@ -1,5 +1,6 @@
 import {
   AGENT_HUB_TAG_RE,
+  SHOW_AGENT_HUB_TASKS_DESC,
   agentHubBot,
   agentHubTag,
   isAgentHubTask,
@@ -85,4 +86,10 @@ it("Home v2: pickNow skips the bot's task", () => {
     pickNow({ schedule: [], dayOpen, nowHour: 10, today: "2026-07-16" });
   expect(pick([bot, own])?.task?.id).toBe("own");
   expect(pick([bot])).toBeNull();
+});
+
+describe("the settings line about bot tasks", () => {
+  it("shows no tag syntax and no bot name", () => {
+    expect(SHOW_AGENT_HUB_TASKS_DESC).not.toMatch(/\[|\]|grok|claude|codex/i);
+  });
 });
