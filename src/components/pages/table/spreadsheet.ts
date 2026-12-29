@@ -642,9 +642,11 @@ function tables(doc: ProseMirrorNode) {
 }
 
 /**
- * Where a selected cell is after somebody else's change. The same node if it
- * was not touched; else the nearest row that reads as its row did (rows move
- * when one is added above them); else the same row and column.
+ * Where a selected cell is after somebody else's change, inside the same table
+ * (by its block id) or nowhere: the same node if it was not touched; else the
+ * nearest row that reads as its row did; else, in a table of the same size,
+ * the same row and column. A table without an id (inside a toggle or columns)
+ * is only followed by the node itself.
  */
 function refindCell(
   before: ProseMirrorNode,
@@ -653,7 +655,10 @@ function refindCell(
 ): number | null {
   const was = cellStartingAt(before, cellPos);
   if (!was) return null;
-  const list = tables(after);
+  const id = was.table.attrs.blockId as string | null;
+  const list = tables(after).filter(
+    ({ node }) => !id || node.attrs.blockId === id
+  );
   for (const { node, pos } of list) {
     let found: number | null = null;
     node.descendants((child, offset) => {
@@ -662,9 +667,8 @@ function refindCell(
     });
     if (found !== null) return found;
   }
-  const index = tables(before).findIndex((t) => t.pos === was.tablePos);
-  const table = list[index];
-  if (!table) return null;
+  if (!id || !list.length) return null;
+  const [table] = list;
   const map = TableMap.get(table.node);
   const held = was.table.child(was.row);
   let row = -1;
@@ -676,7 +680,12 @@ function refindCell(
       row = at;
     }
   });
-  if (row < 0) row = Math.min(was.row, map.height - 1);
+  if (row < 0) {
+    const then = TableMap.get(was.table);
+    // Rows or columns came or went: the same place may be somebody else's.
+    if (map.height !== then.height || map.width !== then.width) return null;
+    row = was.row;
+  }
   const column = Math.min(was.column, map.width - 1);
   return table.pos + 1 + map.map[row * map.width + column];
 }
@@ -708,8 +717,12 @@ function sessionAfter(
       ? { cellPos: at.cellPos, original: at.cell, last: at.cell, shared: false }
       : null;
   }
-  // Somebody else's change rewrites the whole page: follow the caret.
+  // Somebody else's change rewrites the whole page: follow the caret, as long
+  // as it is still in the cell the edit began in.
   if (remote) {
+    if (refindCell(before.doc, state.doc, session.cellPos) !== at.cellPos) {
+      return null;
+    }
     return {
       ...session,
       cellPos: at.cellPos,
@@ -752,11 +765,17 @@ export function spreadsheet(editor: Editor) {
       }
       const anchor = refindCell(before.doc, state.doc, was.$anchorCell.pos);
       const head = refindCell(before.doc, state.doc, was.$headCell.pos);
-      if (anchor === null || head === null) return null;
-      const $anchor = state.doc.resolve(anchor);
-      const $head = state.doc.resolve(head);
-      if ($anchor.start(-1) !== $head.start(-1)) return null;
-      return state.tr.setSelection(new CellSelection($anchor, $head));
+      if (anchor !== null && head !== null) {
+        const $anchor = state.doc.resolve(anchor);
+        const $head = state.doc.resolve(head);
+        if ($anchor.start(-1) === $head.start(-1)) {
+          return state.tr.setSelection(new CellSelection($anchor, $head));
+        }
+      }
+      // The cells are gone: a bare caret, so that no key acts on others.
+      if (state.selection.empty) return null;
+      const $from = state.doc.resolve(state.selection.from);
+      return state.tr.setSelection(Selection.near($from));
     },
     props: {
       decorations,

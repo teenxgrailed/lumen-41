@@ -1273,6 +1273,54 @@ describe("filling without being told how far", () => {
   });
 });
 
+describe("when somebody else deletes what is selected", () => {
+  const two = () => {
+    const first = table(["A", "B"], ["1", "2"], ["3", "4"]).content![0];
+    const second = table(["C", "D"], ["5", "6"], ["7", "8"]).content![0];
+    return {
+      type: "doc",
+      content: [first, { type: "paragraph" }, second, { type: "paragraph" }],
+    } as JSONContent;
+  };
+  const all = (editor: Editor) => editor.state.doc.textContent;
+
+  it("drops the selection with its table, so Delete touches no other", () => {
+    const { first, second, sync } = pair(two());
+    select(first, 1, 0, 2, 1);
+    caret(second, 1, 0);
+    second.commands.deleteTable();
+    sync();
+    expect(first.state.selection).not.toBeInstanceOf(CellSelection);
+    expect(first.state.selection.empty).toBe(true);
+    const before = all(first);
+    press(first, "Delete");
+    press(first, "Backspace");
+    expect(all(first)).toBe(before);
+  });
+
+  it("does not move on to the row that took its place", () => {
+    const { first, second, sync } = pair(two());
+    select(first, 1, 0, 1, 1);
+    caret(second, 1, 0);
+    second.commands.deleteRow();
+    sync();
+    expect(first.state.selection).not.toBeInstanceOf(CellSelection);
+  });
+
+  it("does not let Escape write the old cell into another one", () => {
+    const { first, second, sync } = pair(two());
+    select(first, 1, 0);
+    type(first, "5");
+    sync();
+    caret(second, 1, 0);
+    second.commands.deleteTable();
+    sync();
+    const before = all(first);
+    press(first, "Escape");
+    expect(all(first)).toBe(before);
+  });
+});
+
 describe("paste as plain text", () => {
   it("takes the words alone while Shift is held", () => {
     const editor = make(table(["A"], [""]));
