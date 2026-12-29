@@ -647,7 +647,7 @@ export function cellDisplay(editor: Editor) {
       },
       handlePaste(view, _event, slice) {
         // Cells paste as cells. Anything else replaces a drawn value.
-        if (slice.content.firstChild?.type.spec.tableRole) return false;
+        if (slice?.content.firstChild?.type.spec.tableRole) return false;
         const at = typedCell(view);
         if (at?.drawn) {
           const start = at.context.cellPos + 2;
