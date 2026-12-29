@@ -55,6 +55,45 @@ describe("Markdown pipe tables", () => {
     expect(types(`${line}\n|${"-|".repeat(31)}`)).toEqual(["PARAGRAPH"]);
   });
 
+  it.each([
+    ["thousands of delimiter-like lines", "|-|\n".repeat(24_999)],
+    [
+      "a very long run of spaces in a cell",
+      `|a|\n|-|\n|x${" ".repeat(99_000)}y|`,
+    ],
+    [
+      "thousands of lines under a header too wide",
+      `${`|${"a|".repeat(31)}\n|${"-|".repeat(31)}\n`.repeat(700)}`,
+    ],
+  ])("parses %s without stalling", (_, text) => {
+    const started = Date.now();
+    blocks(text);
+    expect(Date.now() - started).toBeLessThan(5_000);
+  });
+
+  it("keeps the rows beyond the limit as text", () => {
+    const rows = Array.from({ length: 1_203 }, (_, i) => `| r${i + 1} |`);
+    const text = ["| n |", "|---|", ...rows].join("\n");
+    expect(types(text)).toEqual(["TABLE", "PARAGRAPH"]);
+    expect(tableOf(text).rows).toHaveLength(1_000);
+    expect(JSON.stringify(blocks(text)[1].content)).toContain("| r1001 |");
+    expect(JSON.stringify(blocks(text)[1].content)).toContain("| r1203 |");
+  });
+
+  it.each([
+    ["- item | with a pipe", "BULLET_LIST"],
+    ["1. item | with a pipe", "NUMBERED_LIST"],
+    ["## heading | with a pipe", "HEADING"],
+    ["> quote | with a pipe", "QUOTE"],
+  ])("ends the table before %j", (line) => {
+    const text = `| a |\n|---|\n| 1 |\n${line}`;
+    const made = types(text);
+    expect(made).toHaveLength(2);
+    expect(made[0]).toBe("TABLE");
+    expect(made[1]).not.toBe("TABLE");
+    expect(tableOf(text).rows).toEqual([["1"]]);
+  });
+
   it("leaves plain format alone", () => {
     expect(
       pageBlocksFromText("|a|\n|-|", "plain").map((block) => block.type)

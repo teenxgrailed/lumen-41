@@ -66,14 +66,29 @@ function pipeCells(line: string): string[] | null {
     if (index === source.length - 1) cells.push(cell);
   }
   if (!pipes) return null;
-  return cells.map((value) => value.trim().replace(/\s*<br\s*\/?>\s*/gi, "\n"));
+  // Split, then trim: `\s*<br` as one pattern is quadratic on long blank runs.
+  return cells.map((value) =>
+    value
+      .split(/<br\s*\/?>/i)
+      .map((part) => part.trim())
+      .join("\n")
+      .trim()
+  );
 }
 
+/** A line that begins another kind of block, so no paragraph or table goes on. */
+const startsBlock = (line: string) =>
+  [FENCE, HEADING, RULE, BULLET, ORDERED, QUOTE].some((pattern) =>
+    pattern.test(line)
+  );
+
 /**
- * A GitHub-style table starting at `lines[start]`: a header row followed by a
- * delimiter row with as many cells. Anything else that holds pipes is text.
+ * The header cells of a GitHub-style table starting at `lines[start]`: a header
+ * row followed by a delimiter row with as many cells. Anything else that holds
+ * pipes is text. Looks at those two lines only, so it can be asked of every
+ * line without the parse growing quadratic.
  */
-function pipeTable(lines: string[], start: number) {
+function tableHeader(lines: string[], start: number) {
   const header = pipeCells(lines[start]);
   const delimiter = pipeCells(lines[start + 1] ?? "");
   if (
@@ -85,9 +100,23 @@ function pipeTable(lines: string[], start: number) {
   ) {
     return null;
   }
+  return header;
+}
+
+/**
+ * The table starting at `lines[start]`. It takes at most `TABLE_MAX_ROWS` rows;
+ * lines after that are read on as ordinary text, so nothing is lost.
+ */
+function pipeTable(lines: string[], start: number) {
+  const header = tableHeader(lines, start);
+  if (!header) return null;
   const rows: string[][] = [];
   let end = start + 2;
-  while (end < lines.length) {
+  while (
+    end < lines.length &&
+    rows.length < TABLE_MAX_ROWS &&
+    !startsBlock(lines[end])
+  ) {
     const cells = pipeCells(lines[end]);
     if (!cells) break;
     // A row with too many cells keeps them all, in the last column.
@@ -97,7 +126,6 @@ function pipeTable(lines: string[], start: number) {
     rows.push(cells);
     end += 1;
   }
-  if (rows.length > TABLE_MAX_ROWS) return null;
 
   const row = (cells: string[], type: "tableHeader" | "tableCell") => ({
     type: "tableRow",
@@ -221,13 +249,8 @@ function markdownNodes(text: string): JSONContent[] {
     while (
       index < lines.length &&
       lines[index].trim() &&
-      !FENCE.test(lines[index]) &&
-      !HEADING.test(lines[index]) &&
-      !RULE.test(lines[index]) &&
-      !BULLET.test(lines[index]) &&
-      !ORDERED.test(lines[index]) &&
-      !QUOTE.test(lines[index]) &&
-      !(text.length && pipeTable(lines, index))
+      !startsBlock(lines[index]) &&
+      !(text.length && tableHeader(lines, index))
     ) {
       text.push(lines[index]);
       index += 1;
