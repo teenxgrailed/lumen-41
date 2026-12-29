@@ -30,6 +30,10 @@ export default async function SignInPage({
     plan?: string;
     /** "signup": the needt.app sign-up links open the create-account form. */
     mode?: string;
+    /** "1": the add-email link or form sent the person here because the
+        session they hold was refused. Show the form instead of bouncing them
+        back to where they came from, which would loop. */
+    reauth?: string;
   }>;
 }) {
   // Check if user is already signed in
@@ -40,7 +44,7 @@ export default async function SignInPage({
   const { error, provider } = params;
   const callbackUrl = signInCallbackFor(params.plan, params.callbackUrl);
 
-  if (session) {
+  if (session && params.reauth !== "1") {
     // Already signed in: go where the link was going, not always Calendar.
     redirect(safeCallbackPath(callbackUrl));
   }
