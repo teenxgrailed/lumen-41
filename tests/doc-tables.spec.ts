@@ -1292,6 +1292,7 @@ const BATCH = [
 const faults = (overlay: Locator) =>
   overlay.evaluate((root) => {
     const out: string[] = [];
+    const seen: { what: string; ratio: number }[] = [];
     const frame = root.getBoundingClientRect();
     if (
       frame.left < -0.5 ||
@@ -1309,13 +1310,16 @@ const faults = (overlay: Locator) =>
     canvas.width = canvas.height = 1;
     const paint = canvas.getContext("2d", { willReadFrequently: true })!;
     /** How the colours look stacked, as relative luminance. */
-    const luminance = (colors: string[]) => {
+    const luminance = (colors: string[], opacity = 1) => {
+      paint.globalAlpha = 1;
       paint.fillStyle = "#fff";
       paint.fillRect(0, 0, 1, 1);
-      for (const color of colors) {
+      colors.forEach((color, index) => {
+        // The last colour is the ink: faded by the element's own opacity.
+        paint.globalAlpha = index === colors.length - 1 ? opacity : 1;
         paint.fillStyle = color;
         paint.fillRect(0, 0, 1, 1);
-      }
+      });
       const [r, g, b] = Array.from(
         paint.getImageData(0, 0, 1, 1).data.slice(0, 3),
         (value) => {
@@ -1342,48 +1346,102 @@ const faults = (overlay: Locator) =>
       );
     }
 
+    /** Nothing lies over the middle of a control, the dock included. */
     const controls = root.querySelectorAll<HTMLElement>(
       "button, input, [role^=menuitem], [role=option]"
     );
     for (const control of Array.from(controls)) {
-      if (control.closest("[data-disabled], :disabled")) continue;
       const box = control.getBoundingClientRect();
       const x = box.left + box.width / 2;
       const y = box.top + box.height / 2;
-      const name = (
-        control.getAttribute("aria-label") ||
-        control.textContent ||
-        control.tagName
-      ).trim();
       // Scrolled out of a long menu: not on screen, nothing to check.
       if (!box.width || y < frame.top || y > frame.bottom) continue;
+      if (control.closest("[data-disabled], :disabled")) continue;
       const top = document.elementFromPoint(x, y);
       if (!top || !(control.contains(top) || top.contains(control))) {
+        const name = control.getAttribute("aria-label") ?? control.textContent;
         out.push(`${name} is under ${top?.tagName}.${top?.classList[0]}`);
-        continue;
       }
-      // Words: the deepest element that holds them, over all behind it.
-      const words = Array.from(
-        control.querySelectorAll<HTMLElement>("*"),
-        (child) => child
-      )
-        .concat(control)
-        .find((element) =>
-          Array.from(element.childNodes).some(
-            (node) => node.nodeType === 3 && node.textContent?.trim()
-          )
-        );
-      if (!words) continue;
+    }
+
+    /** The contrast of a colour on an element against all that is behind it. */
+    const contrast = (element: Element, color: string) => {
       const behind: string[] = [];
-      for (let e: Element | null = words; e; e = e.parentElement) {
+      let opacity = 1;
+      for (let e: Element | null = element; e; e = e.parentElement) {
         behind.unshift(getComputedStyle(e).backgroundColor);
+        opacity *= Number(getComputedStyle(e).opacity);
       }
       const back = luminance(behind);
-      const front = luminance([...behind, getComputedStyle(words).color]);
-      const ratio =
-        (Math.max(back, front) + 0.05) / (Math.min(back, front) + 0.05);
-      if (ratio < 3) out.push(`${name}: contrast ${ratio.toFixed(1)}`);
+      const front = luminance([...behind, color], opacity);
+      return (Math.max(back, front) + 0.05) / (Math.min(back, front) + 0.05);
+    };
+    /*
+     * 4.5 for body text, 3 for large text and marks. A placeholder and the
+     * days of the neighbouring months may be fainter, but not invisible.
+     * Disabled entries are exempt.
+     */
+    const check = (element: Element, color: string, what: string) => {
+      if (element.closest("[data-disabled], :disabled")) return;
+      const box = element.getBoundingClientRect();
+      // Screen-reader text and what is scrolled away are not read by eye.
+      if (box.width <= 1 || box.height <= 1) return;
+      if (box.bottom <= frame.top || box.top >= frame.bottom) return;
+      const style = getComputedStyle(element);
+      if (style.visibility === "hidden") return;
+      const size = parseFloat(style.fontSize);
+      const large =
+        size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
+      const faint =
+        what.startsWith("placeholder") || !!element.closest("[data-outside]");
+      const need = faint ? 1.5 : what.startsWith("mark") || large ? 3 : 4.5;
+      const got = contrast(element, color);
+      const picked = element.closest('[aria-selected="true"]')
+        ? " (selected)"
+        : element.closest("[data-today]")
+          ? " (today)"
+          : "";
+      seen.push({ what: what + picked, ratio: Math.round(got * 10) / 10 });
+      if (got < need) {
+        out.push(`${what}${picked}: ${got.toFixed(2)}, needs ${need}`);
+      }
+    };
+
+    for (const element of [root, ...Array.from(root.querySelectorAll("*"))]) {
+      const words = Array.from(element.childNodes)
+        .filter((node) => node.nodeType === 3)
+        .map((node) => node.textContent?.trim())
+        .join(" ")
+        .trim();
+      if (words) check(element, getComputedStyle(element).color, words);
+      for (const pseudo of ["::before", "::after"]) {
+        const style = getComputedStyle(element, pseudo);
+        const content = /^"(.+)"$/.exec(style.content)?.[1]?.trim();
+        if (content) check(element, style.color, content);
+      }
+      if (element.tagName.toLowerCase() === "svg") {
+        const name =
+          element.closest("[aria-label]")?.getAttribute("aria-label") ??
+          element.parentElement?.textContent?.trim();
+        check(element, getComputedStyle(element).color, `mark ${name}`);
+      }
+      if (element instanceof HTMLInputElement && element.placeholder) {
+        check(
+          element,
+          getComputedStyle(element, "::placeholder").color,
+          `placeholder ${element.placeholder}`
+        );
+      }
     }
+    // The lowest ratios, for the log.
+    const lowest = seen
+      .sort((a, b) => a.ratio - b.ratio)
+      .filter(
+        (entry, index) =>
+          index < 3 || /selected|today|placeholder/.test(entry.what)
+      )
+      .map((entry) => `${entry.what} ${entry.ratio}`);
+    console.log(`contrast: ${lowest.join(" | ")}`);
     return out;
   });
 
@@ -1473,6 +1531,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(overlay).toBeVisible();
       await page.waitForTimeout(700);
       await shot(page, info, `phone-${theme}-${name}-390`);
+      console.log(`phone ${theme} ${name}:`);
       expect.soft(await faults(overlay), name).toEqual([]);
       // Closed by a tap outside it: above the sheet, or beside the menu.
       const box = (await overlay.boundingBox())!;
@@ -1556,6 +1615,7 @@ for (const theme of ["light", "dark"] as const) {
       await expect(overlay).toBeVisible();
       await page.waitForTimeout(500);
       await shot(page, info, `desktop-${theme}-${name}-1440`);
+      console.log(`desktop ${theme} ${name}:`);
       expect.soft(await faults(overlay), name).toEqual([]);
       const a = (await anchor.boundingBox())!;
       const b = (await overlay.boundingBox())!;
@@ -1581,6 +1641,91 @@ for (const theme of ["light", "dark"] as const) {
     }
   });
 }
+
+/* ───────── the phone: dates in columns scrolled out of view ───────── */
+
+test("Tables on a phone: opening a date in a column scrolled out keeps the page's width", async ({
+  browser,
+}, info) => {
+  const { context, page, user } = await phoneContext(browser, "light");
+  const doc = await seedPage(user, "Wide batch", [
+    paragraph("Winter drop"),
+    tableNode(
+      [
+        ...BATCH_COLUMNS,
+        { name: "Listed on", type: "date" },
+        { name: "Sold on", type: "date" },
+      ],
+      BATCH_ROWS.map((row) => [...row, "2026-12-21", "2026-12-27"])
+    ),
+    paragraph("After the table"),
+  ]);
+  await openDoc(page, doc.id, "Winter drop");
+  const table = tableOf(page);
+  const wrapper = editorOf(page).locator(".tableWrapper");
+  const widths = () =>
+    page.evaluate(() => {
+      const reader = document.querySelector(".pd-reader-scroll");
+      return {
+        window: window.innerWidth,
+        visual: Math.round(window.visualViewport!.width),
+        scrollX: window.scrollX,
+        documentExtra: document.documentElement.scrollWidth - 390,
+        readerExtra: reader ? reader.scrollWidth - reader.clientWidth : null,
+        readerLeft: reader ? reader.scrollLeft : null,
+      };
+    });
+  const still = {
+    window: 390,
+    visual: 390,
+    scrollX: 0,
+    documentExtra: 0,
+    readerExtra: 0,
+    readerLeft: 0,
+  };
+  expect(await widths()).toEqual(still);
+  const sheet = page.getByRole("dialog");
+  const chip = (column: number) =>
+    cellOf(table, 1, column).getByRole("button", { name: /Change date/ });
+  const close = async () => {
+    await page.touchscreen.tap(195, 40);
+    await expect(sheet).toHaveCount(0);
+  };
+
+  // Partly out: the table is scrolled so the date cell is cut by its edge.
+  await wrapper.evaluate((el) => {
+    const cell = el.querySelectorAll("tr")[1].children[4] as HTMLElement;
+    el.scrollLeft +=
+      cell.getBoundingClientRect().left - el.getBoundingClientRect().right + 60;
+  });
+  const frame = (await wrapper.boundingBox())!;
+  const part = (await chip(4).boundingBox())!;
+  expect(part.x).toBeLessThan(frame.x + frame.width);
+  expect(part.x + part.width).toBeGreaterThan(frame.x + frame.width);
+  await page.touchscreen.tap(part.x + 12, part.y + part.height / 2);
+  await expect(sheet).toBeVisible();
+  await page.waitForTimeout(700);
+  await shot(page, info, "phone-date-partly-out-390");
+  expect.soft(await widths(), "sheet open, column partly out").toEqual(still);
+  await close();
+  expect.soft(await widths(), "sheet closed, column partly out").toEqual(still);
+
+  // Far out: the last column, clicked without scrolling the table to it.
+  await wrapper.evaluate((el) => el.scrollTo({ left: 0 }));
+  const far = (await chip(6).boundingBox())!;
+  expect(far.x).toBeGreaterThan(390);
+  await chip(6).dispatchEvent("click");
+  await expect(sheet).toBeVisible();
+  await page.waitForTimeout(700);
+  await shot(page, info, "phone-date-far-out-390");
+  expect.soft(await widths(), "sheet open, column far out").toEqual(still);
+  const box = (await sheet.boundingBox())!;
+  expect.soft(box.x).toBeGreaterThanOrEqual(0);
+  expect.soft(box.x + box.width).toBeLessThanOrEqual(390.5);
+  await close();
+  expect.soft(await widths(), "sheet closed, column far out").toEqual(still);
+  await context.close();
+});
 
 /* ───────── screenshots of a filled typed table ───────── */
 
