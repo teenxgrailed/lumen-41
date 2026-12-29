@@ -23,3 +23,15 @@ export function requestTable(editor: Editor, request: TableRequest) {
     })
   );
 }
+
+export const TABLE_NOTICE_EVENT = "needt-table-notice";
+
+/** Something could not be done to a table: a line for the person. */
+export function tableNotice(editor: Editor, message: string) {
+  editor.view.dom.dispatchEvent(
+    new CustomEvent<string>(TABLE_NOTICE_EVENT, {
+      detail: message,
+      bubbles: true,
+    })
+  );
+}

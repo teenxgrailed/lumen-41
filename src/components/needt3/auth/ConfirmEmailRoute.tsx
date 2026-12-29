@@ -82,6 +82,8 @@ export function V3ConfirmEmailRoute({
      logged, never stored. */
   const [pass, setPass] = React.useState("");
   const [tried, setTried] = React.useState(false);
+  /* The onboarding screen to go on to, when the server names one. */
+  const [after, setAfter] = React.useState<unknown>(null);
   const problem = newPasswordProblem(pass);
   const showProblem = tried && problem !== null;
 
@@ -110,11 +112,13 @@ export function V3ConfirmEmailRoute({
       );
       const body = (await response.json().catch(() => ({}))) as {
         status?: unknown;
+        next?: unknown;
       };
       if (settingPassword && body.status === "weak_password") {
         setStep("password");
         return;
       }
+      setAfter(body.next);
       const next = confirmOutcome(response.ok, body.status);
       if (next !== "password") setPass("");
       setStep(next);
@@ -175,7 +179,7 @@ export function V3ConfirmEmailRoute({
           /* A new account that added its address goes on to Today, which
              sends it to onboarding once, like any other new account. */
           window.location.assign(
-            add ? "/today" : confirmedNext(takePostAuthPath())
+            add ? "/today" : confirmedNext(takePostAuthPath(), after)
           )
         }
         data-auth-continue

@@ -23,24 +23,34 @@ const tails = new Map<string, Promise<void>>();
 const LOCK_WAIT_MS = 30_000;
 const LOCK_HOLD_MS = 120_000;
 
-export async function withUserScheduleLock<T>(
+export function withUserScheduleLock<T>(
   userId: string,
   run: () => Promise<T>
 ): Promise<T> {
-  const previous = tails.get(userId) ?? Promise.resolve();
+  return withUserLock("needt-schedule", userId, run);
+}
+
+/** The same one-at-a-time guarantee for another kind of per-person write. */
+export async function withUserLock<T>(
+  name: string,
+  userId: string,
+  run: () => Promise<T>
+): Promise<T> {
+  const key = `${name}:${userId}`;
+  const previous = tails.get(key) ?? Promise.resolve();
   let release!: () => void;
   const mine = new Promise<void>((resolve) => {
     release = resolve;
   });
   const tail = previous.then(() => mine);
-  tails.set(userId, tail);
+  tails.set(key, tail);
 
   await previous;
   try {
     return await prisma.$transaction(
       async (transaction) => {
         await transaction.$executeRaw(
-          Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${`needt-schedule:${userId}`}, 0))`
+          Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`
         );
         return run();
       },
@@ -48,6 +58,6 @@ export async function withUserScheduleLock<T>(
     );
   } finally {
     release();
-    if (tails.get(userId) === tail) tails.delete(userId);
+    if (tails.get(key) === tail) tails.delete(key);
   }
 }

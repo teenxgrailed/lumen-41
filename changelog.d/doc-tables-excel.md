@@ -1,0 +1,1 @@
+- Tables in docs work like a spreadsheet: select cells and ranges, type over them, copy and paste with Excel, Google Sheets and Numbers, and drag the corner square to copy values or continue a series.

@@ -94,6 +94,9 @@ export interface SchedulingPreferences {
   enableTaskBatching: boolean;
   hardStopTime: string;
   bufferMultiplier: number;
+  /** How many days ahead of now to look for a slot; left out, the usual 21.
+      A preview that shows one week passes less. */
+  searchDays?: number;
   /**
    * IANA zone of the person (UserSettings.timeZone). Work hours, days, energy
    * windows and overrides are wall-clock in this zone. The process clock is
@@ -863,7 +866,10 @@ export function scheduleTasks(input: {
     assignedTasks.filter((task) => !isDone(task) && !task.isFrozen),
     input.now
   );
-  const planningHorizonEnd = addCalendarDays(input.now, DEFAULT_SEARCH_DAYS);
+  const planningHorizonEnd = addCalendarDays(
+    input.now,
+    input.prefs.searchDays ?? DEFAULT_SEARCH_DAYS
+  );
 
   // Tasks something else waits for: moving one later in the day would move
   // whatever follows it, so the energy lean leaves them alone.

@@ -59,6 +59,7 @@ import { usePersonTasks, useUpdateTask } from "@/lib/needt3/hooks/tasks";
 import { useWeather } from "@/lib/needt3/hooks/weather";
 import { useWeekFocus } from "@/lib/needt3/hooks/week-focus";
 import type { V3Task } from "@/lib/needt3/map";
+import { offersTrial } from "@/lib/needt3/paywall";
 import { projectColor } from "@/lib/needt3/project-color";
 import { showsTask } from "@/lib/needt3/task-view";
 import { todayLine } from "@/lib/needt3/today";
@@ -659,6 +660,7 @@ function DesktopHome({
               lines={haBrief.lines.slice(0, 1)}
               note={haBrief.note}
               locked={haBrief.locked}
+              trial={offersTrial(plan.data)}
               onClose={haBrief.dismiss}
               onUpgrade={() => openPaywall("Morning brief")}
             />

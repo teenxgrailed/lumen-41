@@ -11,7 +11,7 @@ import { act, createElement as h } from "react";
 import { type Root, createRoot } from "react-dom/client";
 
 import { Ob3Flow } from "../Ob3Flow";
-import { checkoutAvailable, startCheckout } from "../ob3-api";
+import { checkoutState, startCheckout } from "../ob3-api";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -31,12 +31,17 @@ jest.mock("../ob3-api", () => ({
   browserZone: () => "UTC",
   fetchPlan: jest.fn(() => new Promise(() => undefined)),
   saveAnswersRemote: jest.fn(async () => undefined),
+  fetchSavedAnswers: jest.fn(async () => null),
   commitWeek: jest.fn(() => new Promise(() => undefined)),
   startGift: jest.fn(async () => ({
     ok: true,
     endsAt: "2099-01-01T00:00:00.000Z",
   })),
-  checkoutAvailable: jest.fn(async () => true),
+  accountFacts: jest.fn(async () => null),
+  checkoutState: jest.fn(async () => ({
+    available: true,
+    trialDays: { month: 14, year: 14 },
+  })),
   startCheckout: jest.fn(async () => ({ ok: true })),
   signInProviders: jest.fn(async () => []),
   publicSignupOpen: jest.fn(async () => true),
@@ -51,7 +56,7 @@ const STORE = { platform: "mac-swift", distribution: "appstore" };
 
 /** Words and shapes that sell something or ask for a card. */
 const SELLING =
-  /keep pro after|choose a plan|checkout|credit card|card number|nothing is charged|first charge|one-time|\bsave\b|[$€£]\s?\d|\bCHF\b|\/ ?(month|year|mo)\b|per (month|year)|withdrawal|creem|pricing|see what.s in pro/i;
+  /keep pro\b|choose a plan|checkout|credit card|card number|nothing is charged|first charge|one-time|\bsave\b|[$€£]\s?\d|\bCHF\b|\/ ?(month|year|mo)\b|per (month|year)|withdrawal|creem|pricing|see what.s in pro/i;
 
 let host: HTMLDivElement;
 let root: Root;
@@ -61,7 +66,7 @@ beforeEach(() => {
   document.body.appendChild(host);
   root = createRoot(host);
   window.sessionStorage.clear();
-  jest.mocked(checkoutAvailable).mockClear();
+  jest.mocked(checkoutState).mockClear();
   jest.mocked(startCheckout).mockClear();
 });
 
@@ -96,7 +101,7 @@ describe("Ob3Flow", () => {
   it("store build: a saved link to the plan screen skips it", async () => {
     asStore();
     await mount("plans");
-    expect(host.textContent).not.toMatch(/keep pro after/i);
+    expect(host.textContent).not.toMatch(/keep pro\b/i);
     expect(host.textContent).toMatch(/Your bottom bar/);
     expectNoPurchaseUi();
   });
@@ -112,7 +117,7 @@ describe("Ob3Flow", () => {
   it("store build: the card step never asks whether checkout is open", async () => {
     asStore();
     await mount("card");
-    expect(checkoutAvailable).not.toHaveBeenCalled();
+    expect(checkoutState).not.toHaveBeenCalled();
   });
 
   it("a reload keeps what was already answered", async () => {
@@ -128,7 +133,7 @@ describe("Ob3Flow", () => {
 
   it("browser: the card step does ask", async () => {
     await mount("card");
-    expect(checkoutAvailable).toHaveBeenCalled();
+    expect(checkoutState).toHaveBeenCalled();
   });
 
   it("store build: the gift screen says only what the gift is and continues", async () => {
@@ -159,7 +164,7 @@ describe("Ob3Flow", () => {
     await act(async () => {
       byText(/^Back$/).click();
     });
-    expect(host.textContent).toMatch(/keep pro after/i);
+    expect(host.textContent).toMatch(/keep pro\b/i);
     await act(async () => {
       root.unmount();
       root = createRoot(host);
@@ -196,12 +201,12 @@ describe("Ob3Flow", () => {
     await act(async () => {
       window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
     });
-    expect(host.textContent).toMatch(/keep pro after/i);
+    expect(host.textContent).toMatch(/keep pro\b/i);
   });
 
   it("browser: the plan screen still shows plans and prices", async () => {
     await mount("plans");
-    expect(host.textContent).toMatch(/keep pro after/i);
+    expect(host.textContent).toMatch(/keep pro\b/i);
     expect(host.textContent).toMatch(SELLING);
   });
 

@@ -31,6 +31,7 @@ import { TaskList } from "@tiptap/extension-list";
 import Placeholder from "@tiptap/extension-placeholder";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
+import { CellSelection } from "@tiptap/pm/tables";
 import { Editor, EditorContent, useEditor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
@@ -160,6 +161,7 @@ import {
 import type { PageDetail } from "@/components/pages/page-types";
 import { PhoneEditBar } from "@/components/pages/phone-bar/PhoneEditBar";
 import { TableControls } from "@/components/pages/table/TableControls";
+import { hasCellClipboard } from "@/components/pages/table/clipboard";
 import { pageTableExtensions } from "@/components/pages/table/table-extensions";
 import { TaskRemovalDialog } from "@/components/pages/task-items/TaskRemovalDialog";
 import { withTaskItem } from "@/components/pages/task-items/task-item-commands";
@@ -1020,7 +1022,10 @@ export function PageWorkspace({ pageId }: { pageId: string }) {
       handleKeyDown: (_view: unknown, event: KeyboardEvent) =>
         editorKeyDown.current(event),
       handlePaste: (_view: unknown, event: ClipboardEvent) => {
-        const files = imageFilesFromTransfer(event.clipboardData);
+        // A spreadsheet copies a picture of the cells next to the cells.
+        const files = hasCellClipboard(event.clipboardData)
+          ? []
+          : imageFilesFromTransfer(event.clipboardData);
         if (files.length === 0) return false;
         event.preventDefault();
         imageFiles.current(files, null);
@@ -3280,6 +3285,12 @@ export function PageWorkspace({ pageId }: { pageId: string }) {
               shouldShow={({ state }) =>
                 !slash &&
                 !state.selection.empty &&
+                // One selected table cell is a place, not selected words.
+                !(
+                  state.selection instanceof CellSelection &&
+                  state.selection.$anchorCell.pos ===
+                    state.selection.$headCell.pos
+                ) &&
                 !editor.isActive("codeBlock")
               }
               options={{
