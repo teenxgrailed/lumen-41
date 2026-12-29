@@ -6,24 +6,36 @@ import { isApiSessionCurrent } from "@/lib/auth/session-version";
 import { prisma } from "@/lib/prisma";
 
 /**
- * The browser that signed up: the request still carries a live (not revoked)
- * session of the very account `email` names. Anything else, a fresh browser
- * or another device, is not known to have chosen that account's password
- * (see unproven-password.ts). A failed check counts as "not the same".
+ * Whose session this browser holds, seen from the account `email` names:
+ * "same" is that account's live (not revoked) session, "other" another
+ * account's, "none" no session. A failed check counts as "other": neither
+ * trusted as the owner nor sent into anybody's screens.
+ */
+export async function browserAccount(
+  request: NextRequest,
+  email: string
+): Promise<"same" | "other" | "none"> {
+  try {
+    const token = await getToken({ req: request, secret: authSecret() });
+    if (!token?.sub || !(await isApiSessionCurrent(token))) return "none";
+    const owner = await prisma.user.findUnique({
+      where: { email: email.trim().toLowerCase() },
+      select: { id: true },
+    });
+    return owner?.id === token.sub ? "same" : "other";
+  } catch {
+    return "other";
+  }
+}
+
+/**
+ * The browser that signed up: it still carries a session of the very account
+ * `email` names. Anything else, a fresh browser or another device, is not
+ * known to have chosen that account's password (see unproven-password.ts).
  */
 export async function isSigningUpSession(
   request: NextRequest,
   email: string
 ): Promise<boolean> {
-  try {
-    const token = await getToken({ req: request, secret: authSecret() });
-    if (!token?.sub || !(await isApiSessionCurrent(token))) return false;
-    const owner = await prisma.user.findUnique({
-      where: { email: email.trim().toLowerCase() },
-      select: { id: true },
-    });
-    return owner?.id === token.sub;
-  } catch {
-    return false;
-  }
+  return (await browserAccount(request, email)) === "same";
 }
