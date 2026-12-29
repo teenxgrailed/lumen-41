@@ -4,11 +4,11 @@ import { updatePageTableRow } from "@/services/pages/table-service";
 import { z } from "zod";
 
 import {
+  authenticateTableCaller,
   changed,
   notFound,
   readBody,
   rowSchema,
-  tableCaller,
   tableErrorResponse,
 } from "../../../shared";
 
@@ -22,7 +22,7 @@ const updateSchema = z
 
 /** `PATCH …/tables/:tableId/rows/:row` - changes cells of one row (from 1). */
 export async function PATCH(request: NextRequest, { params }: RouteContext) {
-  const caller = await tableCaller(request, "write");
+  const caller = await authenticateTableCaller(request, "write");
   if ("response" in caller) return caller.response;
   const { id, tableId, row } = await params;
   try {

@@ -8,7 +8,11 @@ import {
 import { exportFileName } from "@/lib/pages/export-markdown";
 import { XLSX_CONTENT_TYPE } from "@/lib/pages/table-xlsx";
 
-import { notFound, tableCaller, tableErrorResponse } from "../shared";
+import {
+  authenticateTableCaller,
+  notFound,
+  tableErrorResponse,
+} from "../shared";
 
 type RouteContext = { params: Promise<{ id: string; tableId: string }> };
 
@@ -18,7 +22,7 @@ type RouteContext = { params: Promise<{ id: string; tableId: string }> };
  * spreadsheet file.
  */
 export async function GET(request: NextRequest, { params }: RouteContext) {
-  const caller = await tableCaller(request, "read");
+  const caller = await authenticateTableCaller(request, "read");
   if ("response" in caller) return caller.response;
   const { id, tableId } = await params;
   const query = request.nextUrl.searchParams;

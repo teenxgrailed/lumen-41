@@ -4,11 +4,11 @@ import { appendPageTableRows } from "@/services/pages/table-service";
 import { z } from "zod";
 
 import {
+  authenticateTableCaller,
   changed,
   notFound,
   readBody,
   rowsSchema,
-  tableCaller,
   tableErrorResponse,
 } from "../../shared";
 
@@ -18,7 +18,7 @@ const appendSchema = z.object({ rows: rowsSchema.min(1) }).strict();
 
 /** `POST …/tables/:tableId/rows` - adds rows after the last one. */
 export async function POST(request: NextRequest, { params }: RouteContext) {
-  const caller = await tableCaller(request, "write");
+  const caller = await authenticateTableCaller(request, "write");
   if ("response" in caller) return caller.response;
   const { id, tableId } = await params;
   try {

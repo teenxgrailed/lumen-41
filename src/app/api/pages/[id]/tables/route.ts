@@ -10,11 +10,11 @@ import { TABLE_COLUMN_TYPES } from "@/lib/pages/table-columns";
 import { TABLE_MAX_COLUMNS } from "@/lib/pages/table-data";
 
 import {
+  authenticateTableCaller,
   changed,
   notFound,
   readBody,
   rowsSchema,
-  tableCaller,
   tableErrorResponse,
 } from "./shared";
 
@@ -47,7 +47,7 @@ const createSchema = z
 
 /** `GET /api/pages/:id/tables` - the page's tables, without their rows. */
 export async function GET(request: NextRequest, { params }: RouteContext) {
-  const caller = await tableCaller(request, "read");
+  const caller = await authenticateTableCaller(request, "read");
   if ("response" in caller) return caller.response;
   const { id } = await params;
   try {
@@ -60,7 +60,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
 
 /** `POST /api/pages/:id/tables` - adds a table at the end of the page. */
 export async function POST(request: NextRequest, { params }: RouteContext) {
-  const caller = await tableCaller(request, "write");
+  const caller = await authenticateTableCaller(request, "write");
   if ("response" in caller) return caller.response;
   const { id } = await params;
   try {

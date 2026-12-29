@@ -40,7 +40,7 @@ export interface TableCaller {
  * and, like every AI caller, cannot reach private pages. Anything else is the
  * signed-in person.
  */
-export async function tableCaller(
+export async function authenticateTableCaller(
   request: NextRequest,
   access: "read" | "write"
 ): Promise<TableCaller | { response: NextResponse }> {
