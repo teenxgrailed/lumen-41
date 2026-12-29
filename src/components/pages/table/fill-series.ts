@@ -106,6 +106,13 @@ function dateSeries(texts: string[]): Series | null {
   };
 }
 
+/**
+ * A whole date with hyphens, or a year and month after words: its last part is
+ * no counter. "INV-2026-001" and "A1-001" are not dates.
+ */
+const DATE_IN =
+  /(19|20)\d\d-\d{1,2}-\d{1,2}(?!\d)|(^|\D)\d{1,2}-\d{1,2}-(19|20)?\d\d(?!\d)|(^|\s)(19|20)\d\d-(0[1-9]|1[0-2])$/;
+
 /** "Batch 1", "Batch 2": the same words around a counting number. */
 function labelSeries(texts: string[]): Series | null {
   const parts = texts.map((text) => /^(.*?\D)(\d{1,12})(\D*)$/.exec(text));
@@ -114,11 +121,13 @@ function labelSeries(texts: string[]): Series | null {
   if (parts.some((part) => part![1] !== before || part![3] !== after)) {
     return null;
   }
-  // The end of a decimal, a time or a date ("CHF 9.95", "09:30"), or of a
-  // number grouped by spaces ("CHF 1 999"): counting on would break it.
+  // The end of a decimal, a time or a date ("CHF 9.95", "09:30", "12-29"), or
+  // of a number grouped by spaces ("CHF 1 999"): counting on would break it.
   if (
-    /\d[.,:/'’h-]$/i.test(before) ||
-    (digits.length === 3 && /\d[ \u00a0\u202f]$/.test(before))
+    /\d[.,:/'’h]$|\d\.\s$/i.test(before) ||
+    (digits.length === 3 && /\d[ \u00a0\u202f]$/.test(before)) ||
+    (/\d-$/.test(before) && !/\p{L}/u.test(before)) ||
+    texts.some((text) => DATE_IN.test(text))
   ) {
     return null;
   }
