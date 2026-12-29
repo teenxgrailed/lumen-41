@@ -1321,9 +1321,6 @@ describe("bare text pasted into a cell", () => {
         `<td data-sheets-value='{"1":2,"2":"c   d"}'>c d</td>`
     );
     expect(spaced.map((c) => c.text)).toEqual(["a   b", "c   d"]);
-    const long = textGrid(`${"x".repeat(4001)}\ty`)!;
-    expect(long.cells[0][0].text).toHaveLength(4000);
-    expect(long.clipped).toBe(true);
   });
 });
 
@@ -1588,5 +1585,38 @@ describe("an input method over a linked cell", () => {
     await settled();
     expect(grid(editor)[1][0]).toBe("ü");
     expect(hasLink(editor)).toBe(false);
+  });
+});
+
+describe("a cell longer than a table takes", () => {
+  const long = "x".repeat(4100);
+
+  it("is never cut in a paragraph", () => {
+    const editor = make({ type: "doc", content: [{ type: "paragraph" }] });
+    const notices = events(editor, TABLE_NOTICE_EVENT);
+    paste(editor, { html: excel([[long]]) });
+    expect(editor.state.doc.textContent).toHaveLength(4100);
+    expect(notices).toHaveLength(0);
+  });
+
+  it.each([
+    ["at a caret in a filled cell", ["a"], "caret", 4001],
+    ["into an empty cell", [""], "caret", 4000],
+    ["over a selected cell", ["a"], "select", 4000],
+  ])("is cut and said so %s", (_, row, how, length) => {
+    const editor = make(table(["A"], row));
+    const notices = events(editor, TABLE_NOTICE_EVENT);
+    (how === "caret" ? caret : select)(editor, 1, 0);
+    paste(editor, { html: excel([[long]]) });
+    expect(grid(editor)[1][0]).toHaveLength(length);
+    expect(notices).toHaveLength(1);
+  });
+
+  it("is cut and said so in a new table", () => {
+    const editor = make({ type: "doc", content: [{ type: "paragraph" }] });
+    const notices = events(editor, TABLE_NOTICE_EVENT);
+    paste(editor, { html: excel([[long, "y"]]) });
+    expect(grid(editor)[0][0]).toHaveLength(4000);
+    expect(notices).toHaveLength(1);
   });
 });

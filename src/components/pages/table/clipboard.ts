@@ -5,11 +5,7 @@
  * are taken from it.
  */
 import { safeUrl } from "@/lib/pages/safe-url";
-import {
-  TABLE_MAX_CELL_LENGTH,
-  TABLE_MAX_COLUMNS,
-  TABLE_MAX_ROWS,
-} from "@/lib/pages/table-data";
+import { TABLE_MAX_COLUMNS, TABLE_MAX_ROWS } from "@/lib/pages/table-data";
 
 import { type SourceCell, rawText } from "./cell-convert";
 
@@ -35,19 +31,13 @@ function grid(rows: SourceCell[][], spreadsheet: boolean): Grid | null {
   const widest = rows.reduce((width, row) => Math.max(width, row.length), 0);
   if (!widest) return null;
   const width = Math.min(widest, TABLE_MAX_COLUMNS);
-  const long = rows.some((row) =>
-    row.some((cell) => cell.text.length > TABLE_MAX_CELL_LENGTH)
-  );
   return {
-    cells: rows.slice(0, MAX_GRID_ROWS).map((row) =>
-      Array.from({ length: width }, (_, i) => {
-        const cell = row[i] ?? { text: "" };
-        return cell.text.length > TABLE_MAX_CELL_LENGTH
-          ? { ...cell, text: cell.text.slice(0, TABLE_MAX_CELL_LENGTH) }
-          : cell;
-      })
-    ),
-    clipped: long || widest > width || rows.length > MAX_GRID_ROWS,
+    cells: rows
+      .slice(0, MAX_GRID_ROWS)
+      .map((row) =>
+        Array.from({ length: width }, (_, i) => row[i] ?? { text: "" })
+      ),
+    clipped: widest > width || rows.length > MAX_GRID_ROWS,
     spreadsheet,
     even: rows.every((row) => row.length === widest),
   };

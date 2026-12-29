@@ -21,7 +21,11 @@ import {
   matchOption,
   optionColor,
 } from "@/lib/pages/table-columns";
-import { TABLE_MAX_COLUMNS, TABLE_MAX_ROWS } from "@/lib/pages/table-data";
+import {
+  TABLE_MAX_CELL_LENGTH,
+  TABLE_MAX_COLUMNS,
+  TABLE_MAX_ROWS,
+} from "@/lib/pages/table-data";
 
 import { type SourceCell, convertCell } from "./cell-convert";
 import { cellDisplayKey } from "./cell-display";
@@ -190,6 +194,7 @@ export function writeBlock(
     if (options.length > spec.options.length) labels.set(column, options);
   }
 
+  let cut = false;
   const stages: ((tr: Transaction) => void)[] = [];
   if (rows > map.height || columns > map.width) {
     stages.push((tr) => grow(tr, tablePos, rows, columns));
@@ -218,7 +223,12 @@ export function writeBlock(
           }
           const link =
             type === "text" && value === source.text ? source.link : null;
-          content = cellContent(schema, value, link);
+          cut ||= value.length > TABLE_MAX_CELL_LENGTH;
+          content = cellContent(
+            schema,
+            value.slice(0, TABLE_MAX_CELL_LENGTH),
+            link
+          );
         }
         if (content.eq(cell.content)) continue;
         const pos = tablePos + 1 + offset;
@@ -253,7 +263,7 @@ export function writeBlock(
       stage(tr);
     })
   );
-  return { clipped };
+  return { clipped: clipped || cut };
 }
 
 /** The cells inside `rect`, as a fill reads them. */

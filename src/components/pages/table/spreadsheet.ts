@@ -22,6 +22,7 @@ import { CellSelection, TableMap } from "@tiptap/pm/tables";
 import { Decoration, DecorationSet, type EditorView } from "@tiptap/pm/view";
 
 import { type TableColumnType, matchOption } from "@/lib/pages/table-columns";
+import { TABLE_MAX_CELL_LENGTH } from "@/lib/pages/table-data";
 
 import { type SourceCell, convertCell } from "./cell-convert";
 import { cellDisplayKey } from "./cell-display";
@@ -533,6 +534,9 @@ function sliceGrid(slice: Slice): Grid | null {
 
 /** A new table holding the pasted block, the caret after it. */
 function insertTable(editor: Editor, grid: Grid) {
+  const long = grid.cells.some((row) =>
+    row.some((cell) => cell.text.length > TABLE_MAX_CELL_LENGTH)
+  );
   const { schema, state } = editor;
   const { table, tableRow, tableCell, tableHeader } = schema.nodes;
   const node = table.create(
@@ -543,7 +547,11 @@ function insertTable(editor: Editor, grid: Grid) {
         row.map((cell) =>
           (y === 0 && grid.cells.length > 1 ? tableHeader : tableCell).create(
             null,
-            cellContent(schema, cell.text, cell.link)
+            cellContent(
+              schema,
+              cell.text.slice(0, TABLE_MAX_CELL_LENGTH),
+              cell.link
+            )
           )
         )
       )
@@ -565,7 +573,7 @@ function insertTable(editor: Editor, grid: Grid) {
     tr.setSelection(after);
   }
   commit(editor, tr);
-  if (grid.clipped) tableNotice(editor, CLIPPED);
+  if (grid.clipped || long) tableNotice(editor, CLIPPED);
 }
 
 /** Paste as cells. False leaves it to the editor's ordinary paste. */
@@ -634,7 +642,15 @@ function paste(
       if (!grid) return false;
       // At a caret in a filled cell, one copied cell goes into its words.
       if (!isBlank(context.cell)) {
-        words(value);
+        // A table's cell has a limit; a paragraph outside one has none.
+        const long =
+          !value.content && value.text.length > TABLE_MAX_CELL_LENGTH;
+        words(
+          long
+            ? { ...value, text: value.text.slice(0, TABLE_MAX_CELL_LENGTH) }
+            : value
+        );
+        if (long) tableNotice(editor, CLIPPED);
         return true;
       }
     }
