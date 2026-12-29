@@ -1,0 +1,1 @@
+- Settings / Tasks no longer shows a raw bot tag in the line about Agent Hub tasks.

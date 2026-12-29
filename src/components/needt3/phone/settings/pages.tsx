@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 
 import { LuCheck, LuDownload, LuPause, LuPlay } from "react-icons/lu";
 
+import { SHOW_AGENT_HUB_TASKS_DESC } from "@/lib/agent-hub-task";
 import { currentBuildLabel } from "@/lib/build-info";
 import { type CityPlace, parseCityPlace } from "@/lib/needt3/city";
 import { SOUND_GROUPS } from "@/lib/needt3/focus";
@@ -231,7 +232,7 @@ export function TasksPage() {
         />
         <PsRow
           title="Show Agent Hub tasks and questions"
-          desc="Tasks handed to your bots stay out of Home, Tasks and Calendar. On, they show with the bot's mark."
+          desc={SHOW_AGENT_HUB_TASKS_DESC}
           control={
             <PsSwitch
               label="Show Agent Hub tasks and questions"
