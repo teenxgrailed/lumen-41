@@ -498,6 +498,68 @@ for (const how of ["a calendar day", "the Today shortcut"] as const) {
   });
 }
 
+/*
+ * A key sent in the same instant as the click can reach the editor while its
+ * caret is still in the date cell picked before. The date must stay.
+ */
+test("Tables: two dates picked, typing right after a click keeps the dates", async ({
+  page,
+}) => {
+  const user = await account(page, "tables-date-fast");
+  for (let attempt = 1; attempt <= 5; attempt += 1) {
+    const doc = await seedPage(user, "Date batch", [
+      paragraph("Above the table"),
+      tableNode(
+        [
+          { name: "Item" },
+          { name: "Arrived", type: "date" },
+          { name: "Cost CHF", type: "number" },
+        ],
+        [
+          ["Carhartt", "", ""],
+          ["Levi's", "", ""],
+        ]
+      ),
+      paragraph("Below the table"),
+    ]);
+    await openDoc(page, doc.id, "Above the table");
+    const table = tableOf(page);
+    await typeInCell(page, table, 1, 0, " jacket");
+    for (const row of [1, 2]) {
+      await cellOf(table, row, 1).hover();
+      await cellOf(table, row, 1)
+        .getByRole("button", { name: "Arrived: pick a date" })
+        .click();
+      if (row === 1) {
+        await page.getByRole("button", { name: /^Today [A-Z]/ }).click();
+      } else {
+        await page
+          .getByRole("gridcell")
+          .getByRole("button")
+          .filter({ hasText: /^15$/ })
+          .click();
+      }
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    }
+    const dates = async () => (await savedRows(doc.id)).map((r) => r[1]);
+    await expect
+      .poll(async () => (await dates()).filter(Boolean).length, SAVE)
+      .toBe(2);
+    const picked = await dates();
+
+    // No wait between the click and the keys.
+    await cellOf(table, 1, 2).click();
+    await page.keyboard.type("45");
+
+    await expect
+      .poll(async () => (await savedRows(doc.id))[0][2], SAVE)
+      .toBe("45");
+    await page.waitForTimeout(500);
+    expect(await dates(), `attempt ${attempt}`).toEqual(picked);
+    expect((await savedRows(doc.id))[1][2]).toBe("");
+  }
+});
+
 /* ───────── 2. dragging, "+", undo ───────── */
 
 test("Tables: drag a row and a column, add with both + edges", async ({
@@ -607,6 +669,16 @@ const CHANGES: {
       const handle = page.getByRole("button", { name: "Row 2 options" });
       const box = (await handle.boundingBox())!;
       await drag(page, handle, box.x + 6, target.y + target.height * 0.8);
+    },
+  },
+  {
+    name: "a column drag",
+    change: async (page, table) => {
+      await hoverCell(page, cellOf(table, 0, 0));
+      const target = (await cellOf(table, 0, 1).boundingBox())!;
+      const handle = page.getByRole("button", { name: "Column Item options" });
+      const box = (await handle.boundingBox())!;
+      await drag(page, handle, target.x + target.width * 0.8, box.y + 6);
     },
   },
 ];
@@ -1204,6 +1276,301 @@ test("Tables on a phone: the table scrolls sideways, not the page, and its bar w
   expect(errors).toEqual([]);
   await context.close();
 });
+
+/* ───────── menus, pickers and sheets: theme, place, closing ───────── */
+
+const BATCH = [
+  paragraph("Winter drop"),
+  tableNode(BATCH_COLUMNS, BATCH_ROWS),
+  paragraph("After the table"),
+];
+
+/**
+ * What is wrong with an open menu or sheet, as a list: another theme than the
+ * page's, hard to read, cut off by the screen, or with something on top.
+ */
+const faults = (overlay: Locator) =>
+  overlay.evaluate((root) => {
+    const out: string[] = [];
+    const page = document.querySelector(".needt-page-editor")!;
+    for (const token of ["--text-primary", "--dialog-bg", "--surface-raised"]) {
+      const want = getComputedStyle(page).getPropertyValue(token).trim();
+      const got = getComputedStyle(root).getPropertyValue(token).trim();
+      if (want !== got) out.push(`${token} is ${got}, the page has ${want}`);
+    }
+    const frame = root.getBoundingClientRect();
+    if (
+      frame.left < -0.5 ||
+      frame.top < -0.5 ||
+      frame.right > window.innerWidth + 0.5 ||
+      frame.bottom > window.innerHeight + 0.5
+    ) {
+      out.push(
+        `cut off: ${Math.round(frame.left)},${Math.round(frame.top)} to ` +
+          `${Math.round(frame.right)},${Math.round(frame.bottom)}`
+      );
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = 1;
+    const paint = canvas.getContext("2d", { willReadFrequently: true })!;
+    /** How the colours look stacked, as relative luminance. */
+    const luminance = (colors: string[]) => {
+      paint.fillStyle = "#fff";
+      paint.fillRect(0, 0, 1, 1);
+      for (const color of colors) {
+        paint.fillStyle = color;
+        paint.fillRect(0, 0, 1, 1);
+      }
+      const [r, g, b] = Array.from(
+        paint.getImageData(0, 0, 1, 1).data.slice(0, 3),
+        (value) => {
+          const c = value / 255;
+          return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+        }
+      );
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+
+    const controls = root.querySelectorAll<HTMLElement>(
+      "button, input, [role^=menuitem], [role=option]"
+    );
+    for (const control of Array.from(controls)) {
+      if (control.closest("[data-disabled], :disabled")) continue;
+      const box = control.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      const name = (
+        control.getAttribute("aria-label") ||
+        control.textContent ||
+        control.tagName
+      ).trim();
+      // Scrolled out of a long menu: not on screen, nothing to check.
+      if (!box.width || y < frame.top || y > frame.bottom) continue;
+      const top = document.elementFromPoint(x, y);
+      if (!top || !(control.contains(top) || top.contains(control))) {
+        out.push(`${name} is under ${top?.tagName}.${top?.classList[0]}`);
+        continue;
+      }
+      // Words: the deepest element that holds them, over all behind it.
+      const words = Array.from(
+        control.querySelectorAll<HTMLElement>("*"),
+        (child) => child
+      )
+        .concat(control)
+        .find((element) =>
+          Array.from(element.childNodes).some(
+            (node) => node.nodeType === 3 && node.textContent?.trim()
+          )
+        );
+      if (!words) continue;
+      const behind: string[] = [];
+      for (let e: Element | null = words; e; e = e.parentElement) {
+        behind.unshift(getComputedStyle(e).backgroundColor);
+      }
+      const back = luminance(behind);
+      const front = luminance([...behind, getComputedStyle(words).color]);
+      const ratio =
+        (Math.max(back, front) + 0.05) / (Math.min(back, front) + 0.05);
+      if (ratio < 3) out.push(`${name}: contrast ${ratio.toFixed(1)}`);
+    }
+    return out;
+  });
+
+for (const theme of ["light", "dark"] as const) {
+  test(`Tables on a phone, ${theme}: menus and sheets wear the theme, work and close`, async ({
+    browser,
+  }, info) => {
+    const { context, page, user } = await phoneContext(browser, theme);
+    const errors = watchErrors(page);
+    const doc = await seedPage(user, "Phone batch", BATCH);
+    await openDoc(page, doc.id, "Winter drop");
+    const table = tableOf(page);
+    await expect(rowsOf(table)).toHaveCount(6);
+    const bar = page.getByRole("toolbar", { name: "Table actions" });
+    const menu = page.getByRole("menu");
+    const sheet = page.getByRole("dialog");
+
+    const fromBar = (name: string) => async () => {
+      await cellOf(table, 2, 0).tap();
+      await bar.getByRole("button", { name }).tap();
+    };
+    const overlays = [
+      {
+        name: "column-menu",
+        overlay: menu,
+        open: fromBar("Column options: type, move, duplicate"),
+        use: async () => {
+          await page
+            .getByRole("menuitem", { name: "Insert column right" })
+            .tap();
+          await expect(
+            table.locator("tr").first().locator("th, td")
+          ).toHaveCount(6);
+        },
+      },
+      {
+        name: "row-menu",
+        overlay: menu,
+        open: fromBar("Row options: move, duplicate"),
+        use: async () => {
+          await page.getByRole("menuitem", { name: "Duplicate row" }).tap();
+          await expect(rowsOf(table)).toHaveCount(7);
+        },
+      },
+      {
+        name: "label-sheet",
+        overlay: sheet,
+        open: async () => {
+          await table
+            .locator("tr")
+            .nth(1)
+            .getByRole("button", { name: /choose label/ })
+            .tap();
+        },
+        use: async () => {
+          await sheet.getByRole("option", { name: "Sold" }).tap();
+          await expect(
+            table.locator("tr").nth(1).locator(".needt-tag")
+          ).toHaveText("Sold");
+        },
+      },
+      {
+        name: "date-sheet",
+        overlay: sheet,
+        open: async () => {
+          await table
+            .locator("tr")
+            .nth(1)
+            .getByRole("button", { name: /Change date/ })
+            .tap();
+        },
+        use: async () => {
+          await sheet
+            .getByRole("gridcell")
+            .getByRole("button")
+            .filter({ hasText: /^20$/ })
+            .tap();
+          await expect(
+            table.locator("tr").nth(1).locator(".needt-cell-date")
+          ).toContainText(/^20 /);
+        },
+      },
+    ];
+
+    for (const { name, overlay, open, use } of overlays) {
+      await open();
+      await expect(overlay).toBeVisible();
+      await page.waitForTimeout(700);
+      await shot(page, info, `phone-${theme}-${name}-390`);
+      expect.soft(await faults(overlay), name).toEqual([]);
+      // Closed by a tap outside it: above the sheet, or beside the menu.
+      const box = (await overlay.boundingBox())!;
+      const outside =
+        box.y > 80
+          ? { x: 195, y: box.y / 2 }
+          : { x: box.x + box.width + 20, y: 420 };
+      await page.touchscreen.tap(outside.x, outside.y);
+      await expect(overlay).toHaveCount(0);
+      // And it does its work by touch.
+      await open();
+      await expect(overlay).toBeVisible();
+      await page.waitForTimeout(500);
+      await use();
+      await expect(overlay).toHaveCount(0);
+    }
+    expect((await sideways(page)).documentExtra).toBe(0);
+    expect(errors).toEqual([]);
+    await context.close();
+  });
+
+  test(`Tables on the desktop, ${theme}: menus and pickers open in place and close`, async ({
+    page,
+  }, info) => {
+    await page.emulateMedia({ colorScheme: theme });
+    const user = await account(page, `tables-over-${theme}`, theme);
+    const doc = await seedPage(user, "December batch", BATCH);
+    await openDoc(page, doc.id, "Winter drop");
+    const table = tableOf(page);
+    await expect(rowsOf(table)).toHaveCount(6);
+    const menu = page.getByRole("menu");
+    const pop = page.getByRole("dialog");
+
+    const overlays = [
+      {
+        name: "column-menu",
+        overlay: menu,
+        anchor: cellOf(table, 0, 2),
+        open: async () => {
+          await hoverCell(page, cellOf(table, 0, 2));
+          await page
+            .getByRole("button", { name: "Column Status options" })
+            .click();
+        },
+      },
+      {
+        name: "row-menu",
+        overlay: menu,
+        anchor: cellOf(table, 2, 0),
+        open: async () => {
+          await hoverCell(page, cellOf(table, 2, 0));
+          await page.getByRole("button", { name: "Row 3 options" }).click();
+        },
+      },
+      {
+        name: "label-picker",
+        overlay: pop,
+        anchor: cellOf(table, 2, 2),
+        open: async () => {
+          await cellOf(table, 2, 2).hover();
+          await cellOf(table, 2, 2)
+            .getByRole("button", { name: /choose label/ })
+            .click();
+        },
+      },
+      {
+        name: "calendar",
+        overlay: pop,
+        anchor: cellOf(table, 2, 4),
+        open: async () => {
+          await cellOf(table, 2, 4)
+            .getByRole("button", { name: /Change date/ })
+            .click();
+        },
+      },
+    ];
+
+    for (const { name, overlay, anchor, open } of overlays) {
+      await page.mouse.move(5, 5);
+      await open();
+      await expect(overlay).toBeVisible();
+      await page.waitForTimeout(500);
+      await shot(page, info, `desktop-${theme}-${name}-1440`);
+      expect.soft(await faults(overlay), name).toEqual([]);
+      const a = (await anchor.boundingBox())!;
+      const b = (await overlay.boundingBox())!;
+      // The gap between the two boxes, sideways and up or down.
+      const gap = Math.max(
+        b.x - (a.x + a.width),
+        a.x - (b.x + b.width),
+        b.y - (a.y + a.height),
+        a.y - (b.y + b.height),
+        0
+      );
+      expect.soft(gap, `${name} opens by its cell`).toBeLessThanOrEqual(24);
+
+      await page.keyboard.press("Escape");
+      await expect(overlay, `${name}: Escape`).toHaveCount(0);
+      await page.mouse.move(5, 5);
+      await open();
+      await expect(overlay).toBeVisible();
+      await page.waitForTimeout(300);
+      // The bare canvas right of the sheet.
+      await page.mouse.click(1360, 300);
+      await expect(overlay, `${name}: click outside`).toHaveCount(0);
+    }
+  });
+}
 
 /* ───────── screenshots of a filled typed table ───────── */
 
