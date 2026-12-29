@@ -11,7 +11,7 @@ import {
   TABLE_MAX_ROWS,
 } from "@/lib/pages/table-data";
 
-import type { SourceCell } from "./cell-convert";
+import { type SourceCell, rawText } from "./cell-convert";
 
 /** One row more than a table takes: the header. */
 export const MAX_GRID_ROWS = TABLE_MAX_ROWS + 1;
@@ -290,9 +290,11 @@ export function unhide(found: Grid, text: string): Grid {
     cells: found.cells.map((row, y) =>
       row.map((cell, x) => {
         if (!hidden(cell)) return cell;
-        if (same) return { ...cell, text: plain[y][x] };
+        // The plain text may show the hashes too.
+        const value = same ? plain[y][x] : "";
+        if (!/^#*$/.test(value)) return { ...cell, text: value };
         return typeof cell.raw === "number"
-          ? { ...cell, text: String(cell.raw) }
+          ? { ...cell, text: rawText(cell.raw), hidden: true }
           : cell;
       })
     ),

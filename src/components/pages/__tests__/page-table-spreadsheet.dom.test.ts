@@ -1301,7 +1301,21 @@ describe("bare text pasted into a cell", () => {
     expect(grid(editor)[1][0]).toBe("77");
   });
 
-  it("keeps the spaces and says when a cell was cut short", () => {
+  it("takes the number when the plain text is hashes too", () => {
+    const editor = make(
+      table(["A", { name: "When", colType: "date" }], ["", ""])
+    );
+    select(editor, 1, 0);
+    paste(editor, {
+      html: excel([["x", "y"]])
+        .replace("<td>x", '<td x:num="1234.5">####')
+        .replace("<td>y", '<td x:num="46385">####'),
+      text: "####\t########",
+    });
+    expect(grid(editor)[1]).toEqual(["1234.5", "2026-12-29"]);
+  });
+
+  it("keeps the spaces a spreadsheet marks", () => {
     const spaced = excelRow(
       "<td>a<span style='mso-spacerun:yes'>   </span>b</td>" +
         `<td data-sheets-value='{"1":2,"2":"c   d"}'>c d</td>`

@@ -14,6 +14,8 @@ export interface SourceCell {
   text: string;
   /** The value behind it, where the source says. */
   raw?: number | boolean;
+  /** Shown only as "####": the text is the value behind it. */
+  hidden?: boolean;
   link?: string | null;
   /** The cell's own content, when it was copied from a page. */
   content?: Fragment;
@@ -234,7 +236,13 @@ export function convertCell(source: SourceCell, type: TableColumnType): string {
     if (YES.has(word)) return CHECKBOX_ON;
     return NO.has(word) ? CHECKBOX_OFF : text;
   }
-  if (type === "date") return convertDate(trimmed, number) ?? text;
+  if (type === "date") {
+    const day =
+      source.hidden && number !== undefined
+        ? serialDay(number)
+        : convertDate(trimmed, number);
+    return day ?? text;
+  }
   if (isWebAddress(trimmed)) return trimmed;
   return source.link && isWebAddress(source.link) ? source.link : text;
 }
