@@ -374,12 +374,13 @@ export function fillDown(editor: Editor): boolean {
   const { table, tablePos, rect } = selected;
   if (!writable(table)) return false;
   const first = isHeaderRow(table) ? 1 : 0;
-  const tall = rect.bottom - rect.top > 1;
-  // The header is never copied into the data.
-  if (!tall && rect.top <= first) return false;
-  const from = tall ? rect.top : rect.top - 1;
+  // The header is never copied into the data, also when it is selected too.
+  const start = Math.max(rect.top, first);
+  const tall = rect.bottom - start > 1;
+  if (!tall && (rect.top !== start || start <= first)) return false;
+  const from = tall ? start : start - 1;
   const [row] = cellsIn(table, { ...rect, top: from, bottom: from + 1 });
-  const top = tall ? rect.top + 1 : rect.top;
+  const top = from + 1;
   const block = Array.from({ length: rect.bottom - top }, () => row);
   return !!writeBlock(editor, tablePos, top, rect.left, block, rect);
 }

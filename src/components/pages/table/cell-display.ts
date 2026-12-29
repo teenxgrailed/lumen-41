@@ -516,6 +516,9 @@ function typedCell(view: EditorView) {
   return { context, spec, raw, text, typing, drawn };
 }
 
+/** The caret is in a checkbox or date cell that shows a drawing, not its text. */
+export const caretInDrawnCell = (view: EditorView) => !!typedCell(view)?.drawn;
+
 /** The cell being typed into once `tr` is applied. */
 function typingAfter(
   tr: Transaction,

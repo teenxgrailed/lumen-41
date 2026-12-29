@@ -1324,6 +1324,89 @@ describe("bare text pasted into a cell", () => {
   });
 });
 
+describe("one copied cell at a caret in a drawn cell", () => {
+  // column, held, pasted by a spreadsheet, what is left
+  it.each<[number, string, string, string]>([
+    [3, "2026-12-29", "<td>05.01.2027</td>", "2027-01-05"],
+    [3, "2026-12-29", "<td>2026-12-29</td>", "2026-12-29"],
+    [2, "No", "<td>TRUE</td>", "Yes"],
+  ])("replaces column %i's %s", (column, held, html, left) => {
+    const editor = make(stock());
+    expect(grid(editor)[1][column]).toBe(held);
+    caret(editor, 1, column);
+    const before = grid(editor);
+    paste(editor, {
+      html: excel([["x"]]).replace("<td>x</td>", html),
+      text: html.replace(/<[^>]+>/g, ""),
+    });
+    const after = before.map((row) => [...row]);
+    after[1][column] = left;
+    expect(grid(editor)).toEqual(after);
+  });
+
+  it("replaces a date with one copied from this table", () => {
+    const editor = make(stock());
+    select(editor, 1, 3);
+    const html = copy(editor).get("text/html")!;
+    caret(editor, 1, 3);
+    paste(editor, { html });
+    expect(grid(editor)[1][3]).toBe("2026-12-29");
+  });
+});
+
+it("fills down from the first data row when the header is selected too", () => {
+  const editor = make(table(["A", "B"], ["1", "x"], ["2", "y"], ["3", "z"]));
+  select(editor, 0, 0, 3, 0);
+  press(editor, "d", { ctrlKey: true });
+  expect(grid(editor).map((row) => row[0])).toEqual(["A", "1", "1", "1"]);
+  // the header and one row: nothing to copy
+  editor.commands.setContent(table(["A", "B"], ["1", "x"], ["2", "y"]));
+  select(editor, 0, 0, 1, 0);
+  press(editor, "d", { ctrlKey: true });
+  expect(grid(editor).map((row) => row[0])).toEqual(["A", "1", "2"]);
+});
+
+it("keeps every digit of a shortened number in a new table", () => {
+  const editor = make({ type: "doc", content: [{ type: "paragraph" }] });
+  paste(editor, {
+    html: excel([["x"]]).replace(
+      "<tr><td>x</td></tr>",
+      '<tr><td>Id</td><td>Name</td></tr><tr><td x:num="123456789012">1.23457E+11</td><td>Cap</td></tr>'
+    ),
+    text: "Id\tName\n1.23457E+11\tCap",
+  });
+  expect(grid(editor)).toEqual([
+    ["Id", "Name"],
+    ["123456789012", "Cap"],
+  ]);
+});
+
+it.each<[string[], string[]]>([
+  [
+    ["31.01.2026", "28.02.2026"],
+    ["31.03.2026", "30.04.2026"],
+  ],
+  [
+    ["2027-12-31", "2028-01-31", "2028-02-29"],
+    ["2028-03-31", "2028-04-30"],
+  ],
+  // the same day each month, and plain days, as before
+  [
+    ["30.04.2026", "30.06.2026"],
+    ["30.08.2026", "30.10.2026"],
+  ],
+  [
+    ["28.02.2026", "28.02.2027"],
+    ["28.02.2028", "28.02.2029"],
+  ],
+  [
+    ["30.12.2026", "31.12.2026"],
+    ["01.01.2027", "02.01.2027"],
+  ],
+])("continues the dates %j", (texts, expected) => {
+  expect(fillLine(texts, 2)).toEqual(expected.map((text) => ({ text })));
+});
+
 describe("filling without being told how far", () => {
   it("stops before a cell that holds something", () => {
     const editor = make(
