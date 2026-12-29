@@ -511,7 +511,8 @@ export function TableControls({
               : "Drag to move, click for options"
           }
           style={{
-            left: frame.left - 7,
+            // Clear of the first column's text, which starts at the table edge.
+            left: frame.left - 16,
             top: rowBox.top + rowBox.height / 2 - 11,
           }}
         >
@@ -553,7 +554,11 @@ export function TableControls({
               top: frame.top,
               height: frame.height,
             }}
-            onClick={() => insertColumn(editor, tablePos!, limits.columns)}
+            onClick={() => {
+              insertColumn(editor, tablePos!, limits.columns);
+              // Ctrl+Z right after the click has to reach the editor.
+              refocus();
+            }}
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -568,7 +573,11 @@ export function TableControls({
               top: frame.top + frame.height + 3,
               width: frame.width,
             }}
-            onClick={() => insertRow(editor, tablePos!, limits.rows)}
+            onClick={() => {
+              insertRow(editor, tablePos!, limits.rows);
+              // Ctrl+Z right after the click has to reach the editor.
+              refocus();
+            }}
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
