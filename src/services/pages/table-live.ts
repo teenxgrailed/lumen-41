@@ -140,17 +140,53 @@ function waitFor(
   ]);
 }
 
+/** The last live write queued for each page in this process. */
+const writing = new Map<string, Promise<unknown>>();
+
+/**
+ * Runs the writes of one page one after another, so each joins the room after
+ * the one before it was confirmed and plans against its result. Without this,
+ * two writes with the same `expect` both pass and their cell edits merge.
+ *
+ * The queue is per web process. With several, writes through different ones
+ * can still be planned side by side and merge in one cell.
+ */
+function oneAtATime<T>(pageId: string, run: () => Promise<T>): Promise<T> {
+  const result = (writing.get(pageId) ?? Promise.resolve()).then(run);
+  // A failed or timed-out write frees the queue like a finished one.
+  const done = result.then(
+    () => undefined,
+    () => undefined
+  );
+  writing.set(pageId, done);
+  void done.then(() => {
+    if (writing.get(pageId) === done) writing.delete(pageId);
+  });
+  return result;
+}
+
 /**
  * Joins the page's room, runs `work` on the synced document in one
  * transaction, waits until the server has taken the change, and leaves.
  * `work` is synchronous on purpose: no remote edit can arrive between what it
- * reads and what it writes. Returns null when the actor may not open the page.
+ * reads and what it writes. Writes to one page wait for each other. Returns
+ * null when the actor may not open the page.
  *
  * Throws `LiveTableUnavailableError` when the room cannot be used and
  * `LiveTableUncertainError` when a sent change was not confirmed. Errors from
  * `work` pass through; it must check everything before it changes anything.
  */
-export async function withLivePage<T>(
+export function withLivePage<T>(
+  actor: PageAccessActor,
+  pageId: string,
+  work: (document: Y.Doc) => T,
+  options: { write: boolean }
+): Promise<T | null> {
+  const run = () => joinLivePage(actor, pageId, work, options);
+  return options.write ? oneAtATime(pageId, run) : run();
+}
+
+async function joinLivePage<T>(
   actor: PageAccessActor,
   pageId: string,
   work: (document: Y.Doc) => T,
@@ -159,8 +195,6 @@ export async function withLivePage<T>(
   if (process.env.COLLABORATION_DISABLED === "1") {
     throw new LiveTableUnavailableError("Collaboration is switched off");
   }
-  const issued = await issuePageCollaborationToken(actor, pageId);
-  if (!issued) return null;
   const { HocuspocusProvider, HocuspocusProviderWebsocket } = await import(
     "@hocuspocus/provider"
   );
@@ -176,6 +210,12 @@ export async function withLivePage<T>(
   let socket: InstanceType<typeof HocuspocusProviderWebsocket> | null = null;
   let provider: HocuspocusProvider | null = null;
   try {
+    // Inside the time limit: a queued write must always let the next one go.
+    const issued = await Promise.race([
+      issuePageCollaborationToken(actor, pageId),
+      failed,
+    ]);
+    if (!issued) return null;
     const ws = new HocuspocusProviderWebsocket({
       url: collaborationUrl(),
       autoConnect: false,

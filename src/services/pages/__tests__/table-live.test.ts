@@ -14,10 +14,17 @@ import {
 } from "@/services/pages/table-service";
 import { HocuspocusProvider } from "@hocuspocus/provider";
 import { PageAuthor, WorkspaceKind, WorkspaceRole } from "@prisma/client";
+import { type AddressInfo, type Socket, createServer } from "node:net";
+import { yXmlFragmentToProsemirrorJSON } from "y-prosemirror";
 
 import { resolveWorkspaceAccess } from "@/lib/auth/workspace-auth";
 import { Yjs as Y } from "@/lib/collaboration/yjs";
-import { TableInputError, readTable } from "@/lib/pages/table-data";
+import { pageEditorSchema } from "@/lib/pages/page-editor-schema";
+import {
+  TableConflictError,
+  TableInputError,
+  readTable,
+} from "@/lib/pages/table-data";
 
 import { type FakeDb, fakePagesDb } from "./fake-pages";
 
@@ -186,6 +193,120 @@ describe("a table on an open page", () => {
     expect(read).toMatchObject({ live: true, rows: [["first"], ["y"]] });
     await until(() => editor.text().includes(">y<"));
     expect(editor.text()).not.toContain(">x<");
+  });
+
+  const set = (pageId: string, value: string) =>
+    updatePageTableRow(
+      claude,
+      pageId,
+      "t1",
+      { row: 1, values: [value], expect: ["first"] },
+      PageAuthor.AI
+    );
+
+  it("lets only one of two simultaneous changes of a cell through", async () => {
+    const pageId = seed();
+    const editor = await openPage(pageId);
+    const results = await Promise.allSettled([
+      set(pageId, "Yes"),
+      set(pageId, "Yes"),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual([
+      "fulfilled",
+      "rejected",
+    ]);
+    expect(
+      results.find((result) => result.status === "rejected")
+    ).toMatchObject({ reason: expect.any(TableConflictError) });
+    await until(() => savedRows(pageId)[0]?.[0] === "Yes");
+    expect(savedRows(pageId)).toEqual([["Yes"]]);
+    expect(editor.text().match(/Yes/g)).toHaveLength(1);
+    // The refusal did not leave the page's queue stuck.
+    await appendPageTableRows(claude, pageId, "t1", [["after"]], PageAuthor.AI);
+    await until(() => savedRows(pageId).length === 2);
+  });
+
+  it("moves on to the next write when one times out", async () => {
+    const pageId = seed();
+    await openPage(pageId);
+    const good = process.env.COLLABORATION_INTERNAL_URL!;
+    // Accepts the connection and then says nothing.
+    const sockets: Socket[] = [];
+    const silent = createServer((socket) => sockets.push(socket));
+    await new Promise<void>((resolve) =>
+      silent.listen(0, "127.0.0.1", resolve)
+    );
+    process.env.COLLABORATION_INTERNAL_URL = `ws://127.0.0.1:${
+      (silent.address() as AddressInfo).port
+    }`;
+    const stuck = set(pageId, "stuck");
+    const refused = expect(stuck).rejects.toBeInstanceOf(
+      PageCollaborationActiveError
+    );
+    await until(() => sockets.length === 1);
+    process.env.COLLABORATION_INTERNAL_URL = good;
+    const next = set(pageId, "next");
+    await refused;
+    await expect(next).resolves.toMatchObject({ rows: [["next"]] });
+    for (const socket of sockets) socket.destroy();
+    silent.close();
+  }, 20_000);
+
+  it("keeps a typed table's columns from a closed write to a live edit", async () => {
+    const pageId = seed();
+    // Nobody has the page open yet: a plain saved write.
+    const created = await createPageTable(
+      claude,
+      {
+        pageId,
+        columns: [
+          { name: "Item" },
+          { name: "State", type: "select", options: ["Open", "Done"] },
+          { name: "Price", type: "number" },
+        ],
+        rows: [["Coat", "Open", 120]],
+      },
+      PageAuthor.AI
+    );
+    expect(created).toMatchObject({ live: false });
+    const tableId = created!.tableId;
+    const saved = () =>
+      readTable(
+        db.blocksOf(pageId).find((block) => block.id === tableId)!.content.json
+      );
+
+    const editor = await openPage(pageId);
+    const columnsIn = () => {
+      const root = pageEditorSchema.nodeFromJSON(
+        yXmlFragmentToProsemirrorJSON(editor.fragment)
+      );
+      let found: ReturnType<typeof readTable>["columns"] = [];
+      root.forEach((node) => {
+        if (node.attrs.blockId === tableId) {
+          found = readTable(node.toJSON()).columns;
+        }
+      });
+      return found;
+    };
+    expect(columnsIn()).toEqual(created!.columns);
+
+    // The person types, so the server saves the live document.
+    const last = editor.fragment.length - 1;
+    (editor.cell(last, 1, 0).get(0) as Y.XmlText).insert(4, "!");
+    await until(() => saved().rows[0][0] === "Coat!");
+    expect(saved().columns).toEqual(created!.columns);
+
+    await appendPageTableRows(
+      claude,
+      pageId,
+      tableId,
+      [["Bag", "done", "2,5"]],
+      PageAuthor.AI
+    );
+    await until(() => saved().rows.length === 2);
+    expect(saved().columns).toEqual(created!.columns);
+    expect(saved().rows[1]).toEqual(["Bag", "Done", "2.5"]);
+    expect(columnsIn()).toEqual(created!.columns);
   });
 
   it("adds a new table at the end of the open page", async () => {
