@@ -43,6 +43,8 @@ interface DatePickerProps {
   labelFormat?: string;
   /** Where the calendar is mounted; the body when omitted (the v3 scope passes its layer). */
   container?: HTMLElement | null;
+  /** Extra class on the floating calendar or the phone sheet. */
+  contentClassName?: string;
 }
 
 interface Shortcut {
@@ -90,6 +92,7 @@ export function DatePicker({
   showIcon = true,
   labelFormat,
   container,
+  contentClassName,
 }: DatePickerProps) {
   const [open, setOpen] = useState(false);
   const isMobile = useIsMobile(640);
@@ -124,7 +127,10 @@ export function DatePicker({
     return (
       <BottomSheet open={open} onOpenChange={setOpen}>
         <BottomSheetTrigger asChild>{trigger}</BottomSheetTrigger>
-        <BottomSheetContent container={container} className="max-h-[88dvh] p-0">
+        <BottomSheetContent
+          container={container}
+          className={cn("max-h-[88dvh] p-0", contentClassName)}
+        >
           <BottomSheetTitle className="sr-only">{ariaLabel}</BottomSheetTitle>
           <BottomSheetDescription className="sr-only">
             Pick a date or choose a shortcut.
@@ -148,7 +154,7 @@ export function DatePicker({
         align="start"
         sideOffset={6}
         container={container}
-        className="w-[443px] overflow-hidden p-0"
+        className={cn("w-[443px] overflow-hidden p-0", contentClassName)}
       >
         <DatePickerPanel
           value={value}
