@@ -19,7 +19,9 @@ const requestSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
-  const auth = await authenticateAccountRequest(request);
+  const auth = await authenticateAccountRequest(request, {
+    allowWithoutEmail: true,
+  });
   if (auth.response) return auth.response;
   const parsed = requestSchema.safeParse(
     await request.json().catch(() => null)

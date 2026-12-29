@@ -22,6 +22,31 @@ export function alertRecipient(): string | null {
   return process.env.NEEDT_ALERT_EMAIL?.trim() || null;
 }
 
+/** NEEDT_ALERT_EMAIL, else the fallback the alert names, else nobody. */
+export function alertMailRecipient(fallbackTo: string): string;
+export function alertMailRecipient(fallbackTo?: string): string | null;
+export function alertMailRecipient(fallbackTo?: string) {
+  return alertRecipient() ?? fallbackTo ?? null;
+}
+
+/**
+ * The one way an alert mail is built and sent: template, sender and Resend.
+ * Throws when the send fails; an empty `jobId` means the mail was dropped.
+ */
+export async function sendAlertMail(
+  to: string,
+  level: AlertLevel,
+  message: string
+) {
+  const mail = getOpsAlertTemplate(level, message);
+  return EmailService.sendEmail({
+    to,
+    subject: mail.subject,
+    text: mail.text,
+    html: mail.html,
+  });
+}
+
 async function claimAlertSlot(key: string, level: AlertLevel) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -61,17 +86,10 @@ async function emailOwner(
   message: string,
   fallbackTo?: string
 ) {
-  const to = alertRecipient() ?? fallbackTo;
+  const to = alertMailRecipient(fallbackTo);
   if (!to) return true;
   try {
-    const mail = getOpsAlertTemplate(level, message);
-    const subject = mail.subject;
-    await EmailService.sendEmail({
-      to,
-      subject,
-      text: mail.text,
-      html: mail.html,
-    });
+    await sendAlertMail(to, level, message);
     return true;
   } catch (error) {
     void logger.error(

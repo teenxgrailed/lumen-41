@@ -107,7 +107,7 @@ describe("computeHealth", () => {
       now,
     });
     expect(r).toMatchObject({ status: "waiting", occurrenceId: null });
-    expect(r.reason).toMatch(/Schedule the prompt in your AI/);
+    expect(r.reason).toMatch(/^No run yet\. Add the prompt to your AI/);
   });
 
   it("says plainly when the very first run failed", () => {
@@ -119,5 +119,29 @@ describe("computeHealth", () => {
     });
     expect(r.status).toBe("waiting");
     expect(r.reason).toMatch(/first run failed/);
+  });
+
+  it("never prints the hub's skip codes", () => {
+    const codes = [
+      "hub_disabled",
+      "plan",
+      "plan_limit",
+      "previous_open",
+      "assignee_unavailable",
+      "creator_unavailable",
+      "invalid_rule",
+      "daily_agent_off",
+      "a_code_added_later",
+    ];
+    for (const lastSkipReason of codes) {
+      const r = computeHealth({
+        recurrence: { ...rec, lastSkipReason, lastSkipAt: ago(1) },
+        occurrences: [occ("a", "done", 60, 50)],
+        enabled: true,
+        now,
+      });
+      expect(r.status).toBe("red");
+      expect(r.reason).not.toMatch(/_|did not open:/);
+    }
   });
 });

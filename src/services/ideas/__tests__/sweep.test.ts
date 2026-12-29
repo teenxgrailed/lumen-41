@@ -324,12 +324,71 @@ describe("runIdeaSweep", () => {
     const plan = await db.seed("dayPlan", {
       userId: OWNER_ID,
       status: "active",
+      date: day("2026-11-23"),
     });
     await db.seed("dayPlanItem", { planId: plan.id, taskId: task.id });
     const result = await runIdeaSweep(NOW);
     expect(result.converted).toBe(0);
     expect(taskRow(db, task.id).kind).toBe("TASK");
   });
+
+  it("does not hold a task in a plan from a day that is over", async () => {
+    const task = await overdue();
+    // The review of the 21st was skipped, so its plan is still active.
+    const plan = await db.seed("dayPlan", {
+      userId: OWNER_ID,
+      status: "active",
+      date: day("2026-11-21"),
+    });
+    await db.seed("dayPlanItem", { planId: plan.id, taskId: task.id });
+    const result = await runIdeaSweep(NOW);
+    expect(result.converted).toBe(1);
+    expect(taskRow(db, task.id).kind).toBe("IDEA");
+  });
+
+  it("holds a task that is on an old and on today's plan", async () => {
+    const task = await overdue();
+    for (const date of ["2026-11-21", "2026-11-23"]) {
+      const plan = await db.seed("dayPlan", {
+        userId: OWNER_ID,
+        status: "active",
+        date: day(date),
+      });
+      await db.seed("dayPlanItem", { planId: plan.id, taskId: task.id });
+    }
+    expect((await runIdeaSweep(NOW)).converted).toBe(0);
+    expect(taskRow(db, task.id).kind).toBe("TASK");
+  });
+
+  it.each([
+    // [zone, now, plan date, plan still open]
+    // 03:00Z on the 23rd: UTC and Zurich are on the 23rd, Los Angeles is
+    // still on the evening of the 22nd.
+    ["Europe/Zurich", "2026-11-23T03:00:00Z", "2026-11-22", false],
+    ["America/Los_Angeles", "2026-11-23T03:00:00Z", "2026-11-22", true],
+    // 23:30Z on the 23rd: UTC and Los Angeles are still on the 23rd, Zurich
+    // and Auckland are already on the 24th.
+    ["America/Los_Angeles", "2026-11-23T23:30:00Z", "2026-11-23", true],
+    ["Europe/Zurich", "2026-11-23T23:30:00Z", "2026-11-23", false],
+    ["Pacific/Auckland", "2026-11-23T23:30:00Z", "2026-11-23", false],
+  ])(
+    "reads today in %s at %s (plan %s open: %s)",
+    async (timeZone, at, planDate, open) => {
+      db.tables.userSettings.find((row) => row.userId === OWNER_ID)!.timeZone =
+        timeZone;
+      const task = await overdue();
+      const plan = await db.seed("dayPlan", {
+        userId: OWNER_ID,
+        status: "active",
+        date: day(planDate),
+      });
+      await db.seed("dayPlanItem", { planId: plan.id, taskId: task.id });
+      // The convert op reads the clock itself, so move it with the sweep.
+      jest.setSystemTime(new Date(at));
+      const result = await runIdeaSweep(new Date(at));
+      expect(result.converted).toBe(open ? 0 : 1);
+    }
+  );
 
   it("does not touch Someday, repeating, synced, started or other people's tasks", async () => {
     const skipped = [

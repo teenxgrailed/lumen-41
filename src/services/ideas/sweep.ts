@@ -1,3 +1,4 @@
+import { isInOpenPlan, latestPlanDates } from "@/services/day-plan/open-plan";
 import { OpError } from "@/services/ops/errors";
 import { runOp } from "@/services/ops/registry";
 import { finishAgentRun, startAgentRun } from "@/services/ops/runs";
@@ -188,10 +189,8 @@ export async function runIdeaSweep(
     ideaCheckedAt: null,
     // A ticked subtask means the person has started.
     parts: { none: { done: true } },
-    // Not in an open day plan: an idea is not planned.
-    dayPlanItems: {
-      none: { plan: { status: { in: ["draft", "active"] } } },
-    },
+    // Not in an open day plan (an idea is not planned) is judged per person
+    // below: whether a plan is still open depends on their time zone.
     user: { NOT: { userSettings: { is: { ideaCardsEnabled: false } } } },
     // A future due date is a commitment; the exact day is `dueState`'s.
     OR: [{ dueDate: null }, { dueDate: { lt: addCalendarDays(now, 1) } }],
@@ -221,6 +220,10 @@ export async function runIdeaSweep(
     }
     cursor = candidates[candidates.length - 1].id;
 
+    const latestPlan = await latestPlanDates(
+      prisma,
+      candidates.map((task) => task.id)
+    );
     const leave: string[] = [];
     for (const task of candidates) {
       resume = task.id;
@@ -228,6 +231,9 @@ export async function runIdeaSweep(
       if (!userId) continue;
       const person = await factsFor(userId);
       if (!person.enabled) continue;
+      // In an open day plan: left alone and unstamped. A plan from a day that
+      // is over (a skipped review) does not count.
+      if (isInOpenPlan(latestPlan, task.id, now, person.timeZone)) continue;
       const qualifies = shouldAutoConvert(
         { ...task, doneParts: task.parts.filter((p) => p.done).length },
         now,

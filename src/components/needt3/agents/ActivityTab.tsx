@@ -14,7 +14,7 @@ import {
 } from "@/lib/date-utils";
 import { fetchJson } from "@/lib/needt3/hooks/core";
 
-import { AgBtn, listKeys, useAgentHue } from "./AgParts";
+import { AgBtn, eventWords, listKeys, useAgentHue } from "./AgParts";
 import { AgError, AgSkeleton } from "./AgStates";
 
 export interface ActivityEvent {
@@ -181,7 +181,9 @@ export function ActivityTab({
                           <b>{who(event)}</b>
                           {` ${VERB[event.kind]} ${event.item.title}`}
                         </span>
-                        {event.message ? <span>{event.message}</span> : null}
+                        {event.message ? (
+                          <span>{eventWords(event.message)}</span>
+                        ) : null}
                       </span>
                       {/* //todo: Undo where the action can be reversed. The
                           server has no inverse for any hub event (needt_undo
