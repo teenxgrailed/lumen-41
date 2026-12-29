@@ -7,8 +7,13 @@
 import { Editor, type JSONContent } from "@tiptap/core";
 import Collaboration from "@tiptap/extension-collaboration";
 import { CellSelection } from "@tiptap/pm/tables";
+import type { DecorationSet } from "@tiptap/pm/view";
 import * as Y from "yjs";
 
+import {
+  cellDisplayKey,
+  tableDecorations,
+} from "@/components/pages/table/cell-display";
 import {
   cellUrl,
   checkboxValue,
@@ -19,6 +24,15 @@ import {
   TABLE_REQUEST_EVENT,
   type TableRequest,
 } from "@/components/pages/table/table-events";
+import {
+  deleteColumnAt,
+  deleteRowAt,
+  insertColumn,
+  insertRow,
+  moveColumn,
+  moveRow,
+  setColumnType,
+} from "@/components/pages/table/table-ops";
 
 import { pageEditorExtensions } from "@/lib/pages/page-editor-schema";
 
@@ -396,5 +410,49 @@ describe("typing, deleting and pasting", () => {
     caretIn(3);
     editor!.view.pasteText("next week");
     expect(texts(1)[3]).toBe("next week");
+  });
+});
+
+/** A set as comparable lines: where, and what is drawn there. */
+const shape = (set: DecorationSet) =>
+  set
+    .find()
+    .map((item) => {
+      const { type } = item as unknown as { type: { attrs?: object } };
+      const what = item.spec.key ?? JSON.stringify(type.attrs);
+      return `${item.from}-${item.to} ${what}`;
+    })
+    .sort();
+
+it("redraws only what changed, and ends where drawing from scratch would", () => {
+  make(table(GOOD, BAD, GOOD, GOOD, BAD, GOOD));
+  const edit = (text: string, at: () => number) => {
+    const pos = at();
+    editor!.view.dispatch(editor!.state.tr.insertText(text, pos));
+  };
+  const inCell = (column: number, index: number) => () => {
+    caretIn(column, index);
+    return editor!.state.selection.from;
+  };
+  const changes: (() => unknown)[] = [
+    () => edit("1", inCell(0, 3)),
+    () => edit("x", inCell(2, 2)),
+    () => insertRow(editor!, 0, 1),
+    () => deleteRowAt(editor!, 0, 3),
+    () => moveRow(editor!, 0, 1, 4),
+    () => moveColumn(editor!, 0, 0, 2),
+    () => insertColumn(editor!, 0, 1),
+    () => setColumnType(editor!, 0, 1, "checkbox"),
+    () => deleteColumnAt(editor!, 0, 1),
+    // a header's words are part of every control's name below it
+    () => edit("d", inCell(2, 0)),
+    () => editor!.commands.insertContentAt(0, "<p>Above</p>"),
+  ];
+  changes.forEach((change) => {
+    change();
+    const { set } = cellDisplayKey.getState(editor!.state)!;
+    expect(shape(set!)).toEqual(
+      shape(tableDecorations(editor!, editor!.state.doc, true))
+    );
   });
 });
