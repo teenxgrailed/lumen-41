@@ -2058,6 +2058,14 @@ const TYPE_OVER = [
   },
 ];
 
+TYPE_OVER.push({
+  what: "a checkbox with x",
+  row: 2,
+  column: 3,
+  keys: "x",
+  after: "Yes",
+});
+
 for (const { what, row, column, keys, after } of TYPE_OVER) {
   test(`Sheet: typing over ${what}, one Ctrl+Z puts it back`, async ({
     page,
@@ -2068,6 +2076,8 @@ for (const { what, row, column, keys, after } of TYPE_OVER) {
 
     await select(page, table, row, column);
     await page.keyboard.type(keys, { delay: 40 });
+    // A person looks before pressing Enter.
+    await page.waitForTimeout(2_000);
     await page.keyboard.press("Enter");
     await rowsAre(doc.id, changed);
     if (row < 4) await expectPicked(page, `${row + 1}:${column}`);
@@ -2431,8 +2441,7 @@ for (const keys of ["ControlOrMeta+v", "ControlOrMeta+Shift+v"]) {
 
       // A single line with a tab over a selected cell is two cells, as in a
       // spreadsheet.
-      // A link over a selected cell has its own test below.
-      if (/a tab inside a line|a link/.test(clip.what)) return;
+      if (clip.what === "a tab inside a line") return;
       // Over a selected filled cell: that cell alone changes.
       await select(page, table, 1, 1);
       await pasteKeys(page, keys);
@@ -2618,31 +2627,31 @@ test("Sheet: Ctrl+D on a column chosen with its header leaves the header behind"
   expect(await header()).toEqual(["Item", "Cost", "Note"]);
 });
 
-for (const [what, row, column] of [
-  ["a filled", 1, 0],
-  ["an empty", 4, 0],
+for (const [what, row, extend] of [
+  ["a filled cell", 1, 0],
+  ["an empty cell", 4, 0],
+  ["two selected cells", 1, 1],
 ] as const) {
-  test(`Sheet: a link pasted on ${what} selected text cell ends up in it`, async ({
+  test(`Sheet: a link pasted on ${what} replaces what is there, as a link`, async ({
     page,
     context,
   }) => {
     const link = "https://example.com/item?id=7";
     const { doc, table } = await sheet(page, "sheet-link");
     await toClipboard(context, { text: link });
-    await select(page, table, row, column);
+    await select(page, table, row, 0);
+    if (extend) await page.keyboard.press("Shift+ArrowDown");
     await pasteKeys(page);
-    await page.waitForTimeout(3_000);
-    const saved = await savedText(doc.id);
-    console.log(
-      `link on ${what} cell: text ${JSON.stringify(
-        (await savedRows(doc.id))[row - 1][column]
-      )}, linked ${saved.includes('"href"')}`
-    );
-    await expect
-      .poll(async () => (await savedRows(doc.id))[row - 1][column], {
-        timeout: 5_000,
-      })
-      .toBe(link);
+    const changed = SHEET_ROWS.map((r) => [...r]);
+    changed[row - 1][0] = link;
+    if (extend) changed[row][0] = link;
+    await rowsAre(doc.id, changed);
+    const links = async () =>
+      (await savedText(doc.id)).split('"href":"' + link + '"').length - 1;
+    await expect.poll(links, SAVE).toBe(extend ? 2 : 1);
+    await page.waitForTimeout(700);
+    await page.keyboard.press("ControlOrMeta+z");
+    await rowsAre(doc.id, SHEET_ROWS);
   });
 }
 
