@@ -7,7 +7,7 @@ import type { Fragment } from "@tiptap/pm/model";
 import { newDate } from "@/lib/date-utils";
 import type { TableColumnType } from "@/lib/pages/table-columns";
 import { CHECKBOX_OFF, CHECKBOX_ON } from "@/lib/pages/table-columns";
-import { isWebAddress, parseNumberText } from "@/lib/pages/table-data";
+import { isWebAddress } from "@/lib/pages/table-data";
 
 export interface SourceCell {
   /** What the cell showed; "\n" is a line break. */
@@ -22,31 +22,35 @@ export interface SourceCell {
 }
 
 /**
+ * A bare number as people and spreadsheets write one: an optional sign, digits
+ * ungrouped or grouped in threes by one mark, and any decimals. Dates, times,
+ * percents, currencies and brackets are not.
+ */
+const NUMBER_SHOWN =
+  /^[+-]?(\d+([.,]\d+)?|\d{1,3}([ '’\u00a0\u202f])\d{3}(\3\d{3})*([.,]\d+)?|\d{1,3}(,\d{3})+(\.\d+)?|\d{1,3}(\.\d{3})+(,\d+)?)$/;
+
+/**
  * A plain number without its thousands marks, with a dot for decimals and the
  * decimals as written ("1'234.50" is "1234.50", "1,5" is "1.5"). Null for
- * anything else, currencies and percents included: they stay as they are.
+ * anything else: it stays as it is.
  */
 export function plainNumber(input: string): string | null {
-  const compact = input.trim().replace(/[\s'’\u00a0\u202f]/g, "");
-  const value = parseNumberText(compact);
-  if (value === null) return null;
-  const comma = compact.lastIndexOf(",");
-  const dot = compact.lastIndexOf(".");
-  let text = compact;
+  const shown = input.trim();
+  if (!NUMBER_SHOWN.test(shown)) return null;
+  let text = shown.replace(/[\s'’\u00a0\u202f]/g, "").replace(/^\+/, "");
+  const comma = text.lastIndexOf(",");
+  const dot = text.lastIndexOf(".");
   if (comma >= 0 && dot >= 0) {
     text =
       comma > dot
         ? text.replace(/\./g, "").replace(",", ".")
         : text.replace(/,/g, "");
   } else if (comma >= 0) {
-    text = /^[+-]?[1-9]\d{0,2}(,\d{3})+$/.test(text)
+    text = /^-?[1-9]\d{0,2}(,\d{3})+$/.test(text)
       ? text.replace(/,/g, "")
       : text.replace(",", ".");
   }
-  text = text.replace(/^\+/, "");
-  if (PLAIN.test(text)) return text;
-  // ".5", "1e3": rewritten only when no digit can get lost on the way.
-  return text.replace(/\D/g, "").length <= 15 ? String(value) : null;
+  return PLAIN.test(text) ? text : null;
 }
 
 const PLAIN = /^-?\d+(\.\d+)?$/;
@@ -62,22 +66,43 @@ function readings(text: string): string[] {
   ].filter((reading) => PLAIN.test(reading));
 }
 
-/**
- * A spreadsheet's number cell: the value behind it decides how big it is, the
- * shown words how many decimals, where the two agree. Words that are not a
- * bare number ("CHF 5", "50%") stay as they are.
- */
-function numberFromRaw(text: string, raw: number): string {
-  const shown = readings(text.trim());
-  const same = shown.find((reading) => Number(reading) === raw);
-  if (same !== undefined) return same;
-  // Rounded or scaled by the cell's format: the value behind it.
-  const exact = String(Number(raw.toPrecision(15)));
-  return shown.length && PLAIN.test(exact) ? exact : text;
+/** "1.23E+05" is how a spreadsheet shows a long number in a narrow cell. */
+const SCIENTIFIC = /^[+-]?\d+([.,]\d+)?E\+\d+$/i;
+
+/** Every digit of a spreadsheet's value, without float noise. */
+export const rawText = (raw: number) =>
+  String(Number.isSafeInteger(raw) ? raw : Number(raw.toPrecision(15)));
+
+/** Whether `shown` is `raw` rounded to the places it shows. */
+function rounds(shown: string, raw: number) {
+  const [mantissa, power = "0"] = shown.split(/e/i);
+  const places = (mantissa.split(".")[1]?.length ?? 0) - Number(power);
+  return Math.abs(Number(shown) - raw) <= 0.500001 * 10 ** -places;
 }
 
-/** "1.23457E+11" is how a spreadsheet shows a long number in a narrow cell. */
-const SCIENTIFIC = /^-?\d+([.,]\d+)?E\+\d+$/i;
+/**
+ * A spreadsheet's number cell. The value behind it counts only when the shown
+ * words are a bare or scientific number that agrees with it: equal, or rounded,
+ * whole or in thousands or millions. Then the value decides the size and the
+ * words the decimals. Anything else shown (a date, a time, "12%", "CHF 5",
+ * "(5.00)") stays as it is.
+ */
+function numberFromRaw(text: string, raw: number): string {
+  const shown = text.trim();
+  const scientific = SCIENTIFIC.test(shown);
+  if (!scientific && !NUMBER_SHOWN.test(shown)) return text;
+  const meant = scientific ? [shown.replace(",", ".")] : readings(shown);
+  if (!scientific) {
+    const same = meant.find((reading) => Number(reading) === raw);
+    if (same !== undefined) return same;
+  }
+  const units = scientific ? [1] : [1, 1e3, 1e6];
+  const agrees = meant.some((reading) =>
+    units.some((unit) => rounds(reading, raw / unit))
+  );
+  const exact = rawText(raw);
+  return agrees && PLAIN.test(exact) ? exact : text;
+}
 
 const YES = new Set(["true", "yes", "1", "x", "✓", "✔", "wahr", "ja", "vrai"]);
 const NO = new Set(["false", "no", "0", "✗", "falsch", "nein", "faux"]);
@@ -190,14 +215,13 @@ export function convertCell(source: SourceCell, type: TableColumnType): string {
   const { text, raw } = source;
   const trimmed = text.trim();
   const number = typeof raw === "number" ? raw : undefined;
-  // A long number shown shortened: take all of its digits.
+  // A long number shown shortened in a narrow cell: all of its digits.
   if (
     number !== undefined &&
-    Number.isSafeInteger(number) &&
     SCIENTIFIC.test(trimmed) &&
-    (type === "text" || type === "number" || type === "select")
+    (type === "text" || type === "select")
   ) {
-    return String(number);
+    return numberFromRaw(text, number);
   }
   if (type === "text" || type === "select") return text;
   if (type === "number") {

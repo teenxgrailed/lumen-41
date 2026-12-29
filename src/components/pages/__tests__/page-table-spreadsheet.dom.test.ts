@@ -1078,33 +1078,54 @@ const excelRow = (cells: string) =>
     .cells[0];
 
 describe("a spreadsheet's number cell", () => {
-  it("takes its size from x:num and its decimals from the words", () => {
-    const row = excelRow(
-      [
-        ["1234", "1.234"],
-        ["1.234", "1,234"],
-        ["1234.5", "1'234.50"],
-        ["45", "45.00"],
-        ["1.23456", "1.23"],
-        ["1234567", "1,235"],
-        ["7", "007"],
-        ["0.5", "50%"],
-        ["5", "CHF 5.00"],
-      ]
-        .map(([num, shown]) => `<td x:num="${num}">${shown}</td>`)
-        .join("")
+  // shown, x:num, what a number column stores
+  it.each<[string, number, string]>([
+    // the value decides the size, the words the decimals
+    ["1.234", 1234, "1234"],
+    ["1,234", 1.234, "1.234"],
+    ["1'234.50", 1234.5, "1234.50"],
+    ["1 234,50", 1234.5, "1234.50"],
+    ["45.00", 45, "45.00"],
+    ["1.23", 1.23456, "1.23456"],
+    ["0", 0.4, "0.4"],
+    ["1,235", 1234567, "1234567"],
+    ["007", 7, "007"],
+    ["-5.00", -5, "-5.00"],
+    ["-1,234", -1234, "-1234"],
+    ["1.23457E+11", 123456789012, "123456789012"],
+    ["1.23E+05", 123456, "123456"],
+    // shown as something else than that number: kept as shown
+    ["29.12.2026", 46385, "29.12.2026"],
+    ["12/29/2026", 46385, "12/29/2026"],
+    ["2026-12-29", 46385, "2026-12-29"],
+    ["29-Dec", 46385, "29-Dec"],
+    ["29.12", 46385, "29.12"],
+    ["12.2026", 46357, "12.2026"],
+    ["09:30", 0.3958333333333333, "09:30"],
+    ["09.30", 0.3958333333333333, "09.30"],
+    ["12%", 0.12, "12%"],
+    ["50%", 0.5, "50%"],
+    ["CHF 5.00", 5, "CHF 5.00"],
+    ["$1,234", 1234, "$1,234"],
+    ["(5.00)", -5, "(5.00)"],
+    ["32 34", 3234, "32 34"],
+    ["1.23E+05", 46385, "1.23E+05"],
+  ])("reads %j with x:num %d as %j", (shown, raw, stored) => {
+    const [cell] = excelRow(`<td x:num="${raw}">${shown}</td>`);
+    expect(convertCell(cell, "number")).toBe(stored);
+  });
+
+  it("does the same with a Google Sheets number value", () => {
+    const [date] = excelRow(
+      `<td data-sheets-value='{"1":3,"3":46385}'>29.12.2026</td>`
     );
-    expect(row.map((c) => convertCell(c, "number"))).toEqual([
-      "1234",
-      "1.234",
-      "1234.50",
-      "45.00",
-      "1.23456",
-      "1234567",
-      "007",
-      "50%",
-      "CHF 5.00",
-    ]);
+    expect(convertCell(date, "number")).toBe("29.12.2026");
+    const editor = make(table([{ name: "No", colType: "number" }], [""]));
+    select(editor, 1, 0);
+    paste(editor, {
+      html: excel([["x"]]).replace("<td>x", '<td x:num="46385">29.12.2026'),
+    });
+    expect(grid(editor)[1]).toEqual(["29.12.2026"]);
   });
 
   it("gives back the digits a narrow column cut off", () => {
