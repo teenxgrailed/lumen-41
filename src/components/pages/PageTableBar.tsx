@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentType } from "react";
+import type { ComponentType, KeyboardEvent } from "react";
 
 import type { Editor } from "@tiptap/core";
 import { useEditorState } from "@tiptap/react";
@@ -11,6 +11,8 @@ import {
   BetweenVerticalEnd,
   BetweenVerticalStart,
   Columns3,
+  GripHorizontal,
+  GripVertical,
   PanelTop,
   Rows3,
   Trash2,
@@ -35,6 +37,8 @@ const ICONS: Record<TableActionId, ComponentType<{ className?: string }>> = {
   deleteColumn: Columns3,
   headerRow: PanelTop,
   headerColumn: PanelTop,
+  rowMenu: GripVertical,
+  columnMenu: GripHorizontal,
   deleteTable: Trash2,
 };
 
@@ -44,6 +48,25 @@ const DELETES: ReadonlySet<TableActionId> = new Set([
   "deleteColumn",
   "deleteTable",
 ]);
+
+/**
+ * The toolbar pattern's keys: arrows walk the buttons, Escape goes back to the
+ * cell. (Alt+F10 in a cell comes here.)
+ */
+function walk(event: KeyboardEvent<HTMLDivElement>, editor: Editor) {
+  if (event.key === "Escape") {
+    event.preventDefault();
+    editor.commands.focus();
+    return;
+  }
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  const buttons = Array.from(event.currentTarget.querySelectorAll("button"));
+  const at = buttons.indexOf(event.target as HTMLButtonElement);
+  if (at < 0) return;
+  event.preventDefault();
+  const by = event.key === "ArrowRight" ? 1 : -1;
+  buttons[(at + by + buttons.length) % buttons.length].focus();
+}
 
 /**
  * The bar over a table while the caret is in it: add a row or column on either
@@ -91,6 +114,7 @@ export function PageTableBar({ editor }: { editor: Editor }) {
         className="needt-overlay-depth needt-table-bar flex max-w-[calc(100vw-16px)] items-center gap-0.5 overflow-x-auto rounded-[var(--control-radius)] border border-[var(--popover-border)] p-1"
         role="toolbar"
         aria-label="Table actions"
+        onKeyDown={(event) => walk(event, editor)}
       >
         {TABLE_ACTIONS.map((action) => {
           const Icon = ICONS[action.id];

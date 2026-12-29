@@ -5,6 +5,9 @@
  */
 import type { Editor } from "@tiptap/core";
 
+import { requestTable } from "./table/table-events";
+import { cellContext } from "./table/table-model";
+
 export type TableActionId =
   | "rowAbove"
   | "rowBelow"
@@ -14,6 +17,8 @@ export type TableActionId =
   | "deleteColumn"
   | "headerRow"
   | "headerColumn"
+  | "rowMenu"
+  | "columnMenu"
   | "deleteTable";
 
 export interface TableAction {
@@ -30,6 +35,8 @@ export const TABLE_ACTIONS: readonly TableAction[] = [
   { id: "deleteColumn", label: "Delete column" },
   { id: "headerRow", label: "Header row" },
   { id: "headerColumn", label: "Header column" },
+  { id: "rowMenu", label: "Row options: move, duplicate" },
+  { id: "columnMenu", label: "Column options: type, move, duplicate" },
   { id: "deleteTable", label: "Delete table" },
 ];
 
@@ -95,6 +102,18 @@ export function runTableAction(editor: Editor, id: TableActionId): boolean {
       return chain.toggleHeaderColumn().run();
     case "deleteTable":
       return chain.deleteTable().run();
+    case "rowMenu":
+    case "columnMenu": {
+      const at = cellContext(editor.state.selection.$from);
+      if (!at) return false;
+      requestTable(editor, {
+        kind: id === "rowMenu" ? "row" : "column",
+        tablePos: at.tablePos,
+        row: at.row,
+        column: at.column,
+      });
+      return true;
+    }
     default:
       return false;
   }
