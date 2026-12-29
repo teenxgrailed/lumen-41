@@ -28,12 +28,16 @@ import {
   PopoverContent,
 } from "@/components/ui/popover";
 
+import { notify } from "@/lib/notifications";
+
 import { useIsMobile } from "@/hooks/use-is-mobile";
 
+import { FillHandle } from "./FillHandle";
 import { SelectPicker } from "./SelectPicker";
 import { type MenuCommand, TableMenu } from "./TableMenu";
 import { cellDateValue, parseCellDate } from "./cell-values";
 import {
+  TABLE_NOTICE_EVENT,
   TABLE_REQUEST_EVENT,
   type TableRequest,
   type TableRequestKind,
@@ -227,8 +231,16 @@ export function TableControls({
         ),
       });
     };
+    const notice = (event: Event) =>
+      notify.warning((event as CustomEvent<string>).detail, {
+        dedupeKey: "table",
+      });
     host.addEventListener(TABLE_REQUEST_EVENT, open);
-    return () => host.removeEventListener(TABLE_REQUEST_EVENT, open);
+    host.addEventListener(TABLE_NOTICE_EVENT, notice);
+    return () => {
+      host.removeEventListener(TABLE_REQUEST_EVENT, open);
+      host.removeEventListener(TABLE_NOTICE_EVENT, notice);
+    };
   }, [editor]);
 
   // Which table, row and column the pointer is over.
@@ -499,6 +511,7 @@ export function TableControls({
       className="needt-table-controls"
       data-dragging={drag ? drag.axis : undefined}
     >
+      {fine && !popup && !drag && <FillHandle editor={editor} layer={layer} />}
       {showHandles && rowBox && frame && (
         <button
           {...handle("row", hover.row)}

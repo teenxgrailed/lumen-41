@@ -57,13 +57,13 @@ function endUndoStep(state: EditorState) {
   )?.undoManager?.stopCapturing();
 }
 
-function commit(editor: Editor, tr: Transaction) {
+export function commit(editor: Editor, tr: Transaction) {
   endUndoStep(editor.state);
   editor.view.dispatch(closeHistory(tr).scrollIntoView());
   endUndoStep(editor.state);
 }
 
-function tableFor(editor: Editor, tablePos: number) {
+export function tableFor(editor: Editor, tablePos: number) {
   if (editor.isDestroyed || !editor.isEditable) return null;
   const table = editor.state.doc.nodeAt(tablePos);
   return table && isTable(table) ? table : null;
@@ -153,7 +153,11 @@ export function canMoveColumn(limits: TableLimits, from: number, to: number) {
 /* ───────── rows and columns ───────── */
 
 /** Where the child at `index` starts, for a parent that starts at `pos`. */
-function childStart(parent: ProseMirrorNode, pos: number, index: number) {
+export function childStart(
+  parent: ProseMirrorNode,
+  pos: number,
+  index: number
+) {
   let at = pos + 1;
   for (let i = 0; i < index; i += 1) at += parent.child(i).nodeSize;
   return at;
@@ -204,7 +208,7 @@ function moveChildren(
  * typing into one record then lands in another. Taken out and put back, only
  * the moved cells are new.
  */
-function commitStages(
+export function commitStages(
   editor: Editor,
   stages: readonly ((tr: Transaction) => void)[]
 ) {
@@ -418,7 +422,7 @@ function labelsFrom(
 }
 
 /** Write one column's attributes to its first row cell. */
-function writeColumn(
+export function writeColumn(
   tr: Transaction,
   tablePos: number,
   column: number,
