@@ -7,6 +7,7 @@ import {
 import { isConnectorControlAction } from "@/services/connectors/control-actions";
 import { createLocalEvent } from "@/services/connectors/local-events";
 import { endFocusForCompletedTask } from "@/services/focus/completion-ends-focus";
+import { freeStageSteps } from "@/services/roadmap/stage-link";
 import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
 import { WorkspaceKind, WorkspaceRole } from "@prisma/client";
 
@@ -170,6 +171,17 @@ async function handleControl(
         );
       }
     }
+    // A task that changes project leaves the stage it was a step of, and a stage
+    // that changes project frees its steps (the roadmap link is per project).
+    const moving =
+      action === "update_task" &&
+      (typeof body.projectId === "string" || body.projectId === null)
+        ? await prisma.task.findFirst({
+            where: { id: body.id, ...scope, isArchived: false },
+            select: { projectId: true, isMilestone: true },
+          })
+        : null;
+    const leavesProject = !!moving && moving.projectId !== body.projectId;
     const data =
       action === "complete_task"
         ? { status: TaskStatus.COMPLETED, completedAt: newDate() }
@@ -186,6 +198,7 @@ async function handleControl(
             ...(typeof body.projectId === "string" || body.projectId === null
               ? { projectId: body.projectId }
               : {}),
+            ...(leavesProject ? { roadmapStageId: null } : {}),
           };
     const result = await prisma.task.updateMany({
       // An idea is never changed here (no date, no completion): not found.
@@ -194,6 +207,8 @@ async function handleControl(
     });
     if (!result.count)
       return NextResponse.json({ error: "Task not found" }, { status: 404 });
+    if (leavesProject && moving?.isMilestone)
+      await freeStageSteps(body.id as string);
     if (action === "complete_task" || body.status === TaskStatus.COMPLETED) {
       // Done ends the task's running focus; the scheduler run below takes
       // back the minutes saved.
