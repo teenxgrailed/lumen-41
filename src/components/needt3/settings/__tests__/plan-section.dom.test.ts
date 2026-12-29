@@ -92,7 +92,7 @@ it("shows the failed-payment alert and labels the portal button Manage billing",
   );
   expect(alert?.textContent).toContain("Creem could not collect this payment.");
   expect(buttonLabels()).toContain("Manage billing");
-  expect(buttonLabels()).not.toContain("Invoices and payment");
+  expect(buttonLabels()).not.toContain("Manage or cancel subscription");
 });
 
 it("treats a non-paid plan as FREE in the recovery line", () => {
@@ -112,12 +112,12 @@ it("treats a non-paid plan as FREE in the recovery line", () => {
   );
 });
 
-it("keeps Invoices and payment and no alert while payment is fine", () => {
+it("keeps Manage or cancel subscription and no alert while payment is fine", () => {
   planData = plan({});
   render();
 
   expect(host.querySelector('[role="alert"]')).toBeNull();
-  expect(buttonLabels()).toContain("Invoices and payment");
+  expect(buttonLabels()).toContain("Manage or cancel subscription");
   expect(buttonLabels()).not.toContain("Manage billing");
 });
 
@@ -129,13 +129,13 @@ it("the phone's Plan page shows the same alert and Manage billing", () => {
     failedPaymentMessage({ effectivePlan: "PRO", currentPeriodEnd: PERIOD_END })
   );
   expect(host.textContent).toContain("Manage billing");
-  expect(host.textContent).not.toContain("Invoices and payment");
+  expect(host.textContent).not.toContain("Manage or cancel subscription");
 });
 
-it("the phone's Plan page keeps Invoices and payment while payment is fine", () => {
+it("the phone's Plan page keeps Manage or cancel subscription while payment is fine", () => {
   planData = plan({});
   render(PlanPage);
 
   expect(host.querySelector('[role="alert"]')).toBeNull();
-  expect(host.textContent).toContain("Invoices and payment");
+  expect(host.textContent).toContain("Manage or cancel subscription");
 });

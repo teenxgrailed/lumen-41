@@ -62,6 +62,41 @@ describe("POST /api/roadmap/stages", () => {
     });
   });
 
+  it("passes groups: each becomes a stage with its tasks as steps", async () => {
+    makeStages.mockResolvedValue({
+      marked: 0,
+      created: 2,
+      linked: 3,
+      from: "groups",
+      roadmap: {},
+    });
+    const groups = [
+      { title: "This week", taskIds: ["a", "b"] },
+      { title: " Next week ", taskIds: ["c"] },
+    ];
+    const res = await post({ projectId: "p1", groups });
+    expect(res.status).toBe(200);
+    expect(makeStages.mock.calls[0][2]).toEqual({
+      projectId: "p1",
+      groups: [groups[0], { title: "Next week", taskIds: ["c"] }],
+    });
+  });
+
+  it("caps top-level taskIds at 200 (each is a stage) but lets a group hold 5000", async () => {
+    const ids = (n: number) => Array.from({ length: n }, (_, i) => `t${i}`);
+    makeStages.mockResolvedValue({ marked: 0, from: "picked", roadmap: {} });
+    expect((await post({ projectId: "p1", taskIds: ids(200) })).status).toBe(
+      200
+    );
+    expect((await post({ projectId: "p1", taskIds: ids(201) })).status).toBe(
+      400
+    );
+    const groups = [{ title: "Overdue", taskIds: ids(5000) }];
+    expect((await post({ projectId: "p1", groups })).status).toBe(200);
+    const tooMany = [{ title: "Overdue", taskIds: ids(5001) }];
+    expect((await post({ projectId: "p1", groups: tooMany })).status).toBe(400);
+  });
+
   it("is 404 while the flag is off, and writes nothing", async () => {
     flag.on = false;
     const res = await post({ projectId: "p1" });
@@ -75,6 +110,16 @@ describe("POST /api/roadmap/stages", () => {
     [{ projectId: "p1", taskIds: [] }],
     [{ projectId: "p1", taskIds: [1] }],
     [{ projectId: "p1", extra: true }],
+    [{ projectId: "p1", groups: [] }],
+    [{ projectId: "p1", groups: [{ title: "", taskIds: ["a"] }] }],
+    [{ projectId: "p1", groups: [{ title: "A", taskIds: ["a"], extra: 1 }] }],
+    [
+      {
+        projectId: "p1",
+        taskIds: ["a"],
+        groups: [{ title: "A", taskIds: ["a"] }],
+      },
+    ],
     ["not json"],
   ])("refuses %j with 400", async (body) => {
     const res = await post(body);

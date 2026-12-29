@@ -133,7 +133,7 @@ export const FEATURE_POPUPS: readonly FeaturePopupDef[] = [
     category: "features",
     title: "Your agent visits every morning",
     line: "It reads your day, moves what slipped and leaves a short note.",
-    primary: { label: "Set up my morning", href: "/connections#daily-agent" },
+    primary: { label: "Set up my morning", href: "/agents?tab=agents" },
     secondary: "Not now",
     notification: {
       title: "Your morning visit",

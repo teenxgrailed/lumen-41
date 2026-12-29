@@ -79,6 +79,8 @@ interface SheetState {
   ds: readonly number[] | null;
   pin: number;
   pinned: boolean;
+  /** The footer element `pin` was last written to. */
+  foot: HTMLDivElement | null;
   /** Timer of a pop-up transition in flight (0 = none). */
   pop: number;
   m: {
@@ -165,6 +167,7 @@ export function PkSheet({
     ds: null,
     pin: 0,
     pinned: false,
+    foot: null,
     pop: 0,
     m: { k: { x: 1, v: 0 }, raf: 0, rect: null },
   }).current;
@@ -196,7 +199,14 @@ export function PkSheet({
     // the footer starts or stops riding (the amount is --pk-pin-max, set in
     // measure()), so no layout property is written while it moves.
     const pin = footerPin(y, S.FH, S.ds);
-    if (Math.abs(pin - S.pin) > 0.25 || (pin === 0 && S.pin)) {
+    // A footer that was not there at the last write (a sheet painted shut
+    // before its content arrived) has nothing on it yet, whatever `S.pin` says.
+    const newFoot = footEl.current !== S.foot;
+    if (newFoot) {
+      S.foot = footEl.current;
+      S.pinned = false;
+    }
+    if (newFoot || Math.abs(pin - S.pin) > 0.25 || (pin === 0 && S.pin)) {
       S.pin = pin;
       if (footEl.current)
         footEl.current.style.transform = pin

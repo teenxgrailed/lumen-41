@@ -13,14 +13,16 @@ import { notify } from "@/lib/notifications";
 export interface Candidate {
   id: string;
   title: string;
+  /** The stage it is a step of now: making it a stage takes it out of there. */
+  leaves?: string;
 }
 
 /** The open tasks of a project that are not stages yet, matching `query`. */
-export function matchCandidates(
-  candidates: readonly Candidate[],
+export function matchCandidates<T extends { title: string }>(
+  candidates: readonly T[],
   query: string,
   limit = 6
-): Candidate[] {
+): T[] {
   const q = query.trim().toLowerCase();
   const list = q
     ? candidates.filter((c) => c.title.toLowerCase().includes(q))
@@ -37,9 +39,24 @@ export function useStageCandidates(
   return useMemo(() => {
     if (!projectId) return [];
     const taken = new Set(stageIds);
-    return (tasksQ.data ?? [])
+    const all = tasksQ.data ?? [];
+    // Only a link to a live stage of this project counts; one to a trashed or
+    // archived stage is no link and says nothing.
+    const stageTitle = new Map(
+      all
+        .filter(
+          (t) => t.projectId === projectId && t.isMilestone && !t.trashedAt
+        )
+        .map((t) => [t.id, t.title])
+    );
+    return all
       .filter((t) => t.projectId === projectId && !t.done && !taken.has(t.id))
-      .map((t) => ({ id: t.id, title: t.title }));
+      .map((t) => {
+        const leaves = t.roadmapStageId
+          ? stageTitle.get(t.roadmapStageId)
+          : undefined;
+        return { id: t.id, title: t.title, ...(leaves ? { leaves } : {}) };
+      });
   }, [projectId, stageIds, tasksQ.data]);
 }
 
@@ -159,6 +176,9 @@ export function StageAdder({
                 data-rt-make={t.id}
               >
                 <span className="rt-pill-text">{t.title}</span>
+                {t.leaves ? (
+                  <span className="rt-pill-note">leaves “{t.leaves}”</span>
+                ) : null}
               </button>
             </li>
           ))}

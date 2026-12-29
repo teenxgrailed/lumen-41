@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { authenticateConnectorRequest } from "@/services/connectors/auth";
 import { queueEasyStart } from "@/services/easy-start/queue";
 import { getPage } from "@/services/pages/page-service";
+import { checkStageLink } from "@/services/roadmap/stage-link";
 import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
 import {
   checkBlocker,
@@ -170,6 +171,28 @@ export async function POST(request: NextRequest) {
       );
     }
   }
+  const roadmapStageId = body.roadmapStageId;
+  if (roadmapStageId != null && typeof roadmapStageId !== "string") {
+    return NextResponse.json(
+      { error: "roadmapStageId must be the id of a stage of the project" },
+      { status: 400 }
+    );
+  }
+  if (typeof roadmapStageId === "string") {
+    const link = await checkStageLink({
+      userId,
+      workspace,
+      before: { projectId: null, isMilestone: false, roadmapStageId: null },
+      patch: {
+        projectId: typeof body.projectId === "string" ? body.projectId : null,
+        isMilestone: milestone === true,
+        roadmapStageId,
+      },
+    });
+    if (!link.ok) {
+      return NextResponse.json({ error: link.error }, { status: 400 });
+    }
+  }
   if (body.goalId != null) {
     const goal =
       typeof body.goalId === "string"
@@ -325,6 +348,7 @@ export async function POST(request: NextRequest) {
         : {}),
       ...(typeof body.goalId === "string" ? { goalId: body.goalId } : {}),
       ...(milestone === true ? { isMilestone: true } : {}),
+      ...(typeof roadmapStageId === "string" ? { roadmapStageId } : {}),
       ...(typeof roadmapOrder === "number" ? { roadmapOrder } : {}),
       ...(typeof body.originPageId === "string"
         ? { originKind: DOC_ORIGIN, originId: body.originPageId }

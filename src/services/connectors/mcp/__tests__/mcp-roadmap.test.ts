@@ -119,6 +119,27 @@ describe("Roadmap MCP tools", () => {
     expect(update?.description).toContain("roadmapOrder");
   });
 
+  it("needt_create_task and needt_update_task take roadmapStageId, and the roadmap read says what the link is", () => {
+    const create = tool("needt_create_task").input;
+    expect(
+      create.safeParse({ title: "T", projectId: "p", roadmapStageId: "s1" })
+        .success
+    ).toBe(true);
+    expect(
+      create.safeParse({ title: "T", projectId: "p", roadmapStageId: "" })
+        .success
+    ).toBe(false);
+    const update = tool("needt_update_task");
+    expect(
+      update.input.safeParse({ id: "t", roadmapStageId: "s1" }).success
+    ).toBe(true);
+    expect(
+      update.input.safeParse({ id: "t", roadmapStageId: null }).success
+    ).toBe(true);
+    expect(update.description).toContain("roadmapStageId");
+    expect(tool("needt_roadmap_get").description).toContain("roadmapStageId");
+  });
+
   it("needt_roadmap_get says it answers whereWeAre, planPageId and lanes", () => {
     const text = tool("needt_roadmap_get").description;
     expect(text).toContain("whereWeAre");

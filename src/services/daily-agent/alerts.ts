@@ -14,7 +14,8 @@ const LOG_SOURCE = "daily-agent-alerts";
 const SWEEP_BATCH = 200;
 /** Where the next sweep continues, so every row is visited in turn. */
 let cursor: string | null = null;
-export const DAILY_AGENT_URL = "/connections?tab=ai#daily-agent";
+/** The status screen. Connections has no daily agent card (hidden 19.12.26). */
+export const DAILY_AGENT_URL = "/agents?tab=agents";
 
 /**
  * One alert per occurrence that turns the daily agent yellow or red (design
