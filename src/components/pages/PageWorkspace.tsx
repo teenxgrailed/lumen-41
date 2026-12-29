@@ -3385,7 +3385,8 @@ export function PageWorkspace({ pageId }: { pageId: string }) {
         {editor && canEdit && (
           <TableControls
             editor={editor}
-            container={inChrome ? v3Layer : undefined}
+            // On phones too: the tokens live in this layer, not on the body.
+            container={v3Layer}
           />
         )}
 

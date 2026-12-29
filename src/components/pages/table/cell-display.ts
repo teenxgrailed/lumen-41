@@ -633,6 +633,10 @@ export function cellDisplay(editor: Editor) {
         const at = typedCell(view);
         if (!at || view.composing || !hidesText(at.spec.type)) return false;
         const { cellPos } = at.context;
+        // Right after a click the editor's caret can still be in the cell
+        // before it: never replace a value the text is not going into.
+        const cellEnd = cellPos + at.context.cell.nodeSize;
+        if (from <= cellPos || to >= cellEnd) return false;
         // Typing over a drawn value replaces it, as in a spreadsheet.
         const start = at.drawn ? cellPos + 2 : from;
         const end = at.drawn ? cellPos + 2 + at.raw.length : to;
