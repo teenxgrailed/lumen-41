@@ -1321,6 +1321,26 @@ describe("when somebody else deletes what is selected", () => {
   });
 });
 
+describe("typing over a linked cell", () => {
+  it("drops the link, and Escape brings both back", () => {
+    const editor = make(table(["A"], ["shop"]));
+    const at = cellPos(editor, 1, 0) + 2;
+    editor
+      .chain()
+      .setTextSelection({ from: at, to: at + 4 })
+      .setLink({ href: "https://needt.app" })
+      .run();
+    const linked = () => editor.getHTML().includes('href="https://needt.app"');
+    select(editor, 1, 0);
+    type(editor, "gone");
+    expect(grid(editor)[1][0]).toBe("gone");
+    expect(linked()).toBe(false);
+    press(editor, "Escape");
+    expect(grid(editor)[1][0]).toBe("shop");
+    expect(linked()).toBe(true);
+  });
+});
+
 describe("paste as plain text", () => {
   it("takes the words alone while Shift is held", () => {
     const editor = make(table(["A"], [""]));

@@ -115,14 +115,19 @@ function edit(view: EditorView, cellPos: number, how: "replace" | "end") {
   if (!context) return false;
   const { cell } = context;
   const end = cellPos + cell.nodeSize;
-  const selection =
-    how === "replace" && isWords(cell)
-      ? TextSelection.between(doc.resolve(cellPos + 2), doc.resolve(end - 2))
-      : Selection.findFrom(doc.resolve(end - 1), -1, true);
+  const replace = how === "replace" && isWords(cell);
+  const selection = replace
+    ? TextSelection.between(doc.resolve(cellPos + 2), doc.resolve(end - 2))
+    : Selection.findFrom(doc.resolve(end - 1), -1, true);
   if (!selection) return false;
   const tr = view.state.tr
     .setSelection(selection)
     .setMeta(spreadsheetKey, { cellPos, original: cell });
+  const { link } = view.state.schema.marks;
+  // What is typed over a link is not that link any more.
+  if (replace && link && doc.rangeHasMark(cellPos + 1, end - 1, link)) {
+    tr.removeMark(cellPos + 1, end - 1, link).setMeta("preventAutolink", true);
+  }
   const type = typeOf(context);
   if (type === "checkbox" || type === "date") {
     tr.setMeta(cellDisplayKey, { cell: cellPos });
@@ -699,7 +704,10 @@ function sessionAfter(
   const meta = tr.getMeta(spreadsheetKey) as
     | { cellPos: number; original: ProseMirrorNode }
     | undefined;
-  if (meta) return { ...meta, last: meta.original, shared: false };
+  if (meta) {
+    const last = state.doc.nodeAt(meta.cellPos)!;
+    return { ...meta, last, shared: false };
+  }
   const { selection } = state;
   if (!(selection instanceof TextSelection)) return null;
   const at = cellContext(selection.$from);
