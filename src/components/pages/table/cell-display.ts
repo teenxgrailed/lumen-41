@@ -93,6 +93,17 @@ function button(
   return element;
 }
 
+/** A link drawn inside a cell; it opens in a new tab. */
+function anchor(view: EditorView, className: string, url: string) {
+  const link = view.dom.ownerDocument.createElement("a");
+  link.className = className;
+  link.href = url;
+  link.target = "_blank";
+  link.rel = "noopener noreferrer nofollow";
+  link.contentEditable = "false";
+  return link;
+}
+
 const WIDGET = { stopEvent: () => true, ignoreSelection: true };
 
 /** What one typed cell shows. */
@@ -237,34 +248,41 @@ function drawCell(
   } else if (spec.type === "url" && text) {
     const url = cellUrl(text);
     if (!url) attrs["data-cell-bad"] = "";
-    else if (editable) {
-      out.push(Decoration.inline(from, to, { class: "needt-cell-link" }));
-      widget(to, 1, `open:${url}`, (view) => {
-        const link = view.dom.ownerDocument.createElement("a");
-        link.className = "needt-cell-open";
-        link.href = url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer nofollow";
-        link.tabIndex = -1;
-        link.contentEditable = "false";
-        link.setAttribute("aria-label", `Open ${url}`);
-        return link;
-      });
-    } else {
-      // Autolink may already have linked the text; do not nest a second link.
+    else {
+      // Autolink may already have linked the text; never nest a second link.
       const linked = cell.firstChild!.content.content.some((child) =>
         child.marks.some((mark) => mark.type.name === "link")
       );
-      if (!linked) {
+      const scheme = /^https?:\/\//i.exec(text)?.[0] ?? "";
+      // "https://" says nothing in a narrow column: hidden until editing.
+      const hideScheme = () => {
+        const start = from + raw.indexOf(text);
         out.push(
-          Decoration.inline(from, to, {
-            nodeName: "a",
-            class: "needt-cell-link",
-            href: url,
-            target: "_blank",
-            rel: "noopener noreferrer nofollow",
+          Decoration.inline(start, start + scheme.length, {
+            class: "needt-cell-scheme",
           })
         );
+      };
+      if (editable) {
+        out.push(Decoration.inline(from, to, { class: "needt-cell-link" }));
+        hideScheme();
+        // Before the text: a widget at the end would add a line of its own.
+        widget(from, -1, `open:${url}`, (view) => {
+          const link = anchor(view, "needt-cell-open", url);
+          link.tabIndex = -1;
+          link.setAttribute("aria-label", `Open ${url}`);
+          return link;
+        });
+      } else if (linked) {
+        hideScheme();
+      } else {
+        attrs["data-cell-drawn"] = "";
+        hide();
+        widget(from, -1, `link:${text}`, (view) => {
+          const link = anchor(view, "needt-cell-link", url);
+          link.textContent = text.slice(scheme.length);
+          return link;
+        });
       }
     }
   }

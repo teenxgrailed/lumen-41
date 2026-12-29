@@ -1,0 +1,672 @@
+/*
+ * Tables inside a page: how a table looks, how typed cells draw, and the
+ * handles, menus and pickers around it. Shared by the editor (doc-opened.css
+ * imports it) and the public view. Every grey is the text colour at a ladder
+ * step; the accent is only ever a mark, a line or a 24% fill.
+ *
+ * Three looks exist for screenshots, switched by `data-table-look` on any
+ * ancestor: none or "a" is the default (thin lines in a rounded frame), "b"
+ * rows only, "c" soft header with zebra rows.
+ */
+
+.needt-page-editor,
+.needt-table-controls,
+.needt-table-menu,
+.needt-table-picker {
+  --nt-line: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  --nt-line-soft: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  --nt-line-strong: color-mix(in srgb, var(--text-primary) 12%, transparent);
+  --nt-fill-2: color-mix(in srgb, var(--text-primary) 2%, transparent);
+  --nt-fill-3: color-mix(in srgb, var(--text-primary) 3%, transparent);
+  --nt-fill-4: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  --nt-fill-6: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  --nt-text-3: color-mix(in srgb, var(--text-primary) 70%, transparent);
+  --nt-text-4: color-mix(in srgb, var(--text-primary) 55%, transparent);
+  --nt-text-6: color-mix(in srgb, var(--text-primary) 25%, transparent);
+  --nt-accent: var(--color-accent);
+}
+.needt-v3 .needt-page-editor,
+.needt-v3 .needt-table-controls,
+.needt-v3 .needt-table-menu,
+.needt-v3 .needt-table-picker {
+  --nt-accent: var(--accent);
+}
+
+/* ───────── the table ───────── */
+
+.needt-page-editor.ProseMirror .tableWrapper {
+  /* room under the table for the "+" edge */
+  margin: 10px 0 22px;
+  overflow-x: auto;
+  border: 1px solid var(--nt-line);
+  border-radius: 10px;
+}
+.needt-page-editor.ProseMirror .tableWrapper table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+  line-height: 18px;
+}
+.needt-page-editor.ProseMirror .tableWrapper :is(th, td) {
+  position: relative;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 0;
+  border-top: 1px solid var(--nt-line-soft);
+  border-left: 1px solid var(--nt-line-soft);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+.needt-page-editor.ProseMirror .tableWrapper tr:first-child > * {
+  border-top: 0;
+}
+.needt-page-editor.ProseMirror .tableWrapper tr > :first-child {
+  border-left: 0;
+}
+.needt-page-editor.ProseMirror .tableWrapper th {
+  background: var(--nt-fill-2);
+  color: var(--nt-text-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+.needt-page-editor.ProseMirror .tableWrapper tr:first-child > th {
+  border-bottom: 1px solid var(--nt-line);
+}
+.needt-page-editor.ProseMirror .tableWrapper :is(th, td) > p {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.needt-page-editor.ProseMirror .tableWrapper tr:hover {
+  background: transparent;
+}
+
+/* B: rows only */
+[data-table-look="b"] .needt-page-editor.ProseMirror .tableWrapper {
+  border: 0;
+  border-radius: 0;
+}
+[data-table-look="b"] .needt-page-editor.ProseMirror .tableWrapper :is(th, td) {
+  border-left: 0;
+  border-top-color: var(--nt-line);
+}
+[data-table-look="b"]
+  .needt-page-editor.ProseMirror
+  .tableWrapper
+  tr
+  > :first-child {
+  padding-left: 2px;
+}
+[data-table-look="b"] .needt-page-editor.ProseMirror .tableWrapper th {
+  background: transparent;
+}
+[data-table-look="b"]
+  .needt-page-editor.ProseMirror
+  .tableWrapper
+  tr:first-child
+  > th {
+  border-bottom-color: var(--nt-line-strong);
+}
+[data-table-look="b"]
+  .needt-page-editor.ProseMirror
+  .tableWrapper
+  tr:last-child
+  > * {
+  border-bottom: 1px solid var(--nt-line);
+}
+
+/* C: soft header, zebra rows */
+[data-table-look="c"] .needt-page-editor.ProseMirror .tableWrapper {
+  border: 0;
+}
+[data-table-look="c"] .needt-page-editor.ProseMirror .tableWrapper :is(th, td) {
+  border: 0;
+}
+[data-table-look="c"] .needt-page-editor.ProseMirror .tableWrapper th {
+  background: var(--nt-fill-6);
+}
+[data-table-look="c"]
+  .needt-page-editor.ProseMirror
+  .tableWrapper
+  tr:nth-child(odd):not(:first-child)
+  > * {
+  background: var(--nt-fill-3);
+}
+
+/* ───────── typed cells ───────── */
+
+.needt-page-editor.ProseMirror
+  .tableWrapper
+  [data-cell-type="number"]:not([data-cell-bad]),
+.needt-page-editor.ProseMirror .tableWrapper [data-col-head="number"] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.needt-page-editor.ProseMirror .tableWrapper [data-cell-active] {
+  box-shadow: inset 0 0 0 1.5px var(--nt-accent);
+}
+/* the hidden stored text must not wrap onto a line of its own */
+.needt-page-editor.ProseMirror .tableWrapper [data-cell-drawn] > p {
+  white-space: nowrap;
+}
+.needt-page-editor.ProseMirror .tableWrapper .needt-cell-raw {
+  font-size: 0;
+  line-height: 0;
+}
+
+.needt-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--nt-hue) 14%, transparent);
+  color: var(--nt-hue);
+  font-size: 12px;
+  font-weight: 500;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+[data-tag-color="umber"] {
+  --nt-dk: var(--doc-text-umber-dk, #4a321c);
+  --nt-lt: var(--doc-text-umber-lt, #efd6b4);
+  --nt-hue: var(--nt-dk);
+}
+[data-tag-color="wine"] {
+  --nt-dk: var(--doc-text-wine-dk, #7a1f2e);
+  --nt-lt: var(--doc-text-wine-lt, #f6c1c8);
+  --nt-hue: var(--nt-dk);
+}
+[data-tag-color="plum"] {
+  --nt-dk: var(--doc-text-plum-dk, #4d2a6e);
+  --nt-lt: var(--doc-text-plum-lt, #dcc8f6);
+  --nt-hue: var(--nt-dk);
+}
+[data-tag-color="navy"] {
+  --nt-dk: var(--doc-text-navy-dk, #173a63);
+  --nt-lt: var(--doc-text-navy-lt, #b9d6f5);
+  --nt-hue: var(--nt-dk);
+}
+[data-tag-color="forest"] {
+  --nt-dk: var(--doc-text-forest-dk, #21492b);
+  --nt-lt: var(--doc-text-forest-lt, #bfe2c0);
+  --nt-hue: var(--nt-dk);
+}
+/* A pale ink (dark theme or a dark page) reads the pale hue, as marks do. */
+.dark .needt-page-public [data-tag-color],
+.needt-v3[data-theme="dark"] [data-tag-color],
+.needt-v3:not([data-theme="dark"])
+  [data-doc-sheet][data-dc-ink-l="lt"]
+  [data-tag-color] {
+  --nt-hue: var(--nt-lt);
+}
+.needt-v3[data-theme="dark"]
+  [data-doc-sheet][data-dc-ink-d="dk"]
+  [data-tag-color] {
+  --nt-hue: var(--nt-dk);
+}
+
+/* header cells name their type with a small mark */
+.needt-page-editor.ProseMirror
+  .tableWrapper
+  th[data-col-type]
+  > p:first-child::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 5px;
+  vertical-align: -2px;
+  background: currentColor;
+  opacity: 0.7;
+  -webkit-mask: var(--nt-icon) center / contain no-repeat;
+  mask: var(--nt-icon) center / contain no-repeat;
+}
+.needt-page-editor.ProseMirror .tableWrapper th[data-col-type="number"] {
+  --nt-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9h16M4 15h16M10 3 8 21M16 3l-2 18'/%3E%3C/svg%3E");
+}
+.needt-page-editor.ProseMirror .tableWrapper th[data-col-type="select"] {
+  --nt-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='m8.5 10.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E");
+}
+.needt-page-editor.ProseMirror .tableWrapper th[data-col-type="checkbox"] {
+  --nt-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='4'/%3E%3Cpath d='m8 12 3 3 5-6'/%3E%3C/svg%3E");
+}
+.needt-page-editor.ProseMirror .tableWrapper th[data-col-type="date"] {
+  --nt-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='3'/%3E%3Cpath d='M16 3v4M8 3v4M3 11h18'/%3E%3C/svg%3E");
+}
+.needt-page-editor.ProseMirror .tableWrapper th[data-col-type="url"] {
+  --nt-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7'/%3E%3Cpath d='M14 11a5 5 0 0 0-7.500-.5l-3 3a5 5 0 0 0 7 7l1.700-1.7'/%3E%3C/svg%3E");
+}
+
+.needt-page-editor.ProseMirror
+  .tableWrapper
+  [data-cell-type="url"]:not([data-cell-bad])
+  > p {
+  padding-right: 18px;
+}
+.needt-page-editor.ProseMirror
+  .tableWrapper
+  [data-cell-type="url"]:not([data-cell-bad], [data-cell-active])
+  > p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.needt-page-editor.ProseMirror
+  .tableWrapper
+  [data-cell-type="url"]:not([data-cell-active])
+  .needt-cell-scheme {
+  font-size: 0;
+  line-height: 0;
+}
+
+/* checkbox: 24% accent with an accent tick, never a solid fill */
+.needt-page-editor.ProseMirror .tableWrapper .needt-cell-check {
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin: 1px 0;
+  padding: 0;
+  border: 1.5px solid var(--nt-text-6);
+  border-radius: 5px;
+  background: transparent;
+  vertical-align: top;
+}
+.needt-page-editor.ProseMirror .tableWrapper button.needt-cell-check {
+  cursor: pointer;
+}
+.needt-page-editor.ProseMirror
+  .tableWrapper
+  .needt-cell-check[data-checked="true"] {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--nt-accent) 24%, transparent);
+}
+.needt-page-editor.ProseMirror
+  .tableWrapper
+  .needt-cell-check[data-checked="true"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 5.5px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--nt-accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.needt-page-editor.ProseMirror .tableWrapper .needt-cell-date {
+  padding: 0;
+  text-align: left;
+  white-space: nowrap;
+  line-height: inherit;
+  vertical-align: top;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.needt-page-editor.ProseMirror .tableWrapper button.needt-cell-date {
+  cursor: pointer;
+}
+
+.needt-page-editor.ProseMirror .tableWrapper .needt-cell-link {
+  color: var(--nt-accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--nt-accent) 40%, transparent);
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+/* A link drawn on a read-only page; Tiptap gives widgets normal wrapping. */
+.needt-page-editor.ProseMirror
+  .tableWrapper
+  a.needt-cell-link[contenteditable="false"] {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.needt-page-editor.ProseMirror .tableWrapper .needt-cell-open {
+  position: absolute;
+  top: 9px;
+  right: 8px;
+  width: 14px;
+  height: 14px;
+  background: var(--nt-text-4);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17 17 7M8 7h9v9'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17 17 7M8 7h9v9'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+/* "Label" and "Date" in an empty cell, and the label chevron */
+.needt-page-editor.ProseMirror .tableWrapper .needt-cell-add {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--nt-text-6);
+  font: inherit;
+  cursor: pointer;
+  opacity: 0;
+}
+.needt-page-editor.ProseMirror .tableWrapper .needt-cell-pick {
+  position: absolute;
+  top: 6px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--surface-raised);
+  cursor: pointer;
+  opacity: 0;
+}
+.needt-page-editor.ProseMirror .tableWrapper .needt-cell-pick::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 7px;
+  width: 5px;
+  height: 5px;
+  border: solid var(--nt-text-4);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.needt-page-editor.ProseMirror
+  .tableWrapper
+  td:hover
+  :is(.needt-cell-add, .needt-cell-pick),
+.needt-page-editor.ProseMirror
+  .tableWrapper
+  td:focus-within
+  :is(.needt-cell-add, .needt-cell-pick) {
+  opacity: 1;
+}
+@media (hover: none) {
+  .needt-page-editor.ProseMirror
+    .tableWrapper
+    :is(.needt-cell-add, .needt-cell-pick) {
+    opacity: 1;
+  }
+}
+
+/* ───────── handles, "+" edges, drop line ───────── */
+
+.needt-table-controls {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.needt-table-anchor,
+.needt-table-date-anchor {
+  position: absolute;
+  pointer-events: none;
+}
+.needt-table-date-anchor {
+  overflow: hidden;
+  opacity: 0;
+}
+.needt-table-handle {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--nt-line-strong);
+  border-radius: 5px;
+  background: var(--surface-raised);
+  color: var(--nt-text-4);
+  cursor: grab;
+  touch-action: none;
+  pointer-events: auto;
+}
+.needt-table-handle[data-axis="column"] {
+  width: 22px;
+  height: 14px;
+}
+.needt-table-add {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: var(--nt-fill-4);
+  color: var(--nt-text-4);
+  cursor: pointer;
+  pointer-events: auto;
+}
+.needt-table-handle:hover,
+.needt-table-add:hover {
+  color: var(--text-primary);
+}
+.needt-table-add:hover {
+  background: var(--nt-fill-6);
+}
+.needt-table-controls button:focus-visible,
+.needt-table-bar button:focus-visible {
+  outline: 2px solid var(--nt-accent, var(--accent));
+  outline-offset: 1px;
+}
+.needt-table-controls[data-dragging],
+.needt-table-controls[data-dragging] * {
+  cursor: grabbing;
+}
+.needt-table-drop {
+  position: absolute;
+  border-radius: 1px;
+  background: var(--nt-accent);
+}
+.needt-table-drop[data-axis="row"] {
+  height: 2px;
+}
+.needt-table-drop[data-axis="column"] {
+  width: 2px;
+}
+
+/* ───────── menus and the label picker ───────── */
+
+.needt-table-menu {
+  z-index: 60;
+  min-width: 224px;
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--nt-line);
+  border-radius: 10px;
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: 13px;
+}
+.needt-table-menu-label,
+.needt-table-menu-note {
+  margin: 0;
+  padding: 6px 8px 4px;
+  color: var(--nt-text-4);
+  font-size: 12px;
+}
+.needt-table-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  outline: none;
+  cursor: default;
+  user-select: none;
+}
+.needt-table-menu-item[data-highlighted] {
+  background: var(--nt-fill-6);
+}
+.needt-table-menu-item[data-disabled] {
+  color: var(--nt-text-6);
+  pointer-events: none;
+}
+.needt-table-menu-item[data-danger]:not([data-disabled]) {
+  color: var(--destructive, var(--text-primary));
+}
+/* The app's "tick" on checked state is for marks in a list, not a menu glyph. */
+.needt-table-menu.needt-table-menu [data-state="checked"],
+.needt-table-picker.needt-table-picker [aria-selected="true"] {
+  animation: none;
+}
+.needt-table-menu-line {
+  height: 1px;
+  margin: 4px 8px;
+  background: var(--nt-line);
+}
+
+.needt-table-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+.needt-table-picker-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--nt-line-strong);
+  border-radius: 6px;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+}
+.needt-table-picker-input:focus-visible {
+  border-color: var(--nt-accent);
+}
+.needt-table-picker-list {
+  max-height: 220px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.needt-table-picker-list li {
+  display: flex;
+  align-items: center;
+}
+.needt-table-picker-option {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.needt-table-picker-option:hover,
+.needt-table-picker-option[data-active] {
+  background: var(--nt-fill-6);
+}
+.needt-table-picker-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--nt-text-4);
+}
+.needt-table-picker-icon:hover {
+  background: var(--nt-fill-6);
+  color: var(--text-primary);
+}
+.needt-table-picker :is(button, input):focus-visible {
+  outline: 2px solid var(--nt-accent);
+  outline-offset: -2px;
+}
+.needt-table-picker-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--nt-text-3);
+  font-size: 12px;
+}
+.needt-table-picker-colors {
+  display: flex;
+  gap: 6px;
+  padding: 4px 2px;
+}
+.needt-table-picker-colors label {
+  position: relative;
+}
+.needt-table-picker-colors input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.needt-table-picker-colors span {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--nt-hue) 24%, transparent);
+  color: var(--nt-hue);
+}
+.needt-table-picker-colors input:focus-visible + span {
+  outline: 2px solid var(--nt-accent);
+  outline-offset: 2px;
+}
+.needt-table-picker-note {
+  margin: 0;
+  padding: 4px 8px;
+  color: var(--nt-text-4);
+  font-size: 12px;
+}
+.needt-table-picker-save {
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--nt-fill-6);
+  color: inherit;
+  font-weight: 500;
+}
+
+@media (pointer: coarse) {
+  .needt-table-menu-item,
+  .needt-table-picker-option,
+  .needt-table-picker-input,
+  .needt-table-picker-save {
+    min-height: 44px;
+  }
+  .needt-table-picker-input {
+    /* 16px keeps iOS from zooming into the field */
+    font-size: 16px;
+  }
+  .needt-table-picker-icon {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .needt-table-menu,
+  .needt-table-controls *,
+  .needt-table-picker * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
