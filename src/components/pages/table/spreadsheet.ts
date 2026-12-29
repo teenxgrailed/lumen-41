@@ -68,7 +68,13 @@ interface Session {
   last: ProseMirrorNode;
   /** Somebody else wrote into it meanwhile: Escape keeps the cell. */
   shared: boolean;
+  /** An input method is writing over a link: it goes if the words change. */
+  unlink?: boolean;
 }
+
+/** On a transaction: look at the link again; the link is gone. */
+const CHECK_LINK = "needtCheckLink";
+const UNLINKED = "needtUnlinked";
 
 export const spreadsheetKey = new PluginKey<Session | null>("needtSpreadsheet");
 
@@ -109,7 +115,12 @@ function selectCell(view: EditorView, cellPos: number) {
 }
 
 /** Put the caret in a cell: over all of it, or at its end. */
-function edit(view: EditorView, cellPos: number, how: "replace" | "end") {
+function edit(
+  view: EditorView,
+  cellPos: number,
+  how: "replace" | "end",
+  composing = false
+) {
   const { doc } = view.state;
   const context = cellStartingAt(doc, cellPos);
   if (!context) return false;
@@ -120,12 +131,17 @@ function edit(view: EditorView, cellPos: number, how: "replace" | "end") {
     ? TextSelection.between(doc.resolve(cellPos + 2), doc.resolve(end - 2))
     : Selection.findFrom(doc.resolve(end - 1), -1, true);
   if (!selection) return false;
-  const tr = view.state.tr
-    .setSelection(selection)
-    .setMeta(spreadsheetKey, { cellPos, original: cell });
   const { link } = view.state.schema.marks;
-  // What is typed over a link is not that link any more.
-  if (replace && link && doc.rangeHasMark(cellPos + 1, end - 1, link)) {
+  // What is typed over a link is not that link any more. An input method may
+  // still be cancelled, and redrawing would break it: that waits for words.
+  const linked =
+    replace && !!link && doc.rangeHasMark(cellPos + 1, end - 1, link);
+  const tr = view.state.tr.setSelection(selection).setMeta(spreadsheetKey, {
+    cellPos,
+    original: cell,
+    unlink: linked && composing,
+  });
+  if (linked && !composing) {
     tr.removeMark(cellPos + 1, end - 1, link).setMeta("preventAutolink", true);
   }
   const type = typeOf(context);
@@ -753,7 +769,7 @@ function sessionAfter(
   state: EditorState
 ): Session | null {
   const meta = tr.getMeta(spreadsheetKey) as
-    | { cellPos: number; original: ProseMirrorNode }
+    | { cellPos: number; original: ProseMirrorNode; unlink: boolean }
     | undefined;
   if (meta) {
     const last = state.doc.nodeAt(meta.cellPos)!;
@@ -790,7 +806,41 @@ function sessionAfter(
   }
   const cellPos = tr.mapping.map(session.cellPos);
   if (at.cellPos !== cellPos) return null;
-  return { ...session, cellPos, last: tr.docChanged ? at.cell : session.last };
+  return {
+    ...session,
+    cellPos,
+    last: tr.docChanged ? at.cell : session.last,
+    unlink: session.unlink && !tr.getMeta(UNLINKED),
+  };
+}
+
+/**
+ * Take the link off a cell an input method wrote other words into, once it has
+ * finished. The edit may have ended by then: the cell is the same one.
+ */
+function dropLink(
+  editor: Editor,
+  transactions: readonly Transaction[],
+  before: EditorState,
+  state: EditorState
+) {
+  const live = spreadsheetKey.getState(state);
+  const remote = transactions.some((tr) => tr.getMeta("y-sync$"));
+  const session = live ?? (remote ? null : spreadsheetKey.getState(before));
+  if (!session?.unlink || editor.view.composing) return null;
+  const cellPos = live
+    ? session.cellPos
+    : transactions.reduce((pos, tr) => tr.mapping.map(pos), session.cellPos);
+  const cell = state.doc.nodeAt(cellPos);
+  const { link } = state.schema.marks;
+  if (!cell || !isCell(cell)) return null;
+  if (cell.textContent === session.original.textContent) return null;
+  const end = cellPos + cell.nodeSize - 1;
+  if (!state.doc.rangeHasMark(cellPos + 1, end, link)) return null;
+  return state.tr
+    .removeMark(cellPos + 1, end, link)
+    .setMeta("preventAutolink", true)
+    .setMeta(UNLINKED, true);
 }
 
 export function spreadsheet(editor: Editor) {
@@ -814,6 +864,8 @@ export function spreadsheet(editor: Editor) {
     },
     // Yjs puts the selection back as a caret: put the cells back.
     appendTransaction(transactions, before, state) {
+      const unlinked = dropLink(editor, transactions, before, state);
+      if (unlinked) return unlinked;
       const was = before.selection;
       if (
         !(was instanceof CellSelection) ||
@@ -870,7 +922,17 @@ export function spreadsheet(editor: Editor) {
         compositionstart(view) {
           const { selection } = view.state;
           if (selection instanceof CellSelection && view.editable) {
-            edit(view, selection.$anchorCell.pos, "replace");
+            edit(view, selection.$anchorCell.pos, "replace", true);
+          }
+          return false;
+        },
+        compositionend(view) {
+          if (spreadsheetKey.getState(view.state)?.unlink) {
+            // The editor reads the composed words in after this event.
+            setTimeout(() => {
+              if (editor.isDestroyed) return;
+              editor.view.dispatch(editor.state.tr.setMeta(CHECK_LINK, true));
+            }, 60);
           }
           return false;
         },

@@ -1546,3 +1546,47 @@ describe("an edit that changed nothing", () => {
     expect(grid(editor).slice(1)).toEqual([["x"], ["maybe"]]);
   });
 });
+
+describe("an input method over a linked cell", () => {
+  const linked = () => {
+    const editor = make(table(["A"], ["shop"]));
+    const at = cellPos(editor, 1, 0) + 2;
+    editor
+      .chain()
+      .setTextSelection({ from: at, to: at + 4 })
+      .setLink({ href: "https://needt.app" })
+      .run();
+    select(editor, 1, 0);
+    return editor;
+  };
+  const hasLink = (editor: Editor) =>
+    editor.getHTML().includes('href="https://needt.app"');
+  const compose = (editor: Editor, kind: "start" | "end") =>
+    editor.view.dom.dispatchEvent(
+      new CompositionEvent(`composition${kind}`, { bubbles: true })
+    );
+  const settled = () => new Promise((done) => setTimeout(done, 120));
+
+  it("keeps the link when the composition is cancelled", async () => {
+    const editor = linked();
+    compose(editor, "start");
+    expect(hasLink(editor)).toBe(true);
+    compose(editor, "end");
+    await settled();
+    expect(grid(editor)[1][0]).toBe("shop");
+    expect(hasLink(editor)).toBe(true);
+  });
+
+  it("drops it once other words are in", async () => {
+    const editor = linked();
+    compose(editor, "start");
+    const { from, to } = editor.state.selection;
+    editor.view.dispatch(editor.state.tr.insertText("ü", from, to));
+    // Not while composing: a redraw would break the input method.
+    expect(hasLink(editor)).toBe(true);
+    compose(editor, "end");
+    await settled();
+    expect(grid(editor)[1][0]).toBe("ü");
+    expect(hasLink(editor)).toBe(false);
+  });
+});
