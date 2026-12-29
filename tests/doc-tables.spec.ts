@@ -1,0 +1,935 @@
+import {
+  type Browser,
+  type Locator,
+  type Page,
+  type TestInfo,
+  devices,
+  expect,
+  test,
+} from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+import { readTable } from "@/lib/pages/table-data";
+import { prisma } from "@/lib/prisma";
+
+import { declinedConsentStorageState } from "./helpers/consent";
+import { type V3User, createV3User, signInAs } from "./helpers/v3-user";
+
+/*
+ * Tables in a doc, in the real app: the "/" menu, column types, labels,
+ * checkbox and date cells, dragging, the "+" edges, undo, the table API (with
+ * the page closed and open), the .xlsx file, an old untyped table, the public
+ * page and the phone.
+ *
+ * The app under E2E normally runs with COLLABORATION_DISABLED=1. The tests
+ * that need the live room run only when it is "0" and a collaboration server
+ * listens (COLLABORATION_PUBLIC_URL); otherwise the 409 refusal is checked.
+ */
+const BASE = process.env.TEST_BASE_URL ?? "http://localhost:3000";
+const LIVE = process.env.COLLABORATION_DISABLED === "0";
+const SHOTS = process.env.DOC_TABLES_SHOTS ?? "test-results/doc-tables-shots";
+const XLSX =
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const DESKTOP = { width: 1440, height: 900 };
+
+test.use({ viewport: DESKTOP });
+test.setTimeout(120_000);
+
+/* ───────── seeding ───────── */
+
+type Json = Record<string, unknown>;
+type Column = {
+  name: string;
+  type?: "number" | "select" | "checkbox" | "date" | "url";
+  options?: { label: string; color: string }[];
+};
+
+const STATUS = [
+  { label: "Bought", color: "umber" },
+  { label: "Listed", color: "indigo" },
+  { label: "Sold", color: "moss" },
+];
+const BATCH_COLUMNS: Column[] = [
+  { name: "Item" },
+  { name: "Cost CHF", type: "number" },
+  { name: "Status", type: "select", options: STATUS },
+  { name: "Listed", type: "checkbox" },
+  { name: "Arrived", type: "date" },
+];
+const BATCH_ROWS = [
+  ["Carhartt Detroit jacket", "45", "Listed", "Yes", "2026-12-03"],
+  ["Levi's 501 90s", "18", "Sold", "Yes", "2026-12-05"],
+  ["Stone Island crewneck", "62", "Bought", "No", "2026-12-11"],
+  ["Arc'teryx Beta shell", "120", "Listed", "Yes", "2026-12-14"],
+  ["Nike vintage hoodie", "12", "Bought", "No", "2026-12-20"],
+];
+
+const paragraph = (text: string): Json => ({
+  type: "paragraph",
+  ...(text ? { content: [{ type: "text", text }] } : {}),
+});
+
+function tableNode(columns: Column[], rows: string[][]): Json {
+  const cell = (type: string, text: string, attrs: Json = {}) => ({
+    type,
+    attrs,
+    content: [paragraph(text)],
+  });
+  return {
+    type: "table",
+    content: [
+      {
+        type: "tableRow",
+        content: columns.map((c) =>
+          cell("tableHeader", c.name, {
+            ...(c.type ? { colType: c.type } : {}),
+            ...(c.options ? { colOptions: c.options } : {}),
+          })
+        ),
+      },
+      ...rows.map((row) => ({
+        type: "tableRow",
+        content: row.map((text) => cell("tableCell", text)),
+      })),
+    ],
+  };
+}
+
+async function seedPage(user: V3User, title: string, nodes: Json[]) {
+  const doc = await prisma.page.create({
+    data: {
+      userId: user.id,
+      workspaceId: user.workspaceId,
+      title,
+      isPrivate: false,
+    },
+  });
+  const ids: string[] = [];
+  for (const [index, node] of nodes.entries()) {
+    const id = `${doc.id}-b${index}`;
+    ids.push(id);
+    await prisma.pageBlock.create({
+      data: {
+        id,
+        pageId: doc.id,
+        type: node.type === "table" ? "TABLE" : "PARAGRAPH",
+        position: (index + 1) * 1024,
+        content: {
+          json: {
+            ...node,
+            attrs: { ...((node.attrs as Json) ?? {}), blockId: id },
+          },
+        } as object,
+      },
+    });
+  }
+  return { id: doc.id, blockIds: ids };
+}
+
+async function account(page: Page, label: string, theme = "light") {
+  const user = await createV3User(label);
+  await prisma.userSettings.upsert({
+    where: { userId: user.id },
+    update: { theme },
+    create: { userId: user.id, theme, timeZone: "Europe/Zurich" },
+  });
+  await signInAs(page, user);
+  return user;
+}
+
+/* ───────── reading what was saved ───────── */
+
+async function savedTables(pageId: string) {
+  const blocks = await prisma.pageBlock.findMany({
+    where: { pageId },
+    orderBy: { position: "asc" },
+  });
+  return blocks.flatMap((block) => {
+    const json = (block.content as { json?: Json } | null)?.json;
+    return json?.type === "table" ? [readTable(json)] : [];
+  });
+}
+
+async function savedText(pageId: string) {
+  const blocks = await prisma.pageBlock.findMany({
+    where: { pageId },
+    orderBy: { position: "asc" },
+  });
+  return JSON.stringify(blocks.map((block) => block.content));
+}
+
+const savedRows = async (pageId: string) =>
+  (await savedTables(pageId))[0]?.rows ?? [];
+const savedColumns = async (pageId: string) =>
+  (await savedTables(pageId))[0]?.columns.map((c) => `${c.name}:${c.type}`) ??
+  [];
+
+const SAVE = { timeout: 30_000 };
+
+/* ───────── the page ───────── */
+
+const editorOf = (page: Page) => page.locator(".needt-page-editor");
+const tableOf = (page: Page, nth = 0) =>
+  editorOf(page).locator("table").nth(nth);
+const rowsOf = (table: Locator) => table.locator("tr");
+const cellOf = (table: Locator, row: number, column: number) =>
+  table.locator("tr").nth(row).locator(":scope > th, :scope > td").nth(column);
+
+const liveSessions = (pageId: string) =>
+  prisma.pageCollaborationSession.count({
+    where: { pageId, expiresAt: { gt: new Date() } },
+  });
+
+async function openDoc(page: Page, pageId: string, ready: string | RegExp) {
+  await page.goto(`/pages/${pageId}`);
+  await expect(editorOf(page)).toContainText(ready, { timeout: 60_000 });
+  if (LIVE) {
+    await expect.poll(() => liveSessions(pageId), SAVE).toBeGreaterThan(0);
+  }
+  // The sheet eases in when a page opens: handles measured mid-ease are off.
+  await page.waitForTimeout(700);
+}
+
+function watchErrors(page: Page) {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  return errors;
+}
+
+async function shot(page: Page, info: TestInfo, name: string) {
+  mkdirSync(SHOTS, { recursive: true });
+  const file = path.join(SHOTS, `${name}.png`);
+  await page.screenshot({ path: file, animations: "disabled" });
+  await info.attach(name, { path: file, contentType: "image/png" });
+}
+
+/** Hover a cell, so its row and column handles and the "+" edges appear. */
+async function hoverCell(page: Page, cell: Locator) {
+  await cell.scrollIntoViewIfNeeded();
+  const box = (await cell.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2 - 2, box.y + box.height / 2 - 2);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.locator(".needt-table-handle").first()).toBeVisible();
+}
+
+async function drag(page: Page, handle: Locator, x: number, y: number) {
+  const box = (await handle.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, y, { steps: 12 });
+  await expect(page.locator(".needt-table-drop")).toBeVisible();
+  await page.mouse.up();
+}
+
+/** The column's menu, from its handle over the header cell. */
+async function setType(
+  page: Page,
+  table: Locator,
+  column: number,
+  name: string,
+  type: string
+) {
+  await hoverCell(page, cellOf(table, 0, column));
+  await page.getByRole("button", { name: `Column ${name} options` }).click();
+  await page.getByRole("menuitemradio", { name: type, exact: true }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+}
+
+async function typeInCell(page: Page, cell: Locator, text: string) {
+  await cell.click();
+  await page.keyboard.type(text);
+}
+
+/* ───────── 1. insert, types, labels, checkbox, date, reload ───────── */
+
+test("Tables: insert from /, set types, fill cells, everything survives a reload", async ({
+  page,
+}, info) => {
+  const errors = watchErrors(page);
+  const user = await account(page, "tables-insert");
+  const doc = await seedPage(user, "December batch", [
+    paragraph("Batch notes"),
+  ]);
+  await openDoc(page, doc.id, "Batch notes");
+
+  await editorOf(page).locator("p", { hasText: "Batch notes" }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/table");
+  await page.getByRole("menuitem", { name: /Table/ }).click();
+  const table = tableOf(page);
+  await expect(rowsOf(table)).toHaveCount(3);
+  await expect(table.locator("tr").first().locator("th")).toHaveCount(3);
+
+  for (const [column, name] of ["Item", "Status", "Listed"].entries()) {
+    await typeInCell(page, cellOf(table, 0, column), name);
+  }
+  // Two more columns from the "+" edge.
+  for (const [column, name] of [
+    [3, "Arrived"],
+    [4, "Cost CHF"],
+  ] as const) {
+    await hoverCell(page, cellOf(table, 1, column - 1));
+    await page.getByRole("button", { name: "Add column" }).click();
+    await expect(table.locator("tr").first().locator("th, td")).toHaveCount(
+      column + 1
+    );
+    await typeInCell(page, cellOf(table, 0, column), name);
+  }
+
+  await setType(page, table, 1, "Status", "Label");
+  await setType(page, table, 2, "Listed", "Checkbox");
+  await setType(page, table, 3, "Arrived", "Date");
+  await setType(page, table, 4, "Cost CHF", "Number");
+
+  await typeInCell(page, cellOf(table, 1, 0), "Carhartt Detroit jacket");
+  await typeInCell(page, cellOf(table, 2, 0), "Levi's 501 90s");
+
+  const picker = page.getByRole("combobox", { name: "Find or create a label" });
+  const openLabel = async (row: number) => {
+    const cell = cellOf(table, row, 1);
+    await cell.hover();
+    await cell.getByRole("button", { name: "Status: choose label" }).click();
+    await expect(picker).toBeVisible();
+  };
+  // Create a label.
+  await openLabel(1);
+  await picker.fill("Listed");
+  await page.getByRole("option", { name: /Create/ }).click();
+  await expect(cellOf(table, 1, 1).locator(".needt-tag")).toHaveText("Listed");
+  // Pick the existing one, with the keyboard.
+  await openLabel(2);
+  await expect(page.getByRole("option", { name: "Listed" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(cellOf(table, 2, 1).locator(".needt-tag")).toHaveText("Listed");
+  // Create a second one over it.
+  await openLabel(2);
+  await picker.fill("Sold");
+  await page.keyboard.press("Enter");
+  await expect(cellOf(table, 2, 1).locator(".needt-tag")).toHaveText("Sold");
+
+  const box = cellOf(table, 1, 2).getByRole("checkbox");
+  await expect(box).toHaveAttribute("aria-checked", "false");
+  await box.click();
+  await expect(box).toHaveAttribute("aria-checked", "true");
+
+  // A date by shortcut, and one from the calendar.
+  await cellOf(table, 1, 3).hover();
+  await cellOf(table, 1, 3)
+    .getByRole("button", { name: "Arrived: pick a date" })
+    .click();
+  await page.getByRole("button", { name: /^Today/ }).click();
+  await expect(cellOf(table, 1, 3).locator(".needt-cell-date")).toBeVisible();
+  await cellOf(table, 2, 3).hover();
+  await cellOf(table, 2, 3)
+    .getByRole("button", { name: "Arrived: pick a date" })
+    .click();
+  await page
+    .getByRole("gridcell")
+    .getByRole("button")
+    .filter({ hasText: /^15$/ })
+    .click();
+  await expect(cellOf(table, 2, 3).locator(".needt-cell-date")).toContainText(
+    /^15 /
+  );
+
+  await typeInCell(page, cellOf(table, 1, 4), "45");
+  await typeInCell(page, cellOf(table, 2, 4), "18");
+
+  const columns = [
+    "Item:text",
+    "Status:select",
+    "Listed:checkbox",
+    "Arrived:date",
+    "Cost CHF:number",
+  ];
+  await expect.poll(() => savedColumns(doc.id), SAVE).toEqual(columns);
+  await expect
+    .poll(async () => (await savedRows(doc.id)).map((r) => r[4]), SAVE)
+    .toEqual(["45", "18"]);
+  const saved = (await savedTables(doc.id))[0];
+  expect(saved.columns[1].options.map((o) => o.label)).toEqual([
+    "Listed",
+    "Sold",
+  ]);
+  expect(saved.rows[0].slice(0, 3)).toEqual([
+    "Carhartt Detroit jacket",
+    "Listed",
+    "Yes",
+  ]);
+  expect(saved.rows[0][3]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(saved.rows[1][1]).toBe("Sold");
+  expect(saved.rows[1][3]).toMatch(/^\d{4}-\d{2}-15$/);
+
+  await page.reload();
+  await openDoc(page, doc.id, "Carhartt Detroit jacket");
+  await expect(cellOf(table, 1, 1).locator(".needt-tag")).toHaveText("Listed");
+  await expect(cellOf(table, 2, 1).locator(".needt-tag")).toHaveText("Sold");
+  await expect(cellOf(table, 1, 2).getByRole("checkbox")).toHaveAttribute(
+    "aria-checked",
+    "true"
+  );
+  await expect(cellOf(table, 2, 2).getByRole("checkbox")).toHaveAttribute(
+    "aria-checked",
+    "false"
+  );
+  await expect(cellOf(table, 2, 3).locator(".needt-cell-date")).toContainText(
+    /^15 /
+  );
+  await expect(table.locator('[data-col-head="number"]')).toHaveCount(1);
+  await shot(page, info, "built-by-hand-1440-light");
+  expect(errors).toEqual([]);
+});
+
+/* ───────── 2. dragging, "+", undo ───────── */
+
+test("Tables: drag a row and a column, add with both + edges, undo once", async ({
+  page,
+}, info) => {
+  const errors = watchErrors(page);
+  const user = await account(page, "tables-drag");
+  const doc = await seedPage(user, "Drag batch", [
+    paragraph("Above the table"),
+    tableNode(BATCH_COLUMNS, BATCH_ROWS.slice(0, 4)),
+    paragraph("Below the table"),
+  ]);
+  await openDoc(page, doc.id, "Above the table");
+  const table = tableOf(page);
+  const items = async () => (await savedRows(doc.id)).map((r) => r.join("|"));
+
+  // Row 1 (Carhartt) below row 3 (Stone Island).
+  await hoverCell(page, cellOf(table, 1, 0));
+  const target = (await cellOf(table, 3, 0).boundingBox())!;
+  const rowHandle = page.getByRole("button", { name: "Row 2 options" });
+  const rowBox = (await rowHandle.boundingBox())!;
+  await drag(page, rowHandle, rowBox.x + 6, target.y + target.height * 0.8);
+  const order = [1, 2, 0, 3].map((i) => BATCH_ROWS[i].join("|"));
+  await expect.poll(items, SAVE).toEqual(order);
+  await expect(cellOf(table, 3, 0)).toContainText("Carhartt");
+
+  // Column "Item" to the right of "Cost CHF".
+  await page.mouse.move(5, 5);
+  await hoverCell(page, cellOf(table, 0, 0));
+  const to = (await cellOf(table, 0, 1).boundingBox())!;
+  const columnHandle = page.getByRole("button", {
+    name: "Column Item options",
+  });
+  const handleBox = (await columnHandle.boundingBox())!;
+  await drag(page, columnHandle, to.x + to.width * 0.8, handleBox.y + 6);
+  await expect
+    .poll(() => savedColumns(doc.id), SAVE)
+    .toEqual([
+      "Cost CHF:number",
+      "Item:text",
+      "Status:select",
+      "Listed:checkbox",
+      "Arrived:date",
+    ]);
+  await expect
+    .poll(async () => (await savedRows(doc.id)).map((r) => r[1]), SAVE)
+    .toEqual([1, 2, 0, 3].map((i) => BATCH_ROWS[i][0]));
+
+  await page.mouse.move(5, 5);
+  await hoverCell(page, cellOf(table, 2, 2));
+  await shot(page, info, "handles-1440-light");
+  await page.getByRole("button", { name: "Add row" }).click();
+  await expect(rowsOf(table)).toHaveCount(6);
+  await hoverCell(page, cellOf(table, 2, 2));
+  await page.getByRole("button", { name: "Add column" }).click();
+  const head = table.locator("tr").first().locator("th, td");
+  await expect(head).toHaveCount(6);
+
+  // One undo takes back the last step only: the column, not the row.
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(head).toHaveCount(5);
+  await expect(rowsOf(table)).toHaveCount(6);
+  await expect.poll(async () => (await savedRows(doc.id)).length, SAVE).toBe(5);
+  await expect
+    .poll(async () => (await savedColumns(doc.id)).length, SAVE)
+    .toBe(5);
+
+  await page.reload();
+  await openDoc(page, doc.id, "Above the table");
+  await expect(rowsOf(table)).toHaveCount(6);
+  await expect(cellOf(table, 3, 1)).toContainText("Carhartt");
+  expect(errors).toEqual([]);
+});
+
+/* ───────── 3. the API ───────── */
+
+const apiTable = {
+  columns: [
+    { name: "Item" },
+    { name: "Cost CHF", type: "number" },
+    { name: "Status", type: "select", options: ["Bought", "Listed"] },
+    { name: "Listed", type: "checkbox" },
+    { name: "Arrived", type: "date" },
+  ],
+  rows: [["Carhartt Detroit jacket", 45, "Listed", true, "2026-12-03"]],
+};
+
+/** The signed-in person's own call, with the cookies of the page. */
+async function post(page: Page, url: string, data: unknown) {
+  const response = await page.request.post(url, {
+    data: data as object,
+    headers: { origin: BASE },
+  });
+  return { status: response.status(), body: await response.json() };
+}
+
+async function storedAfterLeaving(page: Page, pageId: string) {
+  await page.goto("about:blank");
+  if (LIVE) await expect.poll(() => liveSessions(pageId), SAVE).toBe(0);
+}
+
+test("Tables API: a new table shows in the page, rows appended while it is closed stay", async ({
+  page,
+}) => {
+  const errors = watchErrors(page);
+  const user = await account(page, "tables-api");
+  const doc = await seedPage(user, "API batch", [paragraph("Made by API")]);
+  const tables = `/api/pages/${doc.id}/tables`;
+
+  const made = await post(page, tables, apiTable);
+  expect(made.status, JSON.stringify(made.body)).toBe(201);
+  const rows = `${tables}/${made.body.tableId}/rows`;
+  // Never opened yet.
+  const first = await post(page, rows, {
+    rows: [["Levi's 501 90s", 18, "Bought", false, "2026-12-05"]],
+  });
+  expect(first.status, JSON.stringify(first.body)).toBe(200);
+
+  await openDoc(page, doc.id, "Levi's 501 90s");
+  const table = tableOf(page);
+  await expect(rowsOf(table)).toHaveCount(3);
+  await expect(cellOf(table, 1, 2).locator(".needt-tag")).toHaveText("Listed");
+  await expect(cellOf(table, 1, 3).getByRole("checkbox")).toHaveAttribute(
+    "aria-checked",
+    "true"
+  );
+  // An edit by hand, so an open page has stored its own state.
+  await editorOf(page).locator("p", { hasText: "Made by API" }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" and by hand");
+  await expect.poll(() => savedText(doc.id), SAVE).toContain("and by hand");
+  await storedAfterLeaving(page, doc.id);
+
+  // Opened before, closed now.
+  const second = await post(page, rows, {
+    rows: [["Stone Island crewneck", 62, "Sold", false, "2026-12-11"]],
+  });
+  expect(second.status, JSON.stringify(second.body)).toBe(200);
+  expect(second.body.live).toBe(false);
+
+  await openDoc(page, doc.id, "Stone Island crewneck");
+  await expect(rowsOf(table)).toHaveCount(4);
+  await expect(editorOf(page)).toContainText("Made by API and by hand");
+  await page.waitForTimeout(3_000);
+  expect((await savedRows(doc.id)).length).toBe(3);
+  expect(errors).toEqual([]);
+});
+
+test("Tables API: rows appended to an open page appear at once and typing survives", async ({
+  page,
+}, info) => {
+  test.skip(!LIVE, "needs a collaboration server");
+  const errors = watchErrors(page);
+  const user = await account(page, "tables-live");
+  const doc = await seedPage(user, "Live batch", [
+    paragraph("Intro line"),
+    tableNode(BATCH_COLUMNS, BATCH_ROWS.slice(0, 2)),
+    paragraph("Notes:"),
+  ]);
+  await openDoc(page, doc.id, "Intro line");
+  await page.evaluate(() => {
+    (window as unknown as { __noReload: boolean }).__noReload = true;
+  });
+  const table = tableOf(page);
+  await expect(rowsOf(table)).toHaveCount(3);
+  await editorOf(page).locator("p", { hasText: "Notes:" }).click();
+  await page.keyboard.press("End");
+
+  const sentence =
+    " the courier comes on Friday, photograph the shell before listing it";
+  const typing = page.keyboard.type(sentence, { delay: 60 });
+  await page.waitForTimeout(800);
+  const rows = `/api/pages/${doc.id}/tables/${doc.blockIds[1]}/rows`;
+  const first = await post(page, rows, {
+    rows: [["Stone Island crewneck", 62, "Bought", false, "2026-12-11"]],
+  });
+  expect(first.status, JSON.stringify(first.body)).toBe(200);
+  const second = await post(page, rows, {
+    rows: [["Arc'teryx Beta shell", 120, "Listed", true, "2026-12-14"]],
+  });
+  expect(second.status, JSON.stringify(second.body)).toBe(200);
+  await typing;
+  expect(first.body.live).toBe(true);
+  expect(second.body.live).toBe(true);
+
+  await expect(rowsOf(table)).toHaveCount(5);
+  await expect(cellOf(table, 3, 0)).toContainText("Stone Island crewneck");
+  await expect(cellOf(table, 4, 2).locator(".needt-tag")).toHaveText("Listed");
+  await expect(editorOf(page).locator("p", { hasText: "Notes:" })).toHaveText(
+    `Notes:${sentence}`
+  );
+
+  // A second table, made while the page is open.
+  const made = await post(page, `/api/pages/${doc.id}/tables`, apiTable);
+  expect(made.status, JSON.stringify(made.body)).toBe(201);
+  await expect(editorOf(page).locator("table")).toHaveCount(2);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { __noReload?: boolean }).__noReload
+    )
+  ).toBe(true);
+  await shot(page, info, "api-rows-on-open-page-1440-light");
+
+  await expect.poll(async () => (await savedRows(doc.id)).length, SAVE).toBe(4);
+  await expect.poll(() => savedText(doc.id), SAVE).toContain(sentence.trim());
+  await page.reload();
+  await openDoc(page, doc.id, "Arc'teryx Beta shell");
+  await expect(rowsOf(table)).toHaveCount(5);
+  await expect(editorOf(page).locator("table")).toHaveCount(2);
+  await expect(editorOf(page)).toContainText(`Notes:${sentence}`);
+  expect(errors).toEqual([]);
+});
+
+test("Tables API: a page held by a room that cannot be used answers 409", async ({
+  page,
+}) => {
+  test.skip(LIVE, "only when collaboration is switched off");
+  const user = await account(page, "tables-409");
+  const doc = await seedPage(user, "Held batch", [
+    tableNode(BATCH_COLUMNS, BATCH_ROWS.slice(0, 1)),
+  ]);
+  await prisma.pageCollaborationSession.create({
+    data: {
+      pageId: doc.id,
+      sessionId: "e2e-held",
+      expiresAt: new Date(Date.now() + 60_000),
+    },
+  });
+  const answer = await post(
+    page,
+    `/api/pages/${doc.id}/tables/${doc.blockIds[0]}/rows`,
+    { rows: [["Nike vintage hoodie", 12, "Bought", false, "2026-12-20"]] }
+  );
+  expect(answer.status, JSON.stringify(answer.body)).toBe(409);
+  expect(answer.body.error).toBe("PAGE_COLLABORATION_ACTIVE");
+  expect((await savedRows(doc.id)).length).toBe(1);
+});
+
+/* ───────── 4. .xlsx ───────── */
+
+test("Tables: the .xlsx download is a spreadsheet with the rows", async ({
+  page,
+}, info) => {
+  const user = await account(page, "tables-xlsx");
+  const doc = await seedPage(user, "Excel batch", [
+    tableNode(BATCH_COLUMNS, BATCH_ROWS),
+  ]);
+  const response = await page.request.get(
+    `/api/pages/${doc.id}/tables/${doc.blockIds[0]}?format=xlsx`
+  );
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toBe(XLSX);
+  expect(response.headers()["content-disposition"]).toContain(
+    'filename="Excel batch.xlsx"'
+  );
+  const file = info.outputPath("batch.xlsx");
+  writeFileSync(file, await response.body());
+  // Fails on a broken archive (bad CRC, cut file).
+  expect(execFileSync("unzip", ["-t", file]).toString()).toContain(
+    "No errors detected"
+  );
+  const xml = execFileSync("unzip", ["-p", file, "xl/*.xml"]).toString();
+  for (const text of ["Cost CHF", "Carhartt Detroit jacket", "Sold"]) {
+    expect(xml).toContain(text);
+  }
+});
+
+/* ───────── 5. an old table without types ───────── */
+
+test("Tables: an old table without column types opens unchanged and stays editable", async ({
+  page,
+}, info) => {
+  const errors = watchErrors(page);
+  const user = await account(page, "tables-old");
+  const names = ["Item", "In stock", "Date", "Link"];
+  const rows = [
+    ["Carhartt Detroit jacket", "Yes", "2026-12-03", "https://example.com/a"],
+    ["Levi's 501 90s", "1,5", "tomorrow", ""],
+  ];
+  const doc = await seedPage(user, "Old notes", [
+    paragraph("An old page"),
+    tableNode(
+      names.map((name) => ({ name })),
+      rows
+    ),
+  ]);
+  await openDoc(page, doc.id, "An old page");
+  const table = tableOf(page);
+  await expect(rowsOf(table)).toHaveCount(3);
+  for (const [r, row] of [names, ...rows].entries()) {
+    for (const [c, text] of row.entries()) {
+      await expect(cellOf(table, r, c)).toHaveText(text);
+    }
+  }
+  await expect(table.locator("[data-cell-type], [data-col-head]")).toHaveCount(
+    0
+  );
+  await expect(table.locator(".needt-tag, [role=checkbox]")).toHaveCount(0);
+  await page.waitForTimeout(3_000);
+  const before = (await savedTables(doc.id))[0];
+  expect(before.rows).toEqual(rows);
+  expect(before.columns.map((c) => c.type)).toEqual(Array(4).fill("text"));
+  await shot(page, info, "old-untyped-table-1440-light");
+
+  await cellOf(table, 2, 0).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" W32");
+  await cellOf(table, 2, 3).click();
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("Stone Island crewneck");
+  await expect(rowsOf(table)).toHaveCount(4);
+  await expect
+    .poll(async () => (await savedRows(doc.id)).map((r) => r[0]), SAVE)
+    .toEqual([
+      "Carhartt Detroit jacket",
+      "Levi's 501 90s W32",
+      "Stone Island crewneck",
+    ]);
+  expect((await savedTables(doc.id))[0].columns.map((c) => c.type)).toEqual(
+    Array(4).fill("text")
+  );
+  expect(errors).toEqual([]);
+});
+
+/* ───────── 6. the public page ───────── */
+
+test("Tables: the published page shows the table with no controls", async ({
+  page,
+  browser,
+}, info) => {
+  const user = await account(page, "tables-public");
+  const doc = await seedPage(user, "Public batch", [
+    paragraph("Winter drop"),
+    tableNode(
+      [...BATCH_COLUMNS, { name: "Link", type: "url" }],
+      BATCH_ROWS.map((row, i) => [...row, `https://example.com/item-${i}`])
+    ),
+  ]);
+  const published = await post(page, `/api/pages/${doc.id}/publication`, {});
+  expect(published.status, JSON.stringify(published.body)).toBe(200);
+
+  const context = await browser.newContext({
+    baseURL: BASE,
+    viewport: DESKTOP,
+    serviceWorkers: "block",
+    storageState: declinedConsentStorageState(BASE),
+  });
+  const visitor = await context.newPage();
+  const errors = watchErrors(visitor);
+  await visitor.goto(new URL(published.body.url).pathname);
+  const table = tableOf(visitor);
+  await expect(rowsOf(table)).toHaveCount(6, { timeout: 60_000 });
+  await expect(editorOf(visitor)).toHaveAttribute("contenteditable", "false");
+  await expect(cellOf(table, 1, 2).locator(".needt-tag")).toHaveText("Listed");
+  await expect(cellOf(table, 1, 3).getByRole("img")).toHaveAttribute(
+    "aria-label",
+    "Listed: checked"
+  );
+  await expect(cellOf(table, 1, 4)).toContainText("3 Dec 2026");
+
+  await cellOf(table, 2, 0).hover();
+  await cellOf(table, 2, 0).click();
+  await visitor.waitForTimeout(500);
+  await expect(
+    visitor.locator(
+      ".needt-table-controls, .needt-table-bar, .needt-table-handle, .needt-table-add"
+    )
+  ).toHaveCount(0);
+  await expect(
+    table.locator("button, input, select, [role=checkbox]")
+  ).toHaveCount(0);
+  await shot(visitor, info, "public-page-1440-light");
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+/* ───────── 7. the phone ───────── */
+
+async function phoneContext(browser: Browser, theme: "light" | "dark") {
+  const context = await browser.newContext({
+    ...devices["iPhone 14"],
+    viewport: { width: 390, height: 844 },
+    serviceWorkers: "block",
+    baseURL: BASE,
+    colorScheme: theme,
+    storageState: declinedConsentStorageState(BASE),
+  });
+  const page = await context.newPage();
+  const user = await account(page, `tables-phone-${theme}`, theme);
+  await context.addCookies([{ name: "needt-ui", value: "phone", url: BASE }]);
+  return { context, page, user };
+}
+
+/** How far anything outside the table's own frame can scroll sideways. */
+const sideways = (page: Page) =>
+  page.evaluate(() => {
+    const scrollers = Array.from(document.querySelectorAll("body *")).filter(
+      (element) =>
+        !element.closest(".tableWrapper, .needt-table-bar") &&
+        element.scrollWidth > element.clientWidth + 1 &&
+        /auto|scroll/.test(getComputedStyle(element).overflowX)
+    );
+    window.scrollTo(500, window.scrollY);
+    return {
+      windowX: window.scrollX,
+      documentExtra: document.documentElement.scrollWidth - window.innerWidth,
+      scrollers: scrollers.map((element) => element.outerHTML.slice(0, 120)),
+    };
+  });
+
+test("Tables on a phone: the table scrolls sideways, not the page, and its bar works", async ({
+  browser,
+}, info) => {
+  const { context, page, user } = await phoneContext(browser, "light");
+  const errors = watchErrors(page);
+  const doc = await seedPage(user, "Phone batch", [
+    paragraph("Winter drop"),
+    tableNode(BATCH_COLUMNS, BATCH_ROWS),
+    paragraph("After the table"),
+  ]);
+  await openDoc(page, doc.id, "Winter drop");
+  const table = tableOf(page);
+  await expect(rowsOf(table)).toHaveCount(6);
+  const wrapper = editorOf(page).locator(".tableWrapper");
+  const sizes = await wrapper.evaluate((el) => ({
+    scroll: el.scrollWidth,
+    client: el.clientWidth,
+    right: el.getBoundingClientRect().right,
+  }));
+  expect(sizes.scroll).toBeGreaterThan(sizes.client);
+  expect(sizes.right).toBeLessThanOrEqual(390);
+  expect(await sideways(page)).toEqual({
+    windowX: 0,
+    documentExtra: 0,
+    scrollers: [],
+  });
+
+  // A finger swipe over the table moves the table.
+  const box = (await cellOf(table, 2, 1).boundingBox())!;
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Input.synthesizeScrollGesture", {
+    x: Math.round(box.x + box.width / 2),
+    y: Math.round(box.y + box.height / 2),
+    xDistance: -180,
+    yDistance: 0,
+    gestureSourceType: "touch",
+  });
+  await expect
+    .poll(() => wrapper.evaluate((el) => el.scrollLeft))
+    .toBeGreaterThan(40);
+  expect(await page.evaluate(() => window.scrollX)).toBe(0);
+  await shot(page, info, "phone-scrolled-390-light");
+  await wrapper.evaluate((el) => el.scrollTo({ left: 0 }));
+
+  // The bar over the table, by touch.
+  await cellOf(table, 2, 0).tap();
+  const bar = page.getByRole("toolbar", { name: "Table actions" });
+  await expect(bar).toBeVisible();
+  await page.waitForTimeout(400);
+  const barBox = (await bar.boundingBox())!;
+  expect(barBox.x).toBeGreaterThanOrEqual(0);
+  expect(barBox.x + barBox.width).toBeLessThanOrEqual(390.5);
+  await shot(page, info, "phone-bar-390-light");
+
+  await bar.getByRole("button", { name: "Add row below" }).tap();
+  await expect(rowsOf(table)).toHaveCount(7);
+  await expect.poll(async () => (await savedRows(doc.id)).length, SAVE).toBe(6);
+
+  await cellOf(table, 2, 0).tap();
+  await bar.getByRole("button", { name: "Row options: move, duplicate" }).tap();
+  await page.getByRole("menuitem", { name: "Move up" }).tap();
+  await expect
+    .poll(async () => (await savedRows(doc.id))[0]?.[0], SAVE)
+    .toBe("Levi's 501 90s");
+
+  await cellOf(table, 1, 0).tap();
+  const columnOptions = bar.getByRole("button", {
+    name: "Column options: type, move, duplicate",
+  });
+  await columnOptions.tap();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await shot(page, info, "phone-column-menu-390-light");
+  const menu = (await page.getByRole("menu").boundingBox())!;
+  expect(menu.x).toBeGreaterThanOrEqual(0);
+  expect(menu.x + menu.width).toBeLessThanOrEqual(390.5);
+  expect(menu.y).toBeGreaterThanOrEqual(0);
+  expect(menu.y + menu.height).toBeLessThanOrEqual(844.5);
+  await page.getByRole("menuitem", { name: "Duplicate column" }).tap();
+  await expect(table.locator("tr").first().locator("th, td")).toHaveCount(6);
+
+  // Labels open in a sheet on a phone.
+  await cellOf(table, 1, 3)
+    .getByRole("button", { name: /choose label/ })
+    .tap();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.getByRole("option", { name: "Bought" })).toBeVisible();
+  await shot(page, info, "phone-label-sheet-390-light");
+  await sheet.getByRole("option", { name: "Bought" }).tap();
+  await expect(cellOf(table, 1, 3).locator(".needt-tag")).toHaveText("Bought");
+
+  expect((await sideways(page)).documentExtra).toBe(0);
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+/* ───────── screenshots of a filled typed table ───────── */
+
+for (const theme of ["light", "dark"] as const) {
+  test(`Tables: screenshots of a filled batch, ${theme}`, async ({
+    page,
+    browser,
+  }, info) => {
+    await page.emulateMedia({ colorScheme: theme });
+    const user = await account(page, `tables-shot-${theme}`, theme);
+    const nodes = [
+      paragraph("Winter drop: five pieces from the Zurich pickup."),
+      tableNode(BATCH_COLUMNS, BATCH_ROWS),
+      paragraph("Photograph the shell before listing it."),
+    ];
+    const doc = await seedPage(user, "December batch", nodes);
+    await openDoc(page, doc.id, "Winter drop");
+    const table = tableOf(page);
+    await expect(cellOf(table, 1, 2).locator(".needt-tag")).toBeVisible();
+    await page.mouse.move(5, 5);
+    await shot(page, info, `batch-1440-${theme}`);
+    await hoverCell(page, cellOf(table, 2, 1));
+    await shot(page, info, `batch-hover-1440-${theme}`);
+    await hoverCell(page, cellOf(table, 0, 2));
+    await page.getByRole("button", { name: "Column Status options" }).click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await shot(page, info, `column-menu-1440-${theme}`);
+    await page.keyboard.press("Escape");
+    await cellOf(table, 2, 2).hover();
+    await cellOf(table, 2, 2)
+      .getByRole("button", { name: "Status: choose label" })
+      .click();
+    await expect(page.getByRole("listbox", { name: "Labels" })).toBeVisible();
+    await shot(page, info, `label-picker-1440-${theme}`);
+    await page.keyboard.press("Escape");
+
+    const phone = await phoneContext(browser, theme);
+    const phoneDoc = await seedPage(phone.user, "December batch", nodes);
+    await openDoc(phone.page, phoneDoc.id, "Winter drop");
+    await expect(
+      cellOf(tableOf(phone.page), 1, 2).locator(".needt-tag")
+    ).toBeVisible();
+    await shot(phone.page, info, `batch-390-${theme}`);
+    await phone.context.close();
+  });
+}
