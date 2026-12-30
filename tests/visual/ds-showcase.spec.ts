@@ -30,16 +30,27 @@ const SECTIONS = [
 ] as const;
 
 /**
- * The phone's floating bar and the assistant pill are fixed to the window, so
- * they would sit on top of whichever section is scrolled under them. Hide
- * everything fixed that is not the showcase itself (or holds it).
+ * Taller than the tallest section (row: 1105 px on the desktop, 2599 px on the
+ * phone). For a section that does not fit, Playwright resizes the window while
+ * it takes the picture; the page then loses its scroll position and the
+ * picture shows the top of the page on some runs.
  */
-async function hideFixedChrome(page: Page) {
+const SCREEN = {
+  desktop: { width: 1440, height: 1600 },
+  phone: { width: 390, height: 3200 },
+};
+
+/**
+ * The phone's floating bar and the assistant pill float over the window, so
+ * they would sit on top of whichever section is scrolled under them. Hide
+ * everything that floats and is not the showcase itself (or holds it).
+ */
+async function hideFloatingChrome(page: Page) {
   await page.evaluate(() => {
     const lab = document.querySelector("[data-ds-showcase]");
     for (const el of document.querySelectorAll<HTMLElement>("body *")) {
       if (lab && (lab.contains(el) || el.contains(lab))) continue;
-      if (getComputedStyle(el).position === "fixed")
+      if (["fixed", "absolute"].includes(getComputedStyle(el).position))
         el.style.setProperty("display", "none", "important");
     }
   });
@@ -51,9 +62,7 @@ async function open(
   theme: "light" | "dark",
   query = ""
 ) {
-  await page.setViewportSize(
-    phone ? { width: 390, height: 844 } : { width: 1440, height: 1000 }
-  );
+  await page.setViewportSize(phone ? SCREEN.phone : SCREEN.desktop);
   await page.addInitScript(() => {
     localStorage.setItem("needt:quick-tip:last-shown-at", "9999999999999");
     localStorage.setItem("needt-visit-count", "0");
@@ -85,8 +94,11 @@ for (const theme of ["light", "dark"] as const) {
     const scope = await open(page, phone, theme);
     for (const id of SECTIONS) {
       const section = scope.locator(`section#${id}`);
+      await hideFloatingChrome(page);
       await section.scrollIntoViewIfNeeded();
-      await hideFixedChrome(page);
+      // The whole section, or the picture is of something else. Not 1: edges
+      // between two pixels lose a fraction of a percent.
+      await expect(section).toBeInViewport({ ratio: 0.99 });
       await expect(section).toHaveScreenshot(`ds-${tag}-${theme}-${id}.png`, {
         animations: "disabled",
       });
