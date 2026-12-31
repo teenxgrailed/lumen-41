@@ -1,0 +1,1 @@
+- Daily agent: a new setup starts with one visit a day at 07:00, so one scheduled task in your AI is enough. Agents already set up keep their times.
