@@ -61,6 +61,26 @@ describe("mail HTML sanitization", () => {
     expect(body.querySelector("[background]")).toBeNull();
   });
 
+  test("blocks an image whatever its other attributes say", () => {
+    const image = rendered(
+      shown(
+        `<img title="src='https://one.example/a'" src="https://two.example/b">`
+      )
+    ).querySelector("img")!;
+    expect(image.hasAttribute("src")).toBe(false);
+    expect(image.dataset.remoteSrc).toBe("https://two.example/b");
+  });
+
+  test.each(["", "<frameset></frameset>"])(
+    "shows nothing for a message without a body: %j",
+    (input) => {
+      expect(sanitizeMailHtml(input)).toEqual({
+        html: "",
+        hasRemoteImages: false,
+      });
+    }
+  );
+
   test("says when nothing was blocked", () => {
     expect(sanitizeMailHtml("<p>Hello</p>")).toEqual({
       html: "<p>Hello</p>",

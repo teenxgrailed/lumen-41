@@ -21,8 +21,10 @@ export function sanitizeMailHtml(input: string): SanitizedMailBody {
     FORBID_TAGS: ["style", "form", "input", "button", "video", "audio"],
     FORBID_ATTR: ["style", "srcset", "background"],
     RETURN_DOM: true,
-    // The <body> it built; the types only say Node.
-  }) as HTMLElement;
+    // The <body> it built; the types only say Node. Null when the message has
+    // none, as with a <frameset>.
+  }) as HTMLElement | null;
+  if (!body) return { html: "", hasRemoteImages: false };
   for (const image of body.querySelectorAll("img[src]")) {
     const source = image.getAttribute("src") ?? "";
     if (INLINE_IMAGE.test(source)) continue;
