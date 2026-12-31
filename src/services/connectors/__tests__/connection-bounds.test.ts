@@ -8,6 +8,9 @@ import { POST as undoAction } from "@/app/api/agent/actions/[id]/undo/route";
 import { GET as listActions } from "@/app/api/agent/actions/route";
 import { POST as undoRun } from "@/app/api/agent/runs/[id]/undo/route";
 import { POST as cancelImport } from "@/app/api/connect/imports/[id]/cancel/route";
+import { GET as listImports } from "@/app/api/connect/imports/route";
+import { GET as listNotifications } from "@/app/api/connect/notifications/route";
+import { POST as runOperation } from "@/app/api/connect/ops/[name]/route";
 import {
   DELETE as deleteReminder,
   GET as getReminder,
@@ -17,10 +20,13 @@ import {
   GET as listReminders,
 } from "@/app/api/connect/reminders/route";
 import { GET as listProposals } from "@/app/api/easy-start/proposals/route";
+import { authenticateBlockingRequest } from "@/services/blocking/auth";
 import {
   type BearerAuth,
   authenticateBearer,
 } from "@/services/connectors/bearer";
+import { listImportRuns } from "@/services/imports/service";
+import { getNotificationFeed } from "@/services/notifications/feed";
 import { WorkspaceKind, WorkspaceRole } from "@prisma/client";
 
 import { resolveWorkspaceAccess } from "@/lib/auth/workspace-auth";
@@ -45,6 +51,15 @@ jest.mock("@/lib/security/rate-limit", () => ({
 }));
 jest.mock("@/lib/logger", () => ({
   logger: { error: jest.fn(), warn: jest.fn(), info: jest.fn() },
+}));
+jest.mock("@/services/notifications/feed", () => ({
+  ...jest.requireActual("@/services/notifications/feed"),
+  getNotificationFeed: jest.fn(async () => ({ items: [] })),
+}));
+jest.mock("@/services/imports/service", () => ({
+  ...jest.requireActual("@/services/imports/service"),
+  importsEnabled: jest.fn(async () => true),
+  listImportRuns: jest.fn(async () => []),
 }));
 jest.mock("@/lib/prisma", () => ({
   prisma: {
@@ -205,4 +220,39 @@ it("cancelling an import needs the write scope", async () => {
   );
   const response = await cancelImport(req("POST"), params);
   expect(response?.status).toBe(403);
+});
+
+describe("data about the person", () => {
+  const operation = (name: string, body: unknown) =>
+    runOperation(req("POST", body), { params: Promise.resolve({ name }) });
+
+  it("is not for a connection made for a shared workspace", async () => {
+    given(
+      { ...token("team"), scopes: ["needt.read", "needt.write", "mail.read"] },
+      "team",
+      WorkspaceKind.SHARED
+    );
+    expect((await operation("personal.list", {})).status).toBe(403);
+    expect((await operation("mail.to_task", { messageId: "m" })).status).toBe(
+      403
+    );
+    const blocking = await authenticateBlockingRequest(
+      req(),
+      "test",
+      WorkspaceRole.VIEWER
+    );
+    expect("response" in blocking && blocking.response.status).toBe(403);
+  });
+
+  it("gives the feed and the imports the connection's workspace", async () => {
+    teamConnection();
+    await listNotifications(req());
+    await listImports(req());
+    expect(getNotificationFeed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bounds: { workspaceId: "team", personal: false },
+      })
+    );
+    expect(listImportRuns).toHaveBeenCalledWith("user-1", undefined, "team");
+  });
 });

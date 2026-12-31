@@ -92,6 +92,11 @@ export interface OpDefinition<
    */
   scopes?: readonly McpScope[];
   /**
+   * Reads data of the person rather than of the workspace: a connection made
+   * for a shared workspace may not run it (see `connectionBounds`).
+   */
+  personalData?: boolean;
+  /**
    * Ops that drive services owning their own transactions (the scheduler)
    * set this to false: `ctx.tx` is then the root client and the action row
    * is written after the op returns.

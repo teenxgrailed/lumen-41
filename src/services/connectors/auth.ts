@@ -186,6 +186,11 @@ export interface ConnectorRequestOptions {
    * `needt.write` and counts against the write limit.
    */
   write?: boolean;
+  /**
+   * The answer is about the person rather than a workspace (personal time,
+   * mail, focus blocking): a connection made for a shared workspace is refused.
+   */
+  personalData?: boolean;
 }
 
 /**
@@ -246,10 +251,17 @@ export async function authenticateConnectorRequest(
     { boundWorkspaceId: bearer.workspaceId }
   );
   if (auth.response) return { response: auth.response };
-  return {
-    userId: auth.userId,
-    workspace: auth.workspace,
-    bearer,
-    bounds: connectionBounds(bearer, auth.workspace),
-  };
+  const bounds = connectionBounds(bearer, auth.workspace);
+  if (options.personalData && bounds && !bounds.personal) {
+    return {
+      response: NextResponse.json(
+        {
+          error: "This connection is limited to a shared workspace.",
+          code: "WORKSPACE_ACCESS_DENIED",
+        },
+        { status: 403 }
+      ),
+    };
+  }
+  return { userId: auth.userId, workspace: auth.workspace, bearer, bounds };
 }

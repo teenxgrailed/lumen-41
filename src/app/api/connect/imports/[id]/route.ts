@@ -14,5 +14,5 @@ export async function GET(
   );
   if ("response" in auth) return auth.response;
   const { id } = await params;
-  return getImportResponse(auth.userId, id);
+  return getImportResponse(auth.userId, id, auth.bounds?.workspaceId);
 }

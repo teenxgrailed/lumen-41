@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
   if (auth.response) return auth.response;
   return NextResponse.json(
     await todayView(
-      { userId: auth.userId, workspace: auth.workspace },
+      { userId: auth.userId, workspace: auth.workspace, bounds: auth.bounds },
       newDate()
     ),
     { headers: NO_STORE }

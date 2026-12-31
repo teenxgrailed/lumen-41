@@ -27,7 +27,7 @@ export async function POST(
   const auth = await authenticateConnectorRequest(
     request,
     op ? requiredRoleFor(op) : WorkspaceRole.VIEWER,
-    { extraScopes: op?.scopes }
+    { extraScopes: op?.scopes, personalData: op?.personalData }
   );
   if (auth.response) return auth.response;
 

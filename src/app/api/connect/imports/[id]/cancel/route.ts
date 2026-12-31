@@ -10,9 +10,10 @@ export async function POST(
 ) {
   const auth = await authenticateConnectorRequest(
     request,
-    WorkspaceRole.EDITOR
+    WorkspaceRole.VIEWER,
+    { write: true }
   );
   if ("response" in auth) return auth.response;
   const { id } = await params;
-  return cancelImportResponse(auth.userId, id);
+  return cancelImportResponse(auth.userId, id, auth.bounds?.workspaceId);
 }

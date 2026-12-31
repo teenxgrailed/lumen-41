@@ -42,12 +42,15 @@ const notAvailable = () =>
 const notFound = () =>
   NextResponse.json({ error: "Import not found" }, { status: 404 });
 
-export async function listImportsResponse(userId: string) {
+export async function listImportsResponse(
+  userId: string,
+  workspaceId?: string
+) {
   const enabled = await importsEnabled(userId);
   if (!enabled) {
     return NextResponse.json({ enabled: false, sources: {}, runs: [] });
   }
-  const runs = await listImportRuns(userId);
+  const runs = await listImportRuns(userId, undefined, workspaceId);
   return NextResponse.json({
     enabled: true,
     sources: {
@@ -118,16 +121,24 @@ export async function startImportResponse(input: {
   });
 }
 
-export async function getImportResponse(userId: string, id: string) {
+export async function getImportResponse(
+  userId: string,
+  id: string,
+  workspaceId?: string
+) {
   if (!(await importsEnabled(userId))) return notAvailable();
-  const run = await getImportRunForUser(id, userId);
+  const run = await getImportRunForUser(id, userId, workspaceId);
   if (!run) return notFound();
   return NextResponse.json({ run: serializeImportRun(run) });
 }
 
-export async function cancelImportResponse(userId: string, id: string) {
+export async function cancelImportResponse(
+  userId: string,
+  id: string,
+  workspaceId?: string
+) {
   if (!(await importsEnabled(userId))) return notAvailable();
-  const { run, cancelled } = await cancelImportRun(id, userId);
+  const { run, cancelled } = await cancelImportRun(id, userId, workspaceId);
   if (!run) return notFound();
   if (!cancelled) {
     return NextResponse.json(

@@ -177,11 +177,16 @@ export function findActiveImportRun(userId: string, source: ImportSource) {
 }
 
 /** The last `take` runs of each source, newest first. */
-export async function listImportRuns(userId: string, take = 5) {
+export async function listImportRuns(
+  userId: string,
+  take = 5,
+  /** The workspace the caller is limited to, when it is. */
+  workspaceId?: string
+) {
   const perSource = await Promise.all(
     IMPORT_SOURCES.map((source) =>
       prisma.importRun.findMany({
-        where: { userId, source },
+        where: { userId, source, ...(workspaceId ? { workspaceId } : {}) },
         orderBy: { createdAt: "desc" },
         take,
       })
@@ -193,8 +198,14 @@ export async function listImportRuns(userId: string, take = 5) {
 }
 
 /** Owner-only read: another user's run is indistinguishable from none. */
-export function getImportRunForUser(id: string, userId: string) {
-  return prisma.importRun.findFirst({ where: { id, userId } });
+export function getImportRunForUser(
+  id: string,
+  userId: string,
+  workspaceId?: string
+) {
+  return prisma.importRun.findFirst({
+    where: { id, userId, ...(workspaceId ? { workspaceId } : {}) },
+  });
 }
 
 /**
@@ -254,11 +265,20 @@ export function failRun(id: string, warning: ImportWarning) {
 }
 
 /** Cancels a queued or running run; the worker stops at its next check. */
-export async function cancelImportRun(id: string, userId: string) {
+export async function cancelImportRun(
+  id: string,
+  userId: string,
+  workspaceId?: string
+) {
   const updated = await prisma.importRun.updateMany({
-    where: { id, userId, status: { in: ["queued", "running"] } },
+    where: {
+      id,
+      userId,
+      status: { in: ["queued", "running"] },
+      ...(workspaceId ? { workspaceId } : {}),
+    },
     data: { status: "cancelled", finishedAt: newDate(), encryptedToken: null },
   });
-  const run = await getImportRunForUser(id, userId);
+  const run = await getImportRunForUser(id, userId, workspaceId);
   return { run, cancelled: updated.count === 1 };
 }

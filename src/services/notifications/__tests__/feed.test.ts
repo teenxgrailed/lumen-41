@@ -243,6 +243,31 @@ describe("getNotificationFeed (activity)", () => {
     });
   });
 
+  it("keeps to the workspace of a connection made for a shared one", async () => {
+    await getNotificationFeed({
+      userId: "u1",
+      group: "activity",
+      now,
+      workspace: {
+        enabled: true,
+        workspaceId: "w1",
+        workspaceKind: "SHARED",
+        role: "EDITOR",
+        dataScope: { mode: "workspace", workspaceId: "w1" },
+      } as never,
+      bounds: { workspaceId: "w1", personal: false },
+    });
+    for (const model of ["proactiveNudge", "notification", "calendarFeed"]) {
+      expect(db[model].findMany).not.toHaveBeenCalled();
+    }
+    const where = (model: string) => db[model].findMany.mock.calls[0][0].where;
+    const inWorkspace = expect.objectContaining({ workspaceId: "w1" });
+    expect(where("pageComment").page).toEqual(inWorkspace);
+    expect(where("pageAccessGrant").page).toEqual(inWorkspace);
+    expect(where("moodboardItemComment").item.moodboard).toEqual(inWorkspace);
+    expect(where("moodboardAccessGrant").moodboard).toEqual(inWorkspace);
+  });
+
   it("reads each source once, bounded by the window (no per-row queries)", async () => {
     db.pageComment.findMany.mockResolvedValue(
       Array.from({ length: 40 }, (_, i) => ({
