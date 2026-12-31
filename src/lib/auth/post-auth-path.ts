@@ -1,4 +1,5 @@
 import { safeCallbackPath } from "@/lib/auth/callback-url";
+import { SETUP_PATH, START_PATH } from "@/lib/onboarding/paths";
 
 /**
  * Where a deep link was going when sign-in interrupted it (the landing's
@@ -21,7 +22,10 @@ function worthKeeping(path: string): boolean {
   return (
     path !== DEFAULT_PATH &&
     !path.startsWith("/auth/") &&
-    !path.startsWith("/setup")
+    !path.startsWith("/api/") &&
+    // Onboarding itself: remembered, it would send people round in a circle.
+    !path.startsWith(SETUP_PATH) &&
+    !path.startsWith(START_PATH)
   );
 }
 
@@ -55,4 +59,31 @@ export function takePostAuthPath(jar: CookieJar = document): string | null {
   }
   const path = safeCallbackPath(value);
   return worthKeeping(path) ? path : null;
+}
+
+const pathnameOf = (path: string) => path.split(/[?#]/, 1)[0];
+
+/** Where the app opens anyway: no destination somebody asked for. */
+const OPENING_SCREENS = ["/today", "/calendar"];
+/** Screens of the app that wait until onboarding is over. */
+const AFTER_ONBOARDING = ["/connections", "/agents"];
+
+export function waitsForOnboarding(path: string): boolean {
+  return AFTER_ONBOARDING.includes(pathnameOf(path));
+}
+
+/**
+ * Where finished onboarding goes: the link that brought the person to sign-up
+ * (a buy link, Connections, an invitation), else `fallback`. Somebody who has
+ * just paid inside onboarding is not sent to pay again.
+ */
+export function afterOnboardingPath(
+  fallback: string,
+  { paid = false }: { paid?: boolean } = {},
+  jar: CookieJar = document
+): string {
+  const path = takePostAuthPath(jar);
+  if (!path || OPENING_SCREENS.includes(pathnameOf(path))) return fallback;
+  if (paid && /[?&]checkout=/.test(path)) return fallback;
+  return path;
 }

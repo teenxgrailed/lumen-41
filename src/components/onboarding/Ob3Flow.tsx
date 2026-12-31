@@ -16,6 +16,7 @@ import { WithdrawalWaiver } from "@/components/needt3/paywall/WithdrawalWaiver";
 import { BarStyleStep } from "@/components/needt3/phone/auth/BarStyleStep";
 
 import { AGE_CONFIRM_REQUIRED_MESSAGE } from "@/lib/auth/age-confirmation-copy";
+import { afterOnboardingPath } from "@/lib/auth/post-auth-path";
 import {
   REFUND_LINE,
   type TrialDays,
@@ -640,11 +641,14 @@ export function Ob3Flow({
         setTimeout(() => {
           if (alive)
             window.location.assign(
-              a.calendars.length
-                ? "/connections"
-                : r.opensOn
-                  ? `/calendar?date=${r.opensOn}&week=${r.opensWeek}`
-                  : "/calendar"
+              afterOnboardingPath(
+                a.calendars.length
+                  ? "/connections"
+                  : r.opensOn
+                    ? `/calendar?date=${r.opensOn}&week=${r.opensWeek}`
+                    : "/calendar",
+                { paid }
+              )
             );
         }, wait);
       })

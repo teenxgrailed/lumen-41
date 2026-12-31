@@ -21,10 +21,14 @@ import {
 } from "react-icons/lu";
 
 import { signOutOfNeedt } from "@/lib/auth/client-sign-out";
-import { takePostAuthPath } from "@/lib/auth/post-auth-path";
+import {
+  rememberPostAuthPath,
+  takePostAuthPath,
+} from "@/lib/auth/post-auth-path";
 import { logger } from "@/lib/logger";
 import type { PhoneUi } from "@/lib/needt3/phone-ui";
 import { useOnline } from "@/lib/needt3/use-online";
+import { START_PATH } from "@/lib/onboarding/paths";
 
 import { useResolvedPhoneUi } from "../root/phone-ui-context";
 import { AuthScope } from "./AuthScope";
@@ -175,13 +179,16 @@ export function V3ConfirmEmailRoute({
         face={face}
         primary
         icon={LuArrowRight}
-        onClick={() =>
+        onClick={() => {
           /* A new account that added its address goes on to Today, which
              sends it to onboarding once, like any other new account. */
-          window.location.assign(
-            add ? "/today" : confirmedNext(takePostAuthPath(), after)
-          )
-        }
+          if (add) return window.location.assign("/today");
+          const remembered = takePostAuthPath();
+          const to = confirmedNext(remembered, after);
+          /* Back into onboarding: its last step goes to the remembered link. */
+          if (to.startsWith(START_PATH)) rememberPostAuthPath(remembered);
+          window.location.assign(to);
+        }}
         data-auth-continue
       >
         Continue to Needt

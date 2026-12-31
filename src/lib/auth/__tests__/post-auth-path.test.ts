@@ -2,6 +2,7 @@ import { confirmedNext } from "@/components/needt3/auth/link-logic";
 
 import {
   POST_AUTH_COOKIE,
+  afterOnboardingPath,
   rememberPostAuthPath,
   takePostAuthPath,
 } from "@/lib/auth/post-auth-path";
@@ -53,6 +54,9 @@ describe("post-auth path (deep link across sign-up detours)", () => {
       "/",
       "/auth/signin?callbackUrl=%2Ftoday",
       "/setup",
+      "/start",
+      "/start?step=gift",
+      "/api/auth/signout",
       "https://evil.example/settings",
       "//evil.example",
     ]) {
@@ -77,5 +81,77 @@ describe("after email confirmation", () => {
 
   it("falls back to Settings when nothing was remembered", () => {
     expect(confirmedNext(null)).toBe("/settings?emailVerification=verified");
+  });
+});
+
+describe("when onboarding ends", () => {
+  const WEEK = "/calendar?date=2027-01-04&week=2027-01-04";
+  const end = (link: string | null, paid = false) => {
+    const j = jar();
+    rememberPostAuthPath(link, j);
+    const to = afterOnboardingPath(WEEK, { paid }, j);
+    // Taken once: a later sign-in in this browser is not sent there again.
+    expect(takePostAuthPath(j)).toBeNull();
+    return to;
+  };
+
+  it.each([
+    ["the Pro buy link", "/settings?section=billing&checkout=pro-year"],
+    ["the monthly buy link", "/settings?section=billing&checkout=pro-month"],
+    ["the Lifetime buy link", "/settings?section=billing&checkout=lifetime"],
+    ["connecting an AI", "/connections#ai"],
+    ["an invitation", "/invite/abc123"],
+    ["a link from a mail", "/tasks?task=t1"],
+  ])("goes to %s", (_name, link) => {
+    expect(end(link)).toBe(link);
+  });
+
+  it("opens the week when nothing was remembered", () => {
+    expect(end(null)).toBe(WEEK);
+  });
+
+  it.each(["/", "/today", "/calendar", "/start?step=gift", "/setup"])(
+    "opens the week instead of %s, which is no destination of its own",
+    (link) => {
+      expect(end(link)).toBe(WEEK);
+    }
+  );
+
+  it("does not ask to pay again after paying inside onboarding", () => {
+    expect(end("/settings?section=billing&checkout=pro-year", true)).toBe(WEEK);
+    expect(end("/connections#ai", true)).toBe("/connections#ai");
+  });
+
+  it.each([
+    "https://evil.example/settings",
+    "//evil.example",
+    "/\\evil.example",
+    "/\t/evil.example",
+    "/..//evil.example",
+    "javascript:alert(1)",
+  ])("never leaves Needt for %j, even from a tampered cookie", (bad) => {
+    const j = jar();
+    j.cookie = `${POST_AUTH_COOKIE}=${encodeURIComponent(bad)}`;
+    expect(afterOnboardingPath(WEEK, {}, j)).toBe(WEEK);
+  });
+});
+
+describe("confirming the address in the middle of onboarding", () => {
+  const GIFT = "/start?step=gift&from=confirm";
+
+  it("finishes onboarding first when the link is a screen of the app", () => {
+    expect(confirmedNext("/connections#ai", GIFT)).toBe(GIFT);
+    expect(confirmedNext("/agents?tab=agents", GIFT)).toBe(GIFT);
+  });
+
+  it("goes there at once when onboarding is over", () => {
+    expect(confirmedNext("/connections#ai", null)).toBe("/connections#ai");
+  });
+
+  it("still opens a buy link and an invitation at once", () => {
+    expect(confirmedNext(LINK, GIFT)).toBe(
+      `${LINK}&emailVerification=verified`
+    );
+    expect(confirmedNext("/invite/abc123", GIFT)).toBe("/invite/abc123");
   });
 });
