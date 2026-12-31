@@ -30,7 +30,10 @@ async function writeState(userId: string, state: string) {
   await prisma.userSettings.upsert({
     where: { userId },
     update: {},
-    create: { userId },
+    create: {
+      userId,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    },
   });
   const patch = JSON.stringify({ [CONNECT_AI_PREF]: state });
   const written = await prisma.$executeRaw`
