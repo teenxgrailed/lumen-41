@@ -221,7 +221,14 @@ export async function persistGoogleCalendarEvents(options: {
   /** `events` is everything Google has in this window: archive the rest of it. */
   replaceWindow?: GoogleSyncWindow;
 }): Promise<void> {
-  const { feedId, events, deletedExternalIds = [], replaceWindow } = options;
+  const { feedId, deletedExternalIds = [], replaceWindow } = options;
+  // Google can list an event twice when the calendar changes between two
+  // pages; the later answer is the newer one.
+  const events = [
+    ...new Map(
+      options.events.map((event) => [event.externalEventId, event])
+    ).values(),
+  ];
   const receivedExternalIds = events.map((event) => event.externalEventId);
 
   await prisma.$transaction(

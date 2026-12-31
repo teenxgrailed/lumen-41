@@ -226,6 +226,17 @@ describe(`Google sync when the year changes (${process.env.TZ ?? "local"})`, () 
     expect(shown()).toEqual([]);
   });
 
+  it("stores an event Google listed twice once, as listed last", async () => {
+    google = [
+      { id: "lunch", at: "2027-01-05T10:00:00Z" },
+      { id: "lunch", at: "2027-01-06T12:00:00Z" },
+    ];
+    await syncAt("2027-01-01T00:10:00Z");
+    expect(rows.map((r) => r.start.toISOString())).toEqual([
+      "2027-01-06T12:00:00.000Z",
+    ]);
+  });
+
   it("reads everything again when Google drops the token", async () => {
     google = [{ id: "december", at: "2026-12-15T10:00:00Z" }];
     await syncAt("2027-01-01T00:10:00Z");

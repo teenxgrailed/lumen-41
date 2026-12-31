@@ -181,7 +181,8 @@ export async function syncGoogleCalendar(
   const calendar = await getGoogleCalendarClient(feed.accountId, feed.userId);
 
   try {
-    const window = getGoogleSyncWindow();
+    const startedAt = newDate();
+    const window = getGoogleSyncWindow(startedAt);
     const params: calendar_v3.Params$Resource$Events$List = useIncrementalSync
       ? {
           calendarId: feed.url,
@@ -223,7 +224,7 @@ export async function syncGoogleCalendar(
       lastSync: newDate(),
       // An incremental answer keeps the month of the full sync it goes on from.
       syncToken: nextSyncToken
-        ? packSyncToken(nextSyncToken)
+        ? packSyncToken(nextSyncToken, startedAt)
         : useIncrementalSync
           ? feed.syncToken
           : null,
