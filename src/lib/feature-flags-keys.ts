@@ -299,7 +299,7 @@ export const CACHEABLE_FLAGS: ReadonlySet<string> = new Set([
  * Every other known flag, listed on purpose: read fresh on each call. Kill
  * switches (day plan, easy start, idea cards, the day-plan touches), the
  * agent hub (a per-account override gates access), payments, onboarding, signups,
- * the sandbox and the pushes. A known flag must be in exactly one of
+ * the sandbox, the pushes and the trial mail. A known flag must be in exactly one of
  * `CACHEABLE_FLAGS` and this list (a test checks it).
  */
 export const UNCACHED_FLAGS: ReadonlySet<string> = new Set([
@@ -323,6 +323,7 @@ export const UNCACHED_FLAGS: ReadonlySet<string> = new Set([
   AI_NOTES_VISIBLE,
   DAY_FOCUS,
   WHATS_NEW_V2,
+  TRIAL_END_NOTICE,
   PERSONAL_PRESETS_VISIBLE,
   PROJECT_ROADMAP,
 ]);
