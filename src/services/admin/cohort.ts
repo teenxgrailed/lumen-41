@@ -65,24 +65,15 @@ export interface CohortUser {
   userSettings: { onboarding: unknown } | null;
 }
 
-const typedSchema = onboardingAnswersSchema.pick({
-  areas: true,
-  own: true,
-  reps: true,
-});
+const typedSchema = onboardingAnswersSchema.pick({ own: true });
 
 /**
- * Whether these saved answers hold a typed task that went into the week (same
- * rule as `planTasks`: its area is picked and it repeats at least once). Null
- * when there are no answers to read.
+ * Whether the person typed a task of their own, also when it was switched off
+ * again before the week was written. Null when there are no answers to read.
  */
 export function typedOwnTask(saved: unknown): boolean | null {
   const parsed = typedSchema.safeParse(saved);
-  if (!parsed.success) return null;
-  const { areas, own, reps } = parsed.data;
-  return own.some(
-    (task) => areas.includes(task.area) && (reps[task.id] ?? task.rep) > 0
-  );
+  return parsed.success ? parsed.data.own.length > 0 : null;
 }
 
 const utcDay = (date: Date) => date.toISOString().slice(0, 10);
@@ -143,6 +134,11 @@ export function computeCohort(
       ...(unread > 0
         ? [
             `typedOwnTaskInOnboarding leaves out ${unread} who finished without saved answers (skipped, or used the older /setup).`,
+          ]
+        : []),
+      ...(readable.length > 0
+        ? [
+            "typedOwnTaskInOnboarding can be too low: text left in the box without Add is not saved, and a second run or another browser replaces the answers.",
           ]
         : []),
       ...(range.from < STORED_SINCE.onboarding

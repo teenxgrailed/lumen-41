@@ -108,9 +108,9 @@ describe("a task typed inside onboarding", () => {
     expect(typedOwnTask(typed)).toBe(true);
   });
 
-  it("leaves out a typed task that did not go into the week", () => {
-    expect(typedOwnTask({ ...typed, reps: { own1: 0 } })).toBe(false);
-    expect(typedOwnTask({ ...typed, areas: ["fitness"] })).toBe(false);
+  it("still counts a typed task that was switched off again", () => {
+    expect(typedOwnTask({ ...typed, reps: { own1: 0 } })).toBe(true);
+    expect(typedOwnTask({ ...typed, areas: ["fitness"] })).toBe(true);
   });
 
   it("does not guess without answers", () => {
@@ -139,6 +139,7 @@ describe("a task typed inside onboarding", () => {
     expect(cohort.typedOwnTaskInOnboarding).toEqual({ people: 1, outOf: 2 });
     expect(cohort.warnings).toEqual([
       expect.stringMatching(/leaves out 1 who finished/),
+      expect.stringMatching(/can be too low/),
     ]);
     expect(JSON.stringify(cohort)).not.toContain("Anna");
   });
