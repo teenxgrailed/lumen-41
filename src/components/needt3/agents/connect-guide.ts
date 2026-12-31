@@ -36,7 +36,7 @@ export function connectorSteps(): ClientSteps[] {
       id: "claude",
       title: "Add to Claude",
       steps: [
-        "Open claude.ai, then Settings > Connectors (Customize > Connectors in newer apps).",
+        "Open Claude, then Customize > Connectors.",
         'Click "Add custom connector".',
         `Name it Needt and paste ${CONNECTOR_URL} as the URL.`,
         'Click "Add", then "Connect" and sign in to Needt.',

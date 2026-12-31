@@ -114,7 +114,7 @@ export function platformGuides(
       label: "Claude",
       mcpInScheduledRuns: true,
       steps: [
-        `Connect Needt in Claude: claude.ai/customize/connectors → Add → Custom → Web. Paste this address: ${DAILY_AGENT_SERVER_URL}`,
+        `Connect Needt in Claude: claude.ai/customize/connectors → + Add → Add custom connector. Paste this address: ${DAILY_AGENT_SERVER_URL}`,
         "Open Scheduled in Claude's sidebar → New → Set up manually. Leave Repository empty, so the task keeps your Claude memory.",
         "Paste the prompt. Set the trigger to Daily at the first time (" +
           timeLabel +
