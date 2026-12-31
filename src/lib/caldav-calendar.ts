@@ -8,6 +8,7 @@ import { DAVDepth, DAVResponse } from "tsdav";
 
 import { APP_NAME } from "@/lib/app-config";
 import { newCalDAVClient } from "@/lib/caldav-client";
+import { REMOVED_UPSTREAM, isTombstone } from "@/lib/calendar-tombstone";
 import { openConnectedAccountTokens } from "@/lib/connected-account-secrets";
 import { newDate, newDateFromYMD } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
@@ -32,21 +33,7 @@ import {
 
 const LOG_SOURCE = "CalDAVCalendar";
 
-/**
- * `syncStatus` of an event the sync archived because the server no longer
- * returned it. Unlike an event the person deleted (archived with any other
- * status), it is restored when a later sync finds it again.
- */
-export const CALDAV_REMOVED_UPSTREAM = "REMOVED_UPSTREAM";
-
-/** A local deletion the sync must not undo. */
-export function isTombstone(
-  existing: { archivedAt: Date | null; syncStatus?: string | null } | null
-): boolean {
-  return (
-    !!existing?.archivedAt && existing.syncStatus !== CALDAV_REMOVED_UPSTREAM
-  );
-}
+export { isTombstone, REMOVED_UPSTREAM as CALDAV_REMOVED_UPSTREAM };
 
 type CalDAVEvent = CalendarEvent & {
   excludedInstanceStarts?: Date[];
@@ -668,7 +655,7 @@ export class CalDAVCalendarService {
         },
         // Marked as gone upstream (not deleted by the person), so it comes
         // back if a later sync finds it again.
-        data: { archivedAt: newDate(), syncStatus: CALDAV_REMOVED_UPSTREAM },
+        data: { archivedAt: newDate(), syncStatus: REMOVED_UPSTREAM },
       });
 
       // Process events and update database
