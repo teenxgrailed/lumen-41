@@ -1,0 +1,1 @@
+- Admin: `needt_admin_sign_in_methods` also counts methods on accounts with an unconfirmed address.

@@ -250,7 +250,7 @@ export const ADMIN_TOOLS: McpTool[] = [
   defineAdminTool({
     name: "needt_admin_sign_in_methods",
     description:
-      "Admin only, read only. When provider sign-in methods were added, as sums only: all of them, those added within 30 days after a session reset, those added later by people whose reset has no stored date, and those added to a password account before its address was confirmed. Every sum is an upper bound: methods people added themselves are in it. `ours` says how many of the people are our own, QA or sandbox accounts. No names, emails or ids. Needs needt.admin.read.",
+      "Admin only, read only. When provider sign-in methods were added, as sums only: all of them, those added within 30 days after a session reset, those added later by people whose reset has no stored date, those added to a password account before its address was confirmed, and (`onUnconfirmed`, exact) those held now by accounts whose address is not confirmed. The other sums are upper bounds: methods people added themselves are in them. `ours` says how many of the people are our own, QA or sandbox accounts. No names, emails or ids. Needs needt.admin.read.",
     annotations: {
       title: "Admin sign-in methods",
       readOnlyHint: true,
