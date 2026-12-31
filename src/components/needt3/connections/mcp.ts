@@ -131,8 +131,8 @@ export function stepData(
   const tokenCfg = { code: cfg(false), copy: cfg(true) };
   if (id === "claude")
     return [
-      { t: "Open Claude → **Settings** → **Connectors**", x: null },
-      { t: "Click **Add custom connector** and name it Needt", x: null },
+      { t: "Open Claude → **Customize** → **Connectors**", x: null },
+      { t: "Click **+ Add** → **Add custom connector**", x: null },
       paste,
       approve,
     ];

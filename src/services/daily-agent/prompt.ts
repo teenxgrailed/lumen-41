@@ -9,6 +9,11 @@
 export const DAILY_AGENT_PROMPT_VERSION = "2026-12-31.1";
 export const DAILY_AGENT_SKILL = "needt-daily";
 export const DAILY_AGENT_PURPOSE = "daily_agent";
+/**
+ * The address a client connects to, written out in the steps: the AI tools
+ * tab that also shows it is closed on Free.
+ */
+export const DAILY_AGENT_SERVER_URL = "https://mcp.needt.app/mcp";
 /** The run opens this long before the time the person picked. */
 export const DAILY_AGENT_LEAD_MINUTES = 30;
 /** Default run times: a full run in the morning, light ones at midday and evening (owner, 19.12.26). */
@@ -109,7 +114,7 @@ export function platformGuides(
       label: "Claude",
       mcpInScheduledRuns: true,
       steps: [
-        "Connect Needt in Claude: claude.ai/customize/connectors → Add → Custom → Web. Paste the Server URL from Needt: Connections → AI tools → Claude.",
+        `Connect Needt in Claude: claude.ai/customize/connectors → + Add → Add custom connector. Paste this address: ${DAILY_AGENT_SERVER_URL}`,
         "Open Scheduled in Claude's sidebar → New → Set up manually. Leave Repository empty, so the task keeps your Claude memory.",
         "Paste the prompt. Set the trigger to Daily at the first time (" +
           timeLabel +
@@ -124,13 +129,13 @@ export function platformGuides(
       label: "ChatGPT",
       mcpInScheduledRuns: false,
       steps: [
-        "Connect Needt in ChatGPT (see the ChatGPT card above).",
+        `Connect Needt in ChatGPT as an app with this address: ${DAILY_AGENT_SERVER_URL}`,
         "In a new chat, paste the prompt and run it once; approve the Needt tool calls.",
         'Then say: "Run this every day at ' +
           timeLabel +
           '." (or Scheduled → New task).',
         "Turn on task notifications in Settings → Notifications.",
-        "Check this card tomorrow. ChatGPT does not document connectors in scheduled tasks yet, so if it stays yellow, use Claude.",
+        "Look at Agents in Needt tomorrow. ChatGPT does not document connectors in scheduled tasks yet, so if it says Missed a run, use Claude.",
       ],
     },
     {
@@ -143,7 +148,7 @@ export function platformGuides(
         "Ask Gemini to repeat it every day at " +
           timeLabel +
           " (Scheduled in the sidebar).",
-        "Check this card tomorrow. Google does not document connectors in scheduled actions, so if it stays yellow, use Claude.",
+        "Look at Agents in Needt tomorrow. Google does not document connectors in scheduled actions, so if it says Missed a run, use Claude.",
       ],
     },
     {
@@ -151,9 +156,9 @@ export function platformGuides(
       label: "Other AI",
       mcpInScheduledRuns: false,
       steps: [
-        "Connect Needt over MCP (see Other MCP client above).",
+        `Connect Needt over MCP with this address: ${DAILY_AGENT_SERVER_URL}`,
         "Schedule the prompt to run daily at " + timeLabel + " in your tool.",
-        "Run it once now and check that this card turns green.",
+        "Run it once now and check that Agents in Needt shows Ran on time.",
       ],
     },
   ];
