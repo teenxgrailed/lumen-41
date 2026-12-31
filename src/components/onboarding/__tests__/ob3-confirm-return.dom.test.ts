@@ -12,7 +12,7 @@ import { signIn } from "next-auth/react";
 
 import { type Root, createRoot } from "react-dom/client";
 
-import { startingAnswers } from "@/lib/onboarding/answers";
+import { openingAnswers } from "@/lib/onboarding/answers";
 import { clearUserScopedStorage } from "@/lib/pwa/offline-client";
 
 import { Ob3Flow } from "../Ob3Flow";
@@ -54,7 +54,7 @@ jest.mock("../ob3-api", () => ({
 }));
 
 const SESSION = { userId: "u1", verified: true, email: "a@example.com" };
-const MINE = { ...startingAnswers(), name: "Sam", areas: ["work"] };
+const MINE = { ...openingAnswers(), name: "Sam", areas: ["work"] };
 const DAY = 24 * 60 * 60 * 1000;
 
 let host: HTMLDivElement;
@@ -191,10 +191,10 @@ it("signing up by email keeps the answers in the browser only", async () => {
 });
 
 it("signing up with every default still keeps them for the mail link", async () => {
-  await signUp(startingAnswers());
+  await signUp(openingAnswers());
   expect(kept()).toMatchObject({
     email: "a@example.com",
-    a: startingAnswers(),
+    a: openingAnswers(),
   });
 
   /* The link opens a new tab: it has no draft of its own. */
@@ -211,7 +211,7 @@ it("kept defaults give way to answers saved on the server", async () => {
   keep();
   window.localStorage.setItem(
     "ob3-draft-owned",
-    JSON.stringify({ ...kept(), a: startingAnswers() })
+    JSON.stringify({ ...kept(), a: openingAnswers() })
   );
   jest.mocked(fetchSavedAnswers).mockResolvedValue(MINE);
   await mount();
@@ -246,7 +246,7 @@ it.each(["gift", "opening"])(
     window.localStorage.setItem(
       "ob3-draft-owned",
       JSON.stringify({
-        a: startingAnswers(),
+        a: openingAnswers(),
         email: SESSION.email,
         expires: Date.now() + DAY,
       })
@@ -279,7 +279,7 @@ it("signed out in another tab: a failed read goes to sign in and back", async ()
   keep();
   window.localStorage.setItem(
     "ob3-draft-owned",
-    JSON.stringify({ ...kept(), a: startingAnswers() })
+    JSON.stringify({ ...kept(), a: openingAnswers() })
   );
   jest.mocked(fetchSavedAnswers).mockRejectedValue(refused(401));
   const real = Object.getOwnPropertyDescriptor(window, "location")!;
@@ -296,7 +296,7 @@ it("signed out in another tab: a failed read goes to sign in and back", async ()
   expect(assign).toHaveBeenCalledWith(
     "/auth/signin?callbackUrl=%2Fstart%3Fstep%3Dgift%26from%3Dconfirm"
   );
-  expect(kept()).toMatchObject({ a: startingAnswers() });
+  expect(kept()).toMatchObject({ a: openingAnswers() });
   expect(saveAnswersRemote).not.toHaveBeenCalled();
 });
 

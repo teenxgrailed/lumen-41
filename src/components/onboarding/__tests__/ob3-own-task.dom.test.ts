@@ -110,12 +110,34 @@ it("Enter outside the box keeps it too", async () => {
   expect(own()).toEqual([LANDLORD]);
 });
 
-it.each([
-  ["an empty box", ""],
-  ["spaces only", "   "],
-])("%s adds nothing and still goes on", async (_name, text) => {
-  await type(text);
+const cta = () => host.querySelector<HTMLButtonElement>(".ob3-cta")!;
+const NEED = "Type one task or tap a ready one to go on.";
+
+it("starts with no ready-made task ticked and says what is needed", () => {
+  expect(host.querySelectorAll(".ob3-task").length).toBeGreaterThan(0);
+  expect(host.querySelectorAll(".ob3-task.is-on")).toHaveLength(0);
+  expect(cta().disabled).toBe(true);
+  expect(host.textContent).toContain(NEED);
+});
+
+it("spaces do not count as a task", async () => {
+  await type("   ");
+  expect(cta().disabled).toBe(true);
+  expect(host.textContent).toContain(NEED);
+});
+
+it("one tap on a ready-made task lets the person on", async () => {
+  await click(".ob3-task");
+  expect(cta().disabled).toBe(false);
+  expect(host.textContent).not.toContain(NEED);
   await click(".ob3-cta");
   expect(box()).toBeNull();
   expect(own()).toEqual([]);
+});
+
+it("the box comes before the ready-made tasks", () => {
+  const list = host.querySelector(".ob3-tasks")!;
+  expect(
+    box()!.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING
+  ).toBeTruthy();
 });
