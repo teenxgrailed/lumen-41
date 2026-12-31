@@ -870,10 +870,10 @@ function DocShareSheet({ open, onClose }) {
         <div className="docs-share-section">
           <span className="docs-share-label">People with access</span>
           <div className="docs-share-person">
-            <Avatar initials="MK" name="Maks" size={28} />
+            <Avatar initials="MK" name="Mark" size={28} />
             <span className="docs-share-col">
-              <span className="docs-share-strong">Maks <span className="docs-share-you">(you)</span></span>
-              <span className="docs-share-meta">maksym@needt.app</span>
+              <span className="docs-share-strong">Mark <span className="docs-share-you">(you)</span></span>
+              <span className="docs-share-meta">marlon@needt.app</span>
             </span>
             <span className="docs-share-owner">Owner</span>
           </div>
@@ -984,7 +984,7 @@ function DocTopRight() {
   const insertOn = ins.open && ins.tab === "insert";
   return (
     <>
-      <Avatar initials="MK" name="Maks" size={28} />
+      <Avatar initials="MK" name="Mark" size={28} />
       <button type="button" className="nx-btn nx-btn-secondary nx-btn-sm" data-doc-insert-btn="" aria-expanded={insertOn} title="Insert a block — or type / on the page"
         onClick={() => dcOpenInsert(true)}><Icon name="plus" size={14} />Insert</button>
       <button type="button" className="nx-btn nx-btn-secondary nx-btn-sm" data-doc-share-btn="" aria-expanded={share} aria-haspopup="dialog" onClick={() => setShare(true)}><Icon name="users" size={14} />Share</button>
@@ -1145,7 +1145,7 @@ function InfoPanel() {
         <Eyebrow>Properties</Eyebrow>
         <InfoLine icon="calendar" label="Created" value={(doc && doc.created) || "Today"} />
         <InfoLine icon="clock" label="Updated" value={(doc && doc.updated) || "Just now"} />
-        <InfoLine icon="user" label="Author" value="Maks" />
+        <InfoLine icon="user" label="Author" value="Mark" />
         <InfoLine icon="folder" label="Project" value={dcProjectLabel(doc) || "No project"} last />
         <Eyebrow action={<IconButton label="Collapse" variant="ghost" onClick={() => setReview(!review)}><Icon name={review ? "chevron-down" : "chevron-right"} size={14} /></IconButton>}>Review by Needt</Eyebrow>
         {review ? [["spell", "Check spelling and grammar"], ["structure", "Feedback on structure"], ["tone", "Check the tone"], ["clarity", "Make it clearer"]].map(([k, l]) => (
@@ -1252,7 +1252,7 @@ function DocComments({ b, onChange }) {
     document.addEventListener("mousedown", off);
     return () => document.removeEventListener("mousedown", off);
   }, [open]);
-  const send = () => { const t = reply.trim(); if (!t) return; onChange(list.concat([{ id: "cm" + Date.now().toString(36), text: t, quote: "", by: "Maks", at: new Date().toISOString() }])); setReply(""); };
+  const send = () => { const t = reply.trim(); if (!t) return; onChange(list.concat([{ id: "cm" + Date.now().toString(36), text: t, quote: "", by: "Mark", at: new Date().toISOString() }])); setReply(""); };
   const resolve = () => { const before = list; onChange([]); setOpen(false); window.toast("Thread resolved", { undo: () => onChange(before) }); };
   const when = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
   return (
@@ -1779,7 +1779,7 @@ function DocumentScreen({ onBack }) {
     const v = selRef.current; if (!v || !text) return;
     const b = blockById(v.parts[0].id); if (!b) return;
     const before = (b.fmt && b.fmt.comments) || [];
-    const c = { id: "cm" + Date.now().toString(36), text: text, quote: selText(v), by: "Maks", at: new Date().toISOString() };
+    const c = { id: "cm" + Date.now().toString(36), text: text, quote: selText(v), by: "Mark", at: new Date().toISOString() };
     setFmt(b, { comments: before.concat([c]) });
     endSel();
     window.toast("Comment added", { undo: () => { const nb = blockById(b.id); if (nb) setFmt(nb, { comments: before.length ? before : null }); } });

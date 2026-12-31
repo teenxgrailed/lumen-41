@@ -1,15 +1,15 @@
 [
   {
     "boardId": "mb-ss27",
-    "email": "maksym@needt.app",
+    "email": "marlon@needt.app",
     "role": "owner",
-    "name": "Maksym"
+    "name": "Marlon"
   },
   {
     "boardId": "mb-shoot",
-    "email": "maksym@needt.app",
+    "email": "marlon@needt.app",
     "role": "owner",
-    "name": "Maksym"
+    "name": "Marlon"
   },
   {
     "boardId": "mb-shoot",
@@ -19,8 +19,8 @@
   },
   {
     "boardId": "mb-shop",
-    "email": "maksym@needt.app",
+    "email": "marlon@needt.app",
     "role": "owner",
-    "name": "Maksym"
+    "name": "Marlon"
   }
 ]

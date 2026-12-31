@@ -37,7 +37,7 @@ function render(extra: Partial<ChatPanelProps> = {}) {
     scope: { kind: "task", id: "t1", title: "Tank graphic" },
     scopes: [{ kind: "task", id: "t1", title: "Tank graphic" }],
     onScope: jest.fn(),
-    name: "Maksym",
+    name: "Marlon",
     onSend: jest.fn(),
     onStop: jest.fn(),
     onNew: jest.fn(),
@@ -56,7 +56,7 @@ describe("Ask Needt panel", () => {
       "Task: Tank graphic"
     );
     expect(host.querySelector(".chat-hello")?.textContent).toMatch(
-      /^(Good (morning|afternoon|evening)|Up late), Maksym$/
+      /^(Good (morning|afternoon|evening)|Up late), Marlon$/
     );
     expect(host.querySelector(".chat-hello-sub")?.textContent).toBe(
       "I'm looking at “Tank graphic”. Ask what to do with it."

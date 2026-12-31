@@ -29,6 +29,14 @@ export function isOnboardingEntry(path: string): boolean {
   );
 }
 
+/**
+ * The permission page of an app that is being connected right now (Claude, for
+ * one). The app waits for the answer, so it comes before onboarding.
+ */
+export function isConsentPath(path: string): boolean {
+  return path.split(/[?#]/, 1)[0] === "/oauth/authorize";
+}
+
 function isStartPath(path: string): boolean {
   return path === START_PATH || path.startsWith(`${START_PATH}?`);
 }
@@ -36,12 +44,17 @@ function isStartPath(path: string): boolean {
 /**
  * Where the resolver sends a signed-in person. A return to `/start` (an OAuth
  * sign-up begun inside it) goes back there whatever the flag says, so the flow
- * that started the sign-up is the one that finishes it.
+ * that started the sign-up is the one that finishes it. The permission page of
+ * an app comes first too; Today sends the person to onboarding afterwards.
  */
 export function resolveOnboardingTarget(
   entry: string,
   callbackPath: string | null
 ): string {
-  if (callbackPath && isStartPath(callbackPath)) return callbackPath;
+  if (
+    callbackPath &&
+    (isStartPath(callbackPath) || isConsentPath(callbackPath))
+  )
+    return callbackPath;
   return entry;
 }

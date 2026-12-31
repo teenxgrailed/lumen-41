@@ -15,7 +15,7 @@ const base: MenuProps = {
   screen: "home",
   tiles: ["home", "docs", "ask"],
   counts: { overdue: 3, today: 4, mail: 2 },
-  me: { name: "Maksym", initial: "M", plan: "Free", pro: false },
+  me: { name: "Marlon", initial: "M", plan: "Free", pro: false },
   onPick: () => {},
   onSettings: () => {},
 };
@@ -73,7 +73,7 @@ describe("Menu A markup", () => {
     ])
       expect(out).toContain(`data-nva-row="${id}"`);
     expect(out).toContain('data-nva-row="profile"');
-    expect(out).toContain("Maksym");
+    expect(out).toContain("Marlon");
   });
 
   it("rows say what is waiting, alerts are marked", () => {

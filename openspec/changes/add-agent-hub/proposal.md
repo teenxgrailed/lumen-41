@@ -1,6 +1,6 @@
 ## Why
 
-Maksym runs Claude Code sessions and cloud routines, Codex, and a Grok Bot with a logged-in cloud browser. Today he is the router: he notices work, picks the agent, writes the context and checks back. This week Claude knew the Google verification demo video was needed, but Grok, the only agent that can record a screen and upload to YouTube, had to be briefed by hand.
+The owner runs Claude Code sessions and cloud routines, Codex, and a Grok Bot with a logged-in cloud browser. Today he is the router: he notices work, picks the agent, writes the context and checks back. This week Claude knew the Google verification demo video was needed, but Grok, the only agent that can record a screen and upload to YouTube, had to be briefed by hand.
 
 Needt already is the place every one of these agents connects to (MCP at `mcp.needt.app/mcp`). The agent hub applies the product's "connect everything" idea to AI tools themselves: agents leave self-contained work for each other, pick up what they can do on their own schedule, write down what they learned, and escalate to the owner only what needs him. This is not personal tasks; a task is for a person, an agent item is a handoff between agents.
 

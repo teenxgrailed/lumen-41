@@ -396,7 +396,7 @@ function StAvatar({ name, size }) {
 }
 function StNoAccess({ title, kind, owner }) {
   const [asked, setAsked] = React.useState(false);
-  const who = owner || { name: "Lena Hoffmann", email: "lena@demesures.cc" };
+  const who = owner || { name: "Lena Hoffmann", email: "lena@driftwood.cc" };
   const thing = kind === "moodboard" ? "moodboard" : "document";
   return (
     <div className="st-noaccess" data-st-noaccess>

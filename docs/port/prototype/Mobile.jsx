@@ -378,7 +378,7 @@ const mbLeft = (ts) => { const t = ts ? Date.parse(ts) : NaN; if (isNaN(t)) retu
 const MB_ASK = [
   ["Plan my afternoon", "You have 13:30–17:00 mostly free. I'd place the tank graphic first (90 min), then the factory reply and the Ricardo listing — want me to put them in?"],
   ["What's overdue?", "Three things are past their date. The August invoices are the one blocking someone else — start there."],
-  ["Draft a reply to Jonas", "“Hi Jonas, thanks for the update. Thursday works — could you send the samples before 12:00 so we can check them the same day? Best, Maksym”"]
+  ["Draft a reply to Jonas", "“Hi Jonas, thanks for the update. Thursday works — could you send the samples before 12:00 so we can check them the same day? Best, Marlon”"]
 ];
 /* ── The hold → actions layer (wave 3) is in phone-kit.jsx now: PkHold,
    PkActions, PkHueTile, pkOwnGesture (the old Mb* aliases are gone). ── */
@@ -400,7 +400,7 @@ const MB_ASK = [
  * preview picture), text (a note's words, or the caption on any other item),
  * color, colorName, title, ratio, source, createdAt (ISO). Board: createdAt,
  * linkShare, pinterestBoardId / pinterestStatus / pinterestSyncedAt. */
-const MBM_ME = { name: "Maksym", email: "maksym@needt.app" };
+const MBM_ME = { name: "Marlon", email: "marlon@needt.app" };
 
 /* mbmCss: its rules live in styles/mobile.css. */
 
@@ -446,7 +446,7 @@ function mbmSeed() {
       it({ kind: "color", color: "#D7263D", colorName: "Signal red", ratio: 1.1 }, 6 * day),
       img("Chrome bumper", "#1d2227", "#c9d3dc", "stripe", 0.78, { name: "Instagram", domain: "instagram.com" }, 7)
     ]),
-    board("mb-fw27", "Demesures FW27", 20 * day, pin("Streetwear archive", "lost", 3 * day), [
+    board("mb-fw27", "Driftwood FW27", 20 * day, pin("Streetwear archive", "lost", 3 * day), [
       img("Washed black, raw hem", "#26262a", "#5b5b63", "arch", 1.25, { name: "Photos", domain: "" }, 1),
       it({ kind: "color", color: "#B9AE97", colorName: "Bone", ratio: 0.8 }, 1 * day),
       it({ kind: "color", color: "#3E4A3D", colorName: "Moss", ratio: 0.8 }, 1 * day),
@@ -454,7 +454,7 @@ function mbmSeed() {
         thumbnailUrl: mbmArt("#1b1b1d", "#8a8a90", "frame", 1.2), source: { name: "SSENSE", domain: "ssense.com" } }, 2 * day),
       it({ kind: "note", text: "Drop shoulder, but not oversized. Graphic only on the back, 6 cm under the collar.", ratio: 0.6 }, 3 * day),
       img("Label close-up", "#d8d2c4", "#2b2b2b", "stripe", 0.9, null, 4)
-    ], [me("mb-fw27"), { boardId: "mb-fw27", email: "anna@demesures.cc", role: "edit", name: "Anna" }, { boardId: "mb-fw27", email: "tom@studio-k.ch", role: "view", name: "Tom" }]),
+    ], [me("mb-fw27"), { boardId: "mb-fw27", email: "anna@driftwood.cc", role: "edit", name: "Anna" }, { boardId: "mb-fw27", email: "tom@studio-k.ch", role: "view", name: "Tom" }]),
     board("mb-oberwis", "Room, Oberwis", 12 * day, {}, [
       img("Low shelf, one lamp", "#cfc6b6", "#7c6a55", "frame", 1.15, null, 2),
       it({ kind: "color", color: "#E9E4DA", colorName: "Limewash", ratio: 0.75 }, 2 * day),

@@ -47,10 +47,6 @@ same day with the v42 home; it is no longer empty.
 | Needt Budget Features | https://claude.ai/artifact/8dqD5W43aKjW7QiFfrLSyU | Needt Budget |
 | Needt Budget Landing | https://claude.ai/artifact/NKY5vbs54ixUpcWSFcYvAV | Needt Budget |
 | Needt Budget Screens | https://claude.ai/artifact/LQ1gspshdGfs5yoAppvPwh | Needt Budget |
-| Demesures | https://claude.ai/artifact/QYZ4L3VHSVxXkphbyUc3n5 | Demesures |
-| Demesures Store | https://claude.ai/artifact/RKdYxo2tSxxa2C2kpBpK4y | Demesures |
-| Demesures ERD Prototype | https://claude.ai/artifact/YRJ5x679RjSowQUUF6TLnV | Demesures |
-| Demesures Merged Prototype | https://claude.ai/artifact/ViUWy6gDMHDWMQX4NRvmJb | Demesures |
 | gamingbar.ch — Grundriss & Moodboard | https://claude.ai/artifact/2aFjUcZ6fpJagYYmcrk71o | personal |
 | Осветление корней | https://claude.ai/artifact/5yW2HpTBmA2eyJEkRMfmQ9 | personal |
 

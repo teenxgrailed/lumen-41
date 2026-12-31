@@ -342,7 +342,7 @@
       "short_in_your_voice_ready_to_copy": "Short, in your voice, ready to copy"
     },
     "CHAT_NAME": {
-      "maksym": "Maksym"
+      "marlon": "Marlon"
     },
     "chatGreeting": {
       "good_evening": "Good evening",
@@ -910,9 +910,9 @@
       "enter_a_full_email_address": "Enter a full email address.",
       "already_on_this_page": "Already on this page.",
       "people_with_access": "People with access",
-      "maks": "Maks",
+      "mark": "Mark",
       "you": "(you)",
-      "maksym_needt_app": "maksym@needt.app",
+      "marlon_needt_app": "marlon@needt.app",
       "owner": "Owner",
       "role_for": "Role for",
       "remove": "Remove",
@@ -1506,7 +1506,7 @@
       "photos": "Photos"
     },
     "MBM_ME": {
-      "maksym": "Maksym"
+      "marlon": "Marlon"
     },
     "MbmPinMark": {
       "px_1_georgia_serif": "px/1 Georgia, serif",
@@ -1682,7 +1682,7 @@
   },
   "SettingsScreen.jsx": {
     "ME": {
-      "maksym_k": "Maksym K."
+      "marlon_k": "Marlon K."
     },
     "ThemeTile": {
       "unlock_the_time_theme_with_pro": "Unlock the Time theme with Pro"
@@ -1856,7 +1856,7 @@
       "last_changed_in_august": "Last changed in August.",
       "change": "Change",
       "google": "Google",
-      "maksym_k_gmail_com": "maksym.k@gmail.com",
+      "marlon_k_gmail_com": "marlon.k@gmail.com",
       "disconnect": "Disconnect",
       "apple": "Apple",
       "not_set_up": "Not set up",
@@ -1917,7 +1917,7 @@
   },
   "Sidebar.jsx": {
     "SB_USER": {
-      "maksym": "Maksym"
+      "marlon": "Marlon"
     },
     "sbPlanLine": {
       "pro_lifetime": "Pro · Lifetime",
@@ -2126,16 +2126,16 @@
     },
     "CN_META": {
       "gmail": "Gmail",
-      "maksym_a_gmail_com": "maksym.a@gmail.com",
+      "marlon_a_gmail_com": "marlon.a@gmail.com",
       "outlook": "Outlook",
-      "maksym_outlook_com": "maksym@outlook.com",
+      "marlon_outlook_com": "marlon@outlook.com",
       "token_expired_last_sync_06_12": "Token expired · last sync 06:12",
       "icloud_mail": "iCloud Mail",
-      "maksym_icloud_com": "maksym@icloud.com",
+      "marlon_icloud_com": "marlon@icloud.com",
       "proton_mail": "Proton Mail",
-      "maksym_proton_me": "maksym@proton.me",
+      "marlon_proton_me": "marlon@proton.me",
       "fastmail": "Fastmail",
-      "maksym_fastmail_com": "maksym@fastmail.com",
+      "marlon_fastmail_com": "marlon@fastmail.com",
       "slack": "Slack",
       "telegram": "Telegram",
       "teenx": "@teenx",
@@ -2147,16 +2147,16 @@
       "zoom": "Zoom",
       "calendly": "Calendly",
       "notion": "Notion",
-      "maksyms_workspace": "Maksym’s workspace",
+      "marlons_workspace": "Marlon’s workspace",
       "linear": "Linear",
-      "demesures": "Demesures",
+      "driftwood": "Driftwood",
       "jira": "Jira",
       "asana": "Asana",
-      "maksym_my_workspace": "Maksym · My workspace",
+      "marlon_my_workspace": "Marlon · My workspace",
       "trello": "Trello",
-      "maksyms_boards": "Maksym’s boards",
+      "marlons_boards": "Marlon’s boards",
       "clickup": "ClickUp",
-      "demesures_workspace": "Demesures workspace",
+      "driftwood_workspace": "Driftwood workspace",
       "todoist": "Todoist",
       "obsidian": "Obsidian",
       "vault_needt_notes": "Vault · Needt notes",
@@ -2168,13 +2168,13 @@
       "box": "Box",
       "github": "GitHub",
       "figma": "Figma",
-      "maksym_demesures_team": "Maksym · Demesures team",
+      "marlon_driftwood_team": "Marlon · Driftwood team",
       "pinterest": "Pinterest",
       "teenx_pinterest": "teenx · Pinterest",
       "canva": "Canva",
-      "maksym_demesures": "Maksym · Demesures",
+      "marlon_driftwood": "Marlon · Driftwood",
       "miro": "Miro",
-      "demesures_team": "Demesures team",
+      "driftwood_team": "Driftwood team",
       "spotify": "Spotify",
       "claude": "Claude",
       "chatgpt": "ChatGPT",
@@ -2341,7 +2341,7 @@
       "see_plans": "See plans"
     },
     "CnCard": {
-      "needt_mcp_maksym": "Needt MCP · maksym",
+      "needt_mcp_marlon": "Needt MCP · marlon",
       "syncing": "Syncing…",
       "last_used": "Last used",
       "synced": "Synced",
@@ -2724,8 +2724,8 @@
       "back_to_the_menu": "Back to the menu",
       "settings": "Settings",
       "m": "M",
-      "maksym": "Maksym",
-      "maksym_needt_app": "maksym@needt.app",
+      "marlon": "Marlon",
+      "marlon_needt_app": "marlon@needt.app",
       "appearance": "Appearance",
       "theme": "Theme",
       "light": "Light",
@@ -2747,7 +2747,7 @@
       "menu": "Menu",
       "you_are_here": "You are here",
       "m": "M",
-      "maksym": "Maksym",
+      "marlon": "Marlon",
       "account_plan_and_sign_out": "Account, plan and sign out",
       "every_place": "Every place",
       "you_are_in": "— you are in",
@@ -3704,7 +3704,7 @@
       "sync_settings_2": "Sync settings ·",
       "done": "Done",
       "account": "Account",
-      "needt_mcp_maksym": "Needt MCP · maksym",
+      "needt_mcp_marlon": "Needt MCP · marlon",
       "lost_access": "Lost access",
       "disconnect": "Disconnect",
       "setup_steps": "Setup steps",
@@ -3769,7 +3769,7 @@
       "can_view": "Can view",
       "people": "People",
       "owner": "Owner",
-      "maksym_you": "Maksym (you)",
+      "marlon_you": "Marlon (you)",
       "only": "Only",
       "can_change_who_has_access": "can change who has access."
     },
@@ -3807,7 +3807,7 @@
   },
   "phone-settings.jsx": {
     "PS_ME": {
-      "maksym_k": "Maksym K."
+      "marlon_k": "Marlon K."
     },
     "PsPicker": {
       "choose": "Choose"
@@ -3871,7 +3871,7 @@
       "change_password": "Change password",
       "change": "Change",
       "google": "Google",
-      "maksym_k_gmail_com": "maksym.k@gmail.com",
+      "marlon_k_gmail_com": "marlon.k@gmail.com",
       "disconnect_google": "Disconnect Google",
       "disconnect": "Disconnect",
       "apple": "Apple",
@@ -4315,7 +4315,7 @@
       "go_to_documents": "Go to Documents"
     },
     "ME": {
-      "maksym": "Maksym"
+      "marlon": "Marlon"
     },
     "MB_PINS": {
       "boxy_wool_overshirt": "Boxy wool overshirt",
@@ -4549,7 +4549,7 @@
       "date_updated": "Date updated"
     },
     "OWNER": {
-      "maksym": "Maksym"
+      "marlon": "Marlon"
     },
     "boards": {
       "everything_all_at_once": "Everything, all at once",
@@ -4900,7 +4900,7 @@
       "commented_on": "commented on",
       "13_12_everywhere_in_chrome_agreed": "“13/12 everywhere in chrome, agreed.”",
       "mentioned_you_in": "mentioned you in",
-      "maksym_can_you_confirm_the_moq": "“@Maksym can you confirm the MOQ?”",
+      "marlon_can_you_confirm_the_moq": "“@Marlon can you confirm the MOQ?”",
       "placed_3_tasks_into": "placed 3 tasks into",
       "your_morning_had_2_h_free": "Your morning had 2 h free."
     },

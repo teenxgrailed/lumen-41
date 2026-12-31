@@ -110,9 +110,9 @@ const PageButton = DS.Button, PageIcon = DS.Icon, PageSeg = DS.SegmentedControl,
  * they sit on one page. The sheet renders the same components as the flow. */
 const STATES = [
   { id: "signup", label: "Sign up — empty", note: "First load. The plate is already running; nothing is asked twice.", mode: "signup", seed: {} },
-  { id: "errors", label: "Sign up — field errors", note: "Pressed with a bad address and a short password. Each error names the fix under its own field.", mode: "signup", seed: { mail: "maksym.needt", pass: "short", touched: true } },
+  { id: "errors", label: "Sign up — field errors", note: "Pressed with a bad address and a short password. Each error names the fix under its own field.", mode: "signup", seed: { mail: "marlon.needt", pass: "short", touched: true } },
   { id: "taken", label: "Sign up — address taken", note: "The pair is refused, not the field: the message sits above the button, where the press happened.", mode: "signup", seed: { mail: "taken@needt.app", pass: "longenough", touched: true, refused: "taken" } },
-  { id: "wrong", label: "Sign in — no match", note: "Sign in never says which half was wrong.", mode: "login", seed: { mail: "maksym@needt.app", pass: "wrongpass", touched: true, refused: "wrong" } }
+  { id: "wrong", label: "Sign in — no match", note: "Sign in never says which half was wrong.", mode: "login", seed: { mail: "marlon@needt.app", pass: "wrongpass", touched: true, refused: "wrong" } }
 ];
 const OB_STATES = [
   { id: "ob1", label: "Setup 1 — you", note: "Name, zone, theme. The plate holds two blocks: enough to show what it is.", step: 0 },

@@ -35,7 +35,7 @@ const mockSignOutAll = jest.fn();
 
 jest.mock("next-auth/react", () => ({
   useSession: () => ({
-    data: { user: { name: "Maksym K", email: "m@needt.app", image: null } },
+    data: { user: { name: "Marlon K", email: "m@needt.app", image: null } },
   }),
   signOut: (...a: unknown[]) => mockSignOut(...a),
 }));
@@ -280,7 +280,7 @@ describe("the list and its pages", () => {
   it("shows you, the Pro plate on Free and a row for every page", async () => {
     routes[URLS.billing] = billing();
     await mount();
-    expect(q("[data-ps-profile]")?.textContent).toContain("Maksym K");
+    expect(q("[data-ps-profile]")?.textContent).toContain("Marlon K");
     expect(q("[data-ps-tier]")?.textContent).toBe("Free");
     expect(q("[data-ps-pro]")).not.toBeNull();
     for (const id of [

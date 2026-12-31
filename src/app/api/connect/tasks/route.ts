@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { authenticateConnectorRequest } from "@/services/connectors/auth";
+import { personDay } from "@/services/connectors/today";
+import { whereShown } from "@/services/connectors/where-shown";
 import { queueEasyStart } from "@/services/easy-start/queue";
 import { getPage } from "@/services/pages/page-service";
 import { checkStageLink } from "@/services/roadmap/stage-link";
@@ -25,6 +27,7 @@ import { WorkspaceRole } from "@prisma/client";
 
 import { recordActivation } from "@/lib/activation-events";
 import { workspaceDataScopeWhere } from "@/lib/auth/workspace-auth";
+import { newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
 import { DOC_ORIGIN, withOriginPageId } from "@/lib/needt3/origin-page";
 import { iconOnCreate } from "@/lib/needt3/task-brand";
@@ -39,6 +42,16 @@ import {
 } from "@/types/task";
 
 const LOG_SOURCE = "connect-tasks";
+
+/** Where the person sees the new task. The task is saved: never throws. */
+async function shownAt(userId: string, task: Parameters<typeof whereShown>[0]) {
+  try {
+    const { timeZone } = await personDay(userId, newDate());
+    return whereShown(task, timeZone, newDate());
+  } catch {
+    return undefined;
+  }
+}
 
 const UNSCHEDULED_NOTE =
   "The task is created, but the scheduler could not run, so it may have no time yet. Do not create it again.";
@@ -424,6 +437,7 @@ export async function POST(request: NextRequest) {
   return NextResponse.json(
     {
       ...withOriginPageId(scheduledTask || task),
+      where: await shownAt(userId, scheduledTask || task),
       ...(unscheduled ? { note: UNSCHEDULED_NOTE } : {}),
     },
     { status: 201 }

@@ -436,7 +436,7 @@ function SharedScreen() {
    mobile screen reads and writes the same boards. The whole section sits in
    one closure so its helpers never collide with Mobile.jsx's Mb* globals. */
 const MoodboardsScreen = (() => {
-  const ME = { name: "Maksym", email: "maksym@needt.app", role: "owner" };
+  const ME = { name: "Marlon", email: "marlon@needt.app", role: "owner" };
   const mbId = (p) => (p || "it") + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const DAY = 86400000;
 
@@ -1422,7 +1422,7 @@ const MoodboardsScreen = (() => {
 
   /* Boards in the joined database shape (Board + its BoardItem and
      BoardMember rows), written through window.boardsView. */
-  const OWNER = (id) => ({ boardId: id, email: "maksym@needt.app", role: "owner", name: "Maksym" });
+  const OWNER = (id) => ({ boardId: id, email: "marlon@needt.app", role: "owner", name: "Marlon" });
   function boards(kind) {
     const base = window.mbSeed ? window.mbSeed() : [];
     if (kind === "reset") return base;

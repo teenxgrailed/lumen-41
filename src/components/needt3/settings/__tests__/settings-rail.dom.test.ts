@@ -21,7 +21,7 @@ let planKind = "free";
 
 jest.mock("next-auth/react", () => ({
   useSession: () => ({
-    data: { user: { name: "Maksym K.", email: "maksym@needt.app" } },
+    data: { user: { name: "Marlon K.", email: "marlon@needt.app" } },
   }),
 }));
 jest.mock("next/navigation", () => ({

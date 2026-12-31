@@ -738,7 +738,7 @@ function CnCard({ id, state, sync, busy, index, onConnect, onReconnect, onSync, 
   const m = CN_META[id];
   const on = state === "connected", down = state === "disconnected";
   const wait = state === "connecting" || busy === "connect";
-  const account = m.ai ? "Needt MCP · maksym" : m.account;
+  const account = m.ai ? "Needt MCP · marlon" : m.account;
   const meta = busy === "sync" ? "Syncing…" : on ? (m.ai ? "Last used " : "Synced ") + (sync || "just now") : down ? (m.lost || "Access ended — reconnect to sync") : null;
   const items = m.ai
     ? [["list-numbers", "Show setup steps", onConnect, false, "data-cn-steps-again"], ["unlink", "Disconnect…", onDisconnect, true, "data-cn-disconnect"]]
