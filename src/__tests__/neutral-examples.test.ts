@@ -9,7 +9,6 @@ import { extname, join, relative } from "node:path";
 const NOT_IN_EXAMPLES = new Set([
   "d769c3588479a05c",
   "32b89260fec1e2d9",
-  "5347c714ee012252",
   "91f8ceb6b4189adc",
   "d3fa5b799e2465cb",
   "222546a3f24e4dbd",
