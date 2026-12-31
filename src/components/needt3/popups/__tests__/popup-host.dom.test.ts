@@ -245,36 +245,86 @@ it("releases the claim when the page closes before it could be drawn", async () 
   ]);
 });
 
-it("looks again when the person comes back to an app left open", async () => {
-  racing = false;
-  served = null as unknown as PopupView;
+describe("an app left open", () => {
+  const HOUR = 60 * 60 * 1000;
   const asks = () =>
     fetchMock.mock.calls.filter(([url]) =>
       String(url).startsWith("/api/popups/next")
     ).length;
+  const wait = (ms: number) =>
+    act(async () => {
+      await jest.advanceTimersByTimeAsync(ms);
+    });
   const back = async () => {
     await act(async () => {
       document.dispatchEvent(new Event("visibilitychange"));
       window.dispatchEvent(new Event("focus"));
     });
-    await firstCheck();
+    await wait(5_000);
   };
-  await firstCheck();
-  expect(asks()).toBe(1);
+  const none = null as unknown as PopupView;
 
-  await back(); // a glance away changes nothing
-  expect(asks()).toBe(1);
-
-  await act(async () => {
-    jest.advanceTimersByTime(6 * 60 * 60 * 1000);
+  beforeEach(() => {
+    racing = false;
+    served = none;
   });
-  expect(asks()).toBe(1); // not on its own, only when the person is there
-  served = trialPopup;
-  await back();
-  expect(asks()).toBe(2); // once, though both events fired
-  expect(host.querySelector("[data-popup-card]")?.textContent).toContain(
-    "Your trial ends tomorrow"
-  );
+
+  it("asks again after some hours, once, and then shows what is due", async () => {
+    await wait(5_000);
+    expect(asks()).toBe(1);
+    await back(); // a glance away changes nothing
+    expect(asks()).toBe(1);
+    await wait(5 * HOUR);
+    expect(asks()).toBe(1);
+    served = trialPopup;
+    await wait(1.5 * HOUR); // the window stayed in front: no event at all
+    expect(asks()).toBe(2);
+    expect(host.querySelector("[data-popup-card]")?.textContent).toContain(
+      "Your trial ends tomorrow"
+    );
+  });
+
+  it("does not use up the hours while a popup may not show", async () => {
+    await wait(5_000);
+    free = false; // another popup a while ago, focus, a dialog
+    await wait(7 * HOUR);
+    await back();
+    expect(asks()).toBe(1);
+    free = true;
+    await back();
+    await wait(30_000); // at the latest on the next try
+    expect(asks()).toBe(2);
+  });
+
+  it("does not use up the hours when nobody answered", async () => {
+    fetchMock.mockRejectedValueOnce(new Error("offline"));
+    await wait(5_000);
+    expect(asks()).toBe(1);
+    await wait(30_000);
+    expect(asks()).toBe(2);
+    await back();
+    expect(asks()).toBe(2); // that one was answered
+  });
+
+  it("sends the device's time zone", async () => {
+    await wait(5_000);
+    const url = String(fetchMock.mock.calls[0][0]);
+    expect(new URLSearchParams(url.split("?")[1]).get("tz")).toBe(
+      Intl.DateTimeFormat().resolvedOptions().timeZone
+    );
+  });
+
+  it("gives back a popup that waited past midnight", async () => {
+    served = trialPopup;
+    racing = true;
+    await wait(5_000);
+    expect(host.querySelector("[data-popup-card]")).toBeNull();
+    expect(events()).toEqual([]);
+    jest.setSystemTime(Date.now() + 24 * HOUR);
+    await wait(1_000);
+    expect(events().map((e) => e.event)).toEqual(["release"]);
+    expect(host.querySelector("[data-popup-card]")).toBeNull();
+  });
 });
 
 it("does not ask for another popup while one is waiting", async () => {

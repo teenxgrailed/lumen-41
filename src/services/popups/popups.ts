@@ -359,6 +359,8 @@ export interface NextPopupParams {
   /** Set when a limit has just blocked an action. */
   limit: PopupLimit | null;
   ctx: PopupContext;
+  /** The device's zone, when it sent a real one; else the stored one is used. */
+  timeZone?: string | null;
 }
 
 /** The advisory lock every popup source takes before it claims the slot. */
@@ -470,7 +472,12 @@ export async function getNextPopup(
   if (!facts) return null;
 
   const candidates: PopupCandidate[] = [
-    ...trialMoments(facts.user.plan, facts.trialEndsAt, now, facts.timeZone),
+    ...trialMoments(
+      facts.user.plan,
+      facts.trialEndsAt,
+      now,
+      params.timeZone ?? facts.timeZone
+    ),
   ];
   // Until onboarding is done, only a trial moment may show (review L7).
   if (facts.onboardingDone) {

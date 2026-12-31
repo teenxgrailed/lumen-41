@@ -294,6 +294,11 @@ describe("getNextPopup: plan moments", () => {
     expect((await getNextPopup("u1", params(), NOW))?.title).toBe(
       "Your trial ends today"
     );
+    // The device knows better than the stored zone.
+    const here = { ...params(), timeZone: "Europe/Zurich" };
+    expect((await getNextPopup("u1", here, NOW))?.title).toBe(
+      "Your trial ends tomorrow"
+    );
   });
 
   it("shows a trial warning to an account two days old", async () => {
