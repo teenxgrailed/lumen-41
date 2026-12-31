@@ -1,6 +1,7 @@
 import { assertPublicHost } from "@/services/oauth/safe-fetch";
-import { DAVClient } from "tsdav";
+import type { DAVClient } from "tsdav";
 
+import { newCalDAVClient } from "@/lib/caldav-client";
 import { logger } from "@/lib/logger";
 
 const LOG_SOURCE = "CalDAVUtils";
@@ -280,15 +281,7 @@ export function createCalDAVClient(
   username: string,
   password: string
 ) {
-  return new DAVClient({
-    serverUrl,
-    credentials: {
-      username,
-      password,
-    },
-    authMethod: "Basic" as const,
-    defaultAccountType: "caldav" as const,
-  });
+  return newCalDAVClient(serverUrl, username, password);
 }
 
 /**
