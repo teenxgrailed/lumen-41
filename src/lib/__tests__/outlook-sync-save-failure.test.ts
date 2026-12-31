@@ -1,3 +1,4 @@
+import { currentSyncToken } from "@/lib/calendar-sync-window";
 import { syncOutlookCalendar } from "@/lib/outlook-sync";
 
 const findFirst = jest.fn();
@@ -66,6 +67,6 @@ describe("Outlook delta sync save failures", () => {
       { id: "f", url: "cal" },
       "old-token"
     );
-    expect(result.nextSyncToken).toBe("new");
+    expect(currentSyncToken(result.nextSyncToken)).toBe("new");
   });
 });

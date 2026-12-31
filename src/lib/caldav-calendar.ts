@@ -8,6 +8,7 @@ import { DAVDepth, DAVResponse } from "tsdav";
 
 import { APP_NAME } from "@/lib/app-config";
 import { newCalDAVClient } from "@/lib/caldav-client";
+import { insideSyncWindow } from "@/lib/calendar-sync-window";
 import { REMOVED_UPSTREAM, isTombstone } from "@/lib/calendar-tombstone";
 import { openConnectedAccountTokens } from "@/lib/connected-account-secrets";
 import { newDate, newDateFromYMD } from "@/lib/date-utils";
@@ -373,9 +374,37 @@ export class CalDAVCalendarService {
 
     // Fetch calendar objects
     const calendarObjects = await client.calendarQuery(queryParams);
+    await this.assertCalendarAnswered(client, calendarPath, calendarObjects);
 
     // Process the calendar objects to extract master events
     return await this.processCalendarObjects(calendarObjects);
+  }
+
+  /**
+   * tsdav does not throw when the server refuses a query: a failure comes back
+   * as one entry with the unparsed body, and one without a body as an empty
+   * list. Either would read as "this calendar has no events".
+   */
+  private async assertCalendarAnswered(
+    client: ExtendedDAVClient,
+    calendarPath: string,
+    answer: DAVResponse[]
+  ): Promise<void> {
+    const refused = answer.find((entry) => typeof entry.raw === "string");
+    if (refused) {
+      throw new Error(`CalDAV query failed with status ${refused.status}`);
+    }
+    if (answer.length > 0) return;
+    const [calendar] = await client.propfind({
+      url: calendarPath,
+      props: { "d:resourcetype": {} },
+      depth: "0" as DAVDepth,
+    });
+    if (!calendar?.ok || typeof calendar.raw === "string") {
+      throw new Error(
+        `CalDAV calendar did not answer, status ${calendar?.status ?? "none"}`
+      );
+    }
   }
 
   /**
@@ -652,6 +681,14 @@ export class CalDAVCalendarService {
             externalEventIds.length > 0
               ? { notIn: externalEventIds }
               : { not: null },
+          // A series' own row keeps the date it began on, however long ago.
+          OR: [
+            { isMaster: true },
+            insideSyncWindow({
+              timeMin: timeRange.start,
+              timeMax: timeRange.end,
+            }),
+          ],
         },
         // Marked as gone upstream (not deleted by the person), so it comes
         // back if a later sync finds it again.

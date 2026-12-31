@@ -109,6 +109,10 @@ it("events missing upstream are archived as REMOVED_UPSTREAM", async () => {
       feedId: FEED.id,
       archivedAt: null,
       externalEventId: { notIn: ["a"] },
+      OR: [
+        { isMaster: true },
+        { end: { gt: expect.any(Date) }, start: { lt: expect.any(Date) } },
+      ],
     },
     data: {
       archivedAt: expect.any(Date),

@@ -1,6 +1,12 @@
 import { Client } from "@microsoft/microsoft-graph-client";
 import type { Prisma } from "@prisma/client";
 
+import {
+  currentSyncToken,
+  insideSyncWindow,
+  packSyncToken,
+} from "@/lib/calendar-sync-window";
+import { REMOVED_UPSTREAM, isTombstone } from "@/lib/calendar-tombstone";
 import { convertToUTC, newDate, newDateFromYMD } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
 import { convertOutlookRecurrenceToRRule } from "@/lib/outlook-calendar";
@@ -170,10 +176,13 @@ export async function saveEventToDatabase(
   });
 
   if (existingEvent) {
-    if (existingEvent.archivedAt) return existingEvent;
+    if (isTombstone(existingEvent)) return existingEvent;
     return await prisma.calendarEvent.update({
       where: { id: existingEvent.id },
-      data: synchronizedEventData as Prisma.CalendarEventUpdateInput,
+      data: {
+        ...synchronizedEventData,
+        archivedAt: null,
+      } as Prisma.CalendarEventUpdateInput,
     });
   }
 
@@ -392,9 +401,13 @@ export async function processMasterEvent(
 export async function syncOutlookCalendar(
   client: Client,
   feed: { id: string; url: string },
-  lastSyncToken?: string | null,
+  /** As stored on the feed; see `packSyncToken`. */
+  storedSyncToken?: string | null,
   forceFullSync?: boolean
 ) {
+  const startedAt = newDate();
+  const window = getOutlookSyncWindow(startedAt);
+  const lastSyncToken = currentSyncToken(storedSyncToken, startedAt);
   let fullSync = Boolean(forceFullSync || !lastSyncToken);
   let syncResult;
   try {
@@ -442,10 +455,10 @@ export async function syncOutlookCalendar(
             externalEventId: eventId,
           },
         });
-        if (existingEvent) {
+        if (existingEvent && !existingEvent.archivedAt) {
           await prisma.calendarEvent.update({
             where: { id: existingEvent.id },
-            data: { archivedAt: newDate() },
+            data: { archivedAt: newDate(), syncStatus: REMOVED_UPSTREAM },
           });
         }
       } catch (error) {
@@ -543,10 +556,15 @@ export async function syncOutlookCalendar(
           externalEventIds.length > 0
             ? { notIn: externalEventIds }
             : { not: null },
+        // A series' own row keeps the date it began on, however long ago.
+        OR: [{ isMaster: true }, insideSyncWindow(window)],
       },
-      data: { archivedAt: newDate() },
+      data: { archivedAt: newDate(), syncStatus: REMOVED_UPSTREAM },
     });
   }
 
-  return { processedEventIds, nextSyncToken };
+  return {
+    processedEventIds,
+    nextSyncToken: nextSyncToken && packSyncToken(nextSyncToken, startedAt),
+  };
 }
