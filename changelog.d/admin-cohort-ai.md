@@ -1,0 +1,1 @@
+- Admin connector: `needt_admin_cohort` compares people who connected their own AI with the rest: visits, AI calls and return after 7 and 14 days, as sums.

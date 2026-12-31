@@ -10,6 +10,13 @@ import { prisma } from "@/lib/prisma";
 jest.mock("@/lib/prisma", () => ({
   prisma: { user: { findMany: jest.fn() }, task: { findMany: jest.fn() } },
 }));
+jest.mock("@/services/admin/cohort-assistant", () => ({
+  assistantFacts: jest.fn(async () => ({
+    connected: new Map(),
+    dailyAgent: new Set(),
+  })),
+  computeAssistant: jest.fn(() => ({ connectedAssistant: { people: 0 } })),
+}));
 jest.mock("@/lib/onboarding/server", () => ({
   ONBOARDING_SOURCE: "onboarding",
 }));
