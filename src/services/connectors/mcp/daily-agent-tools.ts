@@ -51,7 +51,7 @@ export function buildDailyAgentTools(hubTool: HubToolBuilder): McpTool[] {
         name: "needt_daily_agent",
         title: "Daily agent status",
         description:
-          'The person\'s daily agent: their own AI visiting Needt on a schedule (default 07:00 full run, 13:00 and 19:00 light runs) to groom tasks and memory and leave a run report. Returns whether it is set up, health (green: ran on time; yellow: last run missed, failed or late; red: no run for 48 h; waiting; off), the latest report and the next run. If it is not set up, offer the person to set it up (needt_daily_agent_setup), then give them the prompt and the steps for their AI from include: ["prompt"]. During a daily run, include: ["queue"] returns the overdue, undated and stuck tasks to groom.',
+          'The person\'s daily agent: their own AI visiting Needt on a schedule (default one full run at 07:00; the person can add later light runs) to groom tasks and memory and leave a run report. Returns whether it is set up, health (green: ran on time; yellow: last run missed, failed or late; red: no run for 48 h; waiting; off), the latest report and the next run. If it is not set up, offer the person to set it up (needt_daily_agent_setup), then give them the prompt and the steps for their AI from include: ["prompt"]. During a daily run, include: ["queue"] returns the overdue, undated and stuck tasks to groom.',
         input: z.object({
           include: z
             .array(z.enum(["prompt", "queue"]))
@@ -109,7 +109,7 @@ export function buildDailyAgentTools(hubTool: HubToolBuilder): McpTool[] {
         name: "needt_daily_agent_setup",
         title: "Set up the daily agent",
         description:
-          'Set up the person\'s daily agent, change its times, or pause it. Only when the person asked for it. times are the local times their AI will run (HH:MM, all on one minute, default 07:00, 13:00 and 19:00; the first is a full run, later ones light); Needt opens each run 30 minutes earlier so it is waiting. Works on every plan. After setup, give the person the prompt (needt_daily_agent include ["prompt"]) to schedule in their AI.',
+          'Set up the person\'s daily agent, change its times, or pause it. Only when the person asked for it. times are the local times their AI will run (HH:MM, all on one minute, default 07:00 only, and an agent already set up keeps its times when you leave them out; the first is a full run, later ones light, and each needs its own scheduled task in their AI); Needt opens each run 30 minutes earlier so it is waiting. Works on every plan. After setup, give the person the prompt (needt_daily_agent include ["prompt"]) to schedule in their AI.',
         input: dailyAgentSetupInput,
         write: true,
         idempotent: true,

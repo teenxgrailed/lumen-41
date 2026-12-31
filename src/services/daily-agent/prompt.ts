@@ -17,7 +17,7 @@ export const DAILY_AGENT_SERVER_URL = "https://mcp.needt.app/mcp";
 /** The run opens this long before the time the person picked. */
 export const DAILY_AGENT_LEAD_MINUTES = 30;
 /** Default run times: a full run in the morning, light ones at midday and evening (owner, 19.12.26). */
-export const DAILY_AGENT_DEFAULT_TIMES = ["07:00", "13:00", "19:00"] as const;
+export const DAILY_AGENT_DEFAULT_TIMES = ["07:00"] as const;
 /** Most runs a day: the worker sweeps every five minutes, and each run costs the person's AI plan. */
 export const DAILY_AGENT_MAX_RUNS = 4;
 
@@ -104,7 +104,7 @@ function modelLine(model: DailyAgentModel, platform: DailyAgentPlatform) {
 
 /** Setup steps per AI, checked against each product's help pages on 19.12.26. */
 export function platformGuides(
-  /** One time, or "07:00, 13:00 and 19:00". */
+  /** One time ("07:00"), or "07:00, 13:00 and 19:00". */
   timeLabel: string,
   model: DailyAgentModel = "sonnet"
 ): PlatformGuide[] {
@@ -116,9 +116,9 @@ export function platformGuides(
       steps: [
         `Connect Needt in Claude: claude.ai/customize/connectors → + Add → Add custom connector. Paste this address: ${DAILY_AGENT_SERVER_URL}`,
         "Open Scheduled in Claude's sidebar → New → Set up manually. Leave Repository empty, so the task keeps your Claude memory.",
-        "Paste the prompt. Set the trigger to Daily at the first time (" +
-          timeLabel +
-          "). Claude runs a task at one time a day, so make one task per time with the same prompt.",
+        timeLabel.includes(" and ")
+          ? `Paste the prompt. Set the trigger to Daily at the first time (${timeLabel}). Claude runs a task at one time a day, so make one task per time with the same prompt.`
+          : `Paste the prompt. Set the trigger to Daily at ${timeLabel}.`,
         modelLine(model, "claude"),
         'Keep the mode on Auto, and under Advanced settings → Connectors make sure Needt is on (not "Always ask").',
         "In Claude, press Run now on the task once, then check that Needt shows Ran on time.",

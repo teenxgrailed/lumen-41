@@ -122,6 +122,26 @@ describe("setupDailyAgent", () => {
 });
 
 describe("setupDailyAgent times", () => {
+  it("a new one with no times named gets one visit at 07:00", async () => {
+    db.hubRecurrence.findFirst.mockResolvedValue(null);
+    (createItemWithRecurrence as jest.Mock).mockResolvedValue({ item: {} });
+    await setupDailyAgent(key, {});
+    const [, input] = (createItemWithRecurrence as jest.Mock).mock.calls[0];
+    expect(input.recurrence.rrule).toBe(
+      "FREQ=DAILY;BYHOUR=6;BYMINUTE=30;BYSECOND=0"
+    );
+  });
+
+  it("one already set up keeps its own times when none are named", async () => {
+    const rrule = "FREQ=DAILY;BYHOUR=6,12,18;BYMINUTE=30;BYSECOND=0";
+    db.hubRecurrence.findFirst.mockResolvedValue({ id: "rec1", rrule });
+    await setupDailyAgent(key, {});
+    expect(db.hubRecurrence.update).toHaveBeenCalledWith({
+      where: { id: "rec1" },
+      data: expect.objectContaining({ rrule }),
+    });
+  });
+
   it("writes three times as one rule", async () => {
     db.hubRecurrence.findFirst.mockResolvedValue({ id: "rec1" });
     await setupDailyAgent(key, {

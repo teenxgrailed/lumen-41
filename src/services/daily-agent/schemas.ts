@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { DAILY_AGENT_DEFAULT_TIMES, DAILY_AGENT_MAX_RUNS } from "./prompt";
+import { DAILY_AGENT_MAX_RUNS } from "./prompt";
 
 const TIME = /^([01]?\d|2[0-3]):([0-5]\d)$/;
 
@@ -18,7 +18,7 @@ export const dailyAgentSetupInput = z.object({
     .max(DAILY_AGENT_MAX_RUNS)
     .optional()
     .describe(
-      'Local run times, HH:MM, all on the same minute; default ["07:00","13:00","19:00"]. The first run of the day is full, later ones are light.'
+      'Local run times, HH:MM, all on the same minute; default ["07:00"], and an agent already set up keeps its times when this is left out. More times, such as "13:00" and "19:00", add light runs after the first full one; their AI needs a scheduled task for each.'
     ),
   timezone: z
     .string()
@@ -34,14 +34,14 @@ export function parseRunTime(time: string | undefined) {
   return { hour: Number(match?.[1] ?? 7), minute: Number(match?.[2] ?? 0) };
 }
 
-/** The run times a setup asks for: times, else the one time, else the defaults. */
+/** The run times a setup asks for: times, else the one time, else none named. */
 export function parseRunTimes(input: { time?: string; times?: string[] }) {
   const raw = input.times?.length
     ? input.times
     : input.time
       ? [input.time]
-      : [...DAILY_AGENT_DEFAULT_TIMES];
-  return raw.map((t) => parseRunTime(t));
+      : null;
+  return raw?.map((t) => parseRunTime(t));
 }
 
 /** An answer from the status screen to a question or a "To confirm" task of a report. */
