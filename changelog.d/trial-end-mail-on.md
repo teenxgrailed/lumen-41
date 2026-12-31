@@ -1,0 +1,1 @@
+- The mail three days before a trial ends is on for everybody.
