@@ -13,7 +13,7 @@ import {
   UNCACHED_FLAGS,
   isKnownFeatureFlag,
 } from "@/lib/feature-flags-keys";
-import type { V3Task } from "@/lib/needt3/hooks/tasks";
+import type { V3Task } from "@/lib/needt3/map";
 
 import { NextUpNone } from "../HomeParts";
 import { tomorrowFirst } from "../derive";
