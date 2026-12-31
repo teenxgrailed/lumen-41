@@ -15,7 +15,7 @@ import {
 } from "@/lib/feature-flags-keys";
 import type { V3Task } from "@/lib/needt3/map";
 
-import { NextUpNone } from "../HomeParts";
+import { EmptyDay, NextUpNone } from "../HomeParts";
 import { tomorrowFirst } from "../derive";
 
 (
@@ -45,6 +45,7 @@ it("takes the earliest open task of tomorrow, else one without a time", () => {
   expect(tomorrowFirst([untimed], TODAY)).toEqual({
     title: "Call the bank",
     when: "Tomorrow",
+    at: null,
   });
   const late = task({ title: "Gym", scheduledStart: "2027-01-01T17:00:00" });
   const early = task({
@@ -54,6 +55,7 @@ it("takes the earliest open task of tomorrow, else one without a time", () => {
   expect(tomorrowFirst([untimed, late, early], TODAY)).toEqual({
     title: "Draft",
     when: "Tomorrow · 09:00",
+    at: "09:00",
   });
 });
 
@@ -86,5 +88,20 @@ it("NextUpNone shows tomorrow where Nothing open stood", async () => {
   expect(host.textContent).toContain("Draft");
   expect(host.textContent).toContain("Tomorrow · 09:00");
   expect(host.textContent).not.toContain("Nothing open");
+  act(() => root.unmount());
+});
+
+it("the empty day agrees with the card above it", async () => {
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const line = async (tomorrowAt?: string | null) => {
+    await act(async () =>
+      root.render(h(EmptyDay, { onNew: () => {}, plan: null, tomorrowAt }))
+    );
+    return host.querySelector(".hd-empty-line")?.textContent;
+  };
+  expect(await line("09:00")).toBe("Today is clear. Tomorrow starts at 09:00.");
+  expect(await line(null)).toContain("A clear day.");
+  expect(await line()).toContain("A clear day.");
   act(() => root.unmount());
 });

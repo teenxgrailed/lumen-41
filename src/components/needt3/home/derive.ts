@@ -441,7 +441,7 @@ export const EVENING_HOUR = 18;
 export function tomorrowFirst(
   tasks: readonly V3Task[],
   today: string
-): { title: string; when: string } | null {
+): { title: string; when: string; at: string | null } | null {
   const date = addDays(today, 1);
   const task = tasks
     .filter(
@@ -453,6 +453,7 @@ export function tomorrowFirst(
   return {
     title: task.title,
     when: at == null ? "Tomorrow" : `Tomorrow · ${hhmm(at)}`,
+    at: at == null ? null : hhmm(at),
   };
 }
 

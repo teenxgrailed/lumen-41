@@ -1204,7 +1204,11 @@ function DesktopHome({
                     <>
                       <StarterGameSlot screen="home" />
                       {state === "empty" && !starter.show && !starter.hold ? (
-                        <EmptyDay onNew={newTask} plan={planButton()} />
+                        <EmptyDay
+                          onNew={newTask}
+                          plan={planButton()}
+                          tomorrowAt={ahead?.at}
+                        />
                       ) : null}
 
                       {taskView.overdueFirst && !v2 ? lateFold : null}
