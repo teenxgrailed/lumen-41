@@ -20,7 +20,7 @@ import { sendUmamiTrialStarted } from "@/lib/umami-server";
 
 import { EmailService } from "./email-service";
 import { getEmailVerificationTemplate } from "./templates/email-verification";
-import { getWelcomeTemplate } from "./templates/notifications";
+import { sendWelcomeEmail } from "./welcome-email";
 
 const LOG_SOURCE = "EmailVerification";
 const TOKEN_TTL_HOURS = 24;
@@ -186,39 +186,4 @@ export async function confirmEmailVerification(input: {
     });
   }
   return { status: result.status, trial: result.trial };
-}
-
-/** Best effort: a failed welcome mail never undoes a confirmed address. */
-async function sendWelcomeEmail(input: {
-  userId: string;
-  email: string;
-  trialStarted: boolean;
-}) {
-  try {
-    const user = await prisma.user.findUnique({
-      where: { id: input.userId },
-      select: { name: true },
-    });
-    const baseUrl =
-      process.env.NEXT_PUBLIC_APP_URL ||
-      process.env.NEXTAUTH_URL ||
-      "http://localhost:3000";
-    await EmailService.sendEmail({
-      to: input.email,
-      ...getWelcomeTemplate({
-        name: user?.name || "there",
-        appUrl: baseUrl,
-        trialStarted: input.trialStarted,
-      }),
-    });
-  } catch (error) {
-    await logger.warn(
-      "Welcome email failed",
-      {
-        userId: input.userId,
-        error: error instanceof Error ? error.message : "Unknown error",
-      },
-      LOG_SOURCE
-    );
-  }
 }

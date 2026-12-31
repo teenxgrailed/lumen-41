@@ -26,6 +26,9 @@ import {
 import { newDate } from "@/lib/date-utils";
 import { EmailService } from "@/lib/email/email-service";
 import { getEmailCodeTemplate } from "@/lib/email/templates/email-code";
+import { sendWelcomeEmail } from "@/lib/email/welcome-email";
+import { isFeatureEnabled } from "@/lib/feature-flags";
+import { WELCOME_EMAIL_CODE_SIGNUP } from "@/lib/feature-flags-keys";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { markEmailVerifiedAndStartTrial } from "@/lib/trials/trial-service";
@@ -190,17 +193,37 @@ export async function authorizeEmailCode(input: {
     }
     throw error;
   }
-  await markEmailVerifiedAndStartTrial({
+  const started = await markEmailVerifiedAndStartTrial({
     userId: created.id,
     email,
     now,
   });
   /* Once per account: only the branch that created the row gets here. */
+  await welcomeNewAccount(created.id, email, Boolean(started.trial));
   recordActivation("account_created", created.id, {
     method: EMAIL_CODE_PROVIDER,
   });
   void sendUmamiSignupCompleted(EMAIL_CODE_PROVIDER, await requestUtm());
   return { ...created, isNew: true };
+}
+
+/** Behind a flag, and never the reason a sign-up fails. */
+async function welcomeNewAccount(
+  userId: string,
+  email: string,
+  trialStarted: boolean
+) {
+  try {
+    if (!(await isFeatureEnabled(WELCOME_EMAIL_CODE_SIGNUP, userId))) return;
+  } catch (error) {
+    logger.warn(
+      "Welcome email flag not read",
+      { userId, error: error instanceof Error ? error.message : "Unknown" },
+      LOG_SOURCE
+    );
+    return;
+  }
+  await sendWelcomeEmail({ userId, email, trialStarted });
 }
 
 type ExistingUser = NonNullable<Awaited<ReturnType<typeof findUserByEmail>>>;

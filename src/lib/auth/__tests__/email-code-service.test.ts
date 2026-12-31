@@ -55,6 +55,7 @@ jest.mock("@/lib/auth/unproven-password", () => ({
 jest.mock("@/lib/email/email-service", () => ({
   EmailService: { sendEmail: jest.fn() },
 }));
+jest.mock("@/lib/feature-flags", () => ({ isFeatureEnabled: jest.fn() }));
 jest.mock("@/lib/trials/trial-service", () => ({
   markEmailVerifiedAndStartTrial: jest.fn(),
 }));
@@ -85,6 +86,7 @@ beforeEach(() => {
   jest.resetAllMocks();
   jest.mocked(requestUtm).mockResolvedValue({ utm_source: "x" });
   jest.mocked(isEmailCodeLocked).mockResolvedValue(false);
+  jest.mocked(markEmailVerifiedAndStartTrial).mockResolvedValue({} as never);
   jest.mocked(areSignupsOpen).mockResolvedValue(true);
   jest.mocked(isPublicSignupEnabled).mockResolvedValue(true);
   jest.mocked(issueEmailCode).mockResolvedValue({

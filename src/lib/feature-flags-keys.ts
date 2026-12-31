@@ -44,6 +44,13 @@ export const FOCUS_BLOCKING = "focus_blocking";
 export const ONBOARDING_V3 = "onboarding_v3";
 
 /**
+ * The "Welcome" mail for an account made with a mailed code, the same mail a
+ * password sign-up gets on confirming. Off until the owner turns it on: it
+ * mails people.
+ */
+export const WELCOME_EMAIL_CODE_SIGNUP = "welcome_email_code_signup";
+
+/**
  * Every flag the code reads, with what it does. The admin API lists these and
  * creates the row on the first write, so a flag with no row yet (default off)
  * can still be turned on from `/api/admin/feature-flags/[key]`.
@@ -306,6 +313,7 @@ export const UNCACHED_FLAGS: ReadonlySet<string> = new Set([
   WORKSPACES,
   BILLING_CHECKOUT,
   SIGNUPS_OPEN,
+  WELCOME_EMAIL_CODE_SIGNUP,
   ONBOARDING_V3,
   SANDBOX_ACCOUNTS,
   APPLE_IAP,
@@ -333,6 +341,8 @@ export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
     "Workspaces: shared and personal workspaces instead of one account scope.",
   [BILLING_CHECKOUT]: "The paywall's checkout button.",
   [SIGNUPS_OPEN]: "New accounts (needs 100% rollout; no per-user overrides).",
+  [WELCOME_EMAIL_CODE_SIGNUP]:
+    "Welcome mail for accounts made with a mailed code (off until the owner turns it on).",
   [ENERGY_CURVE]: "Chronotype energy curve in auto-scheduling (Pro).",
   [FOCUS_BLOCKING]: "Focus blocking profiles (Pro).",
   [ONBOARDING_V3]: "New accounts start in /start instead of /setup.",
