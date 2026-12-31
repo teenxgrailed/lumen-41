@@ -6,7 +6,7 @@
  *   because native clients (Claude Code) bind an ephemeral one.
  */
 
-const LOOPBACK_HOSTS = new Set(["127.0.0.1", "[::1]", "localhost"]);
+export const LOOPBACK_HOSTS = new Set(["127.0.0.1", "[::1]", "localhost"]);
 
 function parse(uri: string): URL | null {
   try {

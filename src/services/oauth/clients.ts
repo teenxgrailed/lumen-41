@@ -13,7 +13,7 @@ import {
   firstPartyRedirectUris,
   isFirstPartyClientId,
 } from "./first-party";
-import { isAllowedRedirectUri } from "./redirect-uri";
+import { LOOPBACK_HOSTS, isAllowedRedirectUri } from "./redirect-uri";
 import { type SafeFetchDeps, safeFetchJson } from "./safe-fetch";
 
 const LOG_SOURCE = "OAuthClients";
@@ -345,4 +345,53 @@ export function clientOrigin(
       ? new URL(client.clientId).host
       : new URL(redirectUri).host;
   return { host, trusted: client.kind === "cimd" && isTrustedClientHost(host) };
+}
+
+/**
+ * Apps Needt can name on the consent page, by the exact address the code goes
+ * back to (each vendor's documentation, checked 31.12.2026). The name comes
+ * from here, never from the client: registration is open to anybody. Compared
+ * as a whole string, never by host.
+ */
+const KNOWN_CALLBACKS: Readonly<Record<string, string>> = {
+  "https://claude.ai/api/mcp/auth_callback": "Claude",
+  "https://chatgpt.com/connector_platform_oauth_redirect": "ChatGPT",
+  "https://cursor.com/agents/mcp/oauth/callback": "Cursor",
+};
+
+export interface ConsentCaller {
+  /**
+   * known: Needt knows whose address the code goes to. local: any program on
+   * the person's computer may be listening there. unknown: the name is only
+   * what the app says about itself.
+   */
+  kind: "known" | "local" | "unknown";
+  name: string;
+  host: string;
+}
+
+/**
+ * Who asks, for the consent page. Looks at the address of this request, not at
+ * the client's list: one client may register a web and a localhost address.
+ */
+export function consentCaller(
+  client: Pick<OAuthClient, "kind" | "clientId" | "name">,
+  redirectUri: string
+): ConsentCaller {
+  const origin = clientOrigin(client, redirectUri);
+  if (Object.hasOwn(KNOWN_CALLBACKS, redirectUri)) {
+    return {
+      kind: "known",
+      name: KNOWN_CALLBACKS[redirectUri],
+      host: new URL(redirectUri).host,
+    };
+  }
+  if (LOOPBACK_HOSTS.has(new URL(redirectUri).hostname)) {
+    return { kind: "local", name: client.name, host: origin.host };
+  }
+  return {
+    kind: origin.trusted ? "known" : "unknown",
+    name: client.name,
+    host: origin.host,
+  };
 }

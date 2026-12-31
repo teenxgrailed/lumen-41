@@ -57,6 +57,8 @@ describe("post-auth path (deep link across sign-up detours)", () => {
       "/start",
       "/start?step=gift",
       "/api/auth/signout",
+      "/oauth/logout",
+      "/oauth/logout?post_logout_redirect_uri=x",
       "https://evil.example/settings",
       "//evil.example",
     ]) {
@@ -102,6 +104,7 @@ describe("when onboarding ends", () => {
     ["connecting an AI", "/connections#ai"],
     ["an invitation", "/invite/abc123"],
     ["a link from a mail", "/tasks?task=t1"],
+    ["the consent page of an AI app", "/oauth/authorize?client_id=c&state=s"],
   ])("goes to %s", (_name, link) => {
     expect(end(link)).toBe(link);
   });

@@ -1,0 +1,1 @@
+- Connecting an AI: the permission page names Claude, ChatGPT and Cursor when it knows where the connection goes, and always asks whether you started it yourself.
