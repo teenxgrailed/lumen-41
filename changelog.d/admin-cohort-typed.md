@@ -1,0 +1,1 @@
+- Admin connector: `needt_admin_cohort` also says how many people typed a task of their own inside onboarding. A sum from the saved answers; no titles.
