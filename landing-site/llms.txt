@@ -55,7 +55,7 @@
 - [Remote Work Day Planner](https://needt.app/for/remote-workers/): Working from home with back-to-back calls? Needt fits deep work between meetings, plans breaks and a stop time, and re-plans when calls run over.
 
 ## Integrations
-- [Google Calendar + Needt: auto-schedule tasks into your calendar](https://needt.app/integrations/google-calendar/): Connect Google Calendar to Needt: it reads your events, fits tasks into free time, and can write task blocks back. Setup, what syncs, limits and fixes.
+- [Google Calendar + Needt: plan tasks around your meetings](https://needt.app/integrations/google-calendar/): Connect Google Calendar to Needt: it reads your events and fits your tasks into the free time between them. Setup, what syncs, limits and fixes.
 - [Outlook Calendar + Needt: plan tasks around Microsoft 365](https://needt.app/integrations/outlook-calendar/): Connect Outlook or Microsoft 365 calendars to Needt. Tasks fit around your meetings; work accounts may need admin consent. Setup, sync, limits, fixes.
 - [iCloud Calendar + Needt: plan tasks around Apple Calendar](https://needt.app/integrations/icloud-calendar/): Connect iCloud (Apple Calendar) to Needt with an app-specific password over CalDAV. Step-by-step setup, what syncs, plan limits and common fixes.
 - [Gmail + Needt: turn emails into scheduled tasks](https://needt.app/integrations/gmail/): Connect Gmail to Needt and turn emails into tasks with estimates and deadlines, then let Needt schedule them. Setup, what it reads, Pro limits, fixes.
