@@ -159,13 +159,76 @@ describe("paid checkouts no webhook granted", () => {
   });
 
   it("grants nothing for a subscription that has ended, and says so", async () => {
-    get.mockResolvedValue({ status: "canceled" });
+    get.mockResolvedValue({
+      status: "canceled",
+      lastTransaction: { status: "paid" },
+    });
     expect(await sweepPaidCheckouts()).toBe(0);
     expect(db.subscription).toBeNull();
     expect(reportPaidNotGranted).toHaveBeenCalledWith({
       checkoutId: "ch_1",
       accountId: "user_1",
     });
+  });
+
+  it.each([
+    ["refunded", { status: "active", lastTransaction: { status: "refunded" } }],
+    [
+      "charged back",
+      { status: "active", last_transaction: { status: "charged_back" } },
+    ],
+    ["a trial that ended unpaid", { status: "canceled" }],
+  ])("grants nothing and forgets it when it was %s", async (_name, answer) => {
+    get.mockResolvedValue(answer);
+    expect(await sweepPaidCheckouts()).toBe(0);
+    expect(db.subscription).toBeNull();
+    expect(db.attempts.size).toBe(0);
+    expect(reportPaidNotGranted).not.toHaveBeenCalled();
+  });
+
+  it("tells the owner when a paid checkout cannot be granted at all", async () => {
+    get.mockRejectedValue({ statusCode: 500 });
+    expect(await sweepPaidCheckouts()).toBe(0);
+    expect(reportPaidNotGranted).toHaveBeenCalledTimes(1);
+    expect(db.attempts.size).toBe(1);
+  });
+
+  it("reads a subscription the SDK does not recognise", async () => {
+    get.mockRejectedValue({
+      statusCode: 200,
+      rawValue: {
+        status: "active",
+        current_period_end_date: periodEnd.toISOString(),
+      },
+    });
+    expect(await sweepPaidCheckouts()).toBe(1);
+    expect(db.subscription).toMatchObject({
+      plan: "PRO",
+      currentPeriodEnd: periodEnd,
+    });
+  });
+
+  it("tries a refused grant again the next day", async () => {
+    db.subscription = {
+      userId: "user_1",
+      plan: "PRO",
+      status: "ACTIVE",
+      creemSubscriptionId: "sub_old",
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+    };
+    jest.useFakeTimers({ now: new Date("2027-01-10T12:00:00Z") });
+    try {
+      expect(await sweepPaidCheckouts()).toBe(0);
+      expect(db.subscription.creemSubscriptionId).toBe("sub_old");
+      expect(reportPaidNotGranted).toHaveBeenCalled();
+      db.cursors.set("sub_old", { restrictionLevel: 5, lastEventAt: null });
+      jest.setSystemTime(new Date("2027-01-11T12:00:00Z"));
+      expect(await sweepPaidCheckouts()).toBe(1);
+      expect(db.subscription.creemSubscriptionId).toBe("sub_1");
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it("leaves an unpaid checkout alone and forgets an expired one", async () => {

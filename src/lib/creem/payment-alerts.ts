@@ -103,7 +103,7 @@ export async function reportWebhookMissed() {
   await raiseOperationsAlert(
     "creem-webhook-missed",
     "critical",
-    "A paid checkout was granted by the worker because Creem's webhook never arrived. Check the webhook in Creem.",
+    "A paid checkout was granted by the worker: Creem's webhook had not got through after 10 minutes. Check the webhook deliveries in Creem.",
     { fallbackTo: FALLBACK_RECIPIENT, payment: "webhook-failed" }
   ).catch(() => undefined);
 }
