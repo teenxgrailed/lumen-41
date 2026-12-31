@@ -1,3 +1,4 @@
+import { retryBillingCancel } from "@/services/account/account-billing";
 import {
   finalizeAccountDeletion,
   finalizeDueAccountDeletions,
@@ -406,6 +407,13 @@ async function processAccountLifecycle(job: Job<AccountLifecycleJobData>) {
   }
   if (job.data.kind === "delete") {
     await finalizeAccountDeletion(job.data.requestId);
+    return;
+  }
+  if (job.data.kind === "cancel-billing") {
+    await retryBillingCancel(
+      job.data.creemSubscriptionId,
+      (job.opts.attempts ?? 1) - (job.attemptsMade + 1)
+    );
     return;
   }
   if (job.data.kind === "sandbox-reset") {
