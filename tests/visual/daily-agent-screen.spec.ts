@@ -32,7 +32,7 @@ const TIMES = [
   { hour: 13, minute: 0 },
   { hour: 19, minute: 0 },
 ];
-const PROJECT_DMS = { id: "p-dms", name: "Demesures" };
+const PROJECT_DMS = { id: "p-dms", name: "Driftwood" };
 const PROJECT_RESALE = { id: "p-resale", name: "Resale" };
 const PROJECT_DE = { id: "p-de", name: "German B1" };
 

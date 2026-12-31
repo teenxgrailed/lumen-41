@@ -26,7 +26,7 @@ const G = globalThis as { __facesLog?: { mounts: number; unmounts: number } };
 
 jest.mock("next-auth/react", () => ({
   useSession: () => ({
-    data: { user: { name: "Maksym K", email: "m@needt.app" } },
+    data: { user: { name: "Marlon K", email: "m@needt.app" } },
   }),
 }));
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));

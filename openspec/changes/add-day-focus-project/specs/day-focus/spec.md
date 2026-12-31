@@ -21,8 +21,8 @@ A person SHALL be able to name an ordered list of up to 3 focus projects for eac
 - **THEN** it is refused with a validation error and nothing is written
 
 #### Scenario: Mark what was worked on
-- **WHEN** the person sets the worked focus of yesterday to ["Demesures"] while the planned focus was ["Needt"]
-- **THEN** yesterday reads planned ["Needt"] and worked ["Demesures"] side by side
+- **WHEN** the person sets the worked focus of yesterday to ["Driftwood"] while the planned focus was ["Needt"]
+- **THEN** yesterday reads planned ["Needt"] and worked ["Driftwood"] side by side
 
 #### Scenario: Clear a list
 - **WHEN** the person sets an empty list for a date and kind
@@ -65,8 +65,8 @@ A person SHALL be able to set a rotation that maps weekdays to ordered projects 
 A write from a hub agent connection or a daily agent run SHALL be limited to proposals. Its `needt_day_focus_set` calls SHALL be refused with the code `agent_proposes_only` and change nothing. A proposal is a row of kind `proposed` with a date, a project and an optional note of at most 200 characters. A proposal SHALL NOT be read by the scheduler, SHALL NOT appear as planned or worked, and SHALL NOT change any task. At most 3 open proposals per date and 14 per person SHALL exist; a new one beyond that replaces the oldest from the same agent. A project already planned for that date SHALL NOT be proposed again, and proposals for dates before today SHALL be removed.
 
 #### Scenario: Agent proposes
-- **WHEN** the daily agent proposes "Demesures" for Friday with the note "6 tasks due next week"
-- **THEN** Friday reads proposed ["Demesures"] with that note and planned is unchanged
+- **WHEN** the daily agent proposes "Driftwood" for Friday with the note "6 tasks due next week"
+- **THEN** Friday reads proposed ["Driftwood"] with that note and planned is unchanged
 
 #### Scenario: Agent tries to set
 - **WHEN** a hub agent calls `needt_day_focus_set` for any date

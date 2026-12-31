@@ -382,7 +382,7 @@ function ChipSection() {
           <Chip variant="wash">Pro</Chip>
         </Cell>
         <Cell name="tag / disc sm">
-          <Chip icon={<LuFolder aria-hidden="true" />}>Demesures</Chip>
+          <Chip icon={<LuFolder aria-hidden="true" />}>Driftwood</Chip>
         </Cell>
         <Cell name="removable">
           <Chip
@@ -803,7 +803,7 @@ function FieldSection() {
             <Field
               label="Email"
               error="Enter an email address"
-              defaultValue="maks"
+              defaultValue="mark"
             />
           </div>
         </Cell>

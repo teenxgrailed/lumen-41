@@ -251,12 +251,12 @@ describe("linking with 6 digits", () => {
     ],
     ["/link", (code: string) => `/link ${code}`],
   ])("links through %s", async (_label, typed) => {
-    db().insert("user", { id: USER, name: "Maksym Test" });
+    db().insert("user", { id: USER, name: "Marlon Test" });
     const { code } = await createLinkCode(USER, "telegram", NOW);
     const { calls } = await send(typed(code));
     expect(await findActiveLink("telegram", CHAT)).not.toBeNull();
     expect(sentTexts(calls)[0]).toBe(
-      "Linked to Maksym's Needt.\nYour plan comes here at 08:00. /settings to change that."
+      "Linked to Marlon's Needt.\nYour plan comes here at 08:00. /settings to change that."
     );
   });
 

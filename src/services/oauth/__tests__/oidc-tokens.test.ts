@@ -92,9 +92,9 @@ function storedCode(overrides: Record<string, unknown> = {}) {
 
 const person = {
   id: "user-1",
-  email: "Maksym@Example.com",
+  email: "Marlon@Example.com",
   emailVerified: new Date("2026-10-01T00:00:00.000Z"),
-  name: "Maksym",
+  name: "Marlon",
 };
 
 function decode(jwt: string) {
@@ -204,9 +204,9 @@ describe("the id_token", () => {
       sub: "user-1",
       aud: "needt-budget",
       nonce: "nonce-1",
-      email: "Maksym@Example.com",
+      email: "Marlon@Example.com",
       email_verified: false,
-      name: "Maksym",
+      name: "Marlon",
       auth_time: Math.floor(AUTH_TIME.getTime() / 1000),
     });
     expect(payload.exp - payload.iat).toBe(300);
@@ -330,9 +330,9 @@ describe("userinfo", () => {
     expect(body.sub).toBe(decode(tokens.id_token).payload.sub);
     expect(body).toEqual({
       sub: "user-1",
-      email: "Maksym@Example.com",
+      email: "Marlon@Example.com",
       email_verified: true,
-      name: "Maksym",
+      name: "Marlon",
     });
     expect(response.headers.get("cache-control")).toBe("no-store");
   });

@@ -105,7 +105,7 @@ describe("Folder with a style", () => {
       folderStyle: 6,
       updatedAt: NOW - 3 * 3_600_000,
       members: [
-        { id: "u1", name: "Maksym" },
+        { id: "u1", name: "Marlon" },
         { id: "u2", name: "Lena" },
       ],
     });

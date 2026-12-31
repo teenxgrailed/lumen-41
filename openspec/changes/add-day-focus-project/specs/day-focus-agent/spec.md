@@ -33,8 +33,8 @@ When the agent gives a date to an overdue or undated task, it SHALL prefer the n
 The agent SHALL NOT write planned or worked focus. For a day with no planned focus where the person's tasks and notes make a theme clear, it MAY call `needt_day_focus_propose` with a date, a project and a one-line note. It SHALL make at most 7 proposals per run, SHALL NOT propose a project already planned for that day or a duplicate of an open proposal or of a proposal the person dismissed within 7 days, and SHALL list every proposal in the report. The prompt SHALL NOT instruct the agent to call `needt_day_focus_set`.
 
 #### Scenario: Empty day with a clear theme
-- **WHEN** Friday has no planned focus and nearly all tasks due that week belong to "Demesures"
-- **THEN** the agent may propose "Demesures" for Friday with a note, and the report lists it
+- **WHEN** Friday has no planned focus and nearly all tasks due that week belong to "Driftwood"
+- **THEN** the agent may propose "Driftwood" for Friday with a note, and the report lists it
 
 #### Scenario: Day already planned
 - **WHEN** Friday's planned focus is ["Needt"]

@@ -3826,7 +3826,7 @@
   "file": "connections.jsx",
   "line": 21,
   "literal": "#ffffff",
-  "context": "gmail: { label: \"Gmail\", cat: \"mail\", kind: \"Mail\", tile: { bg: \"#ffffff\", fg: \"#d6402f\", mono: \"M\" }, account: \"maksym.a@",
+  "context": "gmail: { label: \"Gmail\", cat: \"mail\", kind: \"Mail\", tile: { bg: \"#ffffff\", fg: \"#d6402f\", mono: \"M\" }, account: \"marlon.a@",
   "replacement": "var(--brand-gmail-bg)",
   "category": "c-brand"
  },
@@ -3834,7 +3834,7 @@
   "file": "connections.jsx",
   "line": 21,
   "literal": "#d6402f",
-  "context": "abel: \"Gmail\", cat: \"mail\", kind: \"Mail\", tile: { bg: \"#ffffff\", fg: \"#d6402f\", mono: \"M\" }, account: \"maksym.a@gmail.com\",",
+  "context": "abel: \"Gmail\", cat: \"mail\", kind: \"Mail\", tile: { bg: \"#ffffff\", fg: \"#d6402f\", mono: \"M\" }, account: \"marlon.a@gmail.com\",",
   "replacement": "var(--brand-gmail-fg)",
   "category": "c-brand"
  },
@@ -3842,7 +3842,7 @@
   "file": "connections.jsx",
   "line": 23,
   "literal": "#1b6ec2",
-  "context": "outlook: { label: \"Outlook\", cat: \"mail\", kind: \"Mail\", tile: { bg: \"#1b6ec2\", fg: \"#fff\", mono: \"O\" }, account: \"maksym@outlo",
+  "context": "outlook: { label: \"Outlook\", cat: \"mail\", kind: \"Mail\", tile: { bg: \"#1b6ec2\", fg: \"#fff\", mono: \"O\" }, account: \"marlon@outlo",
   "replacement": "var(--brand-outlook-bg)",
   "category": "c-brand"
  },
@@ -3850,7 +3850,7 @@
   "file": "connections.jsx",
   "line": 23,
   "literal": "#fff",
-  "context": "el: \"Outlook\", cat: \"mail\", kind: \"Mail\", tile: { bg: \"#1b6ec2\", fg: \"#fff\", mono: \"O\" }, account: \"maksym@outlook.com\",",
+  "context": "el: \"Outlook\", cat: \"mail\", kind: \"Mail\", tile: { bg: \"#1b6ec2\", fg: \"#fff\", mono: \"O\" }, account: \"marlon@outlook.com\",",
   "replacement": "var(--brand-outlook-fg)",
   "category": "c-brand"
  },
@@ -3866,7 +3866,7 @@
   "file": "connections.jsx",
   "line": 25,
   "literal": "#2f62c9",
-  "context": " Calendar\", cat: \"cal\", kind: \"Calendar\", tile: { bg: \"#ffffff\", fg: \"#2f62c9\", mono: \"31\", band: \"#4a80e8\" }, account: \"maksym",
+  "context": " Calendar\", cat: \"cal\", kind: \"Calendar\", tile: { bg: \"#ffffff\", fg: \"#2f62c9\", mono: \"31\", band: \"#4a80e8\" }, account: \"marlon",
   "replacement": "var(--brand-gcal-fg)",
   "category": "c-brand"
  },
@@ -3874,7 +3874,7 @@
   "file": "connections.jsx",
   "line": 25,
   "literal": "#4a80e8",
-  "context": " \"Calendar\", tile: { bg: \"#ffffff\", fg: \"#2f62c9\", mono: \"31\", band: \"#4a80e8\" }, account: \"maksym.a@gmail.com\",",
+  "context": " \"Calendar\", tile: { bg: \"#ffffff\", fg: \"#2f62c9\", mono: \"31\", band: \"#4a80e8\" }, account: \"marlon.a@gmail.com\",",
   "replacement": "var(--brand-gcal-band)",
   "category": "c-brand"
  },
@@ -3922,7 +3922,7 @@
   "file": "connections.jsx",
   "line": 29,
   "literal": "#3b7de9",
-  "context": "Files\", tile: { bg: \"linear-gradient(135deg, #22a565 0%, #f2c230 52%, #3b7de9 100%)\", fg: \"#fff\", mono: \"D\" }, account: \"maksym",
+  "context": "Files\", tile: { bg: \"linear-gradient(135deg, #22a565 0%, #f2c230 52%, #3b7de9 100%)\", fg: \"#fff\", mono: \"D\" }, account: \"marlon",
   "replacement": "var(--brand-gdrive-3)",
   "category": "c-brand"
  },
@@ -3930,7 +3930,7 @@
   "file": "connections.jsx",
   "line": 29,
   "literal": "#fff",
-  "context": "linear-gradient(135deg, #22a565 0%, #f2c230 52%, #3b7de9 100%)\", fg: \"#fff\", mono: \"D\" }, account: \"maksym.a@gmail.com\",",
+  "context": "linear-gradient(135deg, #22a565 0%, #f2c230 52%, #3b7de9 100%)\", fg: \"#fff\", mono: \"D\" }, account: \"marlon.a@gmail.com\",",
   "replacement": "var(--brand-gdrive-fg)",
   "category": "c-brand"
  },
@@ -3946,7 +3946,7 @@
   "file": "connections.jsx",
   "line": 31,
   "literal": "#fff",
-  "context": "l: \"Figma\", cat: \"files\", kind: \"Design\", tile: { bg: \"#1e1e1e\", fg: \"#fff\", mono: \"F\", dots: true }, account: \"Maksym · Dem",
+  "context": "l: \"Figma\", cat: \"files\", kind: \"Design\", tile: { bg: \"#1e1e1e\", fg: \"#fff\", mono: \"F\", dots: true }, account: \"Marlon · Dem",
   "replacement": "var(--brand-figma-fg)",
   "category": "c-brand"
  },

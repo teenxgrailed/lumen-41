@@ -17,7 +17,7 @@ const { ExposureWordmark } = window;
    person, not a "space": avatar, name and a plan pill on one 32px line. Click opens the
    account menu (Craft's): who you are + plan, then settings, appearance,
    invite, teams, sign out (help lives in the top-right ? button). Plan comes from paywall.jsx (useNeedtPlan). */
-const SB_USER = { name: "Maksym", email: "tox222tox@gmail.com", initials: "M" };
+const SB_USER = { name: "Marlon", email: "hello@needt.app", initials: "M" };
 const sbUsePlan = window.useNeedtPlan || function () { return ["free", () => {}]; };
 function sbPlanLine(s) {
   const left = window.needtPlan ? window.needtPlan.trialDaysLeft : 0;
@@ -138,7 +138,7 @@ function AccountMenu({ onSettings, theme, onTheme }) {
               ? button (08.10.26) — not repeated here. */}
           <span className="sb-acct-sep" role="separator" />
           <SbAcctRow icon="link" label="Invite to Needt" onClick={run(() => {
-            window.needtPlatform.copy("https://needt.app/invite/maksym");
+            window.needtPlatform.copy("https://needt.app/invite/marlon");
             window.toast && window.toast("Invite link copied");
           })} />
           <SbAcctRow icon="users" label="Teams" soon />

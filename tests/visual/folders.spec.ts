@@ -19,7 +19,7 @@ const NOW = new Date(VISUAL_TEST_NOW).getTime();
 const HOUR = 3_600_000;
 
 const PROJECTS = [
-  { n: 1, name: "Demesures drop", color: "#d1622a", style: 1, ago: 2 * HOUR },
+  { n: 1, name: "Driftwood drop", color: "#d1622a", style: 1, ago: 2 * HOUR },
   { n: 2, name: "Needt launch", color: "#1f9a8a", style: 2, ago: 12 * 60_000 },
   { n: 3, name: "Reselling", color: "#2e9d5b", style: 3, ago: 70 * HOUR },
   { n: 4, name: "German B1", color: "#8b6cf0", style: 4, ago: 26 * HOUR },
