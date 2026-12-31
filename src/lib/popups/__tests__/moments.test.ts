@@ -3,6 +3,7 @@ import { PLAN_LIMITS } from "@/lib/plan-limits";
 import {
   TRIAL_ENDED_WINDOW_MS,
   limitMoment,
+  trialDaysLeft,
   trialMomentKey,
   trialMoments,
 } from "../moments";
@@ -45,6 +46,37 @@ describe("trial timeline", () => {
   it("is silent without a trial", () => {
     expect(trialMomentKey("FREE", null, NOW)).toBeNull();
     expect(trialMoments("FREE", null, NOW)).toEqual([]);
+  });
+
+  it("counts midnights on the person's own clock, not blocks of 24 hours", () => {
+    const now = new Date("2026-12-31T22:30:00Z"); // 23:30 in Zurich
+    const ends = new Date("2027-01-02T08:00:00Z");
+    expect(trialDaysLeft(ends, now, "Europe/Zurich")).toBe(2);
+    // half an hour later it is already 1 January in Zurich
+    const later = new Date("2026-12-31T23:10:00Z");
+    expect(trialDaysLeft(ends, later, "Europe/Zurich")).toBe(1);
+    expect(trialDaysLeft(ends, later, "America/New_York")).toBe(2);
+    expect(trialDaysLeft(ends, later, null)).toBe(2);
+    expect(trialDaysLeft(ends, new Date("2027-01-02T07:00:00Z"), "UTC")).toBe(
+      0
+    );
+  });
+
+  it.each([
+    [3 * DAY, "Your trial ends in 3 days", 3],
+    [2 * DAY, "Your trial ends in 2 days", 2],
+    [DAY, "Your trial ends tomorrow", 1],
+    [60 * 60 * 1000, "Your trial ends today", 0],
+  ])("says the real day (%i ms left)", (left, title, daysLeft) => {
+    const [c] = trialMoments("TRIAL", inFuture(left), NOW, "UTC");
+    expect(c.view.title).toBe(title);
+    expect(c.view.daysLeft).toBe(daysLeft);
+  });
+
+  it("gives a trial that ended no days", () => {
+    const [c] = trialMoments("FREE", inFuture(-DAY), NOW, "UTC");
+    expect(c.view.title).toBe("Your trial has ended");
+    expect(c.view.daysLeft).toBeUndefined();
   });
 
   it("builds a trial candidate carrying no price", () => {

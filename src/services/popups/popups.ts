@@ -100,6 +100,8 @@ export function popupPlanOf(
 export interface PopupFacts {
   user: PopupUser;
   trialEndsAt: Date | null;
+  /** The person's own clock, for "ends tomorrow". */
+  timeZone: string | null;
   /** Days between signing up and the last time the app was used. */
   activeDays: number;
   /** Onboarding finished. Until then only a trial moment may show. */
@@ -136,6 +138,7 @@ export async function loadPopupFacts(
       trialGrant: { select: { endsAt: true } },
       userSettings: {
         select: {
+          timeZone: true,
           productUpdates: true,
           whatsNewFeatures: true,
           whatsNewTips: true,
@@ -163,6 +166,7 @@ export async function loadPopupFacts(
     },
     whatsNew,
     trialEndsAt: row.trialGrant?.endsAt ?? null,
+    timeZone: row.userSettings?.timeZone ?? null,
     onboardingDone: row.onboardingCompletedAt !== null,
     activeDays: Math.max(
       0,
@@ -355,6 +359,8 @@ export interface NextPopupParams {
   /** Set when a limit has just blocked an action. */
   limit: PopupLimit | null;
   ctx: PopupContext;
+  /** The device's zone, when it sent a real one; else the stored one is used. */
+  timeZone?: string | null;
 }
 
 /** The advisory lock every popup source takes before it claims the slot. */
@@ -466,7 +472,12 @@ export async function getNextPopup(
   if (!facts) return null;
 
   const candidates: PopupCandidate[] = [
-    ...trialMoments(facts.user.plan, facts.trialEndsAt, now),
+    ...trialMoments(
+      facts.user.plan,
+      facts.trialEndsAt,
+      now,
+      params.timeZone ?? facts.timeZone
+    ),
   ];
   // Until onboarding is done, only a trial moment may show (review L7).
   if (facts.onboardingDone) {

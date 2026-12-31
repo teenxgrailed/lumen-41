@@ -1,3 +1,5 @@
+import { formatInTimeZone, newDate } from "@/lib/date-utils";
+import { normalizeUserTimeZone } from "@/lib/habit-completion-date";
 import { keepProItems } from "@/lib/needt3/paywall";
 import { PLAN_LIMITS } from "@/lib/plan-limits";
 
@@ -143,43 +145,60 @@ export function trialMomentKey(
   return null;
 }
 
-const TRIAL_COPY: Record<
-  TrialMomentKey,
-  { title: string; body: string; badge: string }
-> = {
-  "trial:3d": {
-    badge: "Trial",
-    title: "Your trial ends in 3 days",
-    body: "Keep Pro to keep everything below. Otherwise your account goes back to Free.",
-  },
-  "trial:1d": {
-    badge: "Trial",
-    title: "Your trial ends tomorrow",
-    body: "Keep Pro to keep everything below. Otherwise your account goes back to Free.",
-  },
-  "trial:ended": {
-    badge: "Trial ended",
-    title: "Your trial has ended",
-    body: "You are on Free now. Pro brings back everything below.",
-  },
-};
+/** Midnights between now and the end of the trial, on the person's own clock. */
+export function trialDaysLeft(
+  trialEndsAt: Date,
+  now: Date,
+  timeZone?: string | null
+): number {
+  const zone = normalizeUserTimeZone(timeZone);
+  const day = (at: Date) =>
+    newDate(
+      `${formatInTimeZone(at, zone, "yyyy-MM-dd")}T00:00:00.000Z`
+    ).getTime();
+  return Math.max(0, Math.round((day(trialEndsAt) - day(now)) / DAY_MS));
+}
 
-export function trialMoment(key: TrialMomentKey): PopupCandidate {
-  const copy = TRIAL_COPY[key];
+/** "Your trial ends today", "tomorrow", "in 2 days": the one way it is said. */
+export function trialEndsTitle(daysLeft: number): string {
+  if (daysLeft <= 0) return "Your trial ends today";
+  if (daysLeft === 1) return "Your trial ends tomorrow";
+  return `Your trial ends in ${daysLeft} days`;
+}
+
+export function trialMoment(
+  key: TrialMomentKey,
+  daysLeft: number
+): PopupCandidate {
+  const ended = key === "trial:ended";
+  const copy = ended
+    ? {
+        badge: "Trial ended",
+        title: "Your trial has ended",
+        body: "You are on Free now. Pro brings back everything below.",
+      }
+    : {
+        badge: "Trial",
+        title: trialEndsTitle(daysLeft),
+        body: "Keep Pro to keep everything below. Otherwise your account goes back to Free.",
+      };
   return {
     source: "trial",
     key,
     priority: 0,
-    view: baseView("trial", key, {
-      kind: "trial",
-      badge: copy.badge,
-      title: copy.title,
-      body: copy.body,
-      feature: null,
-      bullets: keepProItems()
-        .slice(0, 4)
-        .map((text) => ({ icon: "check" as const, text })),
-    }),
+    view: {
+      ...baseView("trial", key, {
+        kind: "trial",
+        badge: copy.badge,
+        title: copy.title,
+        body: copy.body,
+        feature: null,
+        bullets: keepProItems()
+          .slice(0, 4)
+          .map((text) => ({ icon: "check" as const, text })),
+      }),
+      ...(ended ? null : { daysLeft }),
+    },
   };
 }
 
@@ -187,8 +206,10 @@ export function trialMoment(key: TrialMomentKey): PopupCandidate {
 export function trialMoments(
   plan: PopupPlan,
   trialEndsAt: Date | null,
-  now: Date
+  now: Date,
+  timeZone?: string | null
 ): PopupCandidate[] {
   const key = trialMomentKey(plan, trialEndsAt, now);
-  return key ? [trialMoment(key)] : [];
+  if (!key || !trialEndsAt) return [];
+  return [trialMoment(key, trialDaysLeft(trialEndsAt, now, timeZone))];
 }

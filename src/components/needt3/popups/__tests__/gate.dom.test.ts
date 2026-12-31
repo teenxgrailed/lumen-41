@@ -4,7 +4,7 @@
  * canShowPopup on the phone: shut sheets stay mounted as inert dialogs (so
  * they can slide back) and must not block a popup; an open one still does.
  */
-import { canShowPopup } from "../gate";
+import { POPUP_SESSION_MS, canShowPopup, markPopupShown } from "../gate";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -33,5 +33,19 @@ describe("canShowPopup and dialogs", () => {
   it("is blocked by an open dialog", () => {
     dialog(false);
     expect(canShowPopup()).toBe(false);
+  });
+});
+
+describe("one popup per session", () => {
+  afterEach(() => jest.useRealTimers());
+
+  it("holds after a show and ends after some hours in an app left open", () => {
+    jest.useFakeTimers();
+    markPopupShown();
+    expect(canShowPopup()).toBe(false);
+    jest.advanceTimersByTime(POPUP_SESSION_MS - 1000);
+    expect(canShowPopup()).toBe(false);
+    jest.advanceTimersByTime(2000);
+    expect(canShowPopup()).toBe(true);
   });
 });

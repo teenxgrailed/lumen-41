@@ -97,6 +97,11 @@ export interface PopupView {
    * "What's new" setting for that kind of news). Absent means a dialog.
    */
   delivery?: PopupDelivery;
+  /**
+   * `trial` source only: calendar days left on the person's own clock (0 is
+   * today). Absent on a trial that ended.
+   */
+  daysLeft?: number;
 }
 
 /** A popup that could be shown now. `priority` orders within a source. */

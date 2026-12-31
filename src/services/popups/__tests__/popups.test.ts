@@ -283,6 +283,24 @@ describe("getNextPopup: plan moments", () => {
     expect((await getNextPopup("u1", params(), NOW))?.key).toBe("trial:ended");
   });
 
+  it("says the day on the person's own clock", async () => {
+    db.user.findUnique.mockResolvedValue(
+      userRow({
+        trialGrant: { endsAt: new Date("2026-11-23T01:00:00Z") },
+        userSettings: { timeZone: "America/New_York" },
+      })
+    );
+    // 13 hours away: still today in New York, tomorrow in UTC.
+    expect((await getNextPopup("u1", params(), NOW))?.title).toBe(
+      "Your trial ends today"
+    );
+    // The device knows better than the stored zone.
+    const here = { ...params(), timeZone: "Europe/Zurich" };
+    expect((await getNextPopup("u1", here, NOW))?.title).toBe(
+      "Your trial ends tomorrow"
+    );
+  });
+
   it("shows a trial warning to an account two days old", async () => {
     db.user.findUnique.mockResolvedValue(
       userRow({

@@ -56,12 +56,6 @@ function variantFor(id: string): 0 | 1 | 2 {
   return (sum % 3) as 0 | 1 | 2;
 }
 
-function trialDaysLeft(key: string): number {
-  if (key === "trial:3d") return 3;
-  if (key === "trial:1d") return 1;
-  return 0;
-}
-
 export type PlanPick = "annual" | "lifetime";
 
 export interface PopupContentProps {
@@ -136,7 +130,7 @@ export function PopupContent({
   if (moment && !store) {
     if (popup.source === "trial") {
       const trial = trialCards({
-        daysLeft: trialDaysLeft(popup.key),
+        daysLeft: popup.daysLeft ?? 0,
         ended: popup.key === "trial:ended",
         onKeep: () => onPlans("annual"),
         onStayFree: onDismiss,

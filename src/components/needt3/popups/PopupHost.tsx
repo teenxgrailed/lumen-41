@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useRouter } from "next/navigation";
 
+import { newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
 import { usePlan } from "@/lib/needt3/hooks/plan";
 import { showsStudentPrices } from "@/lib/needt3/student-prices";
@@ -31,6 +32,12 @@ const FIRST_CHECK_MS = 5_000;
 /** A check that found the app busy tries again, a few times. */
 const RETRY_MS = 30_000;
 const MAX_TRIES = 6;
+/**
+ * An app left open looks again when the person comes back to it, at most this
+ * often: a trial can come to its last days without a single page load.
+ */
+const RECHECK_MS = 6 * 60 * 60 * 1000;
+const HEARTBEAT_MS = 30 * 60 * 1000;
 /** The exit animation of the sheet. */
 const EXIT_MS = 220;
 
@@ -56,7 +63,10 @@ async function sendEvent(id: string, event: PopupEvent, remind?: RemindChoice) {
   }
 }
 
-async function fetchNext(limit: PopupLimit | null): Promise<PopupView | null> {
+/** The popup to draw, null when there is none, undefined when nobody answered. */
+async function fetchNext(
+  limit: PopupLimit | null
+): Promise<PopupView | null | undefined> {
   const ctx = popupContext();
   const q = new URLSearchParams({
     platform: popupPlatform(),
@@ -65,15 +75,16 @@ async function fetchNext(limit: PopupLimit | null): Promise<PopupView | null> {
     focus: ctx.inFocus ? "1" : "0",
     dialog: ctx.dialogOpen ? "1" : "0",
     session: ctx.shownThisSession ? "1" : "0",
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
   });
   if (limit) q.set("limit", limit);
   try {
     const res = await fetch(`/api/popups/next?${q}`, { cache: "no-store" });
-    if (!res.ok) return null;
+    if (!res.ok) return undefined;
     const body = (await res.json()) as { popup: PopupView | null };
     return body.popup ?? null;
   } catch {
-    return null;
+    return undefined;
   }
 }
 
@@ -81,7 +92,8 @@ async function fetchNext(limit: PopupLimit | null): Promise<PopupView | null> {
  * Mounted once in the permanent hosts. Two ways in, one set of rules (the
  * server's `pickPopup`) and one style (`PopupContent` draws What's new or the
  * upsell, desktop or phone):
- * - a quiet check a few seconds after load (announcements, a trial ending);
+ * - a quiet check a few seconds after load, and again when the person comes
+ *   back to an app left open for hours (announcements, a trial ending);
  * - a limit hit, reported by `reportLimitHit(limit)`, shown at once.
  */
 export function PopupHost() {
@@ -138,7 +150,8 @@ export function PopupHost() {
       busy.current = true;
       try {
         const next = await fetchNext(limit);
-        if (!next) return false;
+        if (next === undefined) return false;
+        if (!next) return true;
         // The page may have opened a dialog while the answer was in flight:
         // keep the claimed popup and draw it when the page is free again.
         if (canShowPopup()) show(next);
@@ -151,23 +164,39 @@ export function PopupHost() {
     [show]
   );
 
-  // The quiet check: once after load, retried while the app is busy.
+  // The quiet check: after load, and again in an app left open. Only a check
+  // the server answered counts; one that was blocked or offline is due again.
   useEffect(() => {
     let tries = 0;
     let timer: number | undefined;
     let stopped = false;
+    let answeredAt = 0;
     const run = async () => {
-      if (stopped) return;
+      timer = undefined;
       tries += 1;
-      if (canShowPopup()) {
-        await check(null);
+      if (canShowPopup() && (await check(null))) {
+        answeredAt = Date.now();
         return;
       }
-      if (tries < MAX_TRIES) timer = window.setTimeout(run, RETRY_MS);
+      if (!stopped && tries < MAX_TRIES)
+        timer = window.setTimeout(run, RETRY_MS);
     };
-    timer = window.setTimeout(run, FIRST_CHECK_MS);
+    const look = () => {
+      if (timer || document.visibilityState === "hidden") return;
+      if (Date.now() - answeredAt < RECHECK_MS) return;
+      tries = 0;
+      timer = window.setTimeout(run, FIRST_CHECK_MS);
+    };
+    look();
+    document.addEventListener("visibilitychange", look);
+    window.addEventListener("focus", look);
+    // A window in front after the computer slept may get neither event.
+    const beat = window.setInterval(look, HEARTBEAT_MS);
     return () => {
       stopped = true;
+      document.removeEventListener("visibilitychange", look);
+      window.removeEventListener("focus", look);
+      window.clearInterval(beat);
       if (timer) window.clearTimeout(timer);
     };
   }, [check]);
@@ -185,8 +214,13 @@ export function PopupHost() {
   // A waiting popup: drawn the moment nothing else is in the way.
   useEffect(() => {
     if (!pending) return;
+    const day = newDate().toDateString();
     const id = window.setInterval(() => {
-      if (canShowPopup()) show(pending);
+      // Overnight behind a dialog "ends tomorrow" is no longer true.
+      if (newDate().toDateString() !== day) {
+        void sendEvent(pending.id, "release");
+        setPending(null);
+      } else if (canShowPopup()) show(pending);
     }, PENDING_POLL_MS);
     return () => window.clearInterval(id);
   }, [pending, show]);
