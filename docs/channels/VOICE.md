@@ -88,7 +88,7 @@ That didn't go through on my side. Try again in a minute.
 **7. Linked**
 
 ```
-Linked to Maksym's Needt.
+Linked to Alex's Needt.
 Your plan comes here at 08:00. /settings to change that.
 ```
 

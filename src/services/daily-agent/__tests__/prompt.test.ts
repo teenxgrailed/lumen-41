@@ -25,9 +25,17 @@ describe("daily agent prompt", () => {
     expect(text).toContain("toConfirm");
   });
 
+  it("asks about money only through the budget connector, in the person's currency", () => {
+    const text = dailyAgentPrompt();
+    expect(text).toContain("only if a Needt-budget connector is connected");
+    expect(text).toContain("the amount in my currency");
+    expect(text).toContain("If my memories say what comes first");
+    expect(text).not.toMatch(/resale|relist|reprice|\bCHF\b|\bEUR\b|\bUSD\b/i);
+  });
+
   it("test_prompt_reads_focus_and_only_proposes", () => {
     const text = dailyAgentPrompt();
-    expect(DAILY_AGENT_PROMPT_VERSION).toBe("2026-12-21.1");
+    expect(DAILY_AGENT_PROMPT_VERSION).toBe("2026-12-31.1");
     expect(text).toContain("needt_day_focus_get");
     expect(text).toContain("needt_day_focus_propose");
     expect(text).toContain("at most 7 per run");
@@ -122,7 +130,6 @@ describe("daily agent prompt", () => {
     const text = dailyAgentPrompt();
     expect(text).toContain('mode "light"');
     expect(text).toContain("stopMoving");
-    expect(text).toContain("list_resale_items");
     expect(text).toContain("recentlyDone");
     expect(text).toContain("Never delete");
   });
