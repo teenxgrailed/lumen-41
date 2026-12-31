@@ -7,7 +7,7 @@ import {
   completeFirstPartyAuthorization,
   validateAuthorizationRequest,
 } from "@/services/oauth/authorize";
-import { clientOrigin } from "@/services/oauth/clients";
+import { consentCaller } from "@/services/oauth/clients";
 import {
   AUTHORIZE_PARAMS,
   SCOPE_LABELS,
@@ -133,33 +133,46 @@ export default async function AuthorizePage({ searchParams }: PageProps) {
     isAdminUserId(session.user.id),
   ]);
   const redirectHost = new URL(request.redirectUri).host;
-  const origin = clientOrigin(request.client, request.redirectUri);
+  const caller = consentCaller(request.client, request.redirectUri);
   const wantsWrite = request.scopes.includes("needt.write");
   const wantsMail = request.scopes.includes("mail.read");
 
   return (
     <Shell>
       <h1 className="text-[15px] font-semibold">
-        Connect {request.client.name} to Needt?
+        Connect {caller.name} to Needt?
       </h1>
       <p className="mt-1 text-[12px] text-muted-foreground" data-client-host>
-        from <span className="font-medium text-foreground">{origin.host}</span>
+        from <span className="font-medium text-foreground">{caller.host}</span>
       </p>
       <p className="mt-2 text-muted-foreground">
-        {request.client.name} will act as {session.user.email ?? "you"}. After
-        you allow it, Needt sends you back to{" "}
+        {caller.name} will act as {session.user.email ?? "you"}. After you allow
+        it, Needt sends you back to{" "}
         <span className="font-medium text-foreground">{redirectHost}</span>.
       </p>
-      {origin.trusted ? null : (
-        <p
-          className="mt-2 text-[12px] text-muted-foreground"
-          data-client-caution
-        >
-          Needt cannot confirm who made this app; the name is what the app says
-          about itself. Only continue if you started this connection from{" "}
-          {origin.host}.
-        </p>
-      )}
+      <p
+        className="mt-2 text-[12px] text-muted-foreground"
+        data-client-caution={caller.kind}
+      >
+        {caller.kind === "known" ? (
+          <>
+            Only continue if you started this connection yourself, just now. If
+            someone sent you this link, cancel.
+          </>
+        ) : caller.kind === "local" ? (
+          <>
+            An app on this computer calls itself &quot;{caller.name}&quot;.
+            Needt cannot confirm which app it is. Only continue if you started
+            this connection yourself, just now.
+          </>
+        ) : (
+          <>
+            Needt cannot confirm who made this app; the name is what the app
+            says about itself. Only continue if you started this connection from{" "}
+            {caller.host}.
+          </>
+        )}
+      </p>
 
       <form method="post" action="/oauth/authorize/decision" className="mt-5">
         {AUTHORIZE_PARAMS.map((key) => {
