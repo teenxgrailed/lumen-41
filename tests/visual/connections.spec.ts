@@ -156,11 +156,15 @@ test("Connections: AI tools on Free", async ({ page }) => {
   await prepare(page, "FREE");
   await page.goto("/connections");
   await openTab(page, /AI tools/);
+  // Open on every plan: the same screen as "AI tools with connected apps",
+  // which holds the picture. Here only that Free is not locked.
+  await expect(page.getByText("Cursor").first()).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(page.getByText("Connected apps").first()).toBeVisible();
   await expect(
-    page.getByText("Bring Needt into your AI tools").first()
-  ).toBeVisible({ timeout: 20_000 });
-  await settle(page);
-  await expect(page).toHaveScreenshot("connections-ai-free.png");
+    page.locator("[data-cn-ai-promo], [data-ppl-ai-promo]")
+  ).toHaveCount(0);
 });
 
 for (const scheme of ["dark", "light"] as const) {
