@@ -1,1 +1,1 @@
-- After onboarding, a new account can be offered once to connect Claude, ChatGPT or Codex (behind the `connect_ai_offer` flag, off).
+- After onboarding, a new account can be offered once to connect Claude, ChatGPT or Codex, and the starter-game card waits a week (behind the `connect_ai_offer` flag, off).

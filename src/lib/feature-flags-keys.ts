@@ -381,7 +381,7 @@ export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
   [TRIAL_END_NOTICE]:
     "Mails each person once, 3 days before their trial ends: the date, then Free, nothing charged (off until the owner turns it on).",
   [CONNECT_AI_OFFER]:
-    "Offer to connect your AI once after onboarding (off until the owner turns it on).",
+    "Offer to connect your AI once after onboarding, and no starter-game card for the first week (off until the owner turns it on).",
   [WHATS_NEW_V2]:
     "What's new pop-ups v2: feature pop-ups, notification card, Remind me menu and the What's new settings block (off until the owner turns it on).",
   [PERSONAL_PRESETS_VISIBLE]:
