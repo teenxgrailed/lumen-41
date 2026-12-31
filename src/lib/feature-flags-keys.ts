@@ -256,6 +256,13 @@ export const DAY_FOCUS = "day_focus";
 export const WHATS_NEW_V2 = "whats_new_v2";
 
 /**
+ * The one service mail that a trial is ending, three days before
+ * (`src/services/trials/trial-end-notice.ts`). Off until the owner turns it on.
+ * Separate from `email_program` and from the older sales mails.
+ */
+export const TRIAL_END_NOTICE = "trial_end_notice";
+
+/**
  * The one-tap personal time presets (Lunch, Break, Walk, Dinner, Gym, Party,
  * Rest): their rows in the Create and New menus, the chips under the calendar
  * card, "Keep time for you" on Home and the phone's day. Hidden for everybody
@@ -292,7 +299,7 @@ export const CACHEABLE_FLAGS: ReadonlySet<string> = new Set([
  * Every other known flag, listed on purpose: read fresh on each call. Kill
  * switches (day plan, easy start, idea cards, the day-plan touches), the
  * agent hub (a per-account override gates access), payments, onboarding, signups,
- * the sandbox and the pushes. A known flag must be in exactly one of
+ * the sandbox, the pushes and the trial mail. A known flag must be in exactly one of
  * `CACHEABLE_FLAGS` and this list (a test checks it).
  */
 export const UNCACHED_FLAGS: ReadonlySet<string> = new Set([
@@ -316,6 +323,7 @@ export const UNCACHED_FLAGS: ReadonlySet<string> = new Set([
   AI_NOTES_VISIBLE,
   DAY_FOCUS,
   WHATS_NEW_V2,
+  TRIAL_END_NOTICE,
   PERSONAL_PRESETS_VISIBLE,
   PROJECT_ROADMAP,
 ]);
@@ -362,6 +370,8 @@ export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
     "Day focus: planned and worked projects per day, Week by project widget, scheduler lean, agent proposals (off until the owner's ok; per-user override).",
   [PROJECT_ROADMAP]:
     "Roadmap: stage timeline (project, projects, goals), sidebar item, project tab and needt_roadmap_* tools (off until the owner turns it on).",
+  [TRIAL_END_NOTICE]:
+    "Mails each person once, 3 days before their trial ends: the date, then Free, nothing charged (off until the owner turns it on).",
   [WHATS_NEW_V2]:
     "What's new pop-ups v2: feature pop-ups, notification card, Remind me menu and the What's new settings block (off until the owner turns it on).",
   [PERSONAL_PRESETS_VISIBLE]:

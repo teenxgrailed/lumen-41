@@ -1,0 +1,1 @@
+- A short mail three days before a trial ends: the date, that the account moves to Free and that nothing is charged (behind `trial_end_notice`, off).

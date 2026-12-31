@@ -75,6 +75,9 @@ jest.mock("@/services/admin/cohort", () => ({
     signups: 22,
   }),
 }));
+jest.mock("@/services/trials/trial-end-notice", () => ({
+  planTrialEndNotices: jest.fn().mockResolvedValue({ running: 13 }),
+}));
 jest.mock("@/services/admin/growth", () => ({
   getAdminGrowth: jest.fn().mockResolvedValue({
     weeklyActives: 42,
@@ -224,6 +227,7 @@ jest.mock("@/services/bug-reports/bug-report-service", () => ({
 const ADMIN_NAMES = [
   "needt_admin_overview",
   "needt_admin_cohort",
+  "needt_admin_trial_notice",
   "needt_admin_users",
   "needt_admin_flags",
   "needt_admin_logs",
@@ -472,6 +476,7 @@ describe("admin tool output", () => {
   it.each([
     ["needt_admin_overview", {}],
     ["needt_admin_cohort", { from: "2026-12-01" }],
+    ["needt_admin_trial_notice", {}],
     ["needt_admin_users", {}],
     ["needt_admin_users", { userId: "u1" }],
     ["needt_admin_flags", {}],

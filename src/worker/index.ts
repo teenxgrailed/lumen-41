@@ -58,6 +58,7 @@ import { resetSandboxAccounts } from "@/services/sandbox/sandbox-service";
 import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
 import { executeSchedulingRun } from "@/services/scheduling/runs";
 import { processStudentRechecks } from "@/services/students/student-recheck";
+import { processTrialEndNotices } from "@/services/trials/trial-end-notice";
 import { processTrialLifecycle } from "@/services/trials/trial-lifecycle";
 import {
   CALDAV_SYNC_INTERVAL_MS,
@@ -382,6 +383,15 @@ async function processTrials(job: Job<TrialJobData>) {
   } catch (error) {
     await logger.error(
       "Could not hash legacy trial email keys",
+      { error: error instanceof Error ? error.message : String(error) },
+      LOG_SOURCE
+    );
+  }
+  try {
+    await processTrialEndNotices();
+  } catch (error) {
+    await logger.error(
+      "Trial end notices failed",
       { error: error instanceof Error ? error.message : String(error) },
       LOG_SOURCE
     );
