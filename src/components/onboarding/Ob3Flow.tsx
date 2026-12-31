@@ -2176,6 +2176,8 @@ export function Ob3Flow({
   }
 
   function onCta() {
+    /* Text still in the box when the person goes on is a task they meant. */
+    if (step === "tasks") addOwn();
     if (step === "notify" && a.reminders === "off") set({ reminders: "5" });
     if (store && step === "gift") {
       goTo("bar");
