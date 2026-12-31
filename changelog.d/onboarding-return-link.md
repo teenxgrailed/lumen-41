@@ -1,0 +1,1 @@
+- Sign-up: a buy link, Connections or another link that brought a new person to sign-up now opens when onboarding ends, instead of the calendar.
