@@ -113,7 +113,7 @@ export const SAMPLE_TOPICS: readonly LearnSampleTopic[] = [
           answer: 0,
         },
       ]),
-      lesson("deutsch", 4, "Words for the RAV meeting", 4, [
+      lesson("deutsch", 4, "Words for a job interview", 4, [
         {
           kind: "text",
           text: "die Bewerbung: the application. der Lebenslauf: the CV. die Stelle: the job opening. der Termin: the appointment. Ich habe drei Bewerbungen geschickt.",
