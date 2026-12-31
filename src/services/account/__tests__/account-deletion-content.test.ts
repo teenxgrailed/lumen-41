@@ -36,6 +36,9 @@ const db = prisma as unknown as {
 /** A transaction client where every model method resolves to an empty list. */
 type Call = { model: string; method: string; arg: unknown };
 
+/** Rows a `findMany` answers with, per model; everything else is empty. */
+let ownedRows: Record<string, unknown[]> = {};
+
 function fakeTransaction(calls: Call[]) {
   const request = {
     id: "request-1",
@@ -67,6 +70,9 @@ function fakeTransaction(calls: Call[]) {
                   ) {
                     return Promise.resolve(request);
                   }
+                  if (method === "findMany" && ownedRows[model]) {
+                    return Promise.resolve(ownedRows[model]);
+                  }
                   return Promise.resolve([]);
                 };
               },
@@ -85,6 +91,7 @@ describe("account deletion of file and waitlist rows", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     calls.length = 0;
+    ownedRows = {};
     db.accountDeletionRequest.updateMany.mockResolvedValue({ count: 1 });
     db.accountDeletionRequest.findUnique.mockResolvedValue({
       userId: "user-1",
@@ -160,6 +167,60 @@ describe("account deletion of file and waitlist rows", () => {
     );
     expect(call?.arg).toEqual({
       where: { email: { equals: "person@example.com", mode: "insensitive" } },
+    });
+  });
+
+  describe("what stays in a surviving shared workspace", () => {
+    const find = (model: string, method: string) =>
+      calls.find((c) => c.model === model && c.method === method);
+    const firstIndex = (model: string, data: string) =>
+      calls.findIndex(
+        (c) => c.model === model && JSON.stringify(c.arg).includes(data)
+      );
+
+    beforeEach(async () => {
+      ownedRows = { moodboard: [{ id: "board-1", workspaceId: "ws-1" }] };
+      await finalizeAccountDeletion("request-1");
+    });
+
+    it("blanks the parts, first step and quote of a task", () => {
+      expect(find("taskPart", "updateMany")?.arg).toMatchObject({
+        where: { task: { userId: "user-1" } },
+        data: { title: "Deleted step" },
+      });
+      const task = calls.find(
+        (c) =>
+          c.model === "task" && JSON.stringify(c.arg).includes("Deleted task")
+      );
+      expect(task?.arg).toMatchObject({
+        data: { entry: null, originQuote: null, contextTag: null },
+      });
+      // The parts are found through the owner the task is about to lose.
+      expect(firstIndex("taskPart", "Deleted step")).toBeLessThan(
+        firstIndex("task", "Deleted task")
+      );
+    });
+
+    it("removes a project's cover", () => {
+      expect(find("projectCover", "deleteMany")?.arg).toMatchObject({
+        where: { project: { userId: "user-1" } },
+      });
+      const project = calls.find(
+        (c) =>
+          c.model === "project" &&
+          JSON.stringify(c.arg).includes("Deleted project")
+      );
+      expect(project?.arg).toMatchObject({ data: { coverUrl: null } });
+      expect(calls.findIndex((c) => c.model === "projectCover")).toBeLessThan(
+        firstIndex("project", "Deleted project")
+      );
+    });
+
+    it("blanks the items of a moodboard", () => {
+      expect(find("moodboardItem", "updateMany")?.arg).toMatchObject({
+        where: { moodboardId: { in: ["board-1"] } },
+        data: { url: null, text: null, title: null, thumbnailUrl: null },
+      });
     });
   });
 });
