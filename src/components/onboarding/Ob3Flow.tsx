@@ -2269,7 +2269,10 @@ export function Ob3Flow({
                 <button
                   type="button"
                   className="ob3-link sm"
-                  onClick={() => goTo("thinking")}
+                  onClick={() => {
+                    if (step === "tasks") addOwn();
+                    goTo("thinking");
+                  }}
                 >
                   Skip
                 </button>

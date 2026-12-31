@@ -110,6 +110,16 @@ it("Enter outside the box keeps it too", async () => {
   expect(own()).toEqual([LANDLORD]);
 });
 
+it("Skip keeps it too", async () => {
+  await type("Call the landlord 15 min");
+  const skip = Array.from(host.querySelectorAll("button")).find(
+    (b) => b.textContent === "Skip"
+  )!;
+  await act(async () => skip.click());
+  expect(box()).toBeNull();
+  expect(own()).toEqual([LANDLORD]);
+});
+
 it.each([
   ["an empty box", ""],
   ["spaces only", "   "],
