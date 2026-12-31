@@ -99,9 +99,9 @@ const type = (el: HTMLInputElement, value: string) =>
     )!.set!.call(el, value);
     el.dispatchEvent(new Event("input", { bubbles: true }));
   });
-const mount = () =>
+const mount = (callbackUrl = "/calendar") =>
   act(async () => {
-    root.render(h(V3SignInRoute, { callbackUrl: "/calendar" }));
+    root.render(h(V3SignInRoute, { callbackUrl }));
   });
 
 async function sendAndEnterCode(code = "123456") {
@@ -159,6 +159,18 @@ describe("sign in with a code", () => {
     await mount();
     await sendAndEnterCode();
     expect(location.href).toBe(ONBOARDING_RESUME_PATH);
+  });
+
+  it("a new account that is connecting an app goes to the permission page", async () => {
+    signIn.mockResolvedValue({ ok: true });
+    getSession.mockResolvedValue({ newAccount: true });
+    const consent = "/oauth/authorize?client_id=c&state=s";
+    await mount(consent);
+    expect(document.cookie).toContain("needt-post-auth=");
+    await sendAndEnterCode();
+    expect(location.href).toBe(consent);
+    // Used up here: the end of onboarding must not open it a second time.
+    expect(document.cookie).not.toContain("needt-post-auth=");
   });
 
   it("a wrong code stays on the page", async () => {

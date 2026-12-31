@@ -1,0 +1,1 @@
+- Connecting an AI: somebody who creates an account on the way goes straight to the permission page; setup comes after.
