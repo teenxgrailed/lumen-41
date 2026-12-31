@@ -138,15 +138,14 @@ export function stepData(
     ];
   if (id === "chatgpt")
     return [
-      {
-        t: "Open ChatGPT → **Settings** → **Apps & Connectors** → **Advanced**, turn on **Developer mode**",
-        x: null,
-      },
-      {
-        t: "Back in **Connectors**, click **Create** and choose MCP server",
-        x: null,
-      },
+      // OpenAI's help page, 01.01.2027: no developer mode any more.
+      { t: "Open ChatGPT on the web → **Plugins**", x: null },
+      { t: "Click **+** → **Add custom MCP server**", x: null },
       paste,
+      {
+        t: "Choose **OAuth**, tick the risk box and click **Create as a plugin**",
+        x: null,
+      },
       approve,
     ];
   if (id === "perplexity")

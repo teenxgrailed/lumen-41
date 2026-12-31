@@ -1,0 +1,1 @@
+- Connections: the ChatGPT steps match its current menu (Plugins → + → Add custom MCP server; no developer mode).

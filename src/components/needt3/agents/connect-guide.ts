@@ -47,10 +47,10 @@ export function connectorSteps(): ClientSteps[] {
       id: "chatgpt",
       title: "Add to ChatGPT",
       steps: [
-        "Open ChatGPT, then Settings > Apps & Connectors > Advanced, and turn on Developer mode.",
-        "Back in Connectors, click Create and choose MCP server.",
+        "Open ChatGPT on the web, then Plugins.",
+        "Click the plus button, then Add custom MCP server.",
         `Paste ${CONNECTOR_URL} as the server URL, with OAuth as authentication.`,
-        "Save, then sign in to Needt and allow what you want the agent to reach.",
+        "Tick the risk box and click Create as a plugin, then sign in to Needt and allow what you want the agent to reach.",
       ],
     },
   ];

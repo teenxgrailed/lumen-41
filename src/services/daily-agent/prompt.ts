@@ -129,7 +129,7 @@ export function platformGuides(
       label: "ChatGPT",
       mcpInScheduledRuns: false,
       steps: [
-        `Connect Needt in ChatGPT as an app with this address: ${DAILY_AGENT_SERVER_URL}`,
+        `Connect Needt in ChatGPT (Plugins → + → Add custom MCP server) with this address: ${DAILY_AGENT_SERVER_URL}`,
         "In a new chat, paste the prompt and run it once; approve the Needt tool calls.",
         'Then say: "Run this every day at ' +
           timeLabel +
