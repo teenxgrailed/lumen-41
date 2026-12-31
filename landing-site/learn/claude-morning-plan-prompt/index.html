@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="p:domain_verify" content="ff1a8c04e4ffc8b97bdb43c7d4745fec"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Claude Morning Briefing Prompt for Google Calendar — Needt</title>
+<meta name="description" content="A free Claude prompt that reads Google Calendar, fits your tasks into the gaps and says when it couldn’t read your day. With real replies and scheduling steps.">
+<link rel="canonical" href="https://needt.app/learn/claude-morning-plan-prompt/">
+<link rel="alternate" hreflang="en" href="https://needt.app/learn/claude-morning-plan-prompt/">
+<link rel="alternate" hreflang="x-default" href="https://needt.app/learn/claude-morning-plan-prompt/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Needt">
+<meta property="og:title" content="Claude Morning Briefing Prompt for Google Calendar — Needt">
+<meta property="og:description" content="A free Claude prompt that reads Google Calendar, fits your tasks into the gaps and says when it couldn’t read your day. With real replies and scheduling steps.">
+<meta property="og:url" content="https://needt.app/learn/claude-morning-plan-prompt/">
+<meta property="og:image" content="https://needt.app/assets/og/learn.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../../assets/exposure.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../../assets/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../vendor/sky-tokens.css?v=27">
+<link rel="stylesheet" href="../../styles.css?v=68">
+<link rel="stylesheet" href="../../pages.css?v=33">
+<link rel="stylesheet" href="../../consent.css?v=1">
+<script src="../../consent.js?v=5" data-umami-id="__UMAMI_SITE_ID__" defer></script>
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Learn", "item": "https://needt.app/learn/"}, {"@type": "ListItem", "position": 2, "name": "A morning plan prompt for Claude", "item": "https://needt.app/learn/claude-morning-plan-prompt/"}]}, {"@context": "https://schema.org", "@type": "Article", "headline": "A morning plan prompt for Claude", "description": "A free Claude prompt that reads Google Calendar, fits your tasks into the gaps and says when it couldn’t read your day. With real replies and scheduling steps.", "datePublished": "2026-12-31", "dateModified": "2026-12-31", "author": {"@type": "Organization", "name": "Needt"}, "publisher": {"@type": "Organization", "name": "Needt"}, "mainEntityOfPage": "https://needt.app/learn/claude-morning-plan-prompt/"}]</script>
+</head>
+<body class="page">
+<a class="skip-link" href="#main">Skip to content</a>
+<script>window.NEEDT_SIGNUP = "https://use.needt.app/auth/signin";</script>
+<header class="nav" id="nav">
+  <div class="nav-pill">
+    <a class="brand" href="../../" aria-label="Needt home"><img src="../../assets/icon.svg" alt=""><span class="brand-word">Needt</span></a>
+    <nav class="nav-links" aria-label="Main">
+      <div class="nav-item">
+        <button class="nav-link nav-trigger" aria-expanded="false" aria-controls="m-product">Product <svg class="chev" width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="menu" id="m-product" role="menu"><div class="mega">
+          <div class="mega-main">
+            <a role="menuitem" class="mc" href="../../integrations/"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="6.5" width="11" height="11" rx="5.5" fill="rgba(238,152,14,0.349)"/><rect x="10.5" y="6.5" width="11" height="11" rx="5.5" fill="rgba(9,137,38,0.451)"/><circle cx="8" cy="12" r="3" fill="#ed990e"/><circle cx="16" cy="12" r="3" fill="#098926"/></svg></em><b>Integrations</b><span>Calendars, mail, Claude, ChatGPT</span></a>
+            <a role="menuitem" class="mc" href="../../templates/"><em class="mi"><svg class="g" viewBox="0 0 40 40" width="22" height="22" aria-hidden="true"><path d="M9 33 24 15" stroke="#5d3b8e" stroke-width="3.2" stroke-linecap="round"></path><path d="M27 6.5l1.9 4.3 4.6.5-3.5 3.1 1 4.6-4-2.4-4 2.4 1-4.6-3.5-3.1 4.6-.5z" fill="#b18dee" stroke="#9964e5" stroke-width="1" stroke-linejoin="round"></path><path d="M9 9l.9 2.1 2.1.9-2.1.9L9 15l-.9-2.1L6 12l2.1-.9z" fill="#f2b265"></path><path d="M32 26l.8 1.9 1.9.8-1.9.8-.8 1.9-.8-1.9-1.9-.8 1.9-.8z" fill="#f2b265"></path></svg></em><b>Templates</b><span>Weekly, daily, time blocking, content</span></a>
+            <a role="menuitem" class="mc" href="../../for/"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="16" cy="8" r="3.4" fill="rgba(9,137,38,0.549)"/><path d="M10.6 20.5a5.4 5.4 0 0 1 10.8 0z" fill="rgba(9,137,38,0.451)"/><circle cx="9" cy="8.6" r="3.8" fill="#ed990e"/><path d="M2.6 20.5a6.4 6.4 0 0 1 12.8 0z" fill="#ed990e"/></svg></em><b>Use cases</b><span>Freelancers, students, founders, ADHD</span></a>
+            <a role="menuitem" class="mc" href="../../changelog/"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M11 2.8c.5 3.4 2.2 5.1 5.6 5.6-3.4.5-5.1 2.2-5.6 5.6-.5-3.4-2.2-5.1-5.6-5.6 3.4-.5 5.1-2.2 5.6-5.6Z" fill="#ed990e"/><path d="M17.4 13.4c.3 1.9 1.3 2.9 3.2 3.2-1.9.3-2.9 1.3-3.2 3.2-.3-1.9-1.3-2.9-3.2-3.2 1.9-.3 2.9-1.3 3.2-3.2Z" fill="#e6000c"/><circle cx="5.4" cy="17.6" r="1.8" fill="rgba(89,93,226,0.549)"/></svg></em><b>What’s new</b><span>What shipped, week by week</span></a>
+          </div>
+          <div class="mega-side">
+            <a role="menuitem" class="ms" href="../../#tour"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 11.2 12 4.5l8 6.7V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z" fill="rgba(89,93,224,0.259)"></path><path d="M2.6 11.6 12 3.6l9.4 8" fill="none" stroke="#5a5ce2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path><rect x="9.6" y="13.5" width="4.8" height="7" rx="1.2" fill="#5a5ce2"></rect></svg></em><b>Product tour</b></a>
+            <a role="menuitem" class="ms" href="../../download/"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="12" width="18" height="9" rx="2.6" fill="rgba(89,93,224,0.259)"/><path d="M12 3.5v10" stroke="#5a5ce2" stroke-width="2.4" stroke-linecap="round"/><path d="M7.8 9.6 12 13.8l4.2-4.2" fill="none" stroke="#5a5ce2" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="6.5" y="16.6" width="11" height="1.9" rx=".95" fill="#5a5ce2"/></svg></em><b>Download</b></a>
+            <a role="menuitem" class="ms" data-new="plugin" href="../../plugin/"><em class="mi"><img src="../../assets/plugin/icon.svg" width="26" height="26" alt="" style="border-radius:6px"></em><b>Needt Plugin</b><span class="ms-tag">Free</span></a>
+            <a role="menuitem" class="ms" data-new="budget" href="../../budget/"><em class="mi"><img src="../../assets/budget/icon.svg" width="26" height="26" alt="" style="border-radius:7px"></em><b>Needt Budget</b></a>
+            <a role="menuitem" class="ms" href="../../security/"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2.6 19.5 5.4v6.2c0 4.6-3.2 8.2-7.5 9.8-4.3-1.6-7.5-5.2-7.5-9.8V5.4z" fill="#098926"/><path d="M8.4 12.2l2.5 2.5 4.8-5.2" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></em><b>Security</b></a>
+          </div>
+        </div>
+        </div>
+      </div>
+      <div class="nav-item">
+        <button class="nav-link nav-trigger is-current" aria-expanded="false" aria-controls="m-res">Resources <svg class="chev" width="10" height="10" viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <div class="menu" id="m-res" role="menu"><div class="mega">
+          <div class="mega-main">
+            <a role="menuitem" class="mc" href="../../resources/"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 4.6A2.1 2.1 0 0 1 6.1 2.5H19v16H6.1A2.1 2.1 0 0 0 4 20.6z" fill="#9964e5"/><path d="M4 20.6a2.1 2.1 0 0 1 2.1-2.1H19v3H6.1A2.1 2.1 0 0 1 4 20.6z" fill="rgba(152,100,229,0.349)"/><rect x="8" y="6.6" width="7.5" height="1.9" rx=".95" fill="#ffffff"/><rect x="8" y="10.2" width="5" height="1.9" rx=".95" fill="#ffffff" opacity=".7"/></svg></em><b>Ideas &amp; guides</b><span>Workflows with AI, the API and more</span></a>
+            <a role="menuitem" class="mc" href="../../resources/mcp/"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M10 2.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5Z" fill="#9964e5"/><path d="M17.5 13c.35 2.2 1.45 3.3 3.5 3.5-2.05.35-3.15 1.45-3.5 3.5-.35-2.05-1.45-3.15-3.5-3.5 2.05-.2 3.15-1.3 3.5-3.5Z" fill="rgba(153,100,228,0.451)"/></svg></em><b>Connect AI</b><span>Claude, ChatGPT, Cursor — step by step</span></a>
+            <a role="menuitem" class="mc" href="../../blog/"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 2.8h8.2L19 7.6V19.6A1.6 1.6 0 0 1 17.4 21.2H6A1.6 1.6 0 0 1 4.4 19.6V4.4A1.6 1.6 0 0 1 6 2.8z" fill="#ffffff" stroke="rgba(26,26,26,0.078)"/><rect x="7" y="10" width="8.5" height="1.9" rx=".95" fill="rgba(26,28,31,0.851)"/><rect x="7" y="13.6" width="5.5" height="1.9" rx=".95" fill="rgba(26,28,31,0.851)"/><path d="M13.2 20.4l.6-3 6.8-6.8a1.7 1.7 0 0 1 2.4 2.4l-6.8 6.8z" fill="#ed990e"/></svg></em><b>Blog</b><span>Planning, focus and AI</span></a>
+            <a role="menuitem" class="mc" href="../../learn/" class="is-current" aria-current="page"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 2.8h8.2L19 7.6V19.6A1.6 1.6 0 0 1 17.4 21.2H6A1.6 1.6 0 0 1 4.4 19.6V4.4A1.6 1.6 0 0 1 6 2.8z" fill="#ffffff" stroke="rgba(26,26,26,0.078)" stroke-width="1"></path><path d="M14.2 2.8v4.8H19" fill="rgba(26,26,26,0.078)"></path><rect x="7" y="10" width="8.5" height="1.9" rx=".95" fill="#5a5ce2"></rect><rect x="7" y="13.6" width="6" height="1.9" rx=".95" fill="#098926"></rect><rect x="7" y="17.2" width="7.4" height="1.9" rx=".95" fill="#ed990e"></rect></svg></em><b>Learn</b><span>Time blocking, weekly reviews, setup</span></a>
+          </div>
+          <div class="mega-side">
+            <a role="menuitem" class="ms" href="../../compare/"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="4" width="8.4" height="16.5" rx="2.4" fill="rgba(89,93,225,0.302)"/><rect x="13.1" y="4" width="8.4" height="16.5" rx="2.4" fill="#5a5ce2"/><path d="M5 9.6l1.4 1.4 2.6-2.8" fill="none" stroke="#5a5ce2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M15.6 9.6l1.4 1.4 2.6-2.8M15.6 14.6l1.4 1.4 2.6-2.8" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></em><b>Compare</b></a>
+            <a role="menuitem" class="ms" href="../../resources/api/"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4.5" fill="rgba(26,28,31,0.851)"/><path d="M9.4 7.8c-1.6 0-2 .8-2 2v.6c0 .8-.4 1.4-1.2 1.6.8.2 1.2.8 1.2 1.6v.6c0 1.2.4 2 2 2M14.6 7.8c1.6 0 2 .8 2 2v.6c0 .8.4 1.4 1.2 1.6-.8.2-1.2.8-1.2 1.6v.6c0 1.2-.4 2-2 2" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round"/></svg></em><b>API</b></a>
+            <a role="menuitem" class="ms" href="../../glossary/"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4.5" fill="rgba(8,135,39,0.259)"/><text x="12" y="16.4" text-anchor="middle" font-size="10" font-weight="700" font-family="Inter, system-ui, sans-serif" fill="#098926">Aa</text></svg></em><b>Glossary</b></a>
+            <a role="menuitem" class="ms" href="../../help/"><em class="mi"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9.2" fill="rgba(238,152,13,0.302)"/><path d="M9.4 9.4a2.7 2.7 0 1 1 3.8 2.5c-.8.4-1.2.9-1.2 1.7v.3" fill="none" stroke="#ed990e" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.3" fill="#ed990e"/></svg></em><b>Help</b></a>
+          </div>
+        </div>        </div>
+      </div>
+      <a class="nav-link" href="../../pricing/">Pricing</a>
+      <a class="nav-link" href="../../download/">Download</a>
+      <div class="nav-item nav-x"><button class="nav-link nav-x-btn" type="button" aria-expanded="false" aria-controls="m-x"><span class="nx-orb" aria-hidden="true"><i></i><i></i><i></i><i></i></span>More</button><div class="xpanel" id="m-x" role="menu" aria-label="More from Needt"><div class="xp-in"><div class="xp-head"><b>More from Needt</b><span>Made the same way</span></div><div class="xp-deck"><a role="menuitem" class="xp-card xp-plug" href="../../plugin/" style="--n:0"><span class="xp-ic xp-img"><img src="../../assets/plugin/icon.svg" width="44" height="44" alt="" style="border-radius:10px"></span><em>Free</em><b>Needt Plugin</b><span>Eight skills for your AI</span></a><a role="menuitem" class="xp-card xp-bud" href="../../budget/" style="--n:1"><span class="xp-ic xp-img"><img src="../../assets/budget/icon.svg" width="44" height="44" alt="" style="border-radius:12px"></span><em>In Pro</em><b>Needt Budget</b><span>Your money, sorted</span></a><a role="menuitem" class="xp-card xp-stu" href="../../students/" style="--n:2"><span class="xp-ic xp-img"><img src="../../assets/students/icon.svg" width="44" height="44" alt="" style="border-radius:10px"></span><em>40% off</em><b>Students</b><span>Pro for less while you study</span></a><a role="menuitem" class="xp-card xp-agt" href="../../agents/" style="--n:3"><span class="xp-ic xp-img"><img src="../../assets/agents/icon.svg" width="44" height="44" alt="" style="border-radius:12px"></span><em>Free to start</em><b>Needt Agents</b><span>Your AI agents, one board</span></a></div></div></div></div>
+    </nav>
+    <div class="nav-right">
+      <a data-cta="signup" class="btn btn-primary btn-sm js-signup" href="https://use.needt.app/auth/signin">Log in</a>
+      <button class="nav-burger" aria-label="Menu" aria-expanded="false"><span></span></button>
+    </div>
+  </div>
+</header>
+<main id="main">
+<section class="phero plain" data-px-scope>
+  
+  <div class="wrap phero-in">
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="../../learn/">Learn</a> <span>/</span> <span>Guide</span></nav>
+    <h1 class="display" data-px-calm>A morning plan prompt <i>for Claude</i></h1>
+    <p class="lead" data-px-calm>Copy it, change the tasks, run it. Claude reads today’s Google Calendar, fits your tasks into the gaps and tells you when it couldn’t read your day. No Needt account needed.</p><div class="meta" style="justify-content:center" data-px-calm><span>Intermediate</span><span class="dot"></span><span>5 min read</span><span class="dot"></span><span>Updated 31 Dec 2026</span></div>
+  </div>
+</section><section class="sec tight"><div class="wrap pagebody"><nav class="toc" aria-label="On this page"><span class="fh2">On this page</span><a href="#prompt">The prompt</a><a href="#answer">What it answers</a><a href="#failure">When it can’t read your calendar</a><a href="#schedule">Run it every morning</a><a href="#limit">Where this stops working</a><a href="#needt">The same prompt with a live list</a></nav><article class="prose"><h2 id="prompt">The <i>prompt</i></h2><p>Connect Google Calendar in Claude first, under <span class="ui">Customize → Connectors</span>. Then replace the tasks, hours and city with yours.</p><div class="code"><div class="code-h"><span>Morning plan prompt</span><button class="copy" type="button" data-copy="#p-plan">Copy</button></div><pre id="p-plan" style="white-space:pre-wrap">Plan my day. Do one run now, then stop. Don't wait for answers from me: if something is unclear, put it under NEEDS YOU.
+
+1. Read my Google Calendar for today. If you can't, start your reply with "NOT READ: Google Calendar" and the reason, and don't guess my meetings.
+2. My open tasks (I keep this list up to date myself):
+   - Client proposal, 90 min, due today
+   - Invoices for December, 30 min, due Friday
+   - Book the dentist, 10 min
+   - Draft the workshop outline, 2 hours, due Thursday
+3. My day runs 09:00 to 17:30, Berlin time. Keep 12:30 to 13:00 free.
+4. Fit the tasks into the free gaps, nearest deadline first. Leave 10 minutes after each meeting. If it doesn't all fit, leave something out and say what.
+5. Reply in under 150 words, in this order:
+   READ: which calendar, how many events today
+   TODAY: one line per block, start and end time
+   DOESN'T FIT: what you left out
+   NEEDS YOU: at most 2 questions
+
+Don't change my calendar and don't send anything.</pre></div><h2 id="answer">What <i>it answers</i></h2><p>A real reply from Claude Sonnet on 31 December 2026, run in Claude Code. The day, the calendar and the tasks are made up.</p><div class="code"><div class="code-h"><span>Reply</span></div><pre style="white-space:pre-wrap">READ: Google Calendar (primary), 3 events today
+
+TODAY:
+- 09:00–09:30 Client proposal (part 1 of 2)
+- 09:30–09:45 Team standup
+- 09:55–10:55 Client proposal (part 2, done)
+- 11:00–12:00 Client call: Harbor Studio
+- 12:10–12:20 Book the dentist
+- 12:30–13:00 Free
+- 13:00–14:00 Workshop outline (part 1 of 2)
+- 14:00–15:00 Budget review
+- 15:10–16:10 Workshop outline (part 2, done)
+- 16:10–16:40 December invoices
+- 16:40–17:30 Open buffer
+
+DOESN'T FIT: Nothing.
+
+NEEDS YOU:
+1. Is the proposal due before a particular time, or connected to the Harbor Studio call? This plan finishes it at 10:55.</pre></div><p>It split the proposal around the standup. If you want tasks in one piece, add “Don’t split tasks” to step 4.</p><h2 id="failure">When it can’t <i>read your calendar</i></h2><p>Without that first step, a plan that is missing your meetings looks like a normal plan. We ran the same prompt with the calendar disconnected:</p><div class="code"><div class="code-h"><span>Reply without the calendar, first lines</span></div><pre style="white-space:pre-wrap">NOT READ: Google Calendar. I have no calendar tool in this session, so I don't know your meetings.
+
+READ: No calendar; number of events today unknown.
+
+TODAY (Tue 5 Jan, draft that ignores any meetings)</pre></div><p>If your task says it succeeded and you see this line, go to <a href="../../learn/claude-scheduled-task-not-working/">what to check when a scheduled task did nothing</a>.</p><h2 id="schedule">Run it <i>every morning</i></h2><ol class="steps"><li><strong>Try it in a normal chat</strong> and fix the wording until the plan looks right.</li><li><strong>Open <span class="ui">Scheduled</span></strong> in Claude’s sidebar, or go to <a href="https://claude.ai/scheduled-task" rel="noopener">claude.ai/scheduled-task</a>, then <span class="ui">New task → Set up manually</span>.</li><li><strong>Paste the prompt</strong> and set it to run daily or on weekdays.</li><li><strong>Leave the folder empty.</strong> Then the task runs in the cloud, even with your computer off.</li><li><strong>Press <span class="ui">Run now</span> once</strong> and check the first line of the reply.</li></ol><p>Scheduled tasks need a paid Claude plan (<a href="https://claude.com/docs/cowork/scheduled-tasks" rel="noopener">Anthropic’s docs</a>). On the free plan, paste the prompt into a chat each morning. The prompt asks Claude not to change your calendar. To make Claude ask you before any change, set the task to Manual.</p><h2 id="limit">Where this <i>stops working</i></h2><p>The task list lives inside the prompt. Each run starts fresh, so Claude doesn’t know what you finished yesterday, and the list is only as current as your last edit. If you have five tasks a week, editing it is fine. With more, keep the list somewhere Claude can read and change.</p><h2 id="needt">The same prompt <i>with a live list</i></h2><p>We make Needt, a planner that Claude can read and change. Keep your tasks there, and the prompt reads today’s list on every run. The free plan is enough.</p><ol class="steps"><li><strong>Create a Needt account</strong>, confirm your email and add your tasks.</li><li><strong>In Claude, open <span class="ui">Customize → Connectors</span></strong>, add a custom connector with the address <code>https://mcp.needt.app/mcp</code>, and sign in to Needt.</li><li><strong>In the prompt above, replace step 2</strong> and its task list with this:</li></ol><div class="code"><div class="code-h"><span>New step 2</span><button class="copy" type="button" data-copy="#p-live">Copy</button></div><pre id="p-live" style="white-space:pre-wrap">2. Read my open tasks from Needt. If you can’t, write "NOT READ: Needt" and the reason, and don’t guess my tasks. End your reply with https://use.needt.app so I can tick things off.</pre></div><p>We tested this version with sample tasks, too. With Needt disconnected, the reply said “NOT READ: Needt” and left the open time empty.</p><h3>Let Claude tidy the list</h3><p>Needt also has a daily agent: a second scheduled Claude task with its own prompt. It gives overdue tasks a new day, marks one done only when it finds evidence, and leaves you questions in Needt. It sends a short report, not a plan for the day, so keep the morning prompt if you like that reply.</p><ol class="steps"><li><strong>Connect your calendar in Needt</strong>, so it can plan around your meetings. The free plan has one calendar account and 15 auto-scheduled tasks a month.</li><li><strong>Send Claude the message below</strong> in a chat where Needt is connected. Change the time and city to yours.</li><li><strong>Make a new scheduled task</strong> with the prompt it shows you, daily at the same time. Add the closing line below. Set the mode to Auto and check that Needt’s tools aren’t on “Always ask”.</li><li><strong>Press <span class="ui">Run now</span></strong>, then open <span class="ui">Agents</span> in Needt. The run should be there.</li></ol><div class="code"><div class="code-h"><span>Message to Claude</span><button class="copy" type="button" data-copy="#p-setup">Copy</button></div><pre id="p-setup" style="white-space:pre-wrap">Set up my Needt daily agent with one visit a day at 07:00, Berlin time. Then show me its full prompt so I can copy it.</pre></div><div class="code"><div class="code-h"><span>Closing line</span><button class="copy" type="button" data-copy="#p-end">Copy</button></div><pre id="p-end" style="white-space:pre-wrap">End your reply here with what needs me: at most 2 questions, written out in full, then this link: https://use.needt.app/agents?tab=agents</pre></div><p>The link opens the questions in Needt, where you can tap an answer. The next run reads it. If you set the agent up with the button in Needt instead, it expects three visits a day, and each one needs its own scheduled task.</p></article></div></section><section class="sec tight"><div class="wrap"><div class="banner rv" style="margin-top:56px"><div><h3>Keep the plan where you can move it.</h3><p>Tasks and calendar in one place, open to your Claude. The free plan includes the connector.</p></div><a data-cta="signup" class="btn btn-primary btn-lg js-signup" href="https://use.needt.app/auth/signin">Log in <span class="arr">→</span></a></div></div></section><section class="sec white"><div class="wrap"><div class="sec-head center"><h2 class="h2">Questions, <i>answered.</i></h2></div><div class="faq"><details><summary>Is the prompt free?</summary><div class="a"><p>Yes, copy and change it as you like. Running it on a schedule needs a paid Claude plan.</p></div></details><details><summary>Will Claude change my calendar?</summary><div class="a"><p>The prompt asks it not to. For a firm stop, set the calendar’s change tools to Blocked in Claude’s connector settings. Manual mode makes Claude ask you first.</p></div></details><details><summary>Can it read my email too?</summary><div class="a"><p>Yes, if you connect Gmail in Claude and add a step such as “Read unread mail from the last day and list what needs a reply today”. We haven’t tested that version.</p></div></details><details><summary>Does it work with Outlook or iCloud calendars?</summary><div class="a"><p>The prompt reads whatever calendar connector you name in it. Needt can connect Google, Outlook, iCloud and CalDAV calendars, and Claude reads them through Needt.</p></div></details></div></div></section><section class="sec rel"><div class="wrap"><div class="sec-head"><h2 class="h2">Keep <i>going.</i></h2></div><div class="grid g3 carousel"><a class="rcard rv" href="../../learn/claude-scheduled-task-not-working/"><span class="rc-ic"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="rgba(91,91,228,0.22)"/><path d="M18.2 9.2A6.6 6.6 0 0 0 6.4 8.4" fill="none" stroke="#5a5ce2" stroke-width="2.2" stroke-linecap="round"/><path d="M5.8 14.8a6.6 6.6 0 0 0 11.8.8" fill="none" stroke="#5a5ce2" stroke-width="2.2" stroke-linecap="round"/><path d="M18.6 5.4v4.2h-4.2" fill="none" stroke="#5a5ce2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.4 18.6v-4.2h4.2" fill="none" stroke="#5a5ce2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="tagline">Guide</span><h3>Scheduled task did nothing?</h3><p>Test the connector in a minute, then match what you see to the cause.</p><span class="more">Open</span></a><a class="rcard rv" href="../../learn/connect-claude-to-your-calendar/"><span class="rc-ic"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="rgba(91,91,228,0.22)"/><path d="M18.2 9.2A6.6 6.6 0 0 0 6.4 8.4" fill="none" stroke="#5a5ce2" stroke-width="2.2" stroke-linecap="round"/><path d="M5.8 14.8a6.6 6.6 0 0 0 11.8.8" fill="none" stroke="#5a5ce2" stroke-width="2.2" stroke-linecap="round"/><path d="M18.6 5.4v4.2h-4.2" fill="none" stroke="#5a5ce2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.4 18.6v-4.2h4.2" fill="none" stroke="#5a5ce2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="tagline">Guide</span><h3>Connect Claude to your calendar</h3><p>Claude’s own Google Calendar connector and Needt over MCP, compared.</p><span class="more">Open</span></a><a class="rcard rv" href="../../integrations/claude/"><span class="rc-ic"><svg class="g" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="6.5" width="11" height="11" rx="5.5" fill="rgba(238,152,14,0.349)"/><rect x="10.5" y="6.5" width="11" height="11" rx="5.5" fill="rgba(9,137,38,0.451)"/><circle cx="8" cy="12" r="3" fill="#ed990e"/><circle cx="16" cy="12" r="3" fill="#098926"/></svg></span><span class="tagline">Integration</span><h3>Claude + Needt</h3><p>Add Needt as a custom connector in Claude to create, plan and reschedule tasks from chat.</p><span class="more">Open</span></a></div></div></section>
+</main>
+<div class="page-night" data-px-scope>
+  <div class="sky-wrap"><div class="sky" data-sky="night" data-variant="c" data-calm-only="1"></div></div>
+  <section class="final">
+    <div class="wrap final-in">
+      <img class="icon3d" src="../../assets/icon-dark.svg" alt="">
+      <h2 class="display" data-px-calm>Your day, <i>finally planned.</i></h2>
+      <div class="cta-row" data-px-calm>
+        <a data-cta="signup" class="btn btn-primary btn-lg js-signup" href="https://use.needt.app/auth/signin">Log in <span class="arr">→</span></a>
+      </div>
+      <p class="cta-note">Free plan + 14 days of Pro. Add a card only if you keep Pro.</p>
+    </div>
+    <footer class="foot">
+    <div class="wrap">
+      <div class="foot-top" data-px-calm>
+        <div class="foot-brand">
+          <a class="brand" href="../../"><img src="../../assets/icon-dark.svg" alt=""><span class="brand-word">Needt</span></a>
+          <p>Everything you’re working on, in one place.</p>
+          <div class="socials">
+            <a class="soc" href="https://x.com/needtapp" rel="noopener" aria-label="Needt on X"><svg viewBox="0 0 24 24"><path d="M18.901 1.153h3.68l-8.04 9.19L24 22.846h-7.406l-5.8-7.584-6.638 7.584H.474l8.6-9.83L0 1.154h7.594l5.243 6.932ZM17.61 20.644h2.039L6.486 3.24H4.298Z"/></svg></a>
+            <a class="soc" href="https://instagram.com/needtapp" rel="noopener" aria-label="Needt on Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></a>
+            <a class="soc" href="https://www.reddit.com/user/needtapp" rel="noopener" aria-label="Needt on Reddit"><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="9.2" cy="13" r="1.2"/><circle cx="14.8" cy="13" r="1.2"/><path d="M9.3 16.3c1.6 1 3.8 1 5.4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="17.5" cy="4.5" r="1.6"/><path d="M12 6l1.2-3.2 4.3.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></a>
+            <a class="soc" href="https://facebook.com/needtapp" rel="noopener" aria-label="Needt on Facebook"><svg viewBox="0 0 24 24"><path d="M13.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.8 1.4-3.8 3.9v2.3H8v3h2.5V21Z"/></svg></a>
+            <a class="soc" href="mailto:hello@needt.app" aria-label="Email Needt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg></a>
+          </div>
+        </div>
+        <div class="foot-cols">
+          <div><span class="fh">Product</span><a href="../../#tour">Tour</a><a href="../../pricing/">Pricing</a><a href="../../templates/">Templates</a><a href="../../integrations/">Integrations</a><a href="../../download/">Download</a><a href="../../plugin/">Needt Plugin</a><a href="../../budget/">Needt Budget</a><a href="../../agents/">Needt Agents</a><a href="../../students/">Student discount</a><a href="../../changelog/">Changelog</a></div>
+          <div><span class="fh">Use cases</span><a href="../../for/freelancers/">Freelancers</a><a href="../../for/students/">Students</a><a href="../../for/founders/">Founders</a><a href="../../for/content-creators/">Creators</a><a href="../../for/adhd/">ADHD</a><a href="../../for/">All use cases</a></div>
+          <div><span class="fh">Resources</span><a href="../../learn/">Learn</a><a href="../../blog/">Blog</a><a href="../../resources/mcp/">Connect AI (MCP)</a><a href="../../resources/api/">API</a><a href="../../compare/">Compare</a><a href="../../best/">Best apps</a><a href="../../glossary/">Glossary</a><a href="../../help/">Help</a><a href="https://use.needt.app/support">Support</a></div>
+          <div><span class="fh">Company</span><a href="mailto:hello@needt.app">hello@needt.app</a><a href="https://x.com/needtapp" rel="noopener">@needtapp</a><a href="https://use.needt.app/auth/signin">Log in to the Needt app</a></div>
+          <div><span class="fh">Legal</span><a href="https://use.needt.app/privacy">Privacy</a><a href="https://use.needt.app/terms">Terms</a><a href="../../security/">Security</a><a href="#cookie-settings" data-cookie-settings>Cookie settings</a></div>
+        </div>
+      </div>
+      <div class="foot-featured" aria-label="Featured on"><span class="foot-featured-label">Featured on</span><a href="https://fazier.com/launches/needt.app" target="_blank" rel="noopener"><img src="https://fazier.com/api/v1//public/badges/launch_badges.svg?badge_type=launched&theme=dark" width="94" height="40" alt="Fazier badge" loading="lazy" decoding="async" /></a><a href="https://twelve.tools" target="_blank" rel="noopener"><img src="https://twelve.tools/badge0-dark.svg" width="148" height="40" alt="Featured on Twelve Tools" loading="lazy" decoding="async"></a><a href="https://dofollow.tools" target="_blank" rel="noopener"><img src="https://dofollow.tools/badge/badge_dark.svg" width="139" height="40" alt="Featured on Dofollow.Tools" loading="lazy" decoding="async"></a><a class="foot-featured-pill" href="https://dang.ai/" target="_blank" rel="noopener">Featured on Dang.ai</a></div>
+      <div class="foot-base"><span>Made by one person.</span><span>© 2026 <a href="../../">Needt</a>. Built for one day at a time.</span></div>
+    </div>
+    <div class="floor" aria-hidden="true"><span class="floor-word" id="floor-word">Needt</span></div>
+  </footer>
+  </section>
+</div>
+<a data-cta="signup" class="m-cta js-signup" href="https://use.needt.app/auth/signin">Log in</a>
+<script src="../../vendor/sky.js?v=29" defer></script>
+<script src="../../site.js?v=54" defer></script>
+<script src="../../session.js?v=1" defer></script>
+</body>
+</html>
