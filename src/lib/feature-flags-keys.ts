@@ -257,7 +257,8 @@ export const WHATS_NEW_V2 = "whats_new_v2";
 
 /**
  * The one service mail that a trial is ending, three days before
- * (`src/services/trials/trial-end-notice.ts`). Off until the owner turns it on.
+ * (`src/services/trials/trial-end-notice.ts`). On for everybody since
+ * 31.12.2026 (owner decision); turning it off stops the mail at once.
  * Separate from `email_program` and from the older sales mails.
  */
 export const TRIAL_END_NOTICE = "trial_end_notice";
@@ -371,7 +372,7 @@ export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
   [PROJECT_ROADMAP]:
     "Roadmap: stage timeline (project, projects, goals), sidebar item, project tab and needt_roadmap_* tools (off until the owner turns it on).",
   [TRIAL_END_NOTICE]:
-    "Mails each person once, 3 days before their trial ends: the date, then Free, nothing charged (off until the owner turns it on).",
+    "Mails each person once, 3 days before their trial ends: the date, then Free, nothing charged (on for everybody; kill switch).",
   [WHATS_NEW_V2]:
     "What's new pop-ups v2: feature pop-ups, notification card, Remind me menu and the What's new settings block (off until the owner turns it on).",
   [PERSONAL_PRESETS_VISIBLE]:
