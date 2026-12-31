@@ -242,6 +242,7 @@ function StepCard({
   onPlan,
   onBack,
   onNext,
+  onSkip = onNext,
   picked,
   onPick,
   aiPicked,
@@ -252,6 +253,8 @@ function StepCard({
   onPlan: () => void;
   onBack: (() => void) | null;
   onNext: () => void;
+  /** Skip, when it goes somewhere else than Next. */
+  onSkip?: () => void;
   picked: ReadonlySet<string>;
   onPick: (id: string) => void;
   aiPicked: ReadonlySet<string>;
@@ -315,7 +318,7 @@ function StepCard({
           type="button"
           className="ax-link omap-skip"
           data-omap-skip
-          onClick={onNext}
+          onClick={onSkip}
         >
           Skip
         </button>
@@ -326,6 +329,56 @@ function StepCard({
 
 function toSet(v: Iterable<string>): Set<string> {
   return new Set(v);
+}
+
+/** The steps sheet each tile opens on Connections (Codex takes a token). */
+const AI_SETUP: Record<string, string> = {
+  claude: "claude",
+  chatgpt: "chatgpt",
+  codex: "othermcp",
+};
+
+const assign = (to: string) => window.location.assign(to);
+const nothing = () => undefined;
+
+/**
+ * Step 3 of the map on its own, live: offered once after onboarding
+ * (`/start/ai`). One tool is picked, Next opens its connect steps, Skip goes
+ * on to `next`, where the person was headed anyway.
+ */
+export function ConnectAiScreen({
+  next,
+  go = assign,
+}: {
+  next: string;
+  go?: (to: string) => void;
+}) {
+  const [tool, setTool] = React.useState("claude");
+  const aiPicked = React.useMemo(() => new Set([tool]), [tool]);
+  return (
+    <AuthScope>
+      <div className="omap" data-omap="connect-ai">
+        <AuthSky variant="b">
+          <div className="omap-scroll">
+            <div className="ac-col omap-col">
+              <StepCard
+                n={3}
+                planned={false}
+                onPlan={nothing}
+                onBack={null}
+                onNext={() => go(`/connections?ai=${AI_SETUP[tool]}#ai`)}
+                onSkip={() => go(next)}
+                picked={aiPicked}
+                onPick={nothing}
+                aiPicked={aiPicked}
+                onAiPick={setTool}
+              />
+            </div>
+          </div>
+        </AuthSky>
+      </div>
+    </AuthScope>
+  );
 }
 
 export function OnboardingMap({

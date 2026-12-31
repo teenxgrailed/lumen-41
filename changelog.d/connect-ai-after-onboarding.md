@@ -1,0 +1,1 @@
+- After onboarding, a new account can be offered once to connect Claude, ChatGPT or Codex (behind the `connect_ai_offer` flag, off).

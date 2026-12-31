@@ -154,6 +154,12 @@ jest.mock("@/lib/needt3/hooks/plan", () => ({
   usePlan: () => ({ data: { kind: planKind } }),
 }));
 
+const goToConnectAi = jest.fn();
+jest.mock("@/lib/onboarding/connect-ai", () => ({
+  ...jest.requireActual("@/lib/onboarding/connect-ai"),
+  goToConnectAi: (next: string) => goToConnectAi(next),
+}));
+
 const acct = (over: Record<string, unknown>) => ({
   provider: "google",
   kind: "calendar",
@@ -224,6 +230,7 @@ beforeEach(() => {
   );
   (globalThis as { fetch?: unknown }).fetch = fetchMock;
   openPaywall.mockReset();
+  goToConnectAi.mockReset();
   accountsData = [];
   integrations = [];
   viewerIsAdmin = false;
@@ -1108,5 +1115,70 @@ describe("the first-visit setup", () => {
     expect(step()).toBeNull();
     click($("[data-cn-setup-open]"));
     expect(step()).toBe("1");
+  });
+});
+
+/* A calendar picked in onboarding: "Connect your AI" follows this step. */
+describe("Connect your AI after the calendar step", () => {
+  const pending = () => {
+    serverPrefs.current = { connectAiOffer: "after-calendar" };
+  };
+  const settle = async () => {
+    await flush();
+    await flush();
+  };
+
+  it("waits while the setup is open, then follows Go to Connections", async () => {
+    pending();
+    render();
+    await settle();
+    expect(goToConnectAi).not.toHaveBeenCalled();
+    click($("[data-cs-skip]"));
+    await settle();
+    expect(goToConnectAi).not.toHaveBeenCalled();
+    click($("[data-cs-go]"));
+    await settle();
+    expect(goToConnectAi).toHaveBeenCalledTimes(1);
+    expect(goToConnectAi).toHaveBeenCalledWith("/connections");
+    expect(serverPrefs.current[SETUP_PREF]).toBe("skipped");
+  });
+
+  it("follows the × as well", async () => {
+    pending();
+    render();
+    click($("[data-cs-close]"));
+    await settle();
+    expect(goToConnectAi).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows at once when a calendar is already connected", async () => {
+    pending();
+    accountsData = [acct({})];
+    render();
+    await settle();
+    expect(goToConnectAi).toHaveBeenCalledTimes(1);
+  });
+
+  it("never comes without the mark: flag off, shown or skipped", async () => {
+    for (const connectAiOffer of [undefined, "shown"]) {
+      serverPrefs.current = connectAiOffer ? { connectAiOffer } : {};
+      window.sessionStorage.clear();
+      render();
+      click($("[data-cs-close]"));
+      await settle();
+      act(() => root.unmount());
+      root = createRoot(host);
+    }
+    expect(goToConnectAi).not.toHaveBeenCalled();
+  });
+
+  it("?ai=claude opens Claude's steps, not the calendar setup", async () => {
+    serverPrefs.current = {};
+    window.history.replaceState(null, "", "/connections?ai=claude#ai");
+    render();
+    await settle();
+    expect($("[data-cs-setup]")).toBeNull();
+    expect(document.querySelector('[data-cn-steps="claude"]')).not.toBeNull();
+    expect(document.body.textContent).toContain("https://mcp.needt.app/mcp");
   });
 });

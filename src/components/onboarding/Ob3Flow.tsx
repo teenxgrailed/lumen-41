@@ -41,6 +41,7 @@ import {
   WEEKDAY_SHORT,
   areaById,
 } from "@/lib/onboarding/catalog";
+import { connectAiPath } from "@/lib/onboarding/connect-ai";
 import { dur, durH, hhmm } from "@/lib/onboarding/format";
 import type { WeekPlan } from "@/lib/onboarding/plan";
 import type { CommitResult } from "@/lib/onboarding/server";
@@ -630,6 +631,19 @@ export function Ob3Flow({
     let alive = true;
     setCommit({ state: "run" });
     const started = Date.now();
+    /* Where this ends: the link that brought the person, else the calendar
+       (Connections when one was picked), by way of "Connect your AI" when
+       the server says it is due. */
+    const endPath = (r: Awaited<ReturnType<typeof commitWeek>>) => {
+      const landing = a.calendars.length
+        ? "/connections"
+        : r.opensOn
+          ? `/calendar?date=${r.opensOn}&week=${r.opensWeek}`
+          : "/calendar";
+      return afterOnboardingPath(r.offerAi ? connectAiPath(landing) : landing, {
+        paid,
+      });
+    };
     commitWeek(a)
       .then((r) => {
         /* Onboarding is complete: the kept answers have done their work. */
@@ -639,17 +653,7 @@ export function Ob3Flow({
         setCommit({ state: "ok", r });
         const wait = Math.max(0, 3200 - (Date.now() - started));
         setTimeout(() => {
-          if (alive)
-            window.location.assign(
-              afterOnboardingPath(
-                a.calendars.length
-                  ? "/connections"
-                  : r.opensOn
-                    ? `/calendar?date=${r.opensOn}&week=${r.opensWeek}`
-                    : "/calendar",
-                { paid }
-              )
-            );
+          if (alive) window.location.assign(endPath(r));
         }, wait);
       })
       .catch(
