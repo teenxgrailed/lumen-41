@@ -30,6 +30,9 @@ jest.mock("@/services/tasks/task-placement", () => ({
 jest.mock("@/lib/activation-events", () => ({ recordActivation: jest.fn() }));
 jest.mock("@/lib/prisma", () => ({
   prisma: {
+    userSettings: {
+      findUnique: jest.fn().mockResolvedValue({ timeZone: "Europe/Zurich" }),
+    },
     project: { findFirst: jest.fn() },
     task: { create: jest.fn(), findFirst: jest.fn() },
   },
@@ -174,5 +177,19 @@ describe("POST /api/connect/tasks: the scheduler fails after the save", () => {
   it("carries no note when the scheduler worked", async () => {
     const res = await post({ title: "Call the bank" });
     expect(await res.json()).not.toHaveProperty("note");
+  });
+});
+
+describe("POST /api/connect/tasks: where the person finds it", () => {
+  it("says so in the answer", async () => {
+    const res = await post({ title: "Call the bank" });
+    expect((await res.json()).where).toBe("Tasks → Inbox: it has no day yet.");
+  });
+
+  it("still answers created when that cannot be worked out", async () => {
+    db.task.create.mockResolvedValue({ id: "t1", dueDate: "not a date" });
+    const res = await post({ title: "Call the bank" });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ id: "t1" });
   });
 });

@@ -1,0 +1,1 @@
+- Connected AI: after creating a task it can say which screen the task is on, so a task placed tomorrow is not looked for in Today.

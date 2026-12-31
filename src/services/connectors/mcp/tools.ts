@@ -1052,7 +1052,7 @@ export const MCP_TOOLS: McpTool[] = [
   }),
   defineTool({
     name: "needt_create_task",
-    description: `Create a task, with its subtasks in the same call. Needt runs the scheduler immediately and returns the task with its scheduled blocks and subtasks. By default the scheduler picks the time; give start to place the task at a time yourself and pin it there, or autoSchedule: false to keep it off the calendar. ${SUBTASK_GUIDANCE} Subtasks are plain titles (or { title, done }) and keep the order you give. Put the task in a project with projectId (from needt_list type project).`,
+    description: `Create a task, with its subtasks in the same call. Needt runs the scheduler immediately and returns the task with its scheduled blocks and subtasks, and where: the screen the person finds it on, often tomorrow and not Today. Tell them that when you confirm. By default the scheduler picks the time; give start to place the task at a time yourself and pin it there, or autoSchedule: false to keep it off the calendar. ${SUBTASK_GUIDANCE} Subtasks are plain titles (or { title, done }) and keep the order you give. Put the task in a project with projectId (from needt_list type project).`,
     annotations: {
       title: "Create task",
       readOnlyHint: false,
