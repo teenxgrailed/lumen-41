@@ -50,7 +50,7 @@ export async function rememberCheckout(
 }
 
 /** Never throws: a row left behind is settled by the next `earlierCheckout`. */
-async function forgetCheckout(creemCheckoutId: string) {
+export async function forgetCheckout(creemCheckoutId: string) {
   try {
     await prisma.creemCheckoutAttempt.deleteMany({
       where: { creemCheckoutId },
@@ -64,13 +64,13 @@ async function forgetCheckout(creemCheckoutId: string) {
   }
 }
 
-function entityId(value: unknown): string | null {
+export function entityId(value: unknown): string | null {
   if (typeof value === "string") return value;
   return (value as { id?: string } | undefined)?.id ?? null;
 }
 
 /** A granted subscription leaves a cursor, whichever webhook event granted it. */
-async function alreadyGranted(userId: string, subscription: unknown) {
+export async function alreadyGranted(userId: string, subscription: unknown) {
   const id = entityId(subscription);
   if (!id) return false;
   return Boolean(
@@ -88,7 +88,7 @@ const isAnswer = (value: unknown): value is Answer =>
   STATUSES.includes((value as Answer | undefined)?.status ?? "");
 
 /** Null when Creem knows no such checkout; throws when it cannot say. */
-async function askCreem(checkoutId: string): Promise<Answer | null> {
+export async function askCreem(checkoutId: string): Promise<Answer | null> {
   try {
     return await getCreemClient().checkouts.retrieve(checkoutId, {
       timeoutMs: ASK_TIMEOUT_MS,

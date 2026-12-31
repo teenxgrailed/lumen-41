@@ -1,0 +1,1 @@
+- Billing: a paid Pro checkout is granted even when the payment webhook never arrives.

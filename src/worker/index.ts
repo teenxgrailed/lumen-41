@@ -97,6 +97,7 @@ import {
   recordCalendarFeedSyncFailure,
 } from "@/lib/calendar-db";
 import { renewCalendarWebhooks } from "@/lib/calendar-webhooks/renew";
+import { sweepPaidCheckouts } from "@/lib/creem/checkout-sweep";
 import { reconcileLifetimeCheckoutReservations } from "@/lib/creem/lifetime-reconciliation";
 import { retryPendingCreemCancels } from "@/lib/creem/pending-cancel";
 import { newDate } from "@/lib/date-utils";
@@ -366,6 +367,8 @@ async function processNudges() {
 
 async function processLifetimeCheckoutReconciliation() {
   await reconcileLifetimeCheckoutReservations();
+  // Pro checkouts that were paid while no webhook got through.
+  await sweepPaidCheckouts();
   // Pro subscriptions superseded by Lifetime whose Creem cancel has not landed.
   await retryPendingCreemCancels();
 }
