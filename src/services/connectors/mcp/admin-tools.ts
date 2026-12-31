@@ -1,4 +1,5 @@
 import { recordAdminAudit } from "@/services/admin/audit";
+import { getAdminCohort } from "@/services/admin/cohort";
 import { listAdminFeatureFlags } from "@/services/admin/feature-flags";
 import { getAdminGrowth } from "@/services/admin/growth";
 import { queryAdminLogs } from "@/services/admin/logs";
@@ -13,6 +14,7 @@ import { createAnnouncement } from "@/services/popups/announcements";
 import { z } from "zod";
 
 import { isAdminUserId } from "@/lib/auth/admin-role";
+import { newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
 import { ADMIN_READ_SCOPE, type McpScope } from "@/lib/mcp-config";
 import { getHostStatus } from "@/lib/ops/host-status";
@@ -195,6 +197,38 @@ export const ADMIN_TOOLS: McpTool[] = [
           generatedAt: overview.generatedAt,
         };
       }),
+  }),
+  defineAdminTool({
+    name: "needt_admin_cohort",
+    description:
+      "Admin only, read only. How far the people who signed up between two dates (UTC days, `to` included and today by default) got, as sums only: sign-ups, onboarding finished or skipped, with a first task of their own (imported ones and ones an assistant added for them count; onboarding, example and synced-in ones do not), and the latest visit: how many came back 1, 7 and 14 days after signing up or later, out of those who signed up that long ago, and latest visits per day. Our own, QA and sandbox accounts are left out; people who deleted their account are not in any number. No names, emails or ids. Only the latest visit to the app is stored, so there is no exact day-2 or day-7 retention, and use through a connector or messenger is not a visit. `warnings` says when the range starts before a date was stored. Needs needt.admin.read.",
+    annotations: {
+      title: "Admin cohort",
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    },
+    scopes: adminScopes,
+    input: z
+      .object({
+        from: z.string().date().describe("First sign-up day, YYYY-MM-DD."),
+        to: z
+          .string()
+          .date()
+          .optional()
+          .describe("Last sign-up day, YYYY-MM-DD. Default: today."),
+      })
+      .strict()
+      .refine(({ from, to }) => from <= (to ?? newDate().toISOString()), {
+        message: "`from` must not be after `to` or today.",
+      }),
+    invoke: (ctx, args) =>
+      audited(
+        ctx,
+        "needt_admin_cohort",
+        { from: args.from, to: args.to ?? null },
+        () => getAdminCohort(args.from, args.to)
+      ),
   }),
   defineAdminTool({
     name: "needt_admin_users",

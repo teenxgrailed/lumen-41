@@ -47,6 +47,12 @@ export const INTERNAL_EMAIL_RULES: readonly EmailRule[] = [
   { op: "startsWith", value: "agent@", why: "agent mailbox" },
 ];
 
+/**
+ * Name of the short-lived account a schedule preview works in
+ * (`src/services/ai/reschedule-preview.ts`). It has no address.
+ */
+export const STAGING_USER_NAME = "Schedule preview staging";
+
 /** Local-part prefix of the daily QA bot accounts, e.g. `qa+20261119@host`. */
 export const QA_EMAIL_PREFIX = "qa+";
 

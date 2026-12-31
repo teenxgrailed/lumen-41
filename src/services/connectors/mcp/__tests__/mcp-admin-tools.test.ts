@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 
 import { POST } from "@/app/api/mcp/route";
 import { recordAdminAudit } from "@/services/admin/audit";
+import { getAdminCohort } from "@/services/admin/cohort";
 import { getAdminGrowth } from "@/services/admin/growth";
 import { queryAdminLogs } from "@/services/admin/logs";
 import { getAdminUserDetail, searchAdminUsers } from "@/services/admin/users";
@@ -65,6 +66,13 @@ jest.mock("@/services/admin/overview", () => ({
     verified: 8,
     unverified: 2,
     signupsOpen: false,
+  }),
+}));
+jest.mock("@/services/admin/cohort", () => ({
+  getAdminCohort: jest.fn().mockResolvedValue({
+    from: "2026-12-01",
+    to: "2026-12-31",
+    signups: 22,
   }),
 }));
 jest.mock("@/services/admin/growth", () => ({
@@ -215,6 +223,7 @@ jest.mock("@/services/bug-reports/bug-report-service", () => ({
 
 const ADMIN_NAMES = [
   "needt_admin_overview",
+  "needt_admin_cohort",
   "needt_admin_users",
   "needt_admin_flags",
   "needt_admin_logs",
@@ -462,6 +471,7 @@ describe("admin tool output", () => {
 
   it.each([
     ["needt_admin_overview", {}],
+    ["needt_admin_cohort", { from: "2026-12-01" }],
     ["needt_admin_users", {}],
     ["needt_admin_users", { userId: "u1" }],
     ["needt_admin_flags", {}],
@@ -497,6 +507,24 @@ describe("admin tool output", () => {
       limit: 2,
     });
     expect(getAdminUserDetail).not.toHaveBeenCalled();
+  });
+
+  it("takes the cohort's dates and refuses anything else", async () => {
+    expect(
+      (await call("needt_admin_cohort", { from: "2026-12-01" })).payload
+    ).toMatchObject({ signups: 22 });
+    expect(getAdminCohort).toHaveBeenCalledWith("2026-12-01", undefined);
+    for (const args of [
+      {},
+      { from: "December" },
+      { from: "2026-12-10", to: "2026-12-01" },
+      { from: "2999-01-01" },
+      { from: "2026-12-01", email: "a@b.c" },
+    ]) {
+      expect((await call("needt_admin_cohort", args)).payload).toEqual(
+        expect.objectContaining({ error: "Invalid arguments" })
+      );
+    }
   });
 
   it("caps page size at 50 and refuses write-shaped arguments", async () => {
