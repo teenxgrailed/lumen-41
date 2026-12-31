@@ -37,7 +37,7 @@ jest.mock("@/lib/needt3/hooks/phone-menu", () => ({
 }));
 jest.mock("next-auth/react", () => ({
   useSession: () => ({
-    data: { user: { name: "Maksym Doe", email: "m@needt.app", image: null } },
+    data: { user: { name: "Marlon Doe", email: "m@needt.app", image: null } },
   }),
 }));
 jest.mock("@/lib/needt3/hooks/plan", () => ({
@@ -189,7 +189,7 @@ describe("the tile menu", () => {
     // no photo: a neutral glyph, never the initials
     expect(q(".ntm-avatar")!.textContent).toBe("");
     expect(q(".ntm-avatar svg")).not.toBeNull();
-    expect(q(".ntm-who")!.textContent).toBe("Maksym Doe");
+    expect(q(".ntm-who")!.textContent).toBe("Marlon Doe");
     expect(q(".ntm-who-sub")!.textContent).toBe(
       "Pro trial \u00b7 9 days leftm@needt.app"
     );

@@ -31,7 +31,7 @@ interface P {
 }
 const PROJECTS: P[] = [
   { id: "p-needt", name: "Needt", color: "#8b6cf0", cover: "needt.png" },
-  { id: "p-dms", name: "Demesures", color: "#d1622a", cover: "demesures.jpg" },
+  { id: "p-dms", name: "Driftwood", color: "#d1622a", cover: "driftwood.jpg" },
   { id: "p-resale", name: "Resale", color: "#1f9a8a", cover: "resale.jpg" },
   { id: "p-de", name: "German B1", color: "#b8780f", cover: "german.jpg" },
   { id: "p-photo", name: "Photography", color: "#d65fa3", cover: "photo.jpg" },

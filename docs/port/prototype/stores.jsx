@@ -713,7 +713,7 @@ let connState = (() => {
    all-day and write-back are one choice for every calendar ("declined",
    "allDay", "writeBack") — the same keys Settings used. */
 const CN_CAL_SYNC = {
-  gcal: { key: "google", cals: [["Maksym", "blue"], ["Demesures", "violet"], ["Holidays in Switzerland", "green"]] },
+  gcal: { key: "google", cals: [["Marlon", "blue"], ["Driftwood", "violet"], ["Holidays in Switzerland", "green"]] },
   ical: { key: "apple", cals: [["Personal", "orange"], ["Family", "pink"]] },
   ocal: { key: "outlookCal", cals: [["Calendar", "blue"], ["Birthdays", "yellow"]] }
 };

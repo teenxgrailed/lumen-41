@@ -21,7 +21,7 @@ const base: MenuProps = {
   screen: "home",
   tiles: ["home", "docs", "ask"],
   counts: { overdue: 0, today: 0, mail: 0 },
-  me: { name: "Maksym", initial: "M", plan: "Free", pro: false },
+  me: { name: "Marlon", initial: "M", plan: "Free", pro: false },
   onPick: () => {},
   onSettings: () => {},
 };

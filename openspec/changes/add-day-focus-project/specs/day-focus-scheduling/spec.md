@@ -9,15 +9,15 @@ When a day has planned focus (stored, else rotation), the scheduling engine SHAL
 - **THEN** the Resale task's best slot is on Tuesday and the Needt task's best slot is not on Tuesday, if another day has room
 
 #### Scenario: Two focus projects
-- **WHEN** Tuesday's planned focus is ["Resale", "Needt"] and a task of each project and a task of "Demesures" compete for Tuesday
-- **THEN** the Resale and Needt tasks both rank above the Demesures task for Tuesday, and Resale at least as high as Needt
+- **WHEN** Tuesday's planned focus is ["Resale", "Needt"] and a task of each project and a task of "Driftwood" compete for Tuesday
+- **THEN** the Resale and Needt tasks both rank above the Driftwood task for Tuesday, and Resale at least as high as Needt
 
 #### Scenario: Unprojected task is not punished
 - **WHEN** a task has no project and the day has planned focus
 - **THEN** its focus factor equals the neutral value and its score equals its score on a day with no focus
 
 #### Scenario: Worked and proposed are ignored
-- **WHEN** a day has worked ["Demesures"] and proposed ["Demesures"] but no planned focus and no rotation
+- **WHEN** a day has worked ["Driftwood"] and proposed ["Driftwood"] but no planned focus and no rotation
 - **THEN** every slot total on that day equals the total computed before this change
 
 #### Scenario: No focus anywhere

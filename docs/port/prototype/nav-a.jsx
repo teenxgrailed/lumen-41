@@ -414,8 +414,8 @@ function NvaSettings({ theme, onTheme, onBack, plan, planInfo, scrollRef, onScro
         <div className="nva-me">
           <span className="nva-avatar is-big" aria-hidden="true">M</span>
           <span className="nva-me-text">
-            <span className="nva-me-name">Maksym</span>
-            <span className="nva-me-mail">maksym@needt.app</span>
+            <span className="nva-me-name">Marlon</span>
+            <span className="nva-me-mail">marlon@needt.app</span>
           </span>
           <span className={"nva-plan" + (planInfo.pro ? " is-pro" : "")}>{planInfo.badge}</span>
         </div>
@@ -918,7 +918,7 @@ function NeedtNavA({ theme, screen, onScreen, tiles, counts, onCompose, frameEl,
                   <button type="button" tabIndex={open ? 0 : -1} className="nva-row nva-row-me" onClick={openSettings} data-nva-row="profile">
                     <span className="nva-avatar" aria-hidden="true">M</span>
                     <span className="nva-row-text">
-                      <span className="nva-me-row-name">Maksym</span>
+                      <span className="nva-me-row-name">Marlon</span>
                       <span className="nva-row-cap">Account, plan and sign out</span>
                     </span>
                     <span className={"nva-plan" + (planInfo.pro ? " is-pro" : "")}>{planInfo.badge}</span>

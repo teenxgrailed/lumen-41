@@ -313,7 +313,7 @@ const CHAT_CMDS = [
   { cmd: "/draft", title: "Draft a reply", sub: "Short, in your voice, ready to copy", icon: "pen-line" }
 ];
 const CHAT_KIND_ICON = { task: "circle-check", doc: "file-text", project: "folder", mail: "mail", file: "paperclip" };
-const CHAT_NAME = () => (window.NEEDT && window.NEEDT.userName) || "Maksym";
+const CHAT_NAME = () => (window.NEEDT && window.NEEDT.userName) || "Marlon";
 
 /* Glyphs the icon registry doesn't carry (lucide paths, drawn here). */
 const CHAT_GLYPHS = {
@@ -377,7 +377,7 @@ function chatSeed() {
       { id: "s2b", from: "needt", at: b + 3e4, scope: "Everything", scopeLine: "Read the thread “Berlin pickup — Thursday or Friday?”",
         text: "Short, and it pins the evening down:",
         cards: [{ kind: "draft", to: "Jonas", subject: "Re: Berlin pickup — Thursday or Friday?",
-          text: "Hi Jonas, yes — both pairs are still on hold for you. Thursday after six works; I'm home from 18:30. Cash on pickup is fine. Best, Maksym" }] }] },
+          text: "Hi Jonas, yes — both pairs are still on hold for you. Thursday after six works; I'm home from 18:30. Cash on pickup is fine. Best, Marlon" }] }] },
     { id: "c-seed-3", title: "What's overdue?", at: c + 3e4, messages: [
       { id: "s3a", from: "you", text: "What's overdue?", at: c, scope: "Everything" },
       { id: "s3b", from: "needt", at: c + 3e4, scope: "Everything", scopeLine: "Looked across all your tasks and docs", feedback: "up",

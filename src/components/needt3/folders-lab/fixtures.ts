@@ -55,13 +55,13 @@ export interface LabItem {
   updatedAt: number;
 }
 
-const you: LabPerson = { id: "u-maksym", name: "Maksym" };
+const you: LabPerson = { id: "u-marlon", name: "Marlon" };
 
 export const LAB_ITEMS: readonly LabItem[] = [
   {
-    id: "p-demesures",
+    id: "p-driftwood",
     kind: "project",
-    name: "Demesures, drop 03",
+    name: "Driftwood, drop 03",
     hue: "#d1622a",
     emoji: "🧵",
     glyph: LuShirt,

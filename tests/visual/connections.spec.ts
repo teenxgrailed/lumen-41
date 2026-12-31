@@ -18,7 +18,7 @@ const ACCOUNTS = [
   {
     id: "a1",
     provider: "GOOGLE",
-    email: "maks@example.com",
+    email: "mark@example.com",
     calendars: [{ id: "c1", name: "Personal" }],
     needsReconnect: false,
     syncFailing: false,
@@ -30,7 +30,7 @@ const MAIL = {
     {
       id: "m1",
       provider: "OUTLOOK",
-      address: "maks@outlook.com",
+      address: "mark@outlook.com",
       status: "ERROR",
       lastSyncAt: at(60 * 30),
     },
@@ -123,7 +123,7 @@ test("Connections: apps and services", async ({ page }) => {
   await prepare(page, "PRO");
   await page.goto("/connections");
   await openTab(page, /Apps & services/);
-  await expect(page.getByText("maks@example.com").first()).toBeVisible({
+  await expect(page.getByText("mark@example.com").first()).toBeVisible({
     timeout: 20_000,
   });
   // The phone row of a mailbox that lost access shows the reason, not the

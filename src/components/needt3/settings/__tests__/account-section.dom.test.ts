@@ -21,7 +21,7 @@ const mockNotify = jest.fn();
 
 jest.mock("next-auth/react", () => ({
   useSession: () => ({
-    data: { user: { name: "Maksym K", email: "m@needt.app", image: null } },
+    data: { user: { name: "Marlon K", email: "m@needt.app", image: null } },
   }),
   signOut: jest.fn(),
 }));

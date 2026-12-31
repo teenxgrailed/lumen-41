@@ -435,7 +435,7 @@ function PplConnections({ say, onUpgrade }) {
 
       {/* one account or AI tool: what it gives, status, its actions */}
       <PkSheet open={!!acct} onClose={() => setAcct(null)} title={aM ? aM.label : ""} label={aM ? aM.label : "Account"} className="ppl-acct"
-        meta={aM ? (aSt === "connected" ? (aM.ai ? "Needt MCP · maksym" : aM.account) : aSt === "disconnected" ? (aM.lost || "Lost access") : aSt === "connecting" ? "Connecting…" : aM.kind) : null}
+        meta={aM ? (aSt === "connected" ? (aM.ai ? "Needt MCP · marlon" : aM.account) : aSt === "disconnected" ? (aM.lost || "Lost access") : aSt === "connecting" ? "Connecting…" : aM.kind) : null}
         head={A ? <span className="ppl-sheet-tile"><PplTile id={A} size={44} /></span> : null}
         footer={!aM ? null : aSt === "connected"
           ? <><PkButton onClick={() => setBye(A)} className="ppl-danger-q" data-ppl-disconnect={A}>Disconnect</PkButton>
@@ -653,7 +653,7 @@ function PplShared({ say }) {
             <span className="pk-label ppl-label">People</span>
             <div className="ppl-glist">
               <div className="ppl-perm"><PplAvatar name={I.sharedBy} /><span className="ppl-perm-text"><span className="ppl-perm-title">{I.sharedBy}</span><span className="ppl-perm-desc">Owner</span></span></div>
-              <div className="ppl-perm"><PplAvatar name="Maksym" /><span className="ppl-perm-text"><span className="ppl-perm-title">Maksym (you)</span><span className="ppl-perm-desc">{I.role || "Can view"}</span></span></div>
+              <div className="ppl-perm"><PplAvatar name="Marlon" /><span className="ppl-perm-text"><span className="ppl-perm-title">Marlon (you)</span><span className="ppl-perm-desc">{I.role || "Can view"}</span></span></div>
             </div>
             <p className="ppl-sync-hint">Only {first(I)} can change who has access.</p>
           </div>
