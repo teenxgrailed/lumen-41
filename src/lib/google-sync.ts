@@ -6,8 +6,13 @@ import {
   recordCalendarFeedSyncFailure,
   updateCalendarFeedSyncState,
 } from "@/lib/calendar-db";
-import { createAllDayDate, newDate, newDateFromYMD } from "@/lib/date-utils";
+import { createAllDayDate, newDate } from "@/lib/date-utils";
 import { getGoogleCalendarClient } from "@/lib/google-calendar";
+import {
+  currentSyncToken,
+  getGoogleSyncWindow,
+  packSyncToken,
+} from "@/lib/google-sync-window";
 import { logger } from "@/lib/logger";
 
 const LOG_SOURCE = "GoogleSync";
@@ -171,22 +176,24 @@ export async function syncGoogleCalendar(
   }
 
   const forceFullSync = options?.forceFullSync ?? false;
-  const useIncrementalSync = Boolean(feed.syncToken && !forceFullSync);
+  const syncToken = forceFullSync ? null : currentSyncToken(feed.syncToken);
+  const useIncrementalSync = Boolean(syncToken);
   const calendar = await getGoogleCalendarClient(feed.accountId, feed.userId);
 
   try {
-    const currentYear = newDate().getFullYear();
+    const startedAt = newDate();
+    const window = getGoogleSyncWindow(startedAt);
     const params: calendar_v3.Params$Resource$Events$List = useIncrementalSync
       ? {
           calendarId: feed.url,
-          syncToken: feed.syncToken ?? undefined,
+          syncToken: syncToken ?? undefined,
           showDeleted: true,
           singleEvents: true,
         }
       : {
           calendarId: feed.url,
-          timeMin: newDateFromYMD(currentYear, 0, 1).toISOString(),
-          timeMax: newDateFromYMD(currentYear + 1, 0, 1).toISOString(),
+          timeMin: window.timeMin.toISOString(),
+          timeMax: window.timeMax.toISOString(),
           showDeleted: false,
           singleEvents: true,
           orderBy: "startTime",
@@ -211,11 +218,16 @@ export async function syncGoogleCalendar(
       feedId: feed.id,
       events: records,
       deletedExternalIds,
-      replaceAll: !useIncrementalSync,
+      replaceWindow: useIncrementalSync ? undefined : window,
     });
     await updateCalendarFeedSyncState(feed.id, {
       lastSync: newDate(),
-      syncToken: nextSyncToken ?? feed.syncToken,
+      // An incremental answer keeps the month of the full sync it goes on from.
+      syncToken: nextSyncToken
+        ? packSyncToken(nextSyncToken, startedAt)
+        : useIncrementalSync
+          ? feed.syncToken
+          : null,
       error: null,
     });
 

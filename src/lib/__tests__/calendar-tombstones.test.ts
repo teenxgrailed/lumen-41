@@ -20,7 +20,7 @@ describe("calendar sync tombstones", () => {
   const tx = {
     calendarEvent: {
       updateMany: jest.fn(),
-      findFirst: jest.fn(),
+      findMany: jest.fn(),
       update: jest.fn(),
       create: jest.fn(),
     },
@@ -31,13 +31,17 @@ describe("calendar sync tombstones", () => {
     jest
       .mocked(prisma.$transaction)
       .mockImplementation(async (callback) => callback(tx as never));
+    tx.calendarEvent.findMany.mockResolvedValue([]);
   });
 
   it("does not revive an archived provider event", async () => {
-    tx.calendarEvent.findFirst.mockResolvedValue({
-      id: "event-1",
-      archivedAt: new Date("2026-08-09T08:00:00.000Z"),
-    });
+    tx.calendarEvent.findMany.mockResolvedValue([
+      {
+        id: "event-1",
+        ...event(),
+        archivedAt: new Date("2026-08-09T08:00:00.000Z"),
+      },
+    ]);
 
     await persistGoogleCalendarEvents({
       feedId: "feed-1",
@@ -61,7 +65,7 @@ describe("calendar sync tombstones", () => {
         archivedAt: null,
         externalEventId: { in: ["external-1"] },
       },
-      data: { archivedAt: expect.any(Date) },
+      data: { archivedAt: expect.any(Date), syncStatus: "REMOVED_UPSTREAM" },
     });
   });
 });

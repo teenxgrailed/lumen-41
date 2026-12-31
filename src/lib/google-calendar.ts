@@ -2,8 +2,9 @@ import { calendar_v3, google } from "googleapis";
 
 import { useSettingsStore } from "@/store/settings";
 
-import { newDate, newDateFromYMD } from "./date-utils";
+import { newDate } from "./date-utils";
 import { createGoogleOAuthClient } from "./google";
+import { getGoogleSyncWindow } from "./google-sync-window";
 import { logger } from "./logger";
 import { TokenManager } from "./token-manager";
 
@@ -376,17 +377,14 @@ export default async function getGoogleEvent(
     if (masterEvent.recurrence) {
       // Google pages instances (250 by default); the caller archives every
       // instance missing from this list, so a partial list would hide the rest.
+      const { timeMin, timeMax } = getGoogleSyncWindow();
       let pageToken: string | undefined;
       do {
         const instancesResponse = await googleCalendarClient.events.instances({
           calendarId,
           eventId: masterEvent.id || "", // Ensure non-null string
-          timeMin: newDateFromYMD(newDate().getFullYear(), 0, 1).toISOString(),
-          timeMax: newDateFromYMD(
-            newDate().getFullYear() + 1,
-            0,
-            1
-          ).toISOString(),
+          timeMin: timeMin.toISOString(),
+          timeMax: timeMax.toISOString(),
           maxResults: 250,
           pageToken,
         });
