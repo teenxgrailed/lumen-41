@@ -1,0 +1,1 @@
+- Daily agent prompt 2026-12-31.1: a neutral example, money only when Needt Budget is connected and in your own currency, and new work starts with what your memories say comes first. Copy the prompt again to use it; the old one keeps working.

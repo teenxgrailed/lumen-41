@@ -168,7 +168,7 @@ export function suggestionsFor(sc: AskScope): Suggestion[] {
 }
 
 /**
- * "Good evening, Maksym": by the hour (prototype `chatGreeting`). Night is
+ * "Good evening, Alex": by the hour (prototype `chatGreeting`). Night is
  * 00:00-04:59 and says "Up late": "Good night" is a goodbye, and "Good
  * evening" at 01:30 is wrong.
  */
