@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 
 import { POST } from "@/app/api/connect/control/route";
 import { authenticateBearer } from "@/services/connectors/bearer";
+import { calendarSelect } from "@/services/connectors/calendar-fields";
 import { WorkspaceKind, WorkspaceRole } from "@prisma/client";
 
 import { resolveWorkspaceAccess } from "@/lib/auth/workspace-auth";
@@ -100,5 +101,55 @@ describe("POST /api/connect/control with an OAuth grant", () => {
     );
     expect(response.status).toBe(403);
     expect(resolveWorkspaceAccess).not.toHaveBeenCalled();
+  });
+
+  it("describes calendars with the same fields as the calendar list", async () => {
+    jest.mocked(authenticateBearer).mockResolvedValue({
+      userId: "user-1",
+      kind: "oauth",
+      scopes: ["needt.read"],
+      workspaceId: "workspace-1",
+    });
+    jest.mocked(resolveWorkspaceAccess).mockResolvedValue({
+      enabled: true,
+      workspaceId: "workspace-1",
+      workspaceKind: WorkspaceKind.PERSONAL,
+      role: WorkspaceRole.OWNER,
+      dataScope: { mode: "workspace", workspaceId: "workspace-1" },
+    });
+    const stored: Record<string, unknown> = {
+      id: "feed-1",
+      name: "Work",
+      type: "LOCAL",
+      color: null,
+      enabled: true,
+      lastSync: null,
+      error: null,
+      createdAt: "2026-12-01T00:00:00.000Z",
+      updatedAt: "2026-12-01T00:00:00.000Z",
+      url: "https://calendar.example/stored",
+      syncToken: "stored",
+      channelId: "stored",
+      resourceId: "stored",
+    };
+    // As the database does: only the selected columns, or the whole row.
+    jest
+      .mocked(prisma.calendarFeed.findMany)
+      .mockImplementation(((args?: { select?: Record<string, boolean> }) =>
+        Promise.resolve([
+          args?.select
+            ? Object.fromEntries(
+                Object.keys(args.select).map((key) => [key, stored[key]])
+              )
+            : stored,
+        ])) as never);
+
+    const response = await control({ action: "overview" });
+
+    expect(response.status).toBe(200);
+    const { calendars } = await response.json();
+    expect(Object.keys(calendars[0]).sort()).toEqual(
+      Object.keys(calendarSelect).sort()
+    );
   });
 });

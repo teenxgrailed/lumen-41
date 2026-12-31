@@ -1,0 +1,1 @@
+- Security: the connector overview lists calendars with the same fields as the calendar list.
