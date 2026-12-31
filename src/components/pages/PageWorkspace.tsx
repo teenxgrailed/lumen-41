@@ -162,6 +162,7 @@ import type { PageDetail } from "@/components/pages/page-types";
 import { PhoneEditBar } from "@/components/pages/phone-bar/PhoneEditBar";
 import { TableControls } from "@/components/pages/table/TableControls";
 import { hasCellClipboard } from "@/components/pages/table/clipboard";
+import { formatBarOffset } from "@/components/pages/table/format-bar-offset";
 import { pageTableExtensions } from "@/components/pages/table/table-extensions";
 import { TaskRemovalDialog } from "@/components/pages/task-items/TaskRemovalDialog";
 import { withTaskItem } from "@/components/pages/task-items/task-item-commands";
@@ -3295,7 +3296,7 @@ export function PageWorkspace({ pageId }: { pageId: string }) {
               }
               options={{
                 placement: "top",
-                offset: 10,
+                offset: formatBarOffset(editor),
                 flip: true,
                 shift: { padding: 8 },
                 inline: true,

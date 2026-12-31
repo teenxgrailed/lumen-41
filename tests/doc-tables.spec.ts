@@ -3020,3 +3020,61 @@ for (const theme of ["light", "dark"] as const) {
     }
   );
 }
+
+for (const theme of ["light", "dark"] as const) {
+  test(`Sheet: the formatting bar leaves the column names in sight, ${theme}`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize(DESKTOP);
+    const { table } = await sheet(
+      page,
+      `sheet-bar-${theme}`,
+      SHEET_COLUMNS,
+      SHEET_ROWS,
+      theme
+    );
+    await select(page, table, 1, 0);
+    await page.keyboard.press("Shift+ArrowDown");
+    await page.keyboard.press("Shift+ArrowRight");
+    await page.mouse.move(5, 5);
+    const bar = page.getByLabel("Text formatting");
+    await expect(bar).toBeVisible();
+    await shot(page, info, `format-bar-1440-${theme}`);
+    const boxes = async () => ({
+      bar: (await bar.boundingBox())!,
+      tableBar: (await page.locator(".needt-table-bar").boundingBox())!,
+      header: (await table.locator("tr").first().boundingBox())!,
+    });
+    await expect
+      .poll(async () => {
+        const { bar: own, header } = await boxes();
+        return own.y + own.height <= header.y;
+      })
+      .toBe(true);
+    const { bar: own, tableBar } = await boxes();
+    expect(own.x + own.width).toBeLessThanOrEqual(tableBar.x);
+  });
+
+  test(`Sheet on a phone: Done fits its button, ${theme}`, async ({
+    browser,
+  }, info) => {
+    const { context, page, user } = await phoneContext(browser, theme);
+    const doc = await seedPage(user, "Phone sheet", [
+      paragraph("Above the table"),
+      tableNode(SHEET_COLUMNS, SHEET_ROWS),
+    ]);
+    await openDoc(page, doc.id, "Above the table");
+    await cellOf(tableOf(page), 1, 0).tap();
+    const done = page.locator('[data-pd-acc="done"]');
+    await expect(done).toBeVisible();
+    await shot(page, info, `done-390-${theme}`);
+    const button = (await done.boundingBox())!;
+    const icon = (await done.locator("svg").boundingBox())!;
+    const label = (await done.locator(".pd-glass-label").boundingBox())!;
+    expect(icon.x - button.x).toBeGreaterThanOrEqual(8);
+    expect(
+      button.x + button.width - label.x - label.width
+    ).toBeGreaterThanOrEqual(8);
+    await context.close();
+  });
+}

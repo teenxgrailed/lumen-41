@@ -61,6 +61,11 @@
   backdrop-filter: none;
 }
 
+/* "Done" while typing: a label needs side room, as "Docs" has (.pd-back). */
+.needt-v3 .pd-glass.has-label:not(.pd-back) {
+  padding: 0 13px 0 9px;
+}
+
 /* While the page is edited the top chips stay where they rest on the visible
  * screen (ReaderPhone pins them by `--pd-pin`, logic.ts headerPin) instead of
  * riding up under the status bar when iOS pans to the caret. Their blur rests

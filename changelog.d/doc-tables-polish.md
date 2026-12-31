@@ -1,0 +1,2 @@
+- With the top rows of a table selected, the formatting bar stands above the table and no longer hides the column names.
+- On phones, "Done" fits inside its button while a page is edited.
