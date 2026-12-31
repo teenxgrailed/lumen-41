@@ -412,7 +412,7 @@ async function processAccountLifecycle(job: Job<AccountLifecycleJobData>) {
   if (job.data.kind === "cancel-billing") {
     await retryBillingCancel(
       job.data.creemSubscriptionId,
-      job.attemptsMade + 1 >= (job.opts.attempts ?? 1)
+      (job.opts.attempts ?? 1) - (job.attemptsMade + 1)
     );
     return;
   }

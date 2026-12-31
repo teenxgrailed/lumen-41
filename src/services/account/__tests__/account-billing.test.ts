@@ -175,6 +175,22 @@ describe("account deletion billing", () => {
       }
     });
 
+    it("does not wait for a queue that never answers", async () => {
+      jest.useFakeTimers();
+      try {
+        cancel.mockRejectedValue({ statusCode: 500, body: "boom" });
+        jest
+          .mocked(enqueueBillingCancel)
+          .mockImplementationOnce(() => new Promise(() => undefined));
+        const done = cancelRecurringBillingForDeletion("user-1");
+        await jest.advanceTimersByTimeAsync(5_000);
+        await done;
+        expect(reportCancelNotDone).toHaveBeenCalledWith("sub_gone");
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it("tries the current subscription even when an older one fails", async () => {
       jest.mocked(prisma.subscription.findUnique).mockResolvedValue({
         creemSubscriptionId: "sub_now",
@@ -197,17 +213,20 @@ describe("account deletion billing", () => {
   describe("the worker's retry", () => {
     it("is done once Creem confirms or no longer has it", async () => {
       cancel.mockResolvedValueOnce({});
-      await retryBillingCancel("sub_1", false);
+      await retryBillingCancel("sub_1", 11);
       cancel.mockRejectedValueOnce({ statusCode: 404, body: "not found" });
-      await retryBillingCancel("sub_1", true);
+      await retryBillingCancel("sub_1", 0);
       expect(reportCancelNotDone).not.toHaveBeenCalled();
     });
 
-    it("fails the job for another try, and tells the owner on the last", async () => {
+    it("fails the job for another try, and tells the owner on the last three", async () => {
       cancel.mockRejectedValue({ statusCode: 500, body: "boom" });
-      await expect(retryBillingCancel("sub_1", false)).rejects.toBeDefined();
+      await expect(retryBillingCancel("sub_1", 3)).rejects.toBeDefined();
       expect(reportCancelNotDone).not.toHaveBeenCalled();
-      await expect(retryBillingCancel("sub_1", true)).rejects.toBeDefined();
+      for (const left of [2, 1, 0]) {
+        await expect(retryBillingCancel("sub_1", left)).rejects.toBeDefined();
+      }
+      expect(reportCancelNotDone).toHaveBeenCalledTimes(3);
       expect(reportCancelNotDone).toHaveBeenCalledWith("sub_1");
     });
   });

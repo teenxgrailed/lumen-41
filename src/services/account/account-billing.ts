@@ -11,6 +11,9 @@ import { prisma } from "@/lib/prisma";
 import { enqueueBillingCancel } from "@/lib/queue/enqueue";
 
 const LOG_SOURCE = "AccountBilling";
+const ENQUEUE_TIMEOUT_MS = 5_000;
+/** The owner is told on each of the last tries: one mail may not get out. */
+const ALERT_ON_LAST_TRIES = 3;
 
 /** Creem no longer has the subscription, or it has already ended. */
 function isAlreadyGone(error: unknown): boolean {
@@ -40,6 +43,25 @@ async function cancelAtCreem(creemSubscriptionId: string): Promise<void> {
   }
 }
 
+/** False when the queue refused the job or did not answer in time. */
+async function handToWorker(creemSubscriptionId: string): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    // ioredis queues commands while Redis is down instead of failing them.
+    const job = await Promise.race([
+      enqueueBillingCancel(creemSubscriptionId),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), ENQUEUE_TIMEOUT_MS);
+      }),
+    ]);
+    return Boolean(job);
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Cancels, or hands the cancel to the worker. The account's rows are about to
  * go and the subscription id with them, so a cancel Creem did not confirm is
@@ -59,10 +81,9 @@ async function cancelNowOrLater(creemSubscriptionId: string): Promise<boolean> {
       },
       LOG_SOURCE
     );
-    const job = await enqueueBillingCancel(creemSubscriptionId).catch(
-      () => null
-    );
-    if (!job) await reportCancelNotDone(creemSubscriptionId);
+    if (!(await handToWorker(creemSubscriptionId))) {
+      await reportCancelNotDone(creemSubscriptionId);
+    }
     return false;
   }
 }
@@ -70,12 +91,14 @@ async function cancelNowOrLater(creemSubscriptionId: string): Promise<boolean> {
 /** The worker's retry of a cancel an account deletion could not finish. */
 export async function retryBillingCancel(
   creemSubscriptionId: string,
-  lastAttempt: boolean
+  triesLeft: number
 ): Promise<void> {
   try {
     await cancelAtCreem(creemSubscriptionId);
   } catch (error) {
-    if (lastAttempt) await reportCancelNotDone(creemSubscriptionId);
+    if (triesLeft < ALERT_ON_LAST_TRIES) {
+      await reportCancelNotDone(creemSubscriptionId);
+    }
     throw error;
   }
 }
