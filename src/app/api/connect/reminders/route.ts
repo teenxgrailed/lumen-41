@@ -14,7 +14,11 @@ export async function GET(request: NextRequest) {
     WorkspaceRole.VIEWER
   );
   if (auth.response) return auth.response;
-  return listRemindersResponse(auth.userId, request.nextUrl.searchParams);
+  return listRemindersResponse(
+    auth.userId,
+    request.nextUrl.searchParams,
+    auth.bounds
+  );
 }
 
 export async function POST(request: NextRequest) {
@@ -23,5 +27,5 @@ export async function POST(request: NextRequest) {
     WorkspaceRole.EDITOR
   );
   if (auth.response) return auth.response;
-  return createReminderResponse(auth.userId, request);
+  return createReminderResponse(auth.userId, request, auth.bounds);
 }

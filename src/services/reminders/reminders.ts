@@ -8,6 +8,7 @@
  * skips one that is not due, so a moved task leaves its old job harmless and
  * `rescheduleRemindersFor` adds a job for the new time.
  */
+import type { ConnectionBounds } from "@/services/connectors/auth";
 import {
   type Prisma,
   ReminderDeliveryStatus,
@@ -256,10 +257,29 @@ async function canAdd(
   return limitStatus(plan, PLAN_LIMITS[plan].remindersPerTask, used);
 }
 
+/**
+ * The reminders a connection made for one workspace may reach: those on that
+ * workspace's tasks and, in the personal workspace, those on events or on
+ * their own. No bounds: every reminder of the person.
+ */
+function inBounds(bounds?: ConnectionBounds): Prisma.TaskReminderWhereInput {
+  if (!bounds) return {};
+  const onTask = { task: { workspaceId: bounds.workspaceId } };
+  return bounds.personal ? { OR: [{ taskId: null }, onTask] } : onTask;
+}
+
 /** Workspace-scoped task access: the task must be the person's own. */
-async function ownTask(userId: string, taskId: string) {
+async function ownTask(
+  userId: string,
+  taskId: string,
+  bounds?: ConnectionBounds
+) {
   return prisma.task.findFirst({
-    where: { id: taskId, OR: [{ userId }, { assigneeId: userId }] },
+    where: {
+      id: taskId,
+      OR: [{ userId }, { assigneeId: userId }],
+      ...(bounds ? { workspaceId: bounds.workspaceId } : {}),
+    },
     // An idea has no reminders (idea cards): the caller reads `kind`.
     select: { id: true, kind: true },
   });
@@ -279,13 +299,15 @@ export async function listReminders(
     eventId?: string;
     /** "upcoming" (default): not delivered and not canceled. */
     status?: "upcoming" | "all";
-  } = {}
+  } = {},
+  bounds?: ConnectionBounds
 ): Promise<ReminderView[]> {
   const timeZone = await userTimeZone(userId);
   const rows = await prisma.taskReminder.findMany({
     where: {
       userId,
       canceledAt: null,
+      ...inBounds(bounds),
       ...(filter.taskId ? { taskId: filter.taskId } : {}),
       ...(filter.eventId ? { eventId: filter.eventId } : {}),
       ...(filter.status === "all" ? {} : { deliveredAt: null }),
@@ -305,19 +327,31 @@ export async function listReminders(
     );
 }
 
-export async function getReminder(userId: string, id: string) {
+export async function getReminder(
+  userId: string,
+  id: string,
+  bounds?: ConnectionBounds
+) {
   return prisma.taskReminder.findFirst({
-    where: { id, userId, canceledAt: null },
+    where: { id, userId, canceledAt: null, ...inBounds(bounds) },
     include: reminderInclude,
   });
 }
 
 export async function createReminder(
   userId: string,
-  input: ReminderCreate
+  input: ReminderCreate,
+  bounds?: ConnectionBounds
 ): Promise<ServiceResult<ReminderView>> {
+  if (bounds && !bounds.personal && !input.taskId) {
+    return {
+      ok: false,
+      status: 403,
+      error: "This connection can only set reminders on its workspace's tasks.",
+    };
+  }
   if (input.taskId) {
-    const owned = await ownTask(userId, input.taskId);
+    const owned = await ownTask(userId, input.taskId, bounds);
     if (!owned) return { ok: false, status: 404, error: "Task not found" };
     if (owned.kind === "IDEA") {
       return { ok: false, status: 400, error: "An idea has no reminders" };
@@ -384,9 +418,10 @@ export async function createReminder(
 export async function updateReminder(
   userId: string,
   id: string,
-  input: ReminderUpdate
+  input: ReminderUpdate,
+  bounds?: ConnectionBounds
 ): Promise<ServiceResult<ReminderView>> {
-  const current = await getReminder(userId, id);
+  const current = await getReminder(userId, id, bounds);
   if (!current) return { ok: false, status: 404, error: "Reminder not found" };
 
   const data: Prisma.TaskReminderUpdateInput = {};
@@ -465,10 +500,11 @@ export async function snoozeReminder(
 
 export async function deleteReminder(
   userId: string,
-  id: string
+  id: string,
+  bounds?: ConnectionBounds
 ): Promise<ServiceResult<{ id: string }>> {
   const result = await prisma.taskReminder.updateMany({
-    where: { id, userId, canceledAt: null },
+    where: { id, userId, canceledAt: null, ...inBounds(bounds) },
     data: { canceledAt: newDate() },
   });
   return result.count

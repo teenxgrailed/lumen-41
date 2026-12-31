@@ -25,6 +25,7 @@ export const mailToTask = defineOp({
   risk: "reversible",
   // Copies the message's sender, subject and snippet into the task.
   scopes: ["mail.read"],
+  personalData: true,
   input: z
     .object({
       messageId: z.string().min(1),

@@ -282,6 +282,21 @@ describe("scoping", () => {
     expect(db.calendarEvent.findMany).not.toHaveBeenCalled();
   });
 
+  it("sends no personal time to a connection made for a shared workspace", async () => {
+    jest
+      .mocked(resolveWorkspaceAccess)
+      .mockResolvedValue(workspace(WorkspaceKind.SHARED));
+    jest.mocked(authenticateBearer).mockResolvedValue({
+      userId: "user-1",
+      kind: "oauth",
+      scopes: ["needt.read"],
+      workspaceId: "workspace-1",
+    });
+    const response = await getToday(req("/api/connect/today"));
+    expect((await response.json()).personalBlock).toBeNull();
+    expect(db.personalBlock.findMany).not.toHaveBeenCalled();
+  });
+
   it("answers 404 for a habit that is not the caller's", async () => {
     db.$transaction.mockImplementation(async (fn) =>
       fn({

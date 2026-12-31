@@ -77,7 +77,7 @@ describe("POST /api/easy-start/proposals/:id", () => {
     const res = await post({ action: "apply" });
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: "applied", actionId: "a1" });
-    expect(apply).toHaveBeenCalledWith("p1", "u1");
+    expect(apply).toHaveBeenCalledWith("p1", "u1", undefined);
   });
 
   it.each([
@@ -95,7 +95,7 @@ describe("POST /api/easy-start/proposals/:id", () => {
     expect((await post({ action: "dismiss" })).status).toBe(200);
     dismiss.mockResolvedValueOnce(false);
     expect((await post({ action: "dismiss" })).status).toBe(404);
-    expect(dismiss).toHaveBeenCalledWith("p1", "u1");
+    expect(dismiss).toHaveBeenCalledWith("p1", "u1", undefined);
   });
 
   it("refuses anything else", async () => {

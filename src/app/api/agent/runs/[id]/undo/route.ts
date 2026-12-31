@@ -19,7 +19,12 @@ export async function POST(
   });
   if (auth.response) return auth.response;
   try {
-    const result = await undoRun(id, auth.userId, auth.actor);
+    const result = await undoRun(
+      id,
+      auth.userId,
+      auth.actor,
+      auth.bounds?.workspaceId
+    );
     return NextResponse.json(result, {
       status: result.status === "partial" ? 409 : 200,
     });

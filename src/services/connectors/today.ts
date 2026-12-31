@@ -4,6 +4,7 @@
  * "today" is: the day in the person's saved time zone (else UTC), never the
  * server's and never the caller's.
  */
+import type { ConnectionBounds } from "@/services/connectors/auth";
 import { loadPersonalOccurrences } from "@/services/personal-time/service";
 import { cleanCity, weatherFor } from "@/services/weather/open-meteo";
 import { WorkspaceKind } from "@prisma/client";
@@ -36,6 +37,8 @@ const LOG_SOURCE = "ConnectToday";
 export interface ConnectContext {
   userId: string;
   workspace: WorkspaceAccess;
+  /** Set for a connection made for one workspace. */
+  bounds?: ConnectionBounds;
 }
 
 export function taskHref(id: string) {
@@ -394,7 +397,10 @@ export async function todayView(ctx: ConnectContext, now: Date) {
           take: 40,
         })
       : Promise.resolve([]),
-    loadPersonalOccurrences(userId, now, day.end),
+    // Personal time is not for a connection made for a shared workspace.
+    !ctx.bounds || ctx.bounds.personal
+      ? loadPersonalOccurrences(userId, now, day.end)
+      : Promise.resolve([]),
     prisma.calendarSettings.findUnique({
       where: { userId },
       select: {

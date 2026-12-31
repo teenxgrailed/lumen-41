@@ -16,7 +16,13 @@ export async function GET(request: NextRequest) {
   if (auth.response) return auth.response;
   try {
     const proposals = await prisma.easyStartProposal.findMany({
-      where: { userId: auth.userId, status: "pending" },
+      where: {
+        userId: auth.userId,
+        status: "pending",
+        ...(auth.bounds
+          ? { task: { workspaceId: auth.bounds.workspaceId } }
+          : {}),
+      },
       orderBy: { createdAt: "desc" },
       take: 100,
       select: {

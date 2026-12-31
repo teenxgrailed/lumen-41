@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 // Makes bearer auth understand agent hub tokens on every /api/connect/* route.
 import "@/services/agent-hub/register";
-import { WorkspaceRole } from "@prisma/client";
+import { WorkspaceKind, WorkspaceRole } from "@prisma/client";
 
 import { getEmailVerificationStatus } from "@/lib/auth/email-verification-access";
 import {
@@ -119,6 +119,18 @@ export async function authorizeConnectorWorkspace(
       requestedWorkspaceId: options.boundWorkspaceId ?? wanted,
       requiredRole,
     });
+    // With workspaces switched off everything resolves to the personal one; a
+    // connection made for another workspace has nothing to act in then.
+    if (
+      options.boundWorkspaceId &&
+      workspace.workspaceId !== options.boundWorkspaceId
+    ) {
+      throw new WorkspaceAuthorizationError(
+        "This connection's workspace is not available.",
+        403,
+        "WORKSPACE_ACCESS_DENIED"
+      );
+    }
     return { userId, workspace };
   } catch (error) {
     if (error instanceof WorkspaceAuthorizationError) {
@@ -131,6 +143,32 @@ export async function authorizeConnectorWorkspace(
     }
     throw error;
   }
+}
+
+/** What a connection made for one workspace may reach (see `connectionBounds`). */
+export interface ConnectionBounds {
+  workspaceId: string;
+  /** The personal workspace, where calendar events and loose items live. */
+  personal: boolean;
+}
+
+/**
+ * The bounds of a connection that was made for one workspace (an OAuth grant,
+ * an agent token), for data that is read by person rather than by workspace.
+ * Undefined for a personal token, which follows the person everywhere, and
+ * while workspaces are off, when there is only the personal one.
+ */
+export function connectionBounds(
+  bearer: Pick<BearerAuth, "workspaceId">,
+  workspace: WorkspaceAccess
+): ConnectionBounds | undefined {
+  if (!bearer.workspaceId || workspace.dataScope.mode !== "workspace") {
+    return undefined;
+  }
+  return {
+    workspaceId: workspace.dataScope.workspaceId,
+    personal: workspace.workspaceKind === WorkspaceKind.PERSONAL,
+  };
 }
 
 /** Per person, `/api/connect/*` calls that change something (as on `/api/mcp`). */
@@ -148,6 +186,11 @@ export interface ConnectorRequestOptions {
    * `needt.write` and counts against the write limit.
    */
   write?: boolean;
+  /**
+   * The answer is about the person rather than a workspace (personal time,
+   * mail, focus blocking): a connection made for a shared workspace is refused.
+   */
+  personalData?: boolean;
 }
 
 /**
@@ -164,6 +207,7 @@ export async function authenticateConnectorRequest(
       userId: string;
       workspace: WorkspaceAccess;
       bearer: BearerAuth;
+      bounds?: ConnectionBounds;
       response?: undefined;
     }
   | { response: NextResponse; userId?: undefined; workspace?: undefined }
@@ -207,5 +251,17 @@ export async function authenticateConnectorRequest(
     { boundWorkspaceId: bearer.workspaceId }
   );
   if (auth.response) return { response: auth.response };
-  return { userId: auth.userId, workspace: auth.workspace, bearer };
+  const bounds = connectionBounds(bearer, auth.workspace);
+  if (options.personalData && bounds && !bounds.personal) {
+    return {
+      response: NextResponse.json(
+        {
+          error: "This connection is limited to a shared workspace.",
+          code: "WORKSPACE_ACCESS_DENIED",
+        },
+        { status: 403 }
+      ),
+    };
+  }
+  return { userId: auth.userId, workspace: auth.workspace, bearer, bounds };
 }

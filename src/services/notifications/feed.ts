@@ -10,6 +10,7 @@
  * a fixed handful of queries however many items there are. Read state lives in
  * `NotificationRead` (one row per item key, plus `*` for "all up to here").
  */
+import type { ConnectionBounds } from "@/services/connectors/auth";
 import {
   reminderFireTime,
   reminderLabel,
@@ -160,8 +161,20 @@ export function reminderFiresAt(
 interface Scope {
   userId: string;
   workspace?: WorkspaceAccess;
+  /** Set when the caller is a connection made for one workspace. */
+  bounds?: ConnectionBounds;
   timeZone: string;
 }
+
+/**
+ * The shared workspace a connection is limited to. Rows that follow the person
+ * (nudges, cards, calendar problems) are then left out, and comments and
+ * shares are those of that workspace.
+ */
+const sharedOnly = (scope: Scope) =>
+  scope.bounds && !scope.bounds.personal
+    ? { workspaceId: scope.bounds.workspaceId }
+    : null;
 
 const isPersonal = (scope: Scope) =>
   scope.workspace?.dataScope.mode !== "workspace";
@@ -207,8 +220,10 @@ async function activityCandidates(
   now: Date
 ): Promise<Candidate[]> {
   const { userId } = scope;
+  const shared = sharedOnly(scope);
   const pageAccess = {
     trashedAt: null,
+    ...shared,
     OR: [{ userId }, { accessGrants: { some: { userId } } }],
   };
   const [
@@ -224,16 +239,20 @@ async function activityCandidates(
     fired,
     overdue,
   ] = await Promise.all([
-    prisma.proactiveNudge.findMany({
-      where: { userId, createdAt: { gte: since } },
-      orderBy: { createdAt: "desc" },
-      take: FEED_SOURCE_CAP,
-    }),
-    prisma.notification.findMany({
-      where: { userId, dismissedAt: null, createdAt: { gte: since } },
-      orderBy: { createdAt: "desc" },
-      take: FEED_SOURCE_CAP,
-    }),
+    shared
+      ? []
+      : prisma.proactiveNudge.findMany({
+          where: { userId, createdAt: { gte: since } },
+          orderBy: { createdAt: "desc" },
+          take: FEED_SOURCE_CAP,
+        }),
+    shared
+      ? []
+      : prisma.notification.findMany({
+          where: { userId, dismissedAt: null, createdAt: { gte: since } },
+          orderBy: { createdAt: "desc" },
+          take: FEED_SOURCE_CAP,
+        }),
     prisma.agentAction.findMany({
       where: {
         userId,
@@ -274,7 +293,7 @@ async function activityCandidates(
         userId,
         grantedById: { not: null },
         createdAt: { gte: since },
-        page: { trashedAt: null },
+        page: { trashedAt: null, ...shared },
         NOT: { grantedById: userId },
       },
       orderBy: { createdAt: "desc" },
@@ -297,6 +316,7 @@ async function activityCandidates(
           moodboard: {
             trashedAt: null,
             archivedAt: null,
+            ...shared,
             AND: [
               {
                 OR: [
@@ -334,7 +354,7 @@ async function activityCandidates(
         userId,
         grantedById: { not: null },
         createdAt: { gte: since },
-        moodboard: { trashedAt: null, archivedAt: null },
+        moodboard: { trashedAt: null, archivedAt: null, ...shared },
         NOT: { grantedById: userId },
       },
       orderBy: { createdAt: "desc" },
@@ -347,12 +367,14 @@ async function activityCandidates(
         moodboard: { select: { title: true } },
       },
     }),
-    prisma.calendarFeed.findMany({
-      where: { userId, enabled: true, error: { not: null } },
-      orderBy: { updatedAt: "desc" },
-      take: FEED_SOURCE_CAP,
-      select: { id: true, name: true, error: true, updatedAt: true },
-    }),
+    shared
+      ? []
+      : prisma.calendarFeed.findMany({
+          where: { userId, enabled: true, error: { not: null } },
+          orderBy: { updatedAt: "desc" },
+          take: FEED_SOURCE_CAP,
+          select: { id: true, name: true, error: true, updatedAt: true },
+        }),
     prisma.importRun.findMany({
       where: {
         userId,
@@ -647,6 +669,7 @@ async function reminderCandidates(
 export async function getNotificationFeed(input: {
   userId: string;
   workspace?: WorkspaceAccess;
+  bounds?: ConnectionBounds;
   group: FeedGroup;
   limit?: number;
   before?: string | null;
@@ -664,6 +687,7 @@ export async function getNotificationFeed(input: {
   const scope: Scope = {
     userId: input.userId,
     workspace: input.workspace,
+    bounds: input.bounds,
     timeZone: safeZone(settings?.timeZone),
   };
   const since = addCalendarDays(now, -FEED_WINDOW_DAYS);

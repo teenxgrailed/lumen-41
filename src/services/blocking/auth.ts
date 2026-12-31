@@ -24,7 +24,9 @@ export async function authenticateBlockingRequest(
     .startsWith("bearer ");
   let userId: string;
   if (bearer) {
-    const auth = await authenticateConnectorRequest(request, role);
+    const auth = await authenticateConnectorRequest(request, role, {
+      personalData: true,
+    });
     if ("response" in auth && auth.response) return { response: auth.response };
     userId = auth.userId as string;
   } else {

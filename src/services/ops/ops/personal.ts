@@ -494,6 +494,7 @@ export const personalList = defineOp({
   description:
     "List personal time blocks. With from and to (ISO), also returns every occurrence in that range, repeats and blocks linked to events included.",
   risk: "read",
+  personalData: true,
   input: z
     .object({
       from: dateInputSchema.optional(),

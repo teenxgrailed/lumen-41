@@ -1,0 +1,1 @@
+- Security: a connection made for one workspace reads the data of that workspace only.

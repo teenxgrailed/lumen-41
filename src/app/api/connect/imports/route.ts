@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
     WorkspaceRole.VIEWER
   );
   if ("response" in auth) return auth.response;
-  return listImportsResponse(auth.userId);
+  return listImportsResponse(auth.userId, auth.bounds?.workspaceId);
 }
 
 /**

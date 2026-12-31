@@ -33,12 +33,20 @@ export async function POST(
   }
   try {
     if (body.data.action === "dismiss") {
-      const dismissed = await dismissProposal(id, auth.userId);
+      const dismissed = await dismissProposal(
+        id,
+        auth.userId,
+        auth.bounds?.workspaceId
+      );
       return dismissed
         ? NextResponse.json({ status: "dismissed" })
         : NextResponse.json({ error: "Not found" }, { status: 404 });
     }
-    const result = await applyProposal(id, auth.userId);
+    const result = await applyProposal(
+      id,
+      auth.userId,
+      auth.bounds?.workspaceId
+    );
     const status =
       result.status === "applied"
         ? 200

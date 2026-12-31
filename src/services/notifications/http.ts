@@ -2,6 +2,8 @@
  * `/api/connect/notifications` (bearer token): same query, same body. */
 import { NextResponse } from "next/server";
 
+import type { ConnectionBounds } from "@/services/connectors/auth";
+
 import type { WorkspaceAccess } from "@/lib/auth/workspace-auth";
 import { newDate } from "@/lib/date-utils";
 
@@ -15,7 +17,11 @@ import {
 } from "./feed";
 
 export async function feedResponse(
-  auth: { userId: string; workspace?: WorkspaceAccess },
+  auth: {
+    userId: string;
+    workspace?: WorkspaceAccess;
+    bounds?: ConnectionBounds;
+  },
   params: URLSearchParams
 ) {
   const group = (params.get("group") ?? "activity") as FeedGroup;
@@ -43,6 +49,7 @@ export async function feedResponse(
   const page = await getNotificationFeed({
     userId: auth.userId,
     workspace: auth.workspace,
+    bounds: auth.bounds,
     group,
     limit,
     before,
