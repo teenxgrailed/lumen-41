@@ -105,7 +105,6 @@ const connectionsCtl = {
   shown: [],
   confirm: null,
   busy: null,
-  locked: true,
   tab: "ai",
   q: "",
   show: "all",
@@ -234,7 +233,8 @@ const SURFACES: Surface[] = [
   {
     name: "ConnectionsPhone, AI tools on Free",
     el: () => h(ConnectionsPhone, { c: connectionsCtl }),
-    browser: /Get Pro|Try Pro/,
+    // Open on every plan since 31.12.2026: no pitch, it only has to render.
+    browser: /Connected apps/,
   },
 ];
 

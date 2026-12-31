@@ -1,0 +1,1 @@
+- Connections: the AI tools tab is open on Free. Connect Claude, ChatGPT, Cursor or any MCP client on every plan.

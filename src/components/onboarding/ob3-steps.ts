@@ -74,7 +74,7 @@ export const PRO_ADDS = [
     `Every task gets a slot, not ${PLAN_LIMITS.FREE.autoScheduledTasks} a month`,
   ],
   ["mail", "Mail inside Needt", "Up to 3 mailboxes, email to task"],
-  ["ai", "Your AI sees your tasks", "Claude, ChatGPT, Cursor over MCP + API"],
+  ["ai", "Ask Needt", "Needt's AI knows your day and can change it"],
   ["booking", "Booking pages", "People book time that fits your plan"],
   ["stats", "Focus stats", "See where the week went"],
 ] as const;

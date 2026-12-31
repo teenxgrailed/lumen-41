@@ -461,12 +461,3 @@ export function heroStatus(
     names,
   };
 }
-
-/**
- * The free plan's AI-tools gate (owner, 08.10.26): the tab is locked, not
- * hidden. Locked only once the plan is known to be Free; while billing loads
- * (no kind yet) nothing is locked, so a paying person never sees the lock flash.
- */
-export function aiToolsLocked(kind: string | null | undefined) {
-  return kind === "free";
-}
