@@ -30,6 +30,7 @@ describe("daily agent prompt", () => {
     expect(text).toContain("only if a Needt-budget connector is connected");
     expect(text).toContain("the amount in my currency");
     expect(text).toContain("If my memories say what comes first");
+    expect(text).not.toMatch(/resale|relist|reprice|\bCHF\b|\bEUR\b|\bUSD\b/i);
   });
 
   it("test_prompt_reads_focus_and_only_proposes", () => {
