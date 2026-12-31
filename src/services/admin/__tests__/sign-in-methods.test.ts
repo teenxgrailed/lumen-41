@@ -32,6 +32,7 @@ const person = (
   id: "u1",
   createdAt: at("2026-10-01T10:00:00Z"),
   emailVerified: at("2026-10-01T10:05:00Z"),
+  hasEmail: true,
   sessionVersion: 0,
   ours: false,
   accounts: added.map((iso) => ({ id: cuid(iso), provider: "google" })),
@@ -129,6 +130,22 @@ describe("computeSignInMethods", () => {
     expect(
       computeSignInMethods([person({ accounts: accounts.slice(1) })], [], now)
         .beforeConfirmation
+    ).toEqual(none);
+  });
+
+  it("counts what accounts with an unconfirmed address hold now", () => {
+    const accounts = [
+      { id: "any-id", provider: "credentials" },
+      { id: "any-other-id", provider: "twitter" },
+    ];
+    const held = (fields: Partial<MethodUser>) =>
+      computeSignInMethods([person({ accounts, ...fields })], [], now)
+        .onUnconfirmed;
+    expect(held({ emailVerified: null })).toEqual(one);
+    expect(held({})).toEqual(none);
+    expect(held({ emailVerified: null, hasEmail: false })).toEqual(none);
+    expect(
+      held({ emailVerified: null, accounts: accounts.slice(0, 1) })
     ).toEqual(none);
   });
 
