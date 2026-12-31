@@ -1,0 +1,1 @@
+- Security: images in a mail body are blocked more strictly.

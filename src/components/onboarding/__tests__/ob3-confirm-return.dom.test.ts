@@ -12,6 +12,7 @@ import { signIn } from "next-auth/react";
 
 import { type Root, createRoot } from "react-dom/client";
 
+import { afterOnboardingPath } from "@/lib/auth/post-auth-path";
 import { openingAnswers } from "@/lib/onboarding/answers";
 import { clearUserScopedStorage } from "@/lib/pwa/offline-client";
 
@@ -33,6 +34,9 @@ jest.mock("@/styles/onboarding/ob3.css", () => ({}));
 jest.mock("@/styles/v3-entry.css", () => ({}));
 jest.mock("@/lib/needt3/fonts", () => ({ V3_FONT_CLASSES: "" }));
 jest.mock("next-auth/react", () => ({ signIn: jest.fn(async () => ({})) }));
+jest.mock("@/lib/auth/post-auth-path", () => ({
+  afterOnboardingPath: jest.fn(() => "#asked-for"),
+}));
 jest.mock("../Ob3Sky", () => ({ Ob3Sky: () => null }));
 jest.mock("@/components/needt3/phone/auth/BarStyleStep", () => ({
   BarStyleStep: () => null,
@@ -316,6 +320,31 @@ it("address not confirmed: a failed read goes to the confirm step, then reads ag
     });
     expect(fetchSavedAnswers).toHaveBeenCalledTimes(2);
     expect(saveAnswersRemote).toHaveBeenCalledWith(MINE);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+it("the last step goes to the link that brought the person here", async () => {
+  jest.useFakeTimers();
+  try {
+    keep();
+    jest
+      .mocked(commitWeek)
+      .mockResolvedValue({
+        opensOn: "2027-01-05",
+        opensWeek: "2027-01-04",
+      } as never);
+    window.history.replaceState(null, "", "/start?step=opening");
+    await mount("opening");
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(4000);
+    });
+    expect(afterOnboardingPath).toHaveBeenCalledWith(
+      "/calendar?date=2027-01-05&week=2027-01-04",
+      { paid: false }
+    );
+    expect(window.location.hash).toBe("#asked-for");
   } finally {
     jest.useRealTimers();
   }
