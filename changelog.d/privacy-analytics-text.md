@@ -1,0 +1,1 @@
+- The Privacy Notice and subprocessor list now describe analytics accurately: the identifiers it uses, region and city, how long it is kept and how to turn it off or object.
