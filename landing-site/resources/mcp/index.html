@@ -29,7 +29,7 @@
 </head>
 <body class="page">
 <a class="skip-link" href="#main">Skip to content</a>
-<script>window.NEEDT_SIGNUP = "https://use.needt.app/auth/signin";</script>
+<script>window.NEEDT_SIGNUP = "https://use.needt.app/auth/signin?callbackUrl=%2Fconnections%23ai";</script>
 <header class="nav" id="nav">
   <div class="nav-pill">
     <a class="brand" href="../../" aria-label="Needt home"><img src="../../assets/icon.svg" alt=""><span class="brand-word">Needt</span></a>
@@ -100,7 +100,7 @@
 <h2 id="auth">Signing <i>in</i></h2>
 <p>There are two ways to prove it’s you. Use the first wherever the client offers it.</p>
 <ul>
-  <li><strong>Sign in with Needt (OAuth).</strong> The client opens a Needt window, you approve, done. Nothing to copy, and you can revoke access at any time.</li>
+  <li><strong>Sign in with Needt (OAuth).</strong> The client opens a Needt window, you approve, done. No account yet? Create a free one in that window. Nothing to copy, and you can revoke access at any time.</li>
   <li><strong>Personal token.</strong> For clients that send a header instead. In Needt open <span class="ui">Settings → Connections → Needt API</span>, create a token and copy it. Send it as <code>Authorization: Bearer &lt;your-token&gt;</code>. Treat it like a password: one token per client, revoke the ones you no longer use.</li>
 </ul>
 <p id="agents"><strong>Agents hub.</strong> The <a href="../../agents/">Needt Agents</a> board has its own address, for agents that send a token in a header: <code>https://use.needt.app/api/mcp</code>. Make the token in Needt under <span class="ui">Settings › Connections</span>, one per agent. In Claude Code: <code>claude mcp add --scope user --transport http needt https://use.needt.app/api/mcp --header "Authorization: Bearer &lt;your-token&gt;"</code>. Your own planner, tasks and calendar stay at <code>https://mcp.needt.app/mcp</code> above.</p>
