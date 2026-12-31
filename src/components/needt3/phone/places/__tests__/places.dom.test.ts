@@ -512,15 +512,13 @@ describe("Connections", () => {
     expect(rowTitles().length).toBe(5);
   });
 
-  it("the AI tools tab is a lock panel on Free and opens the paywall", () => {
+  it("the AI tools tab is open on Free: the tools, no lock, no paywall", () => {
     planQ = { data: { kind: "free" } };
     mount(ConnectionsFace);
     click($('[data-ppl-tab="ai"]'));
-    expect($("[data-ppl-ai-promo]")).not.toBeNull();
-    click($("[data-ppl-promo-plans]"));
-    expect(usePhoneOverlays.getState().paywall).toBe(true);
-    click($("[data-ppl-promo-try]"));
-    expect(usePhoneOverlays.getState().paywall).toBe("AI tools");
+    expect($("[data-ppl-ai-promo]")).toBeNull();
+    expect($("[data-ppl-ai-list]")).not.toBeNull();
+    expect($('[data-ppl-ai="claude"]')).not.toBeNull();
     // the tab is remembered like the desktop's
     expect(window.localStorage.getItem("needt.connections.tab")).toBe("ai");
   });

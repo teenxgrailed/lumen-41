@@ -28,7 +28,6 @@ import { useNeedt3Ui } from "@/store/needt3-ui";
 import {
   type CnItem,
   type Show,
-  aiToolsLocked,
   buildItems,
   canSyncNow,
   connectPlan,
@@ -181,13 +180,12 @@ export function useConnectionsController() {
     : null;
   const shown = filterItems(items, { q, chip, show });
   const c = counts(items);
-  const locked = aiToolsLocked(plan.data?.kind);
   // The first-visit setup reads the cards once both lists are in.
   const onboarding = useConnectionsSetup(
     items,
     !!catalog.data && accounts.status === "success"
   );
-  const mcp = useMcpConnect(api || (tab === "ai" && !locked && !!plan.data));
+  const mcp = useMcpConnect(api || tab === "ai");
 
   const refresh = () => qc.invalidateQueries({ queryKey: qk.connections() });
 
@@ -304,7 +302,6 @@ export function useConnectionsController() {
     items,
     shown,
     counts: c,
-    locked,
     connect,
     disconnect,
     syncNow,
