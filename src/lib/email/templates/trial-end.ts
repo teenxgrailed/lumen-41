@@ -29,7 +29,7 @@ export function getTrialEndTemplate(input: {
       `Your Needt Pro trial ends on ${day}. After that your account moves to Free by itself. Nothing is charged, and your tasks, pages and habits stay.`,
       `What changes: Ask Needt and Plan my day turn off, and Needt auto-schedules up to ${PLAN_LIMITS.FREE.autoScheduledTasks} tasks a month.`,
       "Questions? Just reply to this email.",
-      "Maksym, Needt",
+      "Needt",
     ],
     footerNote: "You get this once, because your Needt trial is ending.",
     unsubscribeUrl: input.unsubscribeUrl,
