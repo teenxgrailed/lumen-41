@@ -1,0 +1,1 @@
+- Admin: `needt_admin_sign_in_methods` sums up when sign-in methods were added.
