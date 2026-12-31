@@ -8,7 +8,7 @@ describe("email templates", () => {
     expect(mail).toMatchSnapshot();
   });
 
-  const noButton = ["sign-in-code", "ops-alert"];
+  const noButton = ["sign-in-code", "ops-alert", "trial-end-notice"];
   it.each(emails)("%s has a plain-text twin and one button", (name, mail) => {
     expect(mail.text.length).toBeGreaterThan(20);
     if (!noButton.includes(name)) {

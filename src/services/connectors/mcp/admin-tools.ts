@@ -11,6 +11,7 @@ import {
 import { getAdminUserDetail, searchAdminUsers } from "@/services/admin/users";
 import { listBugReports } from "@/services/bug-reports/bug-report-service";
 import { createAnnouncement } from "@/services/popups/announcements";
+import { planTrialEndNotices } from "@/services/trials/trial-end-notice";
 import { z } from "zod";
 
 import { isAdminUserId } from "@/lib/auth/admin-role";
@@ -229,6 +230,21 @@ export const ADMIN_TOOLS: McpTool[] = [
         { from: args.from, to: args.to ?? null },
         () => getAdminCohort(args.from, args.to)
       ),
+  }),
+  defineAdminTool({
+    name: "needt_admin_trial_notice",
+    description:
+      "Admin only, read only. Dry run of the mail that says a trial is ending (flag `trial_end_notice`): trials running now, how many would get it if the flag went on for everybody now, per UTC day it goes out and per UTC day the trial ends, and why the others get none. Sums only: no names, emails or ids. Sends and changes nothing. Needs needt.admin.read.",
+    annotations: {
+      title: "Admin trial notice",
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    },
+    scopes: adminScopes,
+    input: z.object({}).strict(),
+    invoke: (ctx) =>
+      audited(ctx, "needt_admin_trial_notice", {}, () => planTrialEndNotices()),
   }),
   defineAdminTool({
     name: "needt_admin_users",

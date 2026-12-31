@@ -15,6 +15,7 @@ import {
   getStudentVerifyTemplate,
 } from "./student";
 import { getTrialEmailTemplate } from "./trial";
+import { getTrialEndTemplate } from "./trial-end";
 
 /**
  * Fixed operator lines for previews and snapshots. Plainly example text, never
@@ -35,7 +36,8 @@ const UNSUBSCRIBE_SAMPLE =
  * welcome, booking-confirmed, account-export, the three student-price mails,
  * and reminder (a reminder the person set themselves). Not transactional: trial-ending and trial-ended are
  * commercial (they sell Pro; unsubscribe link and postal address, sent only
- * when the address is configured), and daily-digest is an opt-in summary with
+ * when the address is configured), trial-end-notice is the one service notice
+ * with an unsubscribe link (see `categories.ts`), and daily-digest is an opt-in summary with
  * its own unsubscribe.
  */
 export function sampleEmails() {
@@ -71,6 +73,12 @@ export function sampleEmails() {
       payUrl: "https://use.needt.app/upgrade",
       unsubscribeUrl: UNSUBSCRIBE_SAMPLE,
       footer: CATALOG_FOOTER,
+    }),
+    "trial-end-notice": getTrialEndTemplate({
+      name: "Alex",
+      endsAt: new Date("2027-01-04T10:00:00.000Z"),
+      timeZone: "Europe/Zurich",
+      unsubscribeUrl: UNSUBSCRIBE_SAMPLE,
     }),
     "daily-digest": getDigestTemplate({
       title: "3 things need you",

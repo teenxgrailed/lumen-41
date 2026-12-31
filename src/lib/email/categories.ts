@@ -6,6 +6,14 @@
  * optional. The rest is optional: sent only while the category is on, with a
  * one-click unsubscribe. The test for a new mail: if it names a price, a plan
  * or a feature the person has not used, it is optional.
+ *
+ * One written exception (owner decision 2026-12-31): the notice that a trial
+ * is ending (`templates/trial-end.ts`). It names Pro and Free because the
+ * account itself changes on that day; it says what happens and when, with no
+ * price, offer, button or link to the plans. It is a service notice, so it
+ * needs no postal address, but it still follows the person's "Offers" choice,
+ * where Settings lists "Your trial ending", and carries that unsubscribe link.
+ * Add any selling to it and it is optional again.
  */
 export const OPTIONAL_CATEGORIES = [
   "tips",
