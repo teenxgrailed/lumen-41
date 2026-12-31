@@ -2,12 +2,7 @@
 
 import { useRef, useState } from "react";
 
-import { LuLock, LuSearch, LuX } from "react-icons/lu";
-
-import { usePlan } from "@/lib/needt3/hooks/plan";
-import { offersTrial } from "@/lib/needt3/paywall";
-import { priceStrings } from "@/lib/needt3/pricing";
-import { useStoreDistribution } from "@/lib/use-store-distribution";
+import { LuSearch, LuX } from "react-icons/lu";
 
 import { AiSetup } from "../../connections/AiSetup";
 import { visibleTools } from "../../connections/AiToolsPanel";
@@ -47,13 +42,11 @@ import {
   PkEmpty,
   PkGlass,
   PkHold,
-  PkHueTile,
   PkScreen,
   PkSection,
   PkSheet,
   pkCx,
 } from "../kit";
-import { usePhoneOverlays } from "../overlays/store";
 import { PhoneState, PplRow, PplTile } from "./Parts";
 import { TelegramPhoneRow } from "./TelegramPhoneRow";
 import {
@@ -66,8 +59,6 @@ import {
   pickChip,
   statusWord,
 } from "./logic";
-
-const P = priceStrings();
 
 /** Keeps the last non-null value so a closing sheet still draws what it showed. */
 function useLast<T>(value: T | null) {
@@ -116,9 +107,6 @@ function SetupLayer({ c }: { c: ConnectionsController }) {
 }
 
 export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
-  const openPaywall = usePhoneOverlays((s) => s.openPaywall);
-  const plan = usePlan();
-  const store = useStoreDistribution();
   const [acctKey, setAcctKey] = useState<string | null>(null);
   const [appBye, setAppBye] = useState<ConnectedApp | null>(null);
   const [appGoing, setAppGoing] = useState(false);
@@ -204,11 +192,10 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
           <PkButton
             kind="chip"
             disabled={!ready}
-            // Free has no AI tools (the tab is its promo): a found tool opens it.
-            onClick={() => (c.locked ? c.pickTab("ai") : c.setSetup(id))}
+            onClick={() => c.setSetup(id)}
             data-ppl-ai-connect={id}
           >
-            {c.locked ? "Open" : on ? "Steps" : "Connect"}
+            {on ? "Steps" : "Connect"}
           </PkButton>
         }
         data={{ "data-ppl-ai": id }}
@@ -235,7 +222,6 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
           data-ppl-tab={k}
         >
           {label}
-          {k === "ai" && c.locked ? <LuLock size={13} aria-hidden /> : null}
           {k === "apps" && c.counts.issues ? (
             <span className="pk-alert-dot" />
           ) : null}
@@ -359,34 +345,7 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
     </PhoneState>
   );
 
-  const aiTab = c.locked ? (
-    <PkGlass className="ppl-promo" data-ppl-ai-promo="">
-      <PkHueTile icon={<LuLock size={18} aria-hidden />} size={40} />
-      <span className="ppl-promo-title">Bring Needt into your AI tools</span>
-      <span className="ppl-promo-line">
-        Your tasks, calendar and notes {"—"} right where you already ask
-        questions.
-      </span>
-      {/* No buttons to buy or try Pro in a store build. */}
-      {store ? null : (
-        <>
-          <PkButton
-            kind="primary"
-            block
-            onClick={() => openPaywall("AI tools")}
-            data-ppl-promo-try=""
-          >
-            {offersTrial(plan.data)
-              ? `Try Pro free for ${P.trialDays} days`
-              : "Get Pro"}
-          </PkButton>
-          <PkButton block onClick={() => openPaywall()} data-ppl-promo-plans="">
-            See plans
-          </PkButton>
-        </>
-      )}
-    </PkGlass>
-  ) : (
+  const aiTab = (
     <div className="ppl-list" data-ppl-ai-list="" tabIndex={-1}>
       <span className="ppl-row-meta">
         Needt MCP — use your tasks, calendar and notes in your favourite AI.

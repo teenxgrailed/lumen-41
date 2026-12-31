@@ -4,7 +4,6 @@ import type { V3Connection } from "@/lib/needt3/hooks/connections";
 import {
   CHIP_LABEL,
   type CnItem,
-  aiToolsLocked,
   buildItems,
   canChooseLists,
   canSyncNow,
@@ -373,10 +372,6 @@ describe("connectPlan", () => {
     expect(pillOf("connected", false).label).toBe("Connected");
     expect(pillOf("none", true).label).toBe("Connecting…");
     expect(pillOf("disconnected", false).tone).toBe("danger");
-    expect(aiToolsLocked("free")).toBe(true);
-    expect(aiToolsLocked(undefined)).toBe(false);
-    expect(aiToolsLocked(null)).toBe(false);
-    expect(aiToolsLocked("trial")).toBe(false);
   });
 });
 

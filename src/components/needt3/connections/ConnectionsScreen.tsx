@@ -10,11 +10,9 @@ import {
 
 import {
   FiAlertTriangle,
-  FiCheck,
   FiCheckCircle,
   FiLink2,
   FiList,
-  FiLock,
   FiPlus,
   FiRefreshCw,
   FiSearch,
@@ -22,14 +20,8 @@ import {
   FiX,
 } from "react-icons/fi";
 
-import { usePlan } from "@/lib/needt3/hooks/plan";
-import { offersTrial } from "@/lib/needt3/paywall";
-import { priceStrings } from "@/lib/needt3/pricing";
-import { useStoreDistribution } from "@/lib/use-store-distribution";
-
 import { BrandIcon, brandIdFor } from "../brand";
 import { Sheet } from "../ctx/Sheet";
-import { ProBadge, openPaywall } from "../paywall";
 import { GlassCard, PxSky } from "../scenes";
 import { StScreen } from "../states/StScreen";
 import { type ScreenQuery, screenState } from "../states/status";
@@ -60,29 +52,10 @@ import { telegramShown } from "./telegram";
 import type { ConnectionsController } from "./useConnectionsController";
 import { useTelegramChannel } from "./useTelegramChannel";
 
-const P = priceStrings();
-
 /** The tabs, in the prototype's order (connections-data.js `CN_TABS`). */
 const TABS = [
   ["apps", "Apps & services"],
   ["ai", "AI tools"],
-] as const;
-
-/** What Pro adds to the AI tab (connections-data.js `CN_PROMO_LINES`). */
-export const PROMO_LINES = [
-  "Plan with your real tasks in Claude and ChatGPT",
-  "Your own MCP and API links",
-  "Works with Cursor, Gemini and any MCP client",
-] as const;
-
-/** The six AI tools the Free promo shows hazy behind its lock (`CN_AI`). */
-const AI_TOOLS = [
-  "claude",
-  "chatgpt",
-  "cursor",
-  "gemini",
-  "perplexity",
-  "othermcp",
 ] as const;
 
 /** The AI tools tab reads no list, so a failing catalogue must not cover it. */
@@ -287,80 +260,7 @@ function Card({
   );
 }
 
-/**
- * AI tools are not on Free (owner, 08.10.26): the tab opens on one glass panel
- * on the sky, the six tool tiles hazy behind a lock (connections.jsx
- * `CnAiPromo`), three lines on what Pro adds, and both buttons go to the
- * paywall. The prototype's third line names Raycast and Zapier; Needt has no
- * setup steps for them, so it names the tools it does have.
- */
-function AiPromo() {
-  const plan = usePlan();
-  const store = useStoreDistribution();
-  return (
-    <GlassCard
-      className="cn-promo nx-swap"
-      pad={0}
-      radius={24}
-      data-cn-ai-promo=""
-    >
-      <div className="cn-promo-in">
-        <div className="cn-promo-icons" aria-hidden="true">
-          <span className="cn-promo-haze">
-            {AI_TOOLS.map((id) => (
-              <BrandIcon key={id} id={brandIdFor(id)} size={44} />
-            ))}
-          </span>
-          <span className="cn-promo-lock">
-            <FiLock size={18} aria-hidden />
-          </span>
-        </div>
-        <div className="cn-promo-text">
-          <h2 className="cn-promo-title">Bring Needt into your AI tools</h2>
-          <p className="cn-promo-line">
-            Your tasks, calendar and notes — right where you already ask
-            questions.
-          </p>
-        </div>
-        <ul className="cn-promo-list" data-cn-promo-lines="">
-          {PROMO_LINES.map((t) => (
-            <li key={t} className="cn-promo-li">
-              <span className="cn-promo-check">
-                <FiCheck size={13} aria-hidden />
-              </span>
-              {t}
-            </li>
-          ))}
-        </ul>
-        {/* No buttons to buy or try Pro in a store build. */}
-        {store ? null : (
-          <div className="cn-promo-cta">
-            <button
-              type="button"
-              className="nx-btn nx-btn-primary cn-promo-btn"
-              data-cn-promo-try=""
-              onClick={() => openPaywall("AI tools")}
-            >
-              {offersTrial(plan.data)
-                ? `Try Pro free for ${P.trialDays} days`
-                : "Get Pro"}
-            </button>
-            <button
-              type="button"
-              className="nx-btn nx-btn-secondary cn-promo-btn"
-              data-cn-promo-plans=""
-              onClick={() => openPaywall()}
-            >
-              See plans
-            </button>
-          </div>
-        )}
-      </div>
-    </GlassCard>
-  );
-}
-
-/** A glass note on the sky: the empty list, and the Pro AI tab until it has tools. */
+/** A glass note on the sky: the empty list. */
 function GlassNote({
   icon,
   title,
@@ -449,7 +349,6 @@ export function ConnectionsScreen({ c: ctl }: { c: ConnectionsController }) {
     items,
     shown,
     counts: c,
-    locked,
     connect,
     disconnect,
     syncNow,
@@ -635,13 +534,6 @@ export function ConnectionsScreen({ c: ctl }: { c: ConnectionsController }) {
                             }}
                           >
                             {label}
-                            {k === "ai" ? (
-                              <ProBadge
-                                size="sm"
-                                locked={locked}
-                                feature="AI tools"
-                              />
-                            ) : null}
                             {n ? (
                               <span className="cn-count" data-cn-count={k}>
                                 {n} connected
@@ -660,103 +552,95 @@ export function ConnectionsScreen({ c: ctl }: { c: ConnectionsController }) {
                       })}
                     </div>
 
-                    {tab === "ai" && locked ? null : (
-                      <div className="cn-bar">
-                        <div
-                          className="cn-seg px-track"
-                          role="group"
-                          aria-label="Show"
-                        >
-                          {(
-                            [
-                              ["connected", "Connected"],
-                              ["all", "All apps"],
-                            ] as const
-                          ).map(([id, label]) => (
+                    <div className="cn-bar">
+                      <div
+                        className="cn-seg px-track"
+                        role="group"
+                        aria-label="Show"
+                      >
+                        {(
+                          [
+                            ["connected", "Connected"],
+                            ["all", "All apps"],
+                          ] as const
+                        ).map(([id, label]) => (
+                          <button
+                            key={id}
+                            type="button"
+                            aria-pressed={show === id}
+                            data-cn-show={id}
+                            onClick={() => {
+                              setShow(id);
+                              toTop();
+                            }}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                      {apps ? (
+                        <span aria-hidden="true" className="cn-screen-el-3" />
+                      ) : null}
+                      {apps
+                        ? (["all", ...chips] as const).map((id) => (
                             <button
                               key={id}
                               type="button"
-                              aria-pressed={show === id}
-                              data-cn-show={id}
+                              className="px-chip-btn cn-chip"
+                              aria-pressed={needle ? id === "all" : chip === id}
+                              data-cn-chip={id}
                               onClick={() => {
-                                setShow(id);
+                                // a chip is a browse: it ends the search
+                                if (needle) setQ("");
+                                setChip(id);
                                 toTop();
                               }}
                             >
-                              {label}
+                              {id === "all" ? "All categories" : CHIP_LABEL[id]}
                             </button>
-                          ))}
-                        </div>
-                        {apps ? (
-                          <span aria-hidden="true" className="cn-screen-el-3" />
+                          ))
+                        : null}
+                      <label className="cn-search px-track">
+                        <span className="cn-sicon">
+                          <FiSearch size={14} aria-hidden />
+                        </span>
+                        <input
+                          ref={searchRef}
+                          type="search"
+                          value={q}
+                          data-cn-search=""
+                          aria-label={
+                            apps
+                              ? "Search apps and services"
+                              : "Search AI tools"
+                          }
+                          placeholder={apps ? "Search apps" : "Search AI tools"}
+                          onChange={(e) => {
+                            setQ(e.target.value);
+                            toTop();
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape" && q) {
+                              e.stopPropagation();
+                              setQ("");
+                            }
+                          }}
+                        />
+                        {q ? (
+                          <button
+                            type="button"
+                            className="cn-iconbtn cn-sx"
+                            aria-label="Clear search"
+                            onClick={() => {
+                              setQ("");
+                              searchRef.current?.focus();
+                            }}
+                          >
+                            <FiX size={13} aria-hidden />
+                          </button>
                         ) : null}
-                        {apps
-                          ? (["all", ...chips] as const).map((id) => (
-                              <button
-                                key={id}
-                                type="button"
-                                className="px-chip-btn cn-chip"
-                                aria-pressed={
-                                  needle ? id === "all" : chip === id
-                                }
-                                data-cn-chip={id}
-                                onClick={() => {
-                                  // a chip is a browse: it ends the search
-                                  if (needle) setQ("");
-                                  setChip(id);
-                                  toTop();
-                                }}
-                              >
-                                {id === "all"
-                                  ? "All categories"
-                                  : CHIP_LABEL[id]}
-                              </button>
-                            ))
-                          : null}
-                        <label className="cn-search px-track">
-                          <span className="cn-sicon">
-                            <FiSearch size={14} aria-hidden />
-                          </span>
-                          <input
-                            ref={searchRef}
-                            type="search"
-                            value={q}
-                            data-cn-search=""
-                            aria-label={
-                              apps
-                                ? "Search apps and services"
-                                : "Search AI tools"
-                            }
-                            placeholder={
-                              apps ? "Search apps" : "Search AI tools"
-                            }
-                            onChange={(e) => {
-                              setQ(e.target.value);
-                              toTop();
-                            }}
-                            onKeyDown={(e) => {
-                              if (e.key === "Escape" && q) {
-                                e.stopPropagation();
-                                setQ("");
-                              }
-                            }}
-                          />
-                          {q ? (
-                            <button
-                              type="button"
-                              className="cn-iconbtn cn-sx"
-                              aria-label="Clear search"
-                              onClick={() => {
-                                setQ("");
-                                searchRef.current?.focus();
-                              }}
-                            >
-                              <FiX size={13} aria-hidden />
-                            </button>
-                          ) : null}
-                        </label>
-                      </div>
-                    )}
+                      </label>
+                    </div>
                   </div>
 
                   <div
@@ -766,11 +650,7 @@ export function ConnectionsScreen({ c: ctl }: { c: ConnectionsController }) {
                     className="cn-screen-col-2"
                   >
                     {tab === "ai" ? (
-                      locked ? (
-                        <AiPromo />
-                      ) : (
-                        <AiToolsPanel c={ctl} />
-                      )
+                      <AiToolsPanel c={ctl} />
                     ) : shown.length || tgShown ? (
                       <div
                         className="cn-grid"

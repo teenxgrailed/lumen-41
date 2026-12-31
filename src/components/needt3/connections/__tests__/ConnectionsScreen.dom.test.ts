@@ -339,15 +339,12 @@ describe("the tabs", () => {
     expect($("[data-cn-count]")).toBeNull();
     expect($(".cn-dot")).toBeNull();
   });
-  it("lock the AI tools tab on Free and not on a paid plan", () => {
-    planKind = "free";
-    render();
-    expect($("[data-cn-tab='ai'] .pro-badge")?.dataset.proBadge).toBe("locked");
-    act(() => root.unmount());
-    root = createRoot(host);
-    planKind = "yearly";
-    render();
-    expect($("[data-cn-tab='ai'] .pro-badge")?.dataset.proBadge).toBe("on");
+  it("the AI tab carries no Pro mark on any plan", () => {
+    for (const kind of ["free", "yearly"]) {
+      planKind = kind;
+      render();
+      expect($("[data-cn-tab='ai'] .pro-badge")).toBeNull();
+    }
   });
   it("move with the arrow keys and remember the choice", () => {
     render();
@@ -618,47 +615,16 @@ describe("the cards", () => {
 });
 
 describe("the AI tools tab", () => {
-  it("on Free is one glass panel; its buttons go to the paywall", () => {
+  it("on Free is open: the tools are listed and nothing asks for Pro", async () => {
     planKind = "free";
     window.localStorage.setItem("needt.connections.tab", "ai");
     render();
-    const promo = $("[data-cn-ai-promo]");
-    expect(promo.className).toContain("px-glass");
-    expect(promo.querySelector(".cn-promo-title")?.textContent).toBe(
-      "Bring Needt into your AI tools"
-    );
-    expect(
-      [...promo.querySelectorAll(".cn-promo-li")].map((n) => n.textContent)
-    ).toEqual([
-      "Plan with your real tasks in Claude and ChatGPT",
-      "Your own MCP and API links",
-      "Works with Cursor, Gemini and any MCP client",
-    ]);
-    // No filter bar, no cards on Free.
-    expect($(".cn-bar")).toBeNull();
-    expect($("[data-cn-card]")).toBeNull();
-    click($("[data-cn-promo-try]"));
-    expect(openPaywall).toHaveBeenLastCalledWith("AI tools");
-    click($("[data-cn-promo-plans]"));
-    expect(openPaywall).toHaveBeenLastCalledWith();
-  });
-  it("in a store build the Free panel says what it is and has no buy buttons", () => {
-    (window as unknown as { __needtNative?: unknown }).__needtNative = {
-      platform: "mac-swift",
-      distribution: "appstore",
-    };
-    try {
-      planKind = "free";
-      window.localStorage.setItem("needt.connections.tab", "ai");
-      render();
-      expect($("[data-cn-ai-promo]")).not.toBeNull();
-      expect($("[data-cn-promo-try]")).toBeNull();
-      expect($("[data-cn-promo-plans]")).toBeNull();
-      expect(host.textContent).not.toMatch(/get pro|see plans|try pro/i);
-      expect($("[data-cn-api-docs]")).toBeNull();
-    } finally {
-      delete (window as unknown as { __needtNative?: unknown }).__needtNative;
-    }
+    await flush();
+    expect($("[data-cn-ai-promo]")).toBeNull();
+    expect($(".cn-bar")).not.toBeNull();
+    expect(cards()).toEqual(expect.arrayContaining(["claude", "chatgpt"]));
+    expect($("[data-cn-tab='ai'] [data-pro-badge]")).toBeNull();
+    expect(host.textContent).not.toMatch(/get pro|see plans|try pro/i);
   });
   it("on a paid plan lists the six tools; OAuth ones wait for the sign-in host", async () => {
     planKind = "monthly";
