@@ -216,7 +216,7 @@ const HASH_SCREENS: Record<string, string> = {
   accounts: "/connections",
   integrations: "/connections",
   "task-sync": "/connections",
-  // The AI tools tab of Connections (Claude, ChatGPT, … and the Pro lock).
+  // The AI tools tab of Connections (Claude, ChatGPT, …).
   ai: "/connections#ai",
   "ai-assistant": "/connections#ai",
   connectors: "/connections#ai",
