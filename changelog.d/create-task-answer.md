@@ -1,0 +1,1 @@
+- Connected AI: a task that was saved is always answered as created, even when scheduling it fails, so it is not created twice.

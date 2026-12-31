@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 
 import { POST } from "@/app/api/connect/tasks/route";
 import { authenticateConnectorRequest } from "@/services/connectors/auth";
+import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
 
 import { prisma } from "@/lib/prisma";
 
@@ -153,5 +154,25 @@ describe("POST /api/connect/tasks: roadmapStageId", () => {
     });
     expect(res.status).toBe(400);
     expect(db.task.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/connect/tasks: the scheduler fails after the save", () => {
+  it("answers with the task and says not to create it again", async () => {
+    (scheduleAllTasksForUser as jest.Mock).mockRejectedValueOnce(
+      new Error("no settings")
+    );
+    const res = await post({ title: "Call the bank" });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({
+      id: "t1",
+      note: expect.stringContaining("Do not create it again"),
+    });
+    expect(db.task.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("carries no note when the scheduler worked", async () => {
+    const res = await post({ title: "Call the bank" });
+    expect(await res.json()).not.toHaveProperty("note");
   });
 });

@@ -25,6 +25,7 @@ import { WorkspaceRole } from "@prisma/client";
 
 import { recordActivation } from "@/lib/activation-events";
 import { workspaceDataScopeWhere } from "@/lib/auth/workspace-auth";
+import { logger } from "@/lib/logger";
 import { DOC_ORIGIN, withOriginPageId } from "@/lib/needt3/origin-page";
 import { iconOnCreate } from "@/lib/needt3/task-brand";
 import { prisma } from "@/lib/prisma";
@@ -36,6 +37,11 @@ import {
   SchedulingTaskPriority,
   TaskStatus,
 } from "@/types/task";
+
+const LOG_SOURCE = "connect-tasks";
+
+const UNSCHEDULED_NOTE =
+  "The task is created, but the scheduler could not run, so it may have no time yet. Do not create it again.";
 
 function isEnergy(value: unknown): value is SchedulingEnergyLevel {
   return value === "LOW" || value === "MEDIUM" || value === "HIGH";
@@ -384,12 +390,27 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  await scheduleAllTasksForUser(userId, {
-    workspaceId:
-      workspace.dataScope.mode === "workspace"
-        ? workspace.workspaceId
-        : undefined,
-  });
+  // The task is saved by now: an error here would make an AI client try again
+  // and create it twice.
+  let unscheduled = false;
+  try {
+    await scheduleAllTasksForUser(userId, {
+      workspaceId:
+        workspace.dataScope.mode === "workspace"
+          ? workspace.workspaceId
+          : undefined,
+    });
+  } catch (error) {
+    unscheduled = true;
+    logger.error(
+      "Task created, but the scheduler run after it failed",
+      {
+        taskId: task.id,
+        error: error instanceof Error ? error.message : String(error),
+      },
+      LOG_SOURCE
+    );
+  }
 
   const scheduledTask = await prisma.task.findFirst({
     where: { id: task.id, ...workspaceDataScopeWhere(workspace, userId) },
@@ -400,7 +421,11 @@ export async function POST(request: NextRequest) {
   });
 
   await publishRealtimeEventSafe(userId, "tasks-updated");
-  return NextResponse.json(withOriginPageId(scheduledTask || task), {
-    status: 201,
-  });
+  return NextResponse.json(
+    {
+      ...withOriginPageId(scheduledTask || task),
+      ...(unscheduled ? { note: UNSCHEDULED_NOTE } : {}),
+    },
+    { status: 201 }
+  );
 }
