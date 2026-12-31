@@ -1,5 +1,8 @@
+import { MCP_OAUTH_URL } from "@/components/needt3/connections/mcp";
+
 import {
   DAILY_AGENT_PROMPT_VERSION,
+  DAILY_AGENT_SERVER_URL,
   dailyAgentPrompt,
   dailyAgentRule,
   longestGapMs,
@@ -10,6 +13,19 @@ import {
   timesLabel,
 } from "../prompt";
 import { parseFocusReport } from "../schemas";
+
+describe("the setup steps", () => {
+  it("give the address itself and name no place that may be closed", () => {
+    expect(DAILY_AGENT_SERVER_URL).toBe(MCP_OAUTH_URL);
+    for (const guide of platformGuides("07:00")) {
+      const text = guide.steps.join(" ");
+      expect(text).not.toMatch(/AI tools|card above|client above|this card/);
+      if (guide.platform !== "gemini") {
+        expect(text).toContain(DAILY_AGENT_SERVER_URL);
+      }
+    }
+  });
+});
 
 describe("daily agent prompt", () => {
   it("carries the version, the skill and the safety rules", () => {

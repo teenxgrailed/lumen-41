@@ -1,0 +1,1 @@
+- The daily agent setup gives the server address right in the steps, so it works on Free too, and no longer points to a closed tab.

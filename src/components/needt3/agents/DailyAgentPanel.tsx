@@ -2,8 +2,6 @@
 
 import { type ReactNode, useState } from "react";
 
-import Link from "next/link";
-
 import { DAILY_AGENT_DEFAULT_TIMES } from "@/services/daily-agent/prompt";
 import {
   FiArrowRight,
@@ -627,10 +625,6 @@ function StartCard({ s }: { s: DailyAgentState }) {
           </li>
         ))}
       </ol>
-      <Link className="dap-link" href="/connections#ai" data-dap-connect="">
-        Open Connections
-        <FiArrowRight size={12} aria-hidden />
-      </Link>
     </section>
   );
 }
