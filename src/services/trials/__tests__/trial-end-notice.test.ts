@@ -17,6 +17,7 @@ import {
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     trialGrant: { findMany: jest.fn(), updateMany: jest.fn() },
+    subscription: { findMany: jest.fn() },
     emailSend: {
       findUnique: jest.fn(),
       findMany: jest.fn(),
@@ -82,6 +83,7 @@ const person = (over: Partial<Person> = {}, endsIn = 48): Person => ({
 
 const db = prisma as unknown as {
   trialGrant: { findMany: jest.Mock; updateMany: jest.Mock };
+  subscription: { findMany: jest.Mock };
   emailSend: Record<
     "findUnique" | "findMany" | "create" | "update" | "updateMany",
     jest.Mock
@@ -94,8 +96,11 @@ function trials(...people: Person[]) {
   db.trialGrant.findMany.mockResolvedValue(
     people.map(({ userId }) => ({ userId }))
   );
-  (loadPeople as jest.Mock).mockResolvedValue(
-    new Map(people.map((p) => [p.userId, p]))
+  (loadPeople as jest.Mock).mockImplementation(
+    async (ids: string[]) =>
+      new Map(
+        people.filter((p) => ids.includes(p.userId)).map((p) => [p.userId, p])
+      )
   );
 }
 
@@ -103,6 +108,7 @@ beforeEach(() => {
   jest.resetAllMocks();
   flag.mockResolvedValue(true);
   send.mockResolvedValue({ jobId: "re_1" });
+  db.subscription.findMany.mockResolvedValue([]);
   db.emailSend.findUnique.mockResolvedValue(null);
   db.emailSend.findMany.mockResolvedValue([]);
   db.emailSend.create.mockResolvedValue({ id: "s1" });
@@ -220,7 +226,7 @@ describe("sending", () => {
       to: "adi@person.dev",
       replyTo: "hello@needt.app",
       unsubscribeUrl: "https://use.needt.app/u?u1=offers",
-      idempotencyKey: "s1:1",
+      idempotencyKey: "trial-end:s1",
     });
     expect(mail.commercial).toBeUndefined();
     expect(mail.text).toContain("Hi Adi,");
@@ -259,7 +265,7 @@ describe("sending", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("repeats a crashed send under the same key, a failed one under a new key", async () => {
+  it("repeats a crashed or failed send under the same key, so a lost answer is no second mail", async () => {
     trials(person());
     const row = { id: "s1", attempts: 1, updatedAt: later(-5) };
     db.emailSend.findUnique.mockResolvedValue({
@@ -275,8 +281,8 @@ describe("sending", () => {
     });
     await processTrialEndNotices(NOW);
     expect(send.mock.calls.map(([mail]) => mail.idempotencyKey)).toEqual([
-      "s1:1",
-      "s1:2",
+      "trial-end:s1",
+      "trial-end:s1",
     ]);
   });
 
@@ -287,6 +293,30 @@ describe("sending", () => {
     expect(db.emailSend.updateMany).toHaveBeenCalledWith({
       where: { id: "s1", status: "claimed" },
       data: { status: "failed", reason: "send-error" },
+    });
+  });
+
+  it("looks again after the claim: whoever paid or left meanwhile gets nothing", async () => {
+    trials(person());
+    db.emailSend.create.mockImplementation(async () => {
+      trials(person({ paid: true }));
+      return { id: "s1" };
+    });
+    expect(await processTrialEndNotices(NOW)).toEqual({ sent: 0, failed: 0 });
+    expect(send).not.toHaveBeenCalled();
+    expect(db.emailSend.updateMany).toHaveBeenCalledWith({
+      where: { id: "s1" },
+      data: { status: "cancelled", reason: "paid" },
+    });
+  });
+
+  it("promises nothing about charges to someone with a payment open", async () => {
+    trials(person());
+    db.subscription.findMany.mockResolvedValue([{ userId: "u1" }]);
+    await processTrialEndNotices(NOW);
+    expect(send).not.toHaveBeenCalled();
+    expect((await planTrialEndNotices(NOW)).skipped).toEqual({
+      "payment-open": 1,
     });
   });
 

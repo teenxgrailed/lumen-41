@@ -6,6 +6,7 @@ import {
   nextWindowStart,
   safeTimeZone,
 } from "@/services/email-lifecycle/zone";
+import { SubscriptionPlan, SubscriptionStatus } from "@prisma/client";
 
 import { newDate } from "@/lib/date-utils";
 import { EmailService } from "@/lib/email/email-service";
@@ -40,8 +41,16 @@ const windowFor = (person: Person): SendWindow => ({
   quiet: person.quiet,
 });
 
-/** Why this person gets no notice, or null when they do. */
-export function noNoticeReason(person: Person, now: Date): string | null {
+/**
+ * Why this person gets no notice, or null when they do. `billed` holds the
+ * people whose subscription waits for a payment: "nothing is charged" is not
+ * a promise to make to them.
+ */
+export function noNoticeReason(
+  person: Person,
+  now: Date,
+  billed: ReadonlySet<string> = new Set()
+): string | null {
   const endsAt = person.trial?.endsAt;
   if (!endsAt || endsAt <= now) return "no-running-trial";
   if (person.sandbox) return "sandbox";
@@ -54,6 +63,7 @@ export function noNoticeReason(person: Person, now: Date): string | null {
   if (!person.preferences.categories.offers) return "unsubscribed";
   // Their account does not move to Free when the trial ends.
   if (person.paid) return "paid";
+  if (billed.has(person.userId)) return "payment-open";
   if (person.gift && person.gift.endsAt > endsAt) return "gift";
   // One notice per trial, whoever sent it.
   if (person.trial?.legacyThreeDaySentAt) return "already-mailed";
@@ -86,11 +96,36 @@ async function runningTrials(where: { endsBefore?: Date }, now: Date) {
     select: { userId: true },
     orderBy: { endsAt: "asc" },
   });
-  const ids = grants.flatMap(({ userId }) => (userId ? [userId] : []));
-  return [...(await loadPeople(ids, now)).values()];
+  return load(
+    grants.flatMap(({ userId }) => (userId ? [userId] : [])),
+    now
+  );
 }
 
-/** The ledger key: a trial that is ever granted again gets its own notice. */
+async function load(ids: string[], now: Date) {
+  const [people, open] = await Promise.all([
+    loadPeople(ids, now),
+    prisma.subscription.findMany({
+      where: {
+        userId: { in: ids },
+        plan: { not: SubscriptionPlan.FREE },
+        status: {
+          in: [SubscriptionStatus.PAST_DUE, SubscriptionStatus.PAYMENT_FAILED],
+        },
+      },
+      select: { userId: true },
+    }),
+  ]);
+  return {
+    people: [...people.values()],
+    billed: new Set(open.map(({ userId }) => userId)),
+  };
+}
+
+/**
+ * The ledger key. One account has one trial; if its end is ever moved, whoever
+ * already got the notice is skipped by `day11SentAt`.
+ */
 const dedupe = (person: Person) => person.trial!.endsAt.toISOString();
 
 const slot = (person: Person) => ({
@@ -105,10 +140,7 @@ const slot = (person: Person) => ({
  * Takes the one slot this person's notice has, so two workers cannot both
  * send. Null: it was sent, is being sent, or failed too often or too recently.
  */
-async function claim(
-  person: Person,
-  now: Date
-): Promise<{ id: string; attempt: number } | null> {
+async function claim(person: Person, now: Date): Promise<string | null> {
   const row = await prisma.emailSend.findUnique({ where: slot(person) });
   if (!row) {
     try {
@@ -124,7 +156,7 @@ async function claim(
         },
         select: { id: true },
       });
-      return { id: created.id, attempt: 1 };
+      return created.id;
     } catch (error) {
       if ((error as { code?: unknown }).code === "P2002") return null;
       throw error;
@@ -138,14 +170,11 @@ async function claim(
     row.attempts < MAX_ATTEMPTS &&
     now.getTime() - row.updatedAt.getTime() >= RETRY_AFTER_MS;
   if (!crashed && !retry) return null;
-  // A crash may have happened after the mail left: the same attempt number
-  // keeps the same idempotency key, and Resend answers with the first send.
-  const attempt = crashed ? Math.max(row.attempts, 1) : row.attempts + 1;
   const taken = await prisma.emailSend.updateMany({
     where: { id: row.id, status: row.status, updatedAt: row.updatedAt },
-    data: { status: "claimed", claimedAt: now, attempts: attempt },
+    data: { status: "claimed", claimedAt: now, attempts: { increment: 1 } },
   });
-  return taken.count === 1 ? { id: row.id, attempt } : null;
+  return taken.count === 1 ? row.id : null;
 }
 
 /**
@@ -157,17 +186,29 @@ export async function processTrialEndNotices(
   now: Date = newDate()
 ): Promise<{ sent: number; failed: number }> {
   const result = { sent: 0, failed: 0 };
-  const people = await runningTrials(
+  const { people, billed } = await runningTrials(
     { endsBefore: newDate(now.getTime() + NOTICE_BEFORE_MS) },
     now
   );
   for (const person of people) {
-    if (noNoticeReason(person, now)) continue;
+    if (noNoticeReason(person, now, billed)) continue;
     if (noticeAt(person, now) > now) continue;
     if (!(await isFeatureEnabled(TRIAL_END_NOTICE, person.userId))) continue;
-    const claimed = await claim(person, now);
-    if (!claimed) continue;
+    const id = await claim(person, now);
+    if (!id) continue;
     try {
+      // They may have paid, unsubscribed or left since the sweep began.
+      const fresh = await load([person.userId], now);
+      const reason = fresh.people[0]
+        ? noNoticeReason(fresh.people[0], now, fresh.billed)
+        : "gone";
+      if (reason) {
+        await prisma.emailSend.updateMany({
+          where: { id },
+          data: { status: "cancelled", reason },
+        });
+        continue;
+      }
       const unsubscribe = unsubscribeUrl(person.userId, "offers");
       const { jobId } = await EmailService.sendEmail({
         to: person.email!,
@@ -179,10 +220,12 @@ export async function processTrialEndNotices(
         }),
         unsubscribeUrl: unsubscribe,
         replyTo: REPLY_TO,
-        idempotencyKey: `${claimed.id}:${claimed.attempt}`,
+        // One key for every try: when a mail left but the answer was lost, Resend
+        // returns that first send instead of mailing again.
+        idempotencyKey: `trial-end:${id}`,
       });
       await prisma.emailSend.update({
-        where: { id: claimed.id },
+        where: { id },
         // No id means the sender dropped it (suppressed or sandbox since).
         data: jobId
           ? { status: "sent", sentAt: now, resendId: jobId }
@@ -198,7 +241,7 @@ export async function processTrialEndNotices(
     } catch (error) {
       result.failed += 1;
       await prisma.emailSend.updateMany({
-        where: { id: claimed.id, status: "claimed" },
+        where: { id, status: "claimed" },
         data: { status: "failed", reason: "send-error" },
       });
       logger.error(
@@ -232,14 +275,17 @@ export interface TrialEndNoticePlan {
 export async function planTrialEndNotices(
   now: Date = newDate()
 ): Promise<TrialEndNoticePlan> {
-  const people = await runningTrials({}, now);
+  const { people, billed } = await runningTrials({}, now);
   const sent = new Set(
     (
       await prisma.emailSend.findMany({
         where: {
           ruleKey: TRIAL_END_RULE,
           userId: { in: people.map((person) => person.userId) },
-          status: { in: ["sent", "skipped"] },
+          OR: [
+            { status: { in: ["sent", "skipped", "cancelled"] } },
+            { status: "failed", attempts: { gte: MAX_ATTEMPTS } },
+          ],
         },
         select: { userId: true, dedupeKey: true },
       })
@@ -255,7 +301,7 @@ export async function planTrialEndNotices(
   let wouldSend = 0;
   for (const person of people) {
     const reason =
-      noNoticeReason(person, now) ??
+      noNoticeReason(person, now, billed) ??
       (sent.has(`${person.userId}|${dedupe(person)}`)
         ? "already-mailed"
         : null);
