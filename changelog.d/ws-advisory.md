@@ -1,0 +1,1 @@
+- Security: the `ws` WebSocket library is updated to 8.23.4 (four denial-of-service advisories of 30 and 31 December).
