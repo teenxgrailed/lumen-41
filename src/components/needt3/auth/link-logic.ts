@@ -3,6 +3,8 @@
    (/auth/confirm-email?email=…&token=…). Pure decisions only, so both faces
    (desktop, phone) and the tests read the same rules. */
 import { safeCallbackPath } from "@/lib/auth/callback-url";
+import { waitsForOnboarding } from "@/lib/auth/post-auth-path";
+import { START_PATH } from "@/lib/onboarding/paths";
 
 import { MIN_PASSWORD } from "./auth-logic";
 
@@ -82,13 +84,15 @@ export const CONFIRMED_NEXT = "/settings?emailVerification=verified";
  * Where "Continue to Needt" goes: the deep link sign-up interrupted (a buy
  * link, say) when one was remembered; else the onboarding screen the server
  * named (`next`, somebody still inside /start); else Settings. A remembered
- * Settings link still carries the "Email confirmed" notice.
+ * Settings link still carries the "Email confirmed" notice. A screen that
+ * waits for onboarding (Connections, Agents) comes after `next`.
  */
 export function confirmedNext(
   remembered: string | null,
   next?: unknown
 ): string {
-  if (!remembered) {
+  const inOnboarding = typeof next === "string" && next.startsWith(START_PATH);
+  if (!remembered || (inOnboarding && waitsForOnboarding(remembered))) {
     const path = safeCallbackPath(typeof next === "string" ? next : null);
     return path === safeCallbackPath(null) ? CONFIRMED_NEXT : path;
   }

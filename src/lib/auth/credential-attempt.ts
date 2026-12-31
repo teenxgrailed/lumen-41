@@ -10,7 +10,8 @@ export type CredentialAttemptVerdict = "succeeded" | "failed" | "inconclusive";
  * their accounts after five attempts they never got to make. Clearing the
  * counter would be just as wrong: an attacker could wipe their strikes by
  * provoking errors between guesses. Hence a third answer — leave the counter
- * exactly as it was.
+ * exactly as it was. The same goes for a request NextAuth turned away before
+ * it looked at the password.
  */
 export function classifyCredentialAttempt(
   status: number,
@@ -22,5 +23,10 @@ export function classifyCredentialAttempt(
     status >= 400 ||
     /[?&]error=|CredentialsSignin/i.test(location) ||
     /[?&]error=|CredentialsSignin/i.test(body);
-  return signalsRejection ? "failed" : "succeeded";
+  if (signalsRejection) return "failed";
+  // NextAuth sent the browser back without looking at the password.
+  const notChecked = /\/signin\?csrf=true/i;
+  return notChecked.test(location) || notChecked.test(body)
+    ? "inconclusive"
+    : "succeeded";
 }

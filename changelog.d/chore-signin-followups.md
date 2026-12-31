@@ -1,0 +1,1 @@
+- Security: stricter session and attempt checks at sign-in and onboarding.
