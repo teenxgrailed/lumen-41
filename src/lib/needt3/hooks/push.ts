@@ -113,6 +113,27 @@ async function saveSubscription(subscription: PushSubscription) {
   if (!response.ok) throw new Error("save");
 }
 
+/**
+ * When the app opens signed in: the subscription this browser still holds is
+ * saved again. A password reset and "Sign out of all devices" drop every saved
+ * one, and this is how the person's own browser gets its pushes back. It never
+ * asks and never subscribes: without a permission or a subscription (Turn off
+ * in Settings removes it) nothing happens.
+ */
+export async function resumeWebPush(): Promise<boolean> {
+  try {
+    const env = readPushEnv();
+    if (!env.supported || env.permission !== "granted") return false;
+    const registration = await readyRegistration();
+    const subscription = await registration?.pushManager.getSubscription();
+    if (!subscription) return false;
+    await saveSubscription(subscription);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export type PushController = {
   state: PushState;
   /** True inside the iOS app, where this is APNs and not Web Push. */

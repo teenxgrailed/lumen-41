@@ -57,6 +57,7 @@ jest.mock("@/services/connectors/personal-tokens", () => ({
   revokeNamedPersonalTokens: jest.fn().mockResolvedValue({ count: 0 }),
 }));
 jest.mock("@/lib/auth/session-version", () => ({
+  forgetPushDevices: jest.fn(() => []),
   forgetSessionState: jest.fn(),
 }));
 jest.mock("@/lib/email/email-service", () => ({
