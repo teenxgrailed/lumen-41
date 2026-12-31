@@ -1,1 +1,1 @@
-- Onboarding: a task typed but not added is kept when you press Continue.
+- Onboarding: a task typed but not added is kept when you press Continue or Skip.

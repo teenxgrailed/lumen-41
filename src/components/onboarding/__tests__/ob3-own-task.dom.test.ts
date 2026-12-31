@@ -8,6 +8,8 @@ import { act, createElement as h } from "react";
 
 import { type Root, createRoot } from "react-dom/client";
 
+import { startingAnswers } from "@/lib/onboarding/answers";
+
 import { Ob3Flow } from "../Ob3Flow";
 
 (
@@ -110,6 +112,16 @@ it("Enter outside the box keeps it too", async () => {
   expect(own()).toEqual([LANDLORD]);
 });
 
+it("Skip keeps it too", async () => {
+  await type("Call the landlord 15 min");
+  const skip = Array.from(host.querySelectorAll("button")).find(
+    (b) => b.textContent === "Skip"
+  )!;
+  await act(async () => skip.click());
+  expect(box()).toBeNull();
+  expect(own()).toEqual([LANDLORD]);
+});
+
 const cta = () => host.querySelector<HTMLButtonElement>(".ob3-cta")!;
 const NEED = "Type one task or tap a ready one to go on.";
 
@@ -140,4 +152,21 @@ it("the box comes before the ready-made tasks", () => {
   expect(
     box()!.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING
   ).toBeTruthy();
+});
+
+it("Skip with nothing chosen plans with ready-made tasks", async () => {
+  const skip = Array.from(host.querySelectorAll("button")).find(
+    (b) => b.textContent === "Skip"
+  )!;
+  await act(async () => skip.click());
+  const saved = JSON.parse(window.sessionStorage.getItem("ob3-draft")!).a;
+  expect(saved.picks).toEqual(startingAnswers().picks);
+});
+
+it("counts what the person chose, not the ritual", async () => {
+  await type("Call the landlord 15 min");
+  await click(".ob3-add button");
+  expect(host.querySelector(".ob3-foot")!.textContent).toContain(
+    "1 task · 15 min a week"
+  );
 });

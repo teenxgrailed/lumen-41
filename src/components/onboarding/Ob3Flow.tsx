@@ -390,7 +390,8 @@ export function Ob3Flow({
   }, [store, step]);
 
   /* A ritual is on from the start, so it does not count as a choice. */
-  const chosen = tasks.some((t) => !t.ritual);
+  const mine = tasks.filter((t) => !t.ritual);
+  const chosen = mine.length > 0;
   const canNext =
     step === "card"
       ? !paying
@@ -738,7 +739,7 @@ export function Ob3Flow({
       "Pick everything that takes your time. Each one brings its own tasks next.",
     ],
     tasks: [
-      "What do you *have to do* this week?",
+      "What do you have to *do* this week?",
       "Type one real thing first. Add ready-made ones below if they fit.",
     ],
     repeats: [
@@ -1073,8 +1074,10 @@ export function Ob3Flow({
       </button>
     );
     foot = canNext ? (
-      <Bump k={tasks.length + "-" + weekly}>
-        {tasks.length} tasks · {durH(weekly / 60)} a week
+      <Bump k={mine.length + "-" + weekly}>
+        {mine.length
+          ? `${mine.length} ${mine.length === 1 ? "task" : "tasks"} · ${durH(mine.reduce((sum, t) => sum + t.minutes * t.rep, 0) / 60)} a week`
+          : "Continue adds the task you typed."}
       </Bump>
     ) : (
       "Type one task or tap a ready one to go on."
@@ -2265,7 +2268,18 @@ export function Ob3Flow({
                 <button
                   type="button"
                   className="ob3-link sm"
-                  onClick={() => goTo("thinking")}
+                  onClick={() => {
+                    if (step === "tasks") addOwn();
+                    /* Skipping the choice leaves it to Needt: the top
+                       ready-made tasks, never an empty week. */
+                    if (!chosen && !(step === "tasks" && draft.trim()))
+                      set({
+                        picks: CATALOG_TASKS.filter(
+                          (t) => t.top && a.areas.includes(t.area)
+                        ).map((t) => t.id),
+                      });
+                    goTo("thinking");
+                  }}
                 >
                   Skip
                 </button>
