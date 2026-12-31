@@ -9,6 +9,7 @@ import {
   forgetSessionState,
   revokeAllAccess,
 } from "@/lib/auth/session-version";
+import { dropUnprovenProviders } from "@/lib/auth/unproven-password";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { sandboxLockedResponse } from "@/lib/sandbox/guard";
@@ -114,6 +115,9 @@ export async function POST(request: NextRequest) {
     // connector token external tools use.
     await prisma.$transaction([
       ...revokeAllAccess(resetRequest.user.id),
+      ...(resetRequest.user.emailVerified
+        ? []
+        : [dropUnprovenProviders(resetRequest.user.id)]),
       prisma.account.update({
         where: {
           id: resetRequest.user.accounts[0].id,

@@ -14,7 +14,7 @@ jest.mock("bcryptjs", () => ({ hash: jest.fn().mockResolvedValue("hashed") }));
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     $transaction: jest.fn(),
-    account: { update: jest.fn() },
+    account: { update: jest.fn(), deleteMany: jest.fn() },
     connectorSettings: { updateMany: jest.fn() },
     personalApiToken: { updateMany: jest.fn() },
     oAuthAuthorizationCode: { updateMany: jest.fn() },
@@ -27,7 +27,7 @@ jest.mock("@/lib/prisma", () => ({
 
 const mocked = prisma as unknown as {
   $transaction: jest.Mock;
-  account: { update: jest.Mock };
+  account: { update: jest.Mock; deleteMany: jest.Mock };
   connectorSettings: { updateMany: jest.Mock };
   personalApiToken: { updateMany: jest.Mock };
   passwordReset: { findFirst: jest.Mock; update: jest.Mock };
@@ -46,6 +46,7 @@ describe("POST /api/auth/reset-password/reset", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mocked.account.update.mockReturnValue("account-write");
+    mocked.account.deleteMany.mockReturnValue("providers-write");
     mocked.passwordReset.update.mockReturnValue("token-write");
     mocked.user.update.mockReturnValue("session-version-write");
     mocked.connectorSettings.updateMany.mockReturnValue("connector-revoke");
@@ -57,7 +58,11 @@ describe("POST /api/auth/reset-password/reset", () => {
     mocked.passwordReset.findFirst.mockResolvedValue({
       id: "reset-1",
       userId: "user-1",
-      user: { id: "user-1", accounts: [{ id: "account-1" }] },
+      user: {
+        id: "user-1",
+        emailVerified: new Date("2026-12-01T00:00:00Z"),
+        accounts: [{ id: "account-1" }],
+      },
     });
 
     const response = await POST(resetRequest());
@@ -97,6 +102,29 @@ describe("POST /api/auth/reset-password/reset", () => {
       where: { userId: "user-1", revokedAt: null },
       data: { revokedAt: expect.any(Date) },
     });
+    expect(mocked.account.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("starts the sign-in providers over when the address was never confirmed", async () => {
+    mocked.passwordReset.findFirst.mockResolvedValue({
+      id: "reset-1",
+      userId: "user-1",
+      user: {
+        id: "user-1",
+        emailVerified: null,
+        accounts: [{ id: "account-1" }],
+      },
+    });
+
+    const response = await POST(resetRequest());
+
+    expect(response.status).toBe(200);
+    expect(mocked.account.deleteMany).toHaveBeenCalledWith({
+      where: { userId: "user-1", provider: { not: "credentials" } },
+    });
+    expect(mocked.$transaction).toHaveBeenCalledWith(
+      expect.arrayContaining(["account-write", "providers-write"])
+    );
   });
 
   it("leaves sessions alone when the reset token is invalid", async () => {

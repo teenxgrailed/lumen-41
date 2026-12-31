@@ -62,6 +62,20 @@ export function unprovenPasswordReplaceable(
 }
 
 /**
+ * The sign-in providers of an account whose address was never confirmed go
+ * together with its password: the person who proves the address starts with
+ * the sign-in methods they add themselves. Unawaited, to join a transaction.
+ */
+export function dropUnprovenProviders(
+  userId: string,
+  db: Pick<Prisma.TransactionClient, "account"> = prisma
+) {
+  return db.account.deleteMany({
+    where: { userId, provider: { not: "credentials" } },
+  });
+}
+
+/**
  * An OAuth sign-in whose provider vouched for this very address proves the
  * inbox is the signer's: the account is confirmed, the unproven password is
  * wiped (password sign-in stays off until a reset), every earlier session and
@@ -83,6 +97,7 @@ export async function claimUnconfirmedAccountByProvider(input: {
       where: { userId: input.userId, provider: "credentials" },
       data: { id_token: null },
     }),
+    dropUnprovenProviders(input.userId),
     unprovenPasswordAudit(input.userId, "auth.unproven_password_wiped", {
       provider: input.provider,
     }),
@@ -114,6 +129,7 @@ export async function replaceUnprovenPassword(input: {
       where: { userId: input.userId, provider: "credentials" },
       data: { id_token: input.passwordHash },
     }),
+    dropUnprovenProviders(input.userId),
     unprovenPasswordAudit(input.userId, input.action, input.extra ?? {}),
   ]);
 }

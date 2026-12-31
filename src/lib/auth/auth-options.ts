@@ -28,6 +28,7 @@ import {
 } from "@/lib/auth/google-one-tap";
 import { touchLastActive } from "@/lib/auth/last-active";
 import { ensureNewAccountDefaults } from "@/lib/auth/new-account-defaults";
+import { decodeAuthToken } from "@/lib/auth/provider-link-session";
 import { pickUpAddedEmail } from "@/lib/auth/session-email";
 import {
   enforceSessionVersion,
@@ -381,6 +382,7 @@ export async function getAuthOptions(): Promise<NextAuthOptions> {
     // session.maxAge; keep both on the same 30 days.
     jwt: {
       maxAge: SESSION_MAX_AGE_SECONDS,
+      decode: decodeAuthToken,
     },
   };
 }

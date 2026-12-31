@@ -13,7 +13,10 @@ jest.mock("@/lib/prisma", () => ({
   prisma: {
     $transaction: jest.fn(),
     user: { update: jest.fn((args: unknown) => ({ user: args })) },
-    account: { updateMany: jest.fn((args: unknown) => ({ account: args })) },
+    account: {
+      updateMany: jest.fn((args: unknown) => ({ account: args })),
+      deleteMany: jest.fn((args: unknown) => ({ providers: args })),
+    },
     adminAuditLog: { create: jest.fn((args: unknown) => ({ audit: args })) },
   },
 }));
@@ -95,6 +98,29 @@ describe("replaceUnprovenPassword", () => {
         }),
       })
     );
+  });
+});
+
+describe("sign-in providers of an unconfirmed account", () => {
+  const providers = {
+    where: { userId: "user-1", provider: { not: "credentials" } },
+  };
+
+  it("start over when a provider confirms the address", async () => {
+    await claimUnconfirmedAccountByProvider({
+      userId: "user-1",
+      provider: "google",
+    });
+    expect(prisma.account.deleteMany).toHaveBeenCalledWith(providers);
+  });
+
+  it("start over when the password is replaced", async () => {
+    await replaceUnprovenPassword({
+      userId: "user-1",
+      passwordHash: "hash-2",
+      action: "auth.unproven_password_replaced",
+    });
+    expect(prisma.account.deleteMany).toHaveBeenCalledWith(providers);
   });
 });
 

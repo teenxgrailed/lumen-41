@@ -1,0 +1,1 @@
+- Security: stricter session checks when a sign-in method is added to an account.
