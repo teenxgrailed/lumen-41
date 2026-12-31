@@ -84,6 +84,8 @@ async function getHandler(): Promise<AuthHandler> {
   }
 }
 
+const CALLBACK_PATH = /\/callback\/[^/]+$/;
+
 /**
  * The age confirmation cookie, handed to the `signIn` callback through the
  * request context (request-context.ts) instead of being read back out of
@@ -91,7 +93,10 @@ async function getHandler(): Promise<AuthHandler> {
  */
 function withAuthRequest<T>(request: NextRequest, fn: () => Promise<T>) {
   return runWithAuthRequest(
-    { ageToken: request.cookies.get(AGE_COOKIE)?.value },
+    {
+      ageToken: request.cookies.get(AGE_COOKIE)?.value,
+      isCallback: CALLBACK_PATH.test(request.nextUrl.pathname),
+    },
     fn
   );
 }
@@ -99,7 +104,7 @@ function withAuthRequest<T>(request: NextRequest, fn: () => Promise<T>) {
 /** An OAuth return that signed somebody in has used the age cookie up. */
 function spendAgeCookie(request: NextRequest, response: Response) {
   if (!request.cookies.has(AGE_COOKIE)) return;
-  if (!/\/callback\/[^/]+$/.test(request.nextUrl.pathname)) return;
+  if (!CALLBACK_PATH.test(request.nextUrl.pathname)) return;
   const succeeded = signInSucceeded({
     status: response.status,
     location: response.headers.get("location"),

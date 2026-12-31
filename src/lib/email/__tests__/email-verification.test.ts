@@ -21,7 +21,7 @@ const tx = {
     findUnique: jest.fn(),
     update: jest.fn(),
   },
-  account: { updateMany: jest.fn() },
+  account: { updateMany: jest.fn(), deleteMany: jest.fn() },
   adminAuditLog: { create: jest.fn() },
   subscription: { upsert: jest.fn() },
   trialGrant: {
@@ -200,6 +200,9 @@ describe("email verification confirmation", () => {
         where: { userId: "user-1", provider: "credentials" },
         data: { id_token: "new-password-hash" },
       });
+      expect(tx.account.deleteMany).toHaveBeenCalledWith({
+        where: { userId: "user-1", provider: { not: "credentials" } },
+      });
       expect(tx.user.update).toHaveBeenCalledWith({
         where: { id: "user-1" },
         data: { emailVerified: now, sessionVersion: { increment: 1 } },
@@ -226,6 +229,7 @@ describe("email verification confirmation", () => {
         confirmEmailVerification(link({ sameSession: false }))
       ).resolves.toEqual({ status: "verified", trial: true });
       expect(tx.account.updateMany).not.toHaveBeenCalled();
+      expect(tx.account.deleteMany).not.toHaveBeenCalled();
     });
   });
 

@@ -5,7 +5,10 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { revokeDelegatedTokens } from "@/lib/auth/revoke-delegated-tokens";
 import { forgetSessionState } from "@/lib/auth/session-version";
-import { isUnprovenPasswordAccount } from "@/lib/auth/unproven-password";
+import {
+  dropUnprovenProviders,
+  isUnprovenPasswordAccount,
+} from "@/lib/auth/unproven-password";
 import { addHours, newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
@@ -134,6 +137,7 @@ export async function confirmEmailVerification(input: {
         where: { userId: user.id, provider: "credentials" },
         data: { id_token: newPasswordHash },
       });
+      await dropUnprovenProviders(user.id, tx);
       await tx.adminAuditLog.create({
         data: {
           actorId: null,
