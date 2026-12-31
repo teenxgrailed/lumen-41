@@ -9,6 +9,7 @@ export const PAYMENT_ALERTS = [
   "refund-not-applied",
   "webhook-failed",
   "checkout-unchecked",
+  "cancel-not-done",
 ] as const;
 
 export type PaymentAlert = (typeof PAYMENT_ALERTS)[number];

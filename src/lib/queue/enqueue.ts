@@ -258,6 +258,25 @@ export async function enqueueAccountDeletion(
   );
 }
 
+/**
+ * Keeps trying for about three days (12 tries, 2 minutes apart at first,
+ * doubling), so an outage at the payment provider does not leave a deleted
+ * account paying.
+ */
+export async function enqueueBillingCancel(creemSubscriptionId: string) {
+  if (await skipWhenUnconfigured("billing-cancel")) return null;
+  return getAccountLifecycleQueue().add(
+    "cancel-billing",
+    { kind: "cancel-billing", creemSubscriptionId },
+    {
+      jobId: `billing-cancel-${creemSubscriptionId}`,
+      delay: 60_000,
+      attempts: 12,
+      backoff: { type: "exponential", delay: 120_000 },
+    }
+  );
+}
+
 export async function enqueueImportRun(importRunId: string) {
   if (await skipWhenUnconfigured("imports")) return null;
   return getImportQueue().add(

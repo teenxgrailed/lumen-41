@@ -5,8 +5,10 @@ import {
 } from "@prisma/client";
 
 import { getCreemClient } from "@/lib/creem/client";
+import { reportCancelNotDone } from "@/lib/creem/payment-alerts";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
+import { enqueueBillingCancel } from "@/lib/queue/enqueue";
 
 const LOG_SOURCE = "AccountBilling";
 
@@ -27,18 +29,54 @@ function isAlreadyGone(error: unknown): boolean {
   );
 }
 
-/** A Creem subscription a purchase replaced and Creem has not yet confirmed
- *  cancelled: the worker cannot retry once the row is gone, so finish it now. */
-async function cancelPendingCreemSubscription(
-  pendingCreemCancelId: string | null | undefined
-): Promise<void> {
-  if (!pendingCreemCancelId) return;
+/** Done when Creem confirms, or no longer has the subscription. */
+async function cancelAtCreem(creemSubscriptionId: string): Promise<void> {
   try {
-    await getCreemClient().subscriptions.cancel(pendingCreemCancelId, {
+    await getCreemClient().subscriptions.cancel(creemSubscriptionId, {
       mode: "immediate",
     });
   } catch (error) {
     if (!isAlreadyGone(error)) throw error;
+  }
+}
+
+/**
+ * Cancels, or hands the cancel to the worker. The account's rows are about to
+ * go and the subscription id with them, so a cancel Creem did not confirm is
+ * kept as a job of its own; when that is not possible the owner is told.
+ * The log line names no account: lines that do are erased with it.
+ */
+async function cancelNowOrLater(creemSubscriptionId: string): Promise<boolean> {
+  try {
+    await cancelAtCreem(creemSubscriptionId);
+    return true;
+  } catch (error) {
+    await logger.error(
+      "Billing cancel failed during account deletion; the worker retries it",
+      {
+        creemSubscriptionId,
+        error: error instanceof Error ? error.message : String(error),
+      },
+      LOG_SOURCE
+    );
+    const job = await enqueueBillingCancel(creemSubscriptionId).catch(
+      () => null
+    );
+    if (!job) await reportCancelNotDone(creemSubscriptionId);
+    return false;
+  }
+}
+
+/** The worker's retry of a cancel an account deletion could not finish. */
+export async function retryBillingCancel(
+  creemSubscriptionId: string,
+  lastAttempt: boolean
+): Promise<void> {
+  try {
+    await cancelAtCreem(creemSubscriptionId);
+  } catch (error) {
+    if (lastAttempt) await reportCancelNotDone(creemSubscriptionId);
+    throw error;
   }
 }
 
@@ -73,13 +111,17 @@ export async function cancelRecurringBillingForDeletion(
         LOG_SOURCE
       );
     }
-    await cancelPendingCreemSubscription(subscription.pendingCreemCancelId);
+    if (subscription.pendingCreemCancelId) {
+      await cancelNowOrLater(subscription.pendingCreemCancelId);
+    }
     return;
   }
   // A Creem Pro that a Lifetime purchase replaced and Creem has not yet
   // confirmed cancelled: the row is Lifetime, so the Pro branch below skips
   // it, and the marker disappears with the row.
-  await cancelPendingCreemSubscription(subscription?.pendingCreemCancelId);
+  if (subscription?.pendingCreemCancelId) {
+    await cancelNowOrLater(subscription.pendingCreemCancelId);
+  }
   if (
     !subscription?.creemSubscriptionId ||
     subscription.plan !== SubscriptionPlan.PRO ||
@@ -88,17 +130,7 @@ export async function cancelRecurringBillingForDeletion(
     return;
   }
 
-  try {
-    await getCreemClient().subscriptions.cancel(
-      subscription.creemSubscriptionId,
-      { mode: "immediate" }
-    );
-  } catch (error) {
-    /* A subscription that is already gone is the state deletion wants:
-       record it locally and carry on. Anything else is thrown for the
-       caller to log. */
-    if (!isAlreadyGone(error)) throw error;
-  }
+  if (!(await cancelNowOrLater(subscription.creemSubscriptionId))) return;
   await prisma.subscription.updateMany({
     where: {
       userId,

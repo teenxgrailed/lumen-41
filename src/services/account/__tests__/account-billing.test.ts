@@ -1,11 +1,22 @@
 import { SubscriptionPlan, SubscriptionStatus } from "@prisma/client";
 
 import { getCreemClient } from "@/lib/creem/client";
+import { reportCancelNotDone } from "@/lib/creem/payment-alerts";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
+import { enqueueBillingCancel } from "@/lib/queue/enqueue";
 
-import { cancelRecurringBillingForDeletion } from "../account-billing";
+import {
+  cancelRecurringBillingForDeletion,
+  retryBillingCancel,
+} from "../account-billing";
 
+jest.mock("@/lib/queue/enqueue", () => ({
+  enqueueBillingCancel: jest.fn(async () => ({ id: "job" })),
+}));
+jest.mock("@/lib/creem/payment-alerts", () => ({
+  reportCancelNotDone: jest.fn(),
+}));
 jest.mock("@/lib/creem/client", () => ({ getCreemClient: jest.fn() }));
 jest.mock("@/lib/logger", () => ({
   logger: { error: jest.fn(), info: jest.fn(), warn: jest.fn() },
@@ -143,12 +154,61 @@ describe("account deletion billing", () => {
       ).resolves.toBeUndefined();
     });
 
-    it("rethrows any other provider error and leaves the row alone", async () => {
+    it("leaves a cancel Creem did not confirm to the worker", async () => {
       cancel.mockRejectedValue({ statusCode: 500, body: "boom" });
-      await expect(cancelRecurringBillingForDeletion("user-1")).rejects.toEqual(
-        expect.objectContaining({ statusCode: 500 })
-      );
+      await cancelRecurringBillingForDeletion("user-1");
+      expect(enqueueBillingCancel).toHaveBeenCalledWith("sub_gone");
+      expect(reportCancelNotDone).not.toHaveBeenCalled();
       expect(prisma.subscription.updateMany).not.toHaveBeenCalled();
+    });
+
+    it("tells the owner when the worker cannot take it either", async () => {
+      cancel.mockRejectedValue({ statusCode: 500, body: "boom" });
+      for (const answer of [
+        () => Promise.resolve(null),
+        () => Promise.reject(new Error("redis down")),
+      ]) {
+        jest.mocked(reportCancelNotDone).mockClear();
+        jest.mocked(enqueueBillingCancel).mockImplementationOnce(answer);
+        await cancelRecurringBillingForDeletion("user-1");
+        expect(reportCancelNotDone).toHaveBeenCalledWith("sub_gone");
+      }
+    });
+
+    it("tries the current subscription even when an older one fails", async () => {
+      jest.mocked(prisma.subscription.findUnique).mockResolvedValue({
+        creemSubscriptionId: "sub_now",
+        pendingCreemCancelId: "sub_old",
+        plan: SubscriptionPlan.PRO,
+        status: SubscriptionStatus.ACTIVE,
+      } as never);
+      cancel.mockRejectedValueOnce({ statusCode: 500, body: "boom" });
+      cancel.mockResolvedValueOnce({});
+      await cancelRecurringBillingForDeletion("user-1");
+      expect(cancel.mock.calls.map(([id]) => id)).toEqual([
+        "sub_old",
+        "sub_now",
+      ]);
+      expect(enqueueBillingCancel).toHaveBeenCalledTimes(1);
+      expect(enqueueBillingCancel).toHaveBeenCalledWith("sub_old");
+    });
+  });
+
+  describe("the worker's retry", () => {
+    it("is done once Creem confirms or no longer has it", async () => {
+      cancel.mockResolvedValueOnce({});
+      await retryBillingCancel("sub_1", false);
+      cancel.mockRejectedValueOnce({ statusCode: 404, body: "not found" });
+      await retryBillingCancel("sub_1", true);
+      expect(reportCancelNotDone).not.toHaveBeenCalled();
+    });
+
+    it("fails the job for another try, and tells the owner on the last", async () => {
+      cancel.mockRejectedValue({ statusCode: 500, body: "boom" });
+      await expect(retryBillingCancel("sub_1", false)).rejects.toBeDefined();
+      expect(reportCancelNotDone).not.toHaveBeenCalled();
+      await expect(retryBillingCancel("sub_1", true)).rejects.toBeDefined();
+      expect(reportCancelNotDone).toHaveBeenCalledWith("sub_1");
     });
   });
 });

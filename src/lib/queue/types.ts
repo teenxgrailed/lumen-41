@@ -112,6 +112,8 @@ export interface OAuthCleanupJobData {
 export type AccountLifecycleJobData =
   | { kind: "export"; requestId: string }
   | { kind: "delete"; requestId: string }
+  /** A cancel an account deletion could not finish: only the id is left. */
+  | { kind: "cancel-billing"; creemSubscriptionId: string }
   | { kind: "sweep" }
   /** Nightly: wipe and reseed sandbox accounts (docs/sandbox-accounts.md). */
   | { kind: "sandbox-reset" };

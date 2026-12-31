@@ -114,3 +114,19 @@ export async function reportCheckoutUnchecked(checkout: {
     { fallbackTo: FALLBACK_RECIPIENT, payment: "checkout-unchecked" }
   );
 }
+
+/**
+ * A deleted account's subscription that Creem has not cancelled: it goes on
+ * charging, and nothing here names it any more. A person cancels it at Creem.
+ */
+export async function reportCancelNotDone(creemSubscriptionId: string) {
+  const message = `A deleted account's subscription is not cancelled and still renews. Cancel it at Creem: ${creemSubscriptionId}.`;
+  // As above: this line also goes to the container output.
+  console.error(message);
+  await raiseOperationsAlert(
+    `cancel-not-done:${creemSubscriptionId}`,
+    "critical",
+    message,
+    { fallbackTo: FALLBACK_RECIPIENT, payment: "cancel-not-done" }
+  ).catch(() => undefined);
+}

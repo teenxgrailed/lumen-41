@@ -1,0 +1,1 @@
+- Account deletion: a subscription the payment provider could not cancel at once is cancelled later, without the account.
