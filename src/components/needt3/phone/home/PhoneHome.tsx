@@ -46,6 +46,7 @@ import { useWeekFocus } from "@/lib/needt3/hooks/week-focus";
 import type { V3Task } from "@/lib/needt3/map";
 import { offersTrial } from "@/lib/needt3/paywall";
 import { projectColor } from "@/lib/needt3/project-color";
+import { showsTask } from "@/lib/needt3/task-view";
 import { todayLine } from "@/lib/needt3/today";
 import { weekStartOf } from "@/lib/needt3/week-focus";
 import type { DayBand } from "@/lib/personal-time-days";
@@ -68,12 +69,14 @@ import { WeekByProject } from "../../home/WeekByProject";
 import { briefFactsOf, doneTodayCount } from "../../home/brief";
 import { firstEvent } from "../../home/day-line-model";
 import {
+  EVENING_HOUR,
   capacityFrom,
   chronological,
   dayStreak,
   dur,
   proFromPlan,
   scheduleItems,
+  tomorrowFirst,
 } from "../../home/derive";
 import {
   freeMinutesLeft,
@@ -177,12 +180,15 @@ export function PhoneHome({
   ctl,
   v2 = false,
   dayFocus = false,
+  evening = false,
 }: {
   ctl: HomeController;
   /** Home v2 (flag `home_v2`): Now, the day, one overdue row. */
   v2?: boolean;
   /** Flag `day_focus`: "Week by project" under the Now card. */
   dayFocus?: boolean;
+  /** Flag `home_evening_tomorrow`: tomorrow on an empty evening. */
+  evening?: boolean;
 }) {
   const starter = useStarterGameCard();
   const { today, now, hour: nowHour } = usePhoneClock();
@@ -554,6 +560,22 @@ export function PhoneHome({
       })
     : null;
   const nowTask = nowPick?.task ?? null;
+  // An empty evening: tomorrow's first task stands where the day had nothing.
+  const ahead =
+    evening &&
+    v2 &&
+    ready &&
+    blocks.nextUp &&
+    !firstReplanHold &&
+    !nowPick &&
+    !dayOpenNow.length &&
+    !v.dayClosed &&
+    nowHour >= EVENING_HOUR
+      ? tomorrowFirst(
+          all.filter((t) => !gone[t.id] && showsTask(t, taskView, today)),
+          today
+        )
+      : null;
   const missed = v2
     ? missedToday(dayOpenNow, today, nowHour).filter(
         (t) => t.id !== nowTask?.id
@@ -853,7 +875,9 @@ export function PhoneHome({
                 v.open(v.sec.next).length ? seeTomorrow : undefined
               }
             />
-          ) : !blocks.nextUp || firstReplanHold ? null : v2 ? (
+          ) : !blocks.nextUp || firstReplanHold ? null : ahead ? (
+            <PkEmpty title={ahead.title} line={ahead.when} />
+          ) : v2 ? (
             nowNode
           ) : hlTask && !hlTask.done ? (
             <HaHighlight
@@ -960,7 +984,7 @@ export function PhoneHome({
       ) : null}
 
       {ready ? <StarterGameSlot screen="home" /> : null}
-      {ready && v.empty && !starter.show && !starter.hold ? (
+      {ahead ? null : ready && v.empty && !starter.show && !starter.hold ? (
         <PkEmpty line={copy.V2pHome.a_clear_day_nothing_is_due_and_nothing_i} />
       ) : null}
       {ready ? (

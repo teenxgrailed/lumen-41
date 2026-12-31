@@ -14,6 +14,7 @@ import TodayPage from "../page";
 const mockSession = jest.fn();
 const mockEnabled = jest.fn();
 const mockDayFocus = jest.fn();
+const mockEvening = jest.fn();
 
 jest.mock("next-auth", () => ({ getServerSession: () => mockSession() }));
 jest.mock("next/headers", () => ({
@@ -30,6 +31,7 @@ jest.mock("@/lib/auth/auth-options", () => ({
 jest.mock("@/lib/feature-flags", () => ({
   homeV2Enabled: (id: string) => mockEnabled(id),
   dayFocusEnabled: (id: string) => mockDayFocus(id),
+  homeEveningEnabled: (id: string) => mockEvening(id),
 }));
 jest.mock("@/lib/onboarding/entry", () => ({
   BANNER_DISMISSED_COOKIE: "d",
@@ -112,4 +114,17 @@ it("signed out: day_focus is not read", async () => {
   mockSession.mockResolvedValue(null);
   expect((await homeProps()).dayFocus).toBe(false);
   expect(mockDayFocus).not.toHaveBeenCalled();
+});
+
+it.each([
+  [true, true],
+  [false, false],
+])("home_evening_tomorrow %s reaches Home", async (on, sent) => {
+  mockEvening.mockResolvedValue(on);
+  expect(((await homeProps()) as { evening?: boolean }).evening).toBe(sent);
+});
+
+it("an unreadable home_evening_tomorrow keeps Nothing open", async () => {
+  mockEvening.mockRejectedValue(new Error("db down"));
+  expect(((await homeProps()) as { evening?: boolean }).evening).toBe(false);
 });

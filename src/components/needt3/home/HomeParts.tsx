@@ -223,18 +223,26 @@ export function Ring({
   );
 }
 
-export function NextUpNone({ closed }: { closed: boolean }) {
+export function NextUpNone({
+  closed,
+  tomorrow,
+}: {
+  closed: boolean;
+  /** Flag `home_evening_tomorrow`: shown where "Nothing open" stands. */
+  tomorrow?: { title: string; when: string } | null;
+}) {
   return (
     <Card hue="var(--text-primary)" className="hd-card-next" label="Next up">
       <CardLabel text="Next up" />
       <div className="hd-next-none">
         <span className="hd-next-none-title">
-          {closed ? "Nothing left today" : "Nothing open"}
+          {tomorrow?.title ?? (closed ? "Nothing left today" : "Nothing open")}
         </span>
         <span className="hd-meta-t">
-          {closed
-            ? "Tomorrow is a tab away — Week ahead."
-            : "Add a task, or let Needt plan the day."}
+          {tomorrow?.when ??
+            (closed
+              ? "Tomorrow is a tab away — Week ahead."
+              : "Add a task, or let Needt plan the day.")}
         </span>
       </div>
     </Card>

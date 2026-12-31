@@ -274,6 +274,12 @@ export const TRIAL_END_NOTICE = "trial_end_notice";
 export const PERSONAL_PRESETS_VISIBLE = "personal_presets_visible";
 
 /**
+ * Home in the evening: with nothing open today, "Nothing open" gives way to
+ * the first task of tomorrow. Off until the owner turns it on.
+ */
+export const HOME_EVENING_TOMORROW = "home_evening_tomorrow";
+
+/**
  * Flags whose reads may be served from the 30 s in-process cache
  * (`isFeatureEnabled`): plain rollout flags where a lag of 30 s is harmless.
  * It is an allowlist: a flag that is not listed here is read from the database
@@ -326,6 +332,7 @@ export const UNCACHED_FLAGS: ReadonlySet<string> = new Set([
   TRIAL_END_NOTICE,
   PERSONAL_PRESETS_VISIBLE,
   PROJECT_ROADMAP,
+  HOME_EVENING_TOMORROW,
 ]);
 
 export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
@@ -372,6 +379,8 @@ export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
     "Roadmap: stage timeline (project, projects, goals), sidebar item, project tab and needt_roadmap_* tools (off until the owner turns it on).",
   [TRIAL_END_NOTICE]:
     "Mails each person once, 3 days before their trial ends: the date, then Free, nothing charged (off until the owner turns it on).",
+  [HOME_EVENING_TOMORROW]:
+    "Home after 18:00 with nothing open today shows the first task of tomorrow (off until the owner turns it on).",
   [WHATS_NEW_V2]:
     "What's new pop-ups v2: feature pop-ups, notification card, Remind me menu and the What's new settings block (off until the owner turns it on).",
   [PERSONAL_PRESETS_VISIBLE]:
