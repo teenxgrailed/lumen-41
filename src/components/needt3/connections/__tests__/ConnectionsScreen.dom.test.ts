@@ -991,15 +991,15 @@ describe("the first-visit setup", () => {
     click($("[data-cs-tile=notion]"));
     expect(text("[data-cs-continue]")).toBe("Continue (4)");
   });
-  it("Skip for now is saved to the person's settings and survives a sign-out", () => {
+  it("Skip for now closes the setup at once and is saved, surviving a sign-out", async () => {
     render();
     click($("[data-cs-skip]"));
-    expect(step()).toBe("3");
-    expect(text(".cs-title")).toBe("Set up later");
-    expect(serverPrefs.current[SETUP_PREF]).toBe("skipped");
-    click($("[data-cs-go]"));
     expect(step()).toBeNull();
     expect($("[data-cn-card]")).not.toBeNull();
+    expect(serverPrefs.current[SETUP_PREF]).toBe("skipped");
+    expect(window.sessionStorage.getItem(RUN)).toBeNull();
+    await frame();
+    expect(document.activeElement).toBe($("[data-cn-setup-open]"));
     // Sign-out wipes the device's storage; the setting is on the server.
     window.localStorage.clear();
     window.sessionStorage.clear();

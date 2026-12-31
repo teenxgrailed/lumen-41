@@ -107,7 +107,13 @@ function Head({
 
 /* ── Step 1: the field of tiles ─────────────────────────────────────── */
 
-function PickStep({ s }: { s: ConnectionsSetupState }) {
+function PickStep({
+  s,
+  c,
+}: {
+  s: ConnectionsSetupState;
+  c: ConnectionsController;
+}) {
   const run = s.run!;
   const [q, setQ] = useState("");
   const search = useRef<HTMLInputElement>(null);
@@ -221,10 +227,7 @@ function PickStep({ s }: { s: ConnectionsSetupState }) {
             type="button"
             className="nx-btn nx-btn-text cs-link"
             data-cs-skip=""
-            onClick={() => {
-              s.skip();
-              s.setRun({ ...run, picked: [], step: 3 });
-            }}
+            onClick={() => exitSetup(s, c)}
           >
             Skip for now
           </button>
@@ -627,7 +630,7 @@ export function ConnectionsSetup({
         <FiX size={16} aria-hidden />
       </button>
       {s.run.step === 1 ? (
-        <PickStep key="1" s={s} />
+        <PickStep key="1" s={s} c={c} />
       ) : s.run.step === 2 ? (
         <ConnectStep key="2" s={s} c={c} />
       ) : (
