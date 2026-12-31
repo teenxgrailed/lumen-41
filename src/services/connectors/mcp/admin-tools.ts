@@ -1,4 +1,5 @@
 import { recordAdminAudit } from "@/services/admin/audit";
+import { getAdminCohort } from "@/services/admin/cohort";
 import { listAdminFeatureFlags } from "@/services/admin/feature-flags";
 import { getAdminGrowth } from "@/services/admin/growth";
 import { queryAdminLogs } from "@/services/admin/logs";
@@ -195,6 +196,38 @@ export const ADMIN_TOOLS: McpTool[] = [
           generatedAt: overview.generatedAt,
         };
       }),
+  }),
+  defineAdminTool({
+    name: "needt_admin_cohort",
+    description:
+      "Admin only, read only. How far the people who signed up between two dates (UTC days, `to` included and today by default) got, as sums only: sign-ups, onboarding finished, with a first task of their own (not from onboarding, not an example, not synced from another app), and the latest visit: how many came back 1, 7 and 14 days after signing up or later, out of those who signed up that long ago, and latest visits per day. Our own, QA and sandbox accounts are left out. No names, emails or ids. Only the latest visit is stored, so there is no exact day-2 or day-7 retention. Needs needt.admin.read.",
+    annotations: {
+      title: "Admin cohort",
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    },
+    scopes: adminScopes,
+    input: z
+      .object({
+        from: z.string().date().describe("First sign-up day, YYYY-MM-DD."),
+        to: z
+          .string()
+          .date()
+          .optional()
+          .describe("Last sign-up day, YYYY-MM-DD. Default: today."),
+      })
+      .strict()
+      .refine(({ from, to }) => !to || from <= to, {
+        message: "`from` must not be after `to`.",
+      }),
+    invoke: (ctx, args) =>
+      audited(
+        ctx,
+        "needt_admin_cohort",
+        { from: args.from, to: args.to ?? null },
+        () => getAdminCohort(args.from, args.to)
+      ),
   }),
   defineAdminTool({
     name: "needt_admin_users",

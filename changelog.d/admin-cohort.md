@@ -1,0 +1,1 @@
+- Admin connector: `needt_admin_cohort` says how far the people who signed up since a date got (onboarding, first own task, latest visit), as sums only. It reads what is already stored.
