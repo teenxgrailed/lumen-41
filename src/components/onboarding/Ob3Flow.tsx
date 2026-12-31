@@ -29,9 +29,9 @@ import { priceStrings } from "@/lib/needt3/pricing";
 import { usePageRestore } from "@/lib/needt3/use-page-restore";
 import {
   type OnboardingAnswers,
+  openingAnswers,
   planTasks,
   rankedAreas,
-  startingAnswers,
 } from "@/lib/onboarding/answers";
 import {
   AREAS,
@@ -133,7 +133,7 @@ const readDraft = (): Draft | null => {
 };
 /** A draft still holding the opening defaults says nothing about the person. */
 const untouched = (a: OnboardingAnswers) =>
-  JSON.stringify(a) === JSON.stringify(startingAnswers());
+  JSON.stringify(a) === JSON.stringify(openingAnswers());
 const writeDraft = (d: Draft) => {
   try {
     sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d));
@@ -205,7 +205,7 @@ export function Ob3Flow({
     return clampStepForSession(Math.max(0, i), signedIn.current);
   });
   const [dir, setDir] = useState(1);
-  const [a, setA] = useState<OnboardingAnswers>(startingAnswers);
+  const [a, setA] = useState<OnboardingAnswers>(openingAnswers);
   const set = useCallback(
     (patch: Partial<OnboardingAnswers>) => setA((x) => ({ ...x, ...patch })),
     []
@@ -389,13 +389,16 @@ export function Ob3Flow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, step]);
 
+  /* A ritual is on from the start, so it does not count as a choice. */
+  const mine = tasks.filter((t) => !t.ritual);
+  const chosen = mine.length > 0;
   const canNext =
     step === "card"
       ? !paying
       : step === "cats"
         ? a.areas.length > 0
         : step === "tasks"
-          ? tasks.length > 0
+          ? chosen || Boolean(draft.trim())
           : step === "days"
             ? a.workdays.length > 0 && a.hours.end - a.hours.start >= 3
             : true;
@@ -681,15 +684,7 @@ export function Ob3Flow({
       set({ areas: a.areas.filter((c) => c !== id) });
       return;
     }
-    set({
-      areas: [...a.areas, id],
-      picks: [
-        ...a.picks,
-        ...CATALOG_TASKS.filter(
-          (t) => t.area === id && t.top && !a.picks.includes(t.id)
-        ).map((t) => t.id),
-      ],
-    });
+    set({ areas: [...a.areas, id] });
   };
   const addOwn = () => {
     const t = draft.trim();
@@ -744,8 +739,8 @@ export function Ob3Flow({
       "Pick everything that takes your time. Each one brings its own tasks next.",
     ],
     tasks: [
-      "Pick your *tasks*",
-      "Two in each area are already on. Tap to add or remove, or type your own.",
+      "What do you have to *do* this week?",
+      "Type one real thing first. Add ready-made ones below if they fit.",
     ],
     repeats: [
       "How often do they *repeat*?",
@@ -968,6 +963,20 @@ export function Ob3Flow({
     const anyOn = ids.some((i) => a.picks.includes(i));
     body = (
       <>
+        <div className="ob3-add">
+          <input
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") addOwn();
+            }}
+            placeholder={`Add to ${c.name}, e.g. “Call the landlord 15 min”`}
+            aria-label={"Add a task to " + c.name}
+          />
+          <button type="button" onClick={addOwn} disabled={!draft.trim()}>
+            Add
+          </button>
+        </div>
         <div className="ob3-tabs" role="tablist">
           {a.areas.map((id) => {
             const n =
@@ -998,25 +1007,6 @@ export function Ob3Flow({
           className="ob3-tasks"
           style={{ "--cc": c.color } as never}
         >
-          {list.map((t, i) => (
-            <button
-              type="button"
-              key={t.id}
-              style={{ "--i": i } as never}
-              className={cx3("ob3-task", a.picks.includes(t.id) && "is-on")}
-              onClick={() => set({ picks: toggleIn(a.picks, t.id) })}
-              aria-pressed={a.picks.includes(t.id)}
-            >
-              <span className="ob3-task-box">
-                {a.picks.includes(t.id) ? <Check3 s={11} /> : null}
-              </span>
-              <b>{t.title}</b>
-              <small>
-                {dur(t.minutes)}
-                {t.rep > 1 ? ` · ${t.rep}× a week` : ""}
-              </small>
-            </button>
-          ))}
           {a.own
             .filter((o) => o.area === tab)
             .map((o) => (
@@ -1037,20 +1027,25 @@ export function Ob3Flow({
                 </small>
               </button>
             ))}
-        </div>
-        <div className="ob3-add">
-          <input
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") addOwn();
-            }}
-            placeholder={`Add to ${c.name}, e.g. “Call the landlord 15 min”`}
-            aria-label={"Add a task to " + c.name}
-          />
-          <button type="button" onClick={addOwn} disabled={!draft.trim()}>
-            Add
-          </button>
+          {list.map((t, i) => (
+            <button
+              type="button"
+              key={t.id}
+              style={{ "--i": i } as never}
+              className={cx3("ob3-task", a.picks.includes(t.id) && "is-on")}
+              onClick={() => set({ picks: toggleIn(a.picks, t.id) })}
+              aria-pressed={a.picks.includes(t.id)}
+            >
+              <span className="ob3-task-box">
+                {a.picks.includes(t.id) ? <Check3 s={11} /> : null}
+              </span>
+              <b>{t.title}</b>
+              <small>
+                {dur(t.minutes)}
+                {t.rep > 1 ? ` · ${t.rep}× a week` : ""}
+              </small>
+            </button>
+          ))}
         </div>
         {nextArea ? (
           <button
@@ -1078,10 +1073,14 @@ export function Ob3Flow({
         {anyOn ? "Deselect all" : "Select all"}
       </button>
     );
-    foot = (
-      <Bump k={tasks.length + "-" + weekly}>
-        {tasks.length} tasks · {durH(weekly / 60)} a week
+    foot = canNext ? (
+      <Bump k={mine.length + "-" + weekly}>
+        {mine.length
+          ? `${mine.length} ${mine.length === 1 ? "task" : "tasks"} · ${durH(mine.reduce((sum, t) => sum + t.minutes * t.rep, 0) / 60)} a week`
+          : "Continue adds the task you typed."}
       </Bump>
+    ) : (
+      "Type one task or tap a ready one to go on."
     );
   } else if (step === "repeats") {
     body = (
@@ -2271,6 +2270,14 @@ export function Ob3Flow({
                   className="ob3-link sm"
                   onClick={() => {
                     if (step === "tasks") addOwn();
+                    /* Skipping the choice leaves it to Needt: the top
+                       ready-made tasks, never an empty week. */
+                    if (!chosen && !(step === "tasks" && draft.trim()))
+                      set({
+                        picks: CATALOG_TASKS.filter(
+                          (t) => t.top && a.areas.includes(t.area)
+                        ).map((t) => t.id),
+                      });
                     goTo("thinking");
                   }}
                 >

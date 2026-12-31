@@ -8,6 +8,8 @@ import { act, createElement as h } from "react";
 
 import { type Root, createRoot } from "react-dom/client";
 
+import { startingAnswers } from "@/lib/onboarding/answers";
+
 import { Ob3Flow } from "../Ob3Flow";
 
 (
@@ -120,12 +122,51 @@ it("Skip keeps it too", async () => {
   expect(own()).toEqual([LANDLORD]);
 });
 
-it.each([
-  ["an empty box", ""],
-  ["spaces only", "   "],
-])("%s adds nothing and still goes on", async (_name, text) => {
-  await type(text);
+const cta = () => host.querySelector<HTMLButtonElement>(".ob3-cta")!;
+const NEED = "Type one task or tap a ready one to go on.";
+
+it("starts with no ready-made task ticked and says what is needed", () => {
+  expect(host.querySelectorAll(".ob3-task").length).toBeGreaterThan(0);
+  expect(host.querySelectorAll(".ob3-task.is-on")).toHaveLength(0);
+  expect(cta().disabled).toBe(true);
+  expect(host.textContent).toContain(NEED);
+});
+
+it("spaces do not count as a task", async () => {
+  await type("   ");
+  expect(cta().disabled).toBe(true);
+  expect(host.textContent).toContain(NEED);
+});
+
+it("one tap on a ready-made task lets the person on", async () => {
+  await click(".ob3-task");
+  expect(cta().disabled).toBe(false);
+  expect(host.textContent).not.toContain(NEED);
   await click(".ob3-cta");
   expect(box()).toBeNull();
   expect(own()).toEqual([]);
+});
+
+it("the box comes before the ready-made tasks", () => {
+  const list = host.querySelector(".ob3-tasks")!;
+  expect(
+    box()!.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING
+  ).toBeTruthy();
+});
+
+it("Skip with nothing chosen plans with ready-made tasks", async () => {
+  const skip = Array.from(host.querySelectorAll("button")).find(
+    (b) => b.textContent === "Skip"
+  )!;
+  await act(async () => skip.click());
+  const saved = JSON.parse(window.sessionStorage.getItem("ob3-draft")!).a;
+  expect(saved.picks).toEqual(startingAnswers().picks);
+});
+
+it("counts what the person chose, not the ritual", async () => {
+  await type("Call the landlord 15 min");
+  await click(".ob3-add button");
+  expect(host.querySelector(".ob3-foot")!.textContent).toContain(
+    "1 task · 15 min a week"
+  );
 });

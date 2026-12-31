@@ -105,6 +105,14 @@ export function startingAnswers(): OnboardingAnswers {
   };
 }
 
+/**
+ * What a new person sees: the same start with no ready-made task ticked, so
+ * the week is built from what they typed or chose themselves.
+ */
+export function openingAnswers(): OnboardingAnswers {
+  return { ...startingAnswers(), picks: [] };
+}
+
 /** Why an answers object is not good enough to plan with, or null. */
 export function planBlocker(a: OnboardingAnswers): string | null {
   if (a.areas.length === 0) return "Pick at least one area.";

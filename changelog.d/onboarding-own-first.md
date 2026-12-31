@@ -1,0 +1,1 @@
+- Onboarding: the tasks step asks for one real thing first; ready-made tasks are below and not ticked in advance.
