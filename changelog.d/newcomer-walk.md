@@ -1,0 +1,6 @@
+- A link to AI tools (`/connections#ai`) opens that tab; "Connect your day" waits for your next plain visit.
+- "Connect your day" preselects the calendars you picked in onboarding.
+- The daily agent prompt names the argument needed to finish a run. Copy the new prompt into your AI when convenient.
+- Agents set-up shows where to add the connector in Claude.
+- The first onboarding screen no longer talks about making an account to somebody already signed in.
+- "Skip for now" in "Connect your day" closes it at once.

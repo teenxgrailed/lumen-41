@@ -125,6 +125,7 @@ export const qk = {
   focusStats: () => [V3, "focus", "stats"] as const,
 
   connections: () => [V3, "connections"] as const,
+  onboardingCalendars: () => [V3, "onboarding", "calendars"] as const,
   /** Whether the Agents item shows, and its unread count (`GET /api/agent-hub/badge`). */
   agentHubNav: () => [V3, "agent-hub-nav"] as const,
   budgetNav: () => [V3, "budget-nav"] as const,

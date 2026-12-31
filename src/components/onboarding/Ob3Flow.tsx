@@ -830,7 +830,7 @@ export function Ob3Flow({
 
   if (step === "welcome") {
     cta = "Get started";
-    alt = (
+    alt = signedIn.current ? null : (
       <Link
         className="ob3-link"
         href="/auth/signin?callbackUrl=/start%3Fstep%3Dgift"
@@ -842,7 +842,10 @@ export function Ob3Flow({
       <>
         <p className="ob3-sub">
           Tell Needt what fills your week. It puts every task into the free time
-          around your calendar, and you see the plan before you make an account.
+          around your calendar
+          {signedIn.current
+            ? "."
+            : ", and you see the plan before you make an account."}
         </p>
         <div className="ob3-demo" aria-hidden="true">
           <div className="ob3-demo-day">
@@ -886,7 +889,7 @@ export function Ob3Flow({
         <ul className="ob3-promise">
           {[
             "About two minutes",
-            "No account until the end",
+            ...(signedIn.current ? [] : ["No account until the end"]),
             "Change anything later",
           ].map((t, i) => (
             <li key={t} style={{ "--i": i } as never}>

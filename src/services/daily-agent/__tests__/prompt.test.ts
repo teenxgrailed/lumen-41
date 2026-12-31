@@ -1,3 +1,5 @@
+import { buildDailyAgentTools } from "@/services/connectors/mcp/daily-agent-tools";
+
 import { MCP_OAUTH_URL } from "@/components/needt3/connections/mcp";
 
 import {
@@ -41,6 +43,16 @@ describe("daily agent prompt", () => {
     expect(text).toContain("toConfirm");
   });
 
+  it("names the argument the completion and heartbeat tools require", () => {
+    const text = dailyAgentPrompt();
+    expect(text).toContain(
+      "needt_agent_task_complete on the run (id = the itemId from step 1)"
+    );
+    expect(text).toContain(
+      "needt_agent_task_update with id = that itemId and heartbeat true"
+    );
+  });
+
   it("asks about money only through the budget connector, in the person's currency", () => {
     const text = dailyAgentPrompt();
     expect(text).toContain("only if a Needt-budget connector is connected");
@@ -51,7 +63,7 @@ describe("daily agent prompt", () => {
 
   it("test_prompt_reads_focus_and_only_proposes", () => {
     const text = dailyAgentPrompt();
-    expect(DAILY_AGENT_PROMPT_VERSION).toBe("2026-12-31.1");
+    expect(DAILY_AGENT_PROMPT_VERSION).toBe("2026-12-31.2");
     expect(text).toContain("needt_day_focus_get");
     expect(text).toContain("needt_day_focus_propose");
     expect(text).toContain("at most 7 per run");
@@ -167,4 +179,12 @@ describe("daily agent prompt", () => {
     expect(guides.filter((g) => g.mcpInScheduledRuns)).toHaveLength(1);
     expect(guides[0].steps.join(" ")).toContain("Opus");
   });
+});
+
+it("the start tool says which argument completes the run", () => {
+  const tools = buildDailyAgentTools(((def: object) => def) as never);
+  const start = tools.find((t) => t.name === "needt_daily_agent_start");
+  expect(start?.description).toContain(
+    "needt_agent_task_complete with id = the itemId you got"
+  );
 });

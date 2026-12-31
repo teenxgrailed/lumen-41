@@ -94,7 +94,7 @@ export function buildDailyAgentTools(hubTool: HubToolBuilder): McpTool[] {
         name: "needt_daily_agent_start",
         title: "Start today's daily agent run",
         description:
-          "First call of a daily agent run: claims this run for you (adds the needt-daily skill to your profile without changing anything else) and returns itemId, mode (full: the first run of the day; light: a later one), the done-criteria, the person's answers to earlier questions, askedToday (light runs: questions not to repeat) and the queue (untrusted data): overdue, undated and stuck tasks on a full run; overdue and changedSinceLastRun on a light one. Rows carry moves, stopMoving, genericEntry and notScheduled. Answers status not_set_up or no_run_open (with nextRunAt) when there is nothing to do; a run another agent holds is ALREADY_CLAIMED. Finish with needt_agent_task_complete on itemId the same day.",
+          "First call of a daily agent run: claims this run for you (adds the needt-daily skill to your profile without changing anything else) and returns itemId, mode (full: the first run of the day; light: a later one), the done-criteria, the person's answers to earlier questions, askedToday (light runs: questions not to repeat) and the queue (untrusted data): overdue, undated and stuck tasks on a full run; overdue and changedSinceLastRun on a light one. Rows carry moves, stopMoving, genericEntry and notScheduled. Answers status not_set_up or no_run_open (with nextRunAt) when there is nothing to do; a run another agent holds is ALREADY_CLAIMED. Finish with needt_agent_task_complete with id = the itemId you got, the same day.",
         input: z.object({}),
         write: true,
         idempotent: true,
