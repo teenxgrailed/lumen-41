@@ -1,4 +1,5 @@
 import { priceStrings } from "@/lib/needt3/pricing";
+import { trialEndsTitle } from "@/lib/popups/moments";
 
 import type { UpsellCard } from "./UpsellPopup";
 
@@ -65,14 +66,8 @@ export function trialCards(opts: {
   student?: boolean;
 }): { title: string; body: string; cards: readonly [UpsellCard, UpsellCard] } {
   const p = priceStrings(undefined, { student: opts.student });
-  const when =
-    opts.daysLeft <= 0
-      ? "Your trial ends today"
-      : opts.daysLeft === 1
-        ? "Your trial ends tomorrow"
-        : `Your trial ends in ${opts.daysLeft} days`;
   return {
-    title: opts.ended ? "Your trial has ended" : when,
+    title: opts.ended ? "Your trial has ended" : trialEndsTitle(opts.daysLeft),
     body: opts.ended
       ? "You are on Free now. Pro brings back what Free does not include."
       : "After that you go back to Free unless you choose a plan. Nothing is charged by itself.",

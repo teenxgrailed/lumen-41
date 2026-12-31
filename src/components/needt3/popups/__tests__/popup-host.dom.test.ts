@@ -145,6 +145,7 @@ const trialPopup: PopupView = {
   kind: "trial",
   badge: "Trial",
   title: "Your trial ends tomorrow",
+  daysLeft: 1,
   body: "",
   bullets: [],
   imageUrl: null,
@@ -242,6 +243,38 @@ it("releases the claim when the page closes before it could be drawn", async () 
       event: "release",
     },
   ]);
+});
+
+it("looks again when the person comes back to an app left open", async () => {
+  racing = false;
+  served = null as unknown as PopupView;
+  const asks = () =>
+    fetchMock.mock.calls.filter(([url]) =>
+      String(url).startsWith("/api/popups/next")
+    ).length;
+  const back = async () => {
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      window.dispatchEvent(new Event("focus"));
+    });
+    await firstCheck();
+  };
+  await firstCheck();
+  expect(asks()).toBe(1);
+
+  await back(); // a glance away changes nothing
+  expect(asks()).toBe(1);
+
+  await act(async () => {
+    jest.advanceTimersByTime(6 * 60 * 60 * 1000);
+  });
+  expect(asks()).toBe(1); // not on its own, only when the person is there
+  served = trialPopup;
+  await back();
+  expect(asks()).toBe(2); // once, though both events fired
+  expect(host.querySelector("[data-popup-card]")?.textContent).toContain(
+    "Your trial ends tomorrow"
+  );
 });
 
 it("does not ask for another popup while one is waiting", async () => {

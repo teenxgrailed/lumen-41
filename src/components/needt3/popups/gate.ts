@@ -19,7 +19,15 @@ import { usePaywallStore } from "../paywall/store";
  */
 
 const SESSION_KEY = "needt:popup-shown";
-let shownInMemory = false;
+/**
+ * How long "one popup per session" holds. An installed app or a pinned tab is
+ * one browser session for weeks; without an end, its first popup would keep a
+ * trial that is about to end from ever being said.
+ */
+export const POPUP_SESSION_MS = 12 * 60 * 60 * 1000;
+let shownAt = 0;
+
+const recent = (at: number) => at > 0 && Date.now() - at < POPUP_SESSION_MS;
 
 /** The two routes that are onboarding (the 19-screen start, first-run setup). */
 export function inOnboardingRoute(pathname: string): boolean {
@@ -32,9 +40,9 @@ export function inOnboardingRoute(pathname: string): boolean {
 }
 
 function shownThisSession(): boolean {
-  if (shownInMemory) return true;
+  if (recent(shownAt)) return true;
   try {
-    return window.sessionStorage.getItem(SESSION_KEY) === "1";
+    return recent(Number(window.sessionStorage.getItem(SESSION_KEY)));
   } catch {
     return false;
   }
@@ -80,9 +88,9 @@ export function canShowPopup(): boolean {
 
 /** One popup per session: call when a popup is drawn. */
 export function markPopupShown(): void {
-  shownInMemory = true;
+  shownAt = Date.now();
   try {
-    window.sessionStorage.setItem(SESSION_KEY, "1");
+    window.sessionStorage.setItem(SESSION_KEY, String(shownAt));
   } catch {
     /* Private mode: the in-memory flag still holds for this tab. */
   }
