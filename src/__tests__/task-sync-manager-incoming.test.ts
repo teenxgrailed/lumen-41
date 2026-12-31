@@ -223,6 +223,49 @@ describe("TaskSyncManager incoming-only sync for import-only providers (issue #1
     expect(mockPrisma.task.create).not.toHaveBeenCalled();
   });
 
+  it("updates a task the person moved to another project, and leaves it there", async () => {
+    const list = "https://dav.example.com/cal/tasks/";
+    const provider = makeImportOnlyProvider([
+      { id: "uid-1", title: "New title", listId: list },
+    ]);
+    const moved = {
+      id: "local-1",
+      title: "Old title",
+      duration: 30,
+      projectId: "proj-other",
+      userId: "user-1",
+      externalTaskId: "uid-1",
+      externalListId: list,
+      source: "CALDAV",
+      isArchived: false,
+      tags: [],
+      project: null,
+    };
+    // The database: by project it is not there, by the list it came from it is.
+    const find = ({ where }: { where: { OR?: object[] } }) =>
+      where.OR?.some(
+        (or) => "externalListId" in or && or.externalListId === list
+      )
+        ? [moved]
+        : [];
+    mockPrisma.task.findMany.mockImplementation(async (args) => find(args));
+
+    const manager = new TaskSyncManager();
+    jest.spyOn(manager, "getProvider").mockResolvedValue(provider);
+    jest
+      .spyOn(manager, "getFieldMapper")
+      .mockReturnValue(new CalDAVFieldMapper());
+    await manager.syncTaskList(mapping());
+
+    expect(mockPrisma.task.create).not.toHaveBeenCalled();
+    const { data } = mockPrisma.task.update.mock.calls[0][0];
+    expect(data.title).toBe("New title");
+    // Neither the project nor anything else read before the import is written.
+    for (const key of ["projectId", "duration", "id", "isArchived", "userId"]) {
+      expect(data).not.toHaveProperty(key);
+    }
+  });
+
   it("does not update a same-UID task linked to another external list", async () => {
     const external: ExternalTask = {
       id: "shared-uid",
