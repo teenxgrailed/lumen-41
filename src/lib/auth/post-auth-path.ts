@@ -23,6 +23,8 @@ function worthKeeping(path: string): boolean {
     path !== DEFAULT_PATH &&
     !path.startsWith("/auth/") &&
     !path.startsWith("/api/") &&
+    // Opening it signs the person out; the consent page next to it is fine.
+    !path.startsWith("/oauth/logout") &&
     // Onboarding itself: remembered, it would send people round in a circle.
     !path.startsWith(SETUP_PATH) &&
     !path.startsWith(START_PATH)
