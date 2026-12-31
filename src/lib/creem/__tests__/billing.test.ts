@@ -20,6 +20,10 @@ jest.mock("@/lib/creem/client", () => {
 jest.mock("@/lib/logger", () => ({
   logger: { error: jest.fn(), info: jest.fn(), warn: jest.fn() },
 }));
+/* Alerts are tested in payment-alerts.test.ts; here they would reach Redis. */
+jest.mock("@/services/operations/alerts", () => ({
+  raiseOperationsAlert: jest.fn().mockResolvedValue(true),
+}));
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     $transaction: jest.fn(),
@@ -40,7 +44,12 @@ jest.mock("@/lib/prisma", () => ({
       findUnique: jest.fn(),
       upsert: jest.fn(),
     },
-    creemWebhookEvent: { createMany: jest.fn() },
+    creemWebhookEvent: { createMany: jest.fn(), findUnique: jest.fn() },
+    creemCheckoutAttempt: {
+      deleteMany: jest.fn(),
+      findUnique: jest.fn(),
+      updateMany: jest.fn(),
+    },
     user: { findUnique: jest.fn() },
   },
 }));

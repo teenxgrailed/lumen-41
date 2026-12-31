@@ -160,7 +160,7 @@ const SURFACES: Surface[] = [
   },
   {
     name: "HaBrief, locked",
-    el: () => h(HaBrief, { locked: true, onUpgrade: noop }),
+    el: () => h(HaBrief, { locked: true, trial: true, onUpgrade: noop }),
     browser: /Try Pro/,
   },
   {

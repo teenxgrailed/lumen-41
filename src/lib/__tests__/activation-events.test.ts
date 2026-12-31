@@ -13,6 +13,7 @@ jest.mock("@/lib/prisma", () => ({
   prisma: {
     user: { findUnique: jest.fn() },
     activationEvent: { createMany: jest.fn(), create: jest.fn() },
+    userSettings: { findUnique: jest.fn() },
   },
 }));
 jest.mock("@/lib/umami-server", () => ({ sendUmamiEvent: jest.fn() }));
@@ -28,6 +29,7 @@ jest.mock("@/lib/logger", () => ({
 const db = prisma as unknown as {
   user: { findUnique: jest.Mock };
   activationEvent: { createMany: jest.Mock; create: jest.Mock };
+  userSettings: { findUnique: jest.Mock };
 };
 const send = sendUmamiEvent as jest.Mock;
 
@@ -38,6 +40,7 @@ beforeEach(() => {
   db.user.findUnique.mockResolvedValue({ role: "user", sandboxKind: null });
   db.activationEvent.createMany.mockResolvedValue({ count: 1 });
   db.activationEvent.create.mockResolvedValue({});
+  db.userSettings.findUnique.mockResolvedValue(null);
 });
 
 describe("payload", () => {
@@ -196,6 +199,24 @@ describe("recordActivation", () => {
     recordActivation("keep_applied", "u");
     await flush();
     expect(send.mock.calls[0][3]).toBe(pseudonymousId("u"));
+  });
+
+  it("keeps the database row but sends nothing when sharing is off", async () => {
+    db.userSettings.findUnique.mockResolvedValue({ prefs: { usage: false } });
+    recordActivation("task_created", "u");
+    recordActivation("calendar_connected", "u", { provider: "google" });
+    await flush();
+    expect(db.activationEvent.create).toHaveBeenCalledTimes(1);
+    expect(db.activationEvent.createMany).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("keeps the database row but sends nothing when the preference read fails", async () => {
+    db.userSettings.findUnique.mockRejectedValue(new Error("down"));
+    recordActivation("task_created", "u");
+    await flush();
+    expect(db.activationEvent.create).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("never throws or rejects when the database fails", async () => {

@@ -29,9 +29,9 @@ import ImageExtension from "@tiptap/extension-image";
 import LinkExtension from "@tiptap/extension-link";
 import { TaskList } from "@tiptap/extension-list";
 import Placeholder from "@tiptap/extension-placeholder";
-import { TableKit } from "@tiptap/extension-table";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import type { Transaction } from "@tiptap/pm/state";
+import { CellSelection } from "@tiptap/pm/tables";
 import { Editor, EditorContent, useEditor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import StarterKit from "@tiptap/starter-kit";
@@ -160,6 +160,9 @@ import {
 } from "@/components/pages/page-media";
 import type { PageDetail } from "@/components/pages/page-types";
 import { PhoneEditBar } from "@/components/pages/phone-bar/PhoneEditBar";
+import { TableControls } from "@/components/pages/table/TableControls";
+import { hasCellClipboard } from "@/components/pages/table/clipboard";
+import { pageTableExtensions } from "@/components/pages/table/table-extensions";
 import { TaskRemovalDialog } from "@/components/pages/task-items/TaskRemovalDialog";
 import { withTaskItem } from "@/components/pages/task-items/task-item-commands";
 import {
@@ -985,7 +988,7 @@ export function PageWorkspace({ pageId }: { pageId: string }) {
         defaultProtocol: "https",
         openOnClick: false,
       }),
-      TableKit.configure({ table: { resizable: true } }),
+      ...pageTableExtensions({ resizable: true }),
       BlockIdentity,
       BlockFlash,
       ...pageContainerBlocks,
@@ -1019,7 +1022,10 @@ export function PageWorkspace({ pageId }: { pageId: string }) {
       handleKeyDown: (_view: unknown, event: KeyboardEvent) =>
         editorKeyDown.current(event),
       handlePaste: (_view: unknown, event: ClipboardEvent) => {
-        const files = imageFilesFromTransfer(event.clipboardData);
+        // A spreadsheet copies a picture of the cells next to the cells.
+        const files = hasCellClipboard(event.clipboardData)
+          ? []
+          : imageFilesFromTransfer(event.clipboardData);
         if (files.length === 0) return false;
         event.preventDefault();
         imageFiles.current(files, null);
@@ -3279,6 +3285,12 @@ export function PageWorkspace({ pageId }: { pageId: string }) {
               shouldShow={({ state }) =>
                 !slash &&
                 !state.selection.empty &&
+                // One selected table cell is a place, not selected words.
+                !(
+                  state.selection instanceof CellSelection &&
+                  state.selection.$anchorCell.pos ===
+                    state.selection.$headCell.pos
+                ) &&
                 !editor.isActive("codeBlock")
               }
               options={{
@@ -3381,6 +3393,13 @@ export function PageWorkspace({ pageId }: { pageId: string }) {
         </div>
 
         {editor && canEdit && <PageTableBar editor={editor} />}
+        {editor && canEdit && (
+          <TableControls
+            editor={editor}
+            // On phones too: the tokens live in this layer, not on the body.
+            container={v3Layer}
+          />
+        )}
 
         {mobileBlockHandle && canEdit && (
           <button

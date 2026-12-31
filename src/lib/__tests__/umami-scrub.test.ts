@@ -57,4 +57,15 @@ describe("umamiBeforeSend", () => {
       data: { id: "x" },
     });
   });
+
+  it("replaces the secret in a referrer from one of our own shared links", () => {
+    // Moving from a shared page to /privacy makes the shared page the referrer.
+    const from = (path: string) =>
+      scrubReferrer(`https://use.needt.app${path}?x=1`);
+    expect(from("/p/SECRET")).toBe("https://use.needt.app/p/:token");
+    expect(from("/b/SECRET/inner")).toBe("https://use.needt.app/b/:id");
+    expect(from("/book/cancel/SECRET")).toBe(
+      "https://use.needt.app/book/cancel/:token"
+    );
+  });
 });

@@ -737,7 +737,7 @@ export async function createItem(
       );
       return hooks.afterCreate ? hooks.afterCreate(tx, made) : made;
     });
-    trackHub({
+    trackHub(scope.userId, {
       name: "hub_item_created",
       itemId: item.id,
       creator: creatorAgentId ? "agent" : "owner",
@@ -1290,7 +1290,7 @@ export async function completeItem(scope: AgentScope, input: CompleteInput) {
     }
     throw error;
   }
-  trackHub({
+  trackHub(scope.userId, {
     name: "hub_item_completed",
     itemId: updated.id,
     outcome: input.outcome,
@@ -1571,7 +1571,7 @@ export async function ownerAnswer(scope: HubScope, id: string, answer: string) {
       };
     }
   );
-  trackHub({ name: "escalation_answered", itemId: updated.id });
+  trackHub(scope.userId, { name: "escalation_answered", itemId: updated.id });
   return { item: await viewOne(scope, updated, { recent: 5 }) };
 }
 

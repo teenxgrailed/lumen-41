@@ -60,6 +60,96 @@ const HABITS = [
   { title: "No phone after 22:00", at: "22:00", minutes: 5, perWeek: 7, doneDaysAgo: [1, 3, 4] },
 ];
 
+// The Roadmap (flag project_roadmap): "Shop launch" has five stages, one of each kind
+// (done, now, next, two that wait, the last one empty) and "Studio notes" has dated
+// tasks and no stages, which is what the suggested roadmap is made from. Fixed ids so
+// a screen can be named: /roadmap?source=project&project=rm-shop.
+const RM = { shop: "rm-shop", notes: "rm-notes" };
+type Step = { id: string; title: string; stage: string; done?: boolean };
+const RM_STAGES = [
+  { id: "rm-m1", title: "Sign the lease", after: null, done: true },
+  { id: "rm-m2", title: "Fit out the shop", after: "rm-m1" },
+  { id: "rm-m5", title: "Shoot the first drop", after: "rm-m1" },
+  { id: "rm-m3", title: "Open the web shop", after: "rm-m2" },
+  { id: "rm-m4", title: "Launch week", after: "rm-m3" },
+];
+const RM_STEPS: Step[] = [
+  { id: "rm-s0", title: "Read the contract", stage: "rm-m1", done: true },
+  { id: "rm-s00", title: "Send the deposit", stage: "rm-m1", done: true },
+  { id: "rm-s00b", title: "Collect the keys", stage: "rm-m1", done: true },
+  { id: "rm-s1", title: "Order the shelving", stage: "rm-m2" },
+  { id: "rm-s2", title: "Paint the walls", stage: "rm-m2", done: true },
+  { id: "rm-s5", title: "Hang the rails", stage: "rm-m2" },
+  { id: "rm-s5b", title: "Fit the lighting", stage: "rm-m2" },
+  { id: "rm-s6", title: "Book the studio day", stage: "rm-m5" },
+  { id: "rm-s7", title: "Pick the model", stage: "rm-m5" },
+  { id: "rm-s7b", title: "Edit the lookbook", stage: "rm-m5" },
+  { id: "rm-s3", title: "Write the product pages", stage: "rm-m3" },
+  { id: "rm-s8", title: "Set up the payments", stage: "rm-m3" },
+];
+const RM_NOTES: { id: string; title: string; due?: number }[] = [
+  { id: "rm-n1", title: "Reply to the printer", due: -8 },
+  { id: "rm-n2", title: "Pick the sample colours", due: 1 },
+  { id: "rm-n3", title: "Send the invoice", due: 2 },
+  { id: "rm-n4", title: "Book the studio day", due: 6 },
+  { id: "rm-n5", title: "Edit the lookbook", due: 13 },
+  { id: "rm-n6", title: "Update the site", due: 18 },
+  { id: "rm-n7", title: "Think about packaging" },
+];
+
+async function seedRoadmap(owner: { userId: string; workspaceId: string }, today: string, now: Date) {
+  for (const [id, name, color] of [
+    [RM.shop, "Shop launch", "#d1622a"],
+    [RM.notes, "Studio notes", "#8b6cf0"],
+  ] as const) {
+    await prisma.project.create({ data: { ...owner, id, name, color, status: "active" } });
+  }
+  const make = (id: string, title: string, projectId: string, due?: number) => ({
+    ...taskData({ title, estimate: 30, due }, today, ZONE),
+    ...owner,
+    id,
+    title,
+    isSample: false,
+    projectId,
+    isAutoScheduled: false,
+    autoScheduled: false,
+  });
+  const done = { status: "completed", completedAt: new Date(now.getTime() - 86_400_000) };
+  for (const [i, st] of RM_STAGES.entries()) {
+    await prisma.task.create({
+      data: {
+        ...make(st.id, st.title, RM.shop),
+        isMilestone: true,
+        roadmapOrder: i,
+        dependsOnId: st.after,
+        ...(st.done ? done : {}),
+      },
+    });
+  }
+  for (const step of RM_STEPS) {
+    await prisma.task.create({
+      data: { ...make(step.id, step.title, RM.shop), ...(step.done ? done : {}) },
+    });
+  }
+  // The link is a new column. On a checkout that does not have it yet (the "before"
+  // shots) the same tasks hang off their stage the old way, by dependsOnId.
+  let linked = true;
+  try {
+    for (const step of RM_STEPS) {
+      await prisma.$executeRawUnsafe('UPDATE "Task" SET "roadmapStageId" = $1 WHERE "id" = $2', step.stage, step.id);
+    }
+  } catch {
+    linked = false;
+    for (const step of RM_STEPS) {
+      await prisma.$executeRawUnsafe('UPDATE "Task" SET "dependsOnId" = $1 WHERE "id" = $2', step.stage, step.id);
+    }
+  }
+  for (const n of RM_NOTES) {
+    await prisma.task.create({ data: make(n.id, n.title, RM.notes, n.due) });
+  }
+  console.log(`roadmap seed: ${RM_STAGES.length} stages, ${RM_STEPS.length} steps ${linked ? "linked by roadmapStageId" : "by dependsOnId"}, ${RM_NOTES.length} notes`);
+}
+
 async function main() {
   const email = process.env.PROBE_EMAIL ?? "ci-pro@needt.local";
   const user = await prisma.user.findUniqueOrThrow({ where: { email } });
@@ -125,6 +215,8 @@ async function main() {
       },
     });
   }
+
+  await seedRoadmap(owner, today, now);
 
   console.log(`rich seed: ${PROJECTS.length} projects, ${GOALS.length} goals, ${TASKS.length} tasks, ${HABITS.length} habits for ${today}`);
 }

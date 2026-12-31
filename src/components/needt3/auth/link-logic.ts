@@ -2,6 +2,8 @@
    (/auth/reset-password?token=…) and "Confirm your email"
    (/auth/confirm-email?email=…&token=…). Pure decisions only, so both faces
    (desktop, phone) and the tests read the same rules. */
+import { safeCallbackPath } from "@/lib/auth/callback-url";
+
 import { MIN_PASSWORD } from "./auth-logic";
 
 export type NewPasswordProblem = null | "short";
@@ -38,6 +40,8 @@ export type ConfirmStep =
   | "ready"
   | "confirming"
   | "password"
+  | "signin"
+  | "otheraccount"
   | "confirmed"
   | "expired"
   | "invalid"
@@ -49,8 +53,19 @@ export function confirmOutcome(
   status: unknown
 ): Extract<
   ConfirmStep,
-  "confirmed" | "password" | "expired" | "invalid" | "error"
+  | "confirmed"
+  | "password"
+  | "signin"
+  | "otheraccount"
+  | "expired"
+  | "invalid"
+  | "error"
 > {
+  /* "Add your email" links only work signed in as the account that asked;
+     the link is not spent without that session. */
+  if (status === "signin_required") return "signin";
+  /* Signed in as another account than the one the link is for. */
+  if (status === "other_account") return "otheraccount";
   if (ok && status === "verified") return "confirmed";
   /* Not the browser that signed up: the server wants a new password first and
      has not spent the link. */
@@ -65,11 +80,18 @@ export const CONFIRMED_NEXT = "/settings?emailVerification=verified";
 
 /**
  * Where "Continue to Needt" goes: the deep link sign-up interrupted (a buy
- * link, say) when one was remembered, else Settings. A remembered Settings
- * link still carries the "Email confirmed" notice.
+ * link, say) when one was remembered; else the onboarding screen the server
+ * named (`next`, somebody still inside /start); else Settings. A remembered
+ * Settings link still carries the "Email confirmed" notice.
  */
-export function confirmedNext(remembered: string | null): string {
-  if (!remembered) return CONFIRMED_NEXT;
+export function confirmedNext(
+  remembered: string | null,
+  next?: unknown
+): string {
+  if (!remembered) {
+    const path = safeCallbackPath(typeof next === "string" ? next : null);
+    return path === safeCallbackPath(null) ? CONFIRMED_NEXT : path;
+  }
   if (!remembered.startsWith("/settings")) return remembered;
   const url = new URL(remembered, "https://needt.invalid");
   url.searchParams.set("emailVerification", "verified");
@@ -104,6 +126,18 @@ export const CONFIRM_COPY: Readonly<
     b: "password",
     line: (mail) => `Choose a password for ${mail}.`,
   },
+  signin: {
+    a: "Sign in",
+    b: "first",
+    line: () =>
+      "This link works for the account that asked for it. Sign in, and you come back here to confirm.",
+  },
+  otheraccount: {
+    a: "Wrong",
+    b: "account",
+    line: () =>
+      "This link is for a different Needt account than the one you’re signed in to. Switch accounts to confirm it.",
+  },
   confirmed: {
     a: "Email",
     b: "confirmed",
@@ -125,3 +159,17 @@ export const CONFIRM_COPY: Readonly<
     line: () => "Try again in a moment.",
   },
 };
+
+/**
+ * Where "Sign in" on the add-email link, or on the form when the last sign-in
+ * is too old, goes: the sign-in page, told to come back to this very address.
+ * The return path goes through `safeCallbackPath`, so it can only be an
+ * address on this site, never an outside one. `reauth=1` tells the sign-in
+ * page to show the form even when the browser still holds a session: that
+ * session is the one that was just refused (revoked, deactivated, too old), and
+ * redirecting straight back to the link would be an endless loop.
+ */
+export function signInReturningTo(returnPath: string): string {
+  const back = safeCallbackPath(returnPath);
+  return `/auth/signin?callbackUrl=${encodeURIComponent(back)}&reauth=1`;
+}

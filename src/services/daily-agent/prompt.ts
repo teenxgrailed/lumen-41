@@ -108,14 +108,14 @@ export function platformGuides(
       label: "Claude",
       mcpInScheduledRuns: true,
       steps: [
-        "Connect Needt in Claude: claude.ai/customize/connectors → Add → Custom → Web (see the Claude card above).",
+        "Connect Needt in Claude: claude.ai/customize/connectors → Add → Custom → Web. Paste the Server URL from Needt: Connections → AI tools → Claude.",
         "Open Scheduled in Claude's sidebar → New → Set up manually. Leave Repository empty, so the task keeps your Claude memory.",
         "Paste the prompt. Set the trigger to Daily at the first time (" +
           timeLabel +
           "). Claude runs a task at one time a day, so make one task per time with the same prompt.",
         modelLine(model, "claude"),
         'Keep the mode on Auto, and under Advanced settings → Connectors make sure Needt is on (not "Always ask").',
-        "Press Run now once and check that this card turns green.",
+        "In Claude, press Run now on the task once, then check that Needt shows Ran on time.",
       ],
     },
     {

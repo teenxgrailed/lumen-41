@@ -20,6 +20,7 @@ import { logger } from "@/lib/logger";
 import { startTrial } from "@/lib/needt3/hooks/account";
 import { ApiError, sendJson } from "@/lib/needt3/hooks/core";
 import { usePlan } from "@/lib/needt3/hooks/plan";
+import { useProTrial } from "@/lib/needt3/hooks/pro-trial";
 import {
   type PaywallPick,
   checkoutSelection,
@@ -42,6 +43,13 @@ import { StoreProSheet } from "./StoreProSheet";
 import { WithdrawalWaiver } from "./WithdrawalWaiver";
 
 const LOG_SOURCE = "needt3-paywall";
+
+/** Checkout refusals where "You haven't been charged" would be untrue. */
+const MONEY_MAY_HAVE_MOVED: ReadonlySet<string> = new Set([
+  "PAYMENT_RECEIVED",
+  "PAYMENT_PROCESSING",
+  "CHECKOUT_UNCHECKED",
+]);
 
 /* The list comes from PLAN_LIMITS, the numbers the server enforces. */
 const ITEMS = keepProItems();
@@ -71,6 +79,7 @@ function PurchasePaywall({
   feature = null,
 }: PaywallProps) {
   const { data: plan } = usePlan();
+  const trialDays = useProTrial(open);
   const D = priceStrings(undefined, { student: showsStudentPrices(plan) });
   const qc = useQueryClient();
   const online = useOnline();
@@ -80,6 +89,7 @@ function PurchasePaywall({
   const [busy, setBusy] = useState(false);
   /* Terms 5.5: unticked on every open; checkout stays off until it is ticked. */
   const [waiver, setWaiver] = useState(false);
+  const [nudge, setNudge] = useState(0);
   const [failed, setFailed] = useState<string | null>(null);
   /* The server's own sentence when it refused the checkout (an unconfirmed
      email, a plan already active, too many tries), and whether trying again
@@ -87,6 +97,8 @@ function PurchasePaywall({
   const [refusal, setRefusal] = useState<{
     text: string;
     retry: boolean;
+    /** Show the server's sentence with nothing around it. */
+    alone: boolean;
   } | null>(null);
   /* What failed, so the card names the right thing. */
   const [failedWhat, setFailedWhat] = useState<"trial" | "checkout">(
@@ -106,6 +118,7 @@ function PurchasePaywall({
       setRefusal(null);
       setBusy(false);
       setWaiver(false);
+      setNudge(0);
       if (cycle) setPick(paywallPick(cycle));
       return undefined;
     }
@@ -142,15 +155,10 @@ function PurchasePaywall({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [open, onClose]);
 
-  const cta = paywallCta(pick, plan ?? null);
+  const cta = paywallCta(pick, plan ?? null, trialDays);
   /* Off until the plan (and with it the checkout switch) has loaded. */
   const needsWaiver = paywallNeedsWaiver(cta);
-  const off =
-    !online ||
-    !plan ||
-    cta.blocked !== null ||
-    busy ||
-    (needsWaiver && !waiver);
+  const off = !online || !plan || cta.blocked !== null || busy;
 
   /* "Start 14-day free trial": no card and no payment, so it works while
      checkout is closed. The server decides who may have one. */
@@ -182,6 +190,10 @@ function PurchasePaywall({
 
   function go() {
     if (off) return;
+    if (needsWaiver && !waiver) {
+      setNudge((n) => n + 1);
+      return;
+    }
     if (cta.action === "trial") void trial();
     else void checkout();
   }
@@ -207,7 +219,11 @@ function PurchasePaywall({
         LOG_SOURCE
       );
       if (error instanceof ApiError && error.message) {
-        setRefusal({ text: error.message, retry: error.status >= 500 });
+        setRefusal({
+          text: error.message,
+          retry: error.status >= 500,
+          alone: MONEY_MAY_HAVE_MOVED.has(error.code ?? ""),
+        });
       }
       setFailed(
         error instanceof Error ? error.message : "Checkout did not start"
@@ -231,6 +247,8 @@ function PurchasePaywall({
           <>
             <b>The trial couldn’t start.</b> {failed}
           </>
+        ) : refusal?.alone ? (
+          refusal.text
         ) : (
           <>
             <b>Checkout couldn’t start.</b>{" "}
@@ -273,6 +291,7 @@ function PurchasePaywall({
               <WithdrawalWaiver
                 checked={waiver}
                 onChange={setWaiver}
+                nudge={nudge}
                 product={pick === "lifetime" ? "Lifetime" : "Pro"}
                 className="auth-age kp-waiver"
               />

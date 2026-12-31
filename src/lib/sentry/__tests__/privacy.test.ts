@@ -5,6 +5,8 @@ import {
   scrubSentrySpan,
 } from "@/lib/sentry/privacy";
 
+import { PAYMENT_ALERTS } from "../payment-alert";
+
 describe("Sentry privacy filtering", () => {
   it("keeps only release triage metadata from an error event", () => {
     const event = scrubSentryEvent({
@@ -270,6 +272,33 @@ describe("Sentry privacy filtering", () => {
       const event = scrubSentryEvent({}, { originalException: new Error("x") });
       expect(event).not.toHaveProperty("tags");
     });
+  });
+
+  describe("payment_alert tag", () => {
+    const sent = (payment_alert: unknown) =>
+      scrubSentryEvent({
+        message: "Account user_1 paid, person@example.com",
+        level: "fatal",
+        tags: { payment_alert, email: "person@example.com" },
+      });
+
+    it.each(PAYMENT_ALERTS)(
+      "lets %s through with a title of our own",
+      (name) => {
+        expect(sent(name)).toEqual({
+          level: "fatal",
+          message: `Payment alert: ${name}`,
+          tags: { payment_alert: name },
+        });
+      }
+    );
+
+    it.each(["person@example.com", "paid-not-granted user_1", 7, null])(
+      "drops %p and the text with it",
+      (name) => {
+        expect(sent(name)).toEqual({ level: "fatal" });
+      }
+    );
   });
 
   describe("frame paths", () => {

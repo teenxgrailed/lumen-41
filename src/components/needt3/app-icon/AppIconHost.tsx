@@ -22,7 +22,7 @@ import {
 import { usePlan } from "@/lib/needt3/hooks/plan";
 import { useSetPrefs, useSettings } from "@/lib/needt3/hooks/settings";
 import { notify } from "@/lib/notifications";
-import { trackEvent } from "@/lib/umami";
+import { trackAccountEvent } from "@/lib/umami";
 
 import { useAppIcon } from "@/store/app-icon";
 import { useNeedt3Ui } from "@/store/needt3-ui";
@@ -150,11 +150,13 @@ export function AppIconHost() {
     return () => window.clearTimeout(t);
   }, [loaded, seen, automated, predates, userId, overlayOpen, open]);
 
+  const prefs = settings.data?.prefs;
   const wasOpen = useRef(false);
   useEffect(() => {
-    if (picker && !wasOpen.current) trackEvent("icon_picker_open");
+    if (picker && !wasOpen.current)
+      trackAccountEvent(prefs, "icon_picker_open");
     wasOpen.current = !!picker;
-  }, [picker]);
+  }, [picker, prefs]);
 
   const dismiss = useCallback(() => {
     close();
@@ -168,7 +170,7 @@ export function AppIconHost() {
       close();
       markIconIntroSeenLocally(userId);
       setId(next);
-      trackEvent("icon_selected", { id: next });
+      trackAccountEvent(prefs, "icon_selected", { id: next });
       void setNativeAppIcon(nativeIconName(next));
       emitDesktopEvent("app-icon", { id: next });
       void setPrefs({ [APP_ICON_PREF]: next, [SEEN_ICON_PICKER_PREF]: true })
@@ -181,7 +183,7 @@ export function AppIconHost() {
           notify.error("Couldn't change the icon. Try again.");
         });
     },
-    [close, id, setId, setPrefs, userId]
+    [close, id, prefs, setId, setPrefs, userId]
   );
 
   const onUpgrade = useCallback(() => {

@@ -117,6 +117,14 @@ import {
   PageRevisionConflictError,
   writePageBlocks,
 } from "@/services/pages/page-write-path";
+import { LiveTableUncertainError } from "@/services/pages/table-live";
+import {
+  appendPageTableRows,
+  createPageTable,
+  getPageTable,
+  listPageTables,
+  updatePageTableRow,
+} from "@/services/pages/table-service";
 import {
   personalBlockSelect,
   personalBlockView,
@@ -184,6 +192,19 @@ import {
 import { DOC_ORIGIN, withOriginPageId } from "@/lib/needt3/origin-page";
 import { ROADMAP_SOURCES } from "@/lib/needt3/roadmap-stages";
 import { PAGE_LIST_SORTS, type PageListSort } from "@/lib/pages/list-sort";
+import {
+  TABLE_COLUMN_TYPES,
+  TABLE_MAX_OPTIONS,
+} from "@/lib/pages/table-columns";
+import {
+  TABLE_MAX_CELL_LENGTH,
+  TABLE_MAX_COLUMNS,
+  TABLE_MAX_NAME_LENGTH,
+  TABLE_MAX_ROWS_PER_WRITE,
+  TableConflictError,
+  TableInputError,
+  TableNotFoundError,
+} from "@/lib/pages/table-data";
 import { PLAN_LIMITS } from "@/lib/plan-limits";
 import { prisma } from "@/lib/prisma";
 import type { RealtimeEventType } from "@/lib/realtime/channels";
@@ -940,7 +961,7 @@ export const MCP_TOOLS: McpTool[] = [
   defineTool({
     name: "needt_list",
     description:
-      "List objects of one type from the active Needt workspace, newest first, with cursor pagination (pages: sort by updated, created, title, viewed or manual, with dir asc or desc). Types: task, project, event, calendar, page, habit, mail, moodboard, personal_time (lunch, walks, gym and other time kept for the person; tasks are never scheduled in it), goal (with progress; never scheduled). Answers are compact: a field that is null, empty or an internal column is left out (start, end, due date, completion, project and status always stay, null when unset); verbose: true returns every column.",
+      "List objects of one type from the active Needt workspace, newest first, with cursor pagination (pages: sort by updated, created, title, viewed or manual, with dir asc or desc). Types: task (rows carry roadmapStageId, the stage a task is a step of, and isMilestone; absent when null), project, event, calendar, page, habit, mail, moodboard, personal_time (lunch, walks, gym and other time kept for the person; tasks are never scheduled in it), goal (with progress; never scheduled). Answers are compact: a field that is null, empty or an internal column is left out (start, end, due date, completion, project and status always stay, null when unset); verbose: true returns every column.",
     annotations: {
       title: "List objects",
       readOnlyHint: true,
@@ -1009,7 +1030,7 @@ export const MCP_TOOLS: McpTool[] = [
   defineTool({
     name: "needt_get",
     description:
-      "Read one object in full by type and id: task (with scheduled blocks and its subtasks in order, plus entry and dependsOnId), project, event, calendar, page (with blocks), habit, or mail (metadata only: sender, subject, snippet, labels — no body), or moodboard (title and your access role), or goal (progress, subgoals, the tasks that count towards it, recent check-ins). Answers are compact: a field that is null, empty or an internal column is left out (start, end, due date, completion, project and status always stay, null when unset); verbose: true returns every column.",
+      "Read one object in full by type and id: task (with scheduled blocks and its subtasks in order, plus entry and dependsOnId, and for the Roadmap isMilestone, roadmapOrder and roadmapStageId, the stage it is a step of; absent when it is in none), project, event, calendar, page (with blocks), habit, or mail (metadata only: sender, subject, snippet, labels — no body), or moodboard (title and your access role), or goal (progress, subgoals, the tasks that count towards it, recent check-ins). Answers are compact: a field that is null, empty or an internal column is left out (start, end, due date, completion, project and status always stay, null when unset); verbose: true returns every column.",
     annotations: {
       title: "Get object",
       readOnlyHint: true,
@@ -1126,6 +1147,13 @@ export const MCP_TOOLS: McpTool[] = [
         .optional()
         .describe(
           "Its place among the project's stages (0 first). Leave out to follow the dependsOnId chain."
+        ),
+      roadmapStageId: z
+        .string()
+        .min(1)
+        .optional()
+        .describe(
+          "The stage (a milestone task of the same project, from needt_roadmap_get) this task is a step of. Needs projectId; a stage cannot itself be a step."
         ),
       start: placementFields.start,
       autoSchedule: placementFields.autoSchedule.describe(
@@ -1332,6 +1360,62 @@ function pageWriteError(error: unknown): McpToolResult {
   throw error;
 }
 
+/** Page and table refusals of the table tools, as tool errors. */
+function tableError(error: unknown): McpToolResult {
+  if (error instanceof TableInputError) {
+    return toolError({ status: 400, error: error.message });
+  }
+  if (error instanceof TableNotFoundError) {
+    return toolError({ status: 404, error: error.message });
+  }
+  if (
+    error instanceof TableConflictError ||
+    error instanceof LiveTableUncertainError
+  ) {
+    return toolError({ status: 409, error: error.message });
+  }
+  return pageWriteError(error);
+}
+
+const tableId = z
+  .string()
+  .min(1)
+  .describe("Table id, from needt_get_table or needt_create_table.");
+
+const tableColumn = z
+  .object({
+    name: z.string().min(1).max(TABLE_MAX_NAME_LENGTH).describe("Header."),
+    type: z
+      .enum(TABLE_COLUMN_TYPES)
+      .default("text")
+      .describe(
+        "select is a coloured label (give options); checkbox takes true/false; date is YYYY-MM-DD; url starts with http."
+      ),
+    options: z
+      .array(z.string().min(1).max(120))
+      .max(TABLE_MAX_OPTIONS)
+      .optional()
+      .describe("The labels of a select column, in order."),
+  })
+  .strict();
+
+const tableValue = z.union([
+  z.string().max(TABLE_MAX_CELL_LENGTH),
+  z.number(),
+  z.boolean(),
+  z.null(),
+]);
+
+const tableRow = z.union([
+  z.array(tableValue).max(TABLE_MAX_COLUMNS),
+  z.record(z.string(), tableValue),
+]);
+
+const TABLE_ROWS_HELP =
+  'Each row is a list in column order, or an object keyed by column name. "" or null leaves a cell empty.';
+
+const tableRows = () => z.array(tableRow).max(TABLE_MAX_ROWS_PER_WRITE);
+
 function pageSummary(
   written: {
     id: string;
@@ -1357,7 +1441,7 @@ const WRITE_TOOLS: McpTool[] = [
     {
       name: "needt_update_task",
       description:
-        "Change a task: title, description, dueDate, deadline, estimatedMinutes, priority (NONE clears it), energy, status, projectId, goalId (the goal it moves forward; null unlinks), entry (its first step), entryDone (tick or untick that first step), fullTime (do for the full time), dependsOnId (the one open task it waits on), milestone (true makes it a stage of its project's roadmap, false takes it off) and roadmapOrder (its place among the stages; null = after the ordered ones), originPageId (the page it came from), recurrenceRule (an RRULE; null stops the repeat), labelIds (the full set of labels) or scheduleId (its work hours). Place it yourself with start (a time; the task is pinned there and the scheduler leaves it), pin it where it already is with pinned: true, or hand it back to the scheduler with pinned: false; autoSchedule: false keeps the scheduler off it. Only these fields are accepted. Files are added with needt_attach_file. Subtasks are changed with needt_add_subtasks and needt_complete_subtask. Needt re-runs the scheduler afterwards; pinned tasks stay put. This changes one task and re-runs the scheduler each time: for more than about 5 tasks use needt_bulk (task.update steps, one write, one undo) instead of calling this repeatedly.",
+        "Change a task: title, description, dueDate, deadline, estimatedMinutes, priority (NONE clears it), energy, status, projectId, goalId (the goal it moves forward; null unlinks), entry (its first step), entryDone (tick or untick that first step), fullTime (do for the full time), dependsOnId (the one open task it waits on), milestone (true makes it a stage of its project's roadmap, false takes it off), roadmapOrder (its place among the stages; null = after the ordered ones), roadmapStageId (the stage of the same project it is a step of; null takes it out; moving it to another project clears it), originPageId (the page it came from), recurrenceRule (an RRULE; null stops the repeat), labelIds (the full set of labels) or scheduleId (its work hours). Place it yourself with start (a time; the task is pinned there and the scheduler leaves it), pin it where it already is with pinned: true, or hand it back to the scheduler with pinned: false; autoSchedule: false keeps the scheduler off it. Only these fields are accepted. Files are added with needt_attach_file. Subtasks are changed with needt_add_subtasks and needt_complete_subtask. Needt re-runs the scheduler afterwards; pinned tasks stay put. This changes one task and re-runs the scheduler each time: for more than about 5 tasks use needt_bulk (task.update steps, one write, one undo) instead of calling this repeatedly.",
       annotations: {
         title: "Update task",
         readOnlyHint: false,
@@ -1901,7 +1985,7 @@ const WRITE_TOOLS: McpTool[] = [
     {
       name: "needt_append_page",
       description:
-        "Append Markdown or plain text to the end of a page you can edit. Earlier content is kept, and the previous version stays in the page history. Pages in a private tree cannot be edited.",
+        "Append Markdown or plain text to the end of a page you can edit. A Markdown pipe table becomes a table (for typed columns use needt_create_table). Earlier content is kept, and the previous version stays in the page history. Pages in a private tree cannot be edited.",
       annotations: {
         title: "Append to page",
         readOnlyHint: false,
@@ -1941,6 +2025,175 @@ const WRITE_TOOLS: McpTool[] = [
     },
     ["docs-updated"]
   ),
+  defineTool(
+    {
+      name: "needt_create_table",
+      description:
+        "Add a table with typed columns at the end of a page you can edit (pageId), or on a new page (title). Give exactly one of the two. Rows may be filled right away; more are added with needt_add_table_rows. Pages in a private tree cannot be edited.",
+      annotations: {
+        title: "Create table",
+        readOnlyHint: false,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
+      input: z
+        .object({
+          pageId: z.string().min(1).optional().describe("Existing page id."),
+          title: z
+            .string()
+            .min(1)
+            .max(240)
+            .optional()
+            .describe("Title of a new page to put the table on."),
+          columns: z.array(tableColumn).min(1).max(TABLE_MAX_COLUMNS),
+          rows: tableRows().describe(TABLE_ROWS_HELP).optional(),
+        })
+        .strict(),
+      async invoke(ctx, args) {
+        if (Boolean(args.pageId) === Boolean(args.title)) {
+          return toolError({
+            status: 400,
+            error: "Give either pageId or title for a new page",
+          });
+        }
+        const access = await writeAccess(ctx);
+        if ("error" in access) return access.error;
+        try {
+          const table = await createPageTable(
+            mcpPageActor(ctx, access.workspace),
+            args,
+            PageAuthor.AI
+          );
+          return table
+            ? toolResult(table)
+            : toolError({ status: 404, error: AI_PAGE_NOT_EDITABLE });
+        } catch (error) {
+          return tableError(error);
+        }
+      },
+    },
+    ["docs-updated"]
+  ),
+  defineTool(
+    {
+      name: "needt_add_table_rows",
+      description:
+        "Add rows after the last row of a table in a page. Every value must fit its column's type; one bad value adds nothing and the answer says which. Rows already there, blank ones too, are kept: fill a blank one with needt_update_table_row. Works while the person has the page open.",
+      annotations: {
+        title: "Add table rows",
+        readOnlyHint: false,
+        destructiveHint: false,
+        openWorldHint: false,
+      },
+      input: z
+        .object({
+          pageId: z.string().min(1).describe("Page id."),
+          tableId,
+          rows: tableRows().min(1).describe(TABLE_ROWS_HELP),
+        })
+        .strict(),
+      async invoke(ctx, args) {
+        const access = await writeAccess(ctx);
+        if ("error" in access) return access.error;
+        try {
+          const table = await appendPageTableRows(
+            mcpPageActor(ctx, access.workspace),
+            args.pageId,
+            args.tableId,
+            args.rows,
+            PageAuthor.AI
+          );
+          return table
+            ? toolResult(table)
+            : toolError({ status: 404, error: AI_PAGE_NOT_EDITABLE });
+        } catch (error) {
+          return tableError(error);
+        }
+      },
+    },
+    ["docs-updated"]
+  ),
+  defineTool(
+    {
+      name: "needt_update_table_row",
+      description:
+        'Change cells of one table row. row counts from 1 (the header is not a row). values as an object changes only the named columns; as a list it sets columns from the left. "" or null empties a cell. People can reorder rows, so pass expect with a value or two the row holds now: the change is refused if they no longer match. The previous version stays in the page history.',
+      annotations: {
+        title: "Update table row",
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+      input: z
+        .object({
+          pageId: z.string().min(1).describe("Page id."),
+          tableId,
+          row: z.number().int().min(1).describe("Row number, from 1."),
+          values: tableRow,
+          expect: tableRow
+            .optional()
+            .describe("Values the row must still hold."),
+        })
+        .strict(),
+      async invoke(ctx, args) {
+        const access = await writeAccess(ctx);
+        if ("error" in access) return access.error;
+        try {
+          const table = await updatePageTableRow(
+            mcpPageActor(ctx, access.workspace),
+            args.pageId,
+            args.tableId,
+            { row: args.row, values: args.values, expect: args.expect },
+            PageAuthor.AI
+          );
+          return table
+            ? toolResult(table)
+            : toolError({ status: 404, error: AI_PAGE_NOT_EDITABLE });
+        } catch (error) {
+          return tableError(error);
+        }
+      },
+    },
+    ["docs-updated"]
+  ),
+  defineTool({
+    name: "needt_get_table",
+    description:
+      "Read the tables of a page. Without tableId: each table's id, columns (name, type, select options) and row count. With tableId: its rows as plain text, in column order; page through a long one with offset and limit. Pages in a private tree are not readable.",
+    annotations: {
+      title: "Read table",
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    },
+    input: z
+      .object({
+        pageId: z.string().min(1).describe("Page id."),
+        tableId: tableId.optional(),
+        offset: z.number().int().min(0).optional().describe("Rows to skip."),
+        limit: z.number().int().min(1).max(200).optional(),
+      })
+      .strict(),
+    async invoke(ctx, args) {
+      const access = await readAccess(ctx);
+      if ("error" in access) return access.error;
+      const actor = mcpPageActor(ctx, access.workspace);
+      try {
+        const found = args.tableId
+          ? await getPageTable(actor, args.pageId, args.tableId, {
+              offset: args.offset,
+              limit: args.limit ?? 100,
+            })
+          : await listPageTables(actor, args.pageId);
+        return found
+          ? toolResult(found)
+          : toolError({ status: 404, error: AI_PAGE_UNAVAILABLE });
+      } catch (error) {
+        return tableError(error);
+      }
+    },
+  }),
   defineTool(
     {
       name: "needt_update_page",
@@ -3356,7 +3609,7 @@ MCP_TOOLS.push(
   defineTool({
     name: "needt_roadmap_get",
     description:
-      "The Roadmap: stages in order, each with number, title, status (done | current | next | blocked), pills (its tasks or steps, each { id, title, done }), stepsDone (an open stage whose steps are all done: ask the person before closing it with needt_complete_task), the folder style 1..6 it wears, styleSet (true when the person chose it) and pinned. Order: the person's own order, then roadmapOrder, then the dependsOnId chain (a stage that waits on another comes after it). current is the stage the person pinned, else the first stage that is not done and not blocked (blocked = it waits on an open task via dependsOnId), else, when every open stage waits, the first open one; at most one. Each stage carries blockedBy ({ id, title } of the open task it waits on, else null). source project needs projectId and also answers whereWeAre (the newest handoff's next-session line on the project's plan board, else its newest log line; null without a board) and planPageId (the board page). source projects answers lanes instead of stages: one per project, ordered with a current stage first, then the latest activity (lastActivity), with its current stage (since, days), next stage, done/total of its milestones, openTasks and, for a project without stages, nextTasks (its next 1-3 open tasks); archived and empty (no tasks at all) say when a project is archived or has nothing in it. Mark milestone tasks with needt_create_task or needt_update_task milestone: true. Read-only; nothing is stored by reading.",
+      "The Roadmap: stages in order, each with number, title, status (done | current | next | blocked), pills (its tasks or steps, each { id, title, done, via }: via part is a step inside the stage task, linked a task whose roadmapStageId is this stage (the pill then carries roadmapStageId too), waits a task that waits on the stage via dependsOnId and is not linked to another stage (an explicit link wins, so the task shows only there); no task appears twice; set the link with needt_create_task or needt_update_task roadmapStageId), stepsDone (an open stage whose steps are all done: ask the person before closing it with needt_complete_task), the folder style 1..6 it wears, styleSet (true when the person chose it) and pinned. Order: the person's own order, then roadmapOrder, then the dependsOnId chain (a stage that waits on another comes after it). current is the stage the person pinned, else the first stage that is not done and not blocked (blocked = it waits on an open task via dependsOnId), else, when every open stage waits, the first open one; at most one. Each stage carries blockedBy ({ id, title } of the open task it waits on, else null). source project needs projectId and also answers whereWeAre (the newest handoff's next-session line on the project's plan board, else its newest log line; null without a board) and planPageId (the board page). source projects answers lanes instead of stages: one per project, ordered with a current stage first, then the latest activity (lastActivity), with its current stage (since, days), next stage, done/total of its milestones, openTasks and, for a project without stages, nextTasks (its next 1-3 open tasks); archived and empty (no tasks at all) say when a project is archived or has nothing in it. Mark milestone tasks with needt_create_task or needt_update_task milestone: true. Read-only; nothing is stored by reading.",
     annotations: {
       title: "Roadmap",
       readOnlyHint: true,

@@ -63,7 +63,10 @@ describe("the call to action is the desktop paywall's", () => {
   });
 
   it("free: a Pro pick says Choose Pro and the button works", () => {
-    const v = pwView("annual", plan({ kind: "free" }));
+    const v = pwView("annual", plan({ kind: "free" }), 300, {
+      month: 0,
+      year: 0,
+    });
     expect(v.cta.label).toBe(`Choose Pro · ${p.yearly} / year`);
     expect(v.cta.blocked).toBeNull();
     expect(v.cta.sub).toBe(p.paidShort);

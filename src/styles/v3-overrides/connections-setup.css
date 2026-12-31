@@ -642,13 +642,17 @@
   color: var(--px-ink);
   background: color-mix(in oklch, var(--px-ink) 14%, transparent);
 }
-.needt-v3 .cs-close:focus-visible,
-.needt-v3 .cs-title:focus-visible {
+.needt-v3 .cs-close:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.needt-v3 .cs-title:focus:not(:focus-visible) {
+/* The heading takes focus only so a screen reader hears it: nothing can Tab
+   to it, and on a fresh page load :focus-visible matches for mouse and touch
+   too, so it draws no ring at all. */
+.needt-v3 .cs-title:focus,
+.needt-v3 .cs-title:focus-visible {
   outline: none;
+  box-shadow: none;
 }
 .needt-v3 .cs-phone .cs-close {
   top: calc(env(safe-area-inset-top) + 12px);

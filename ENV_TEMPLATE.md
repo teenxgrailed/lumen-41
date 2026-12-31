@@ -113,12 +113,16 @@ Resend is optional for local development unless testing password reset or email 
 
 ```bash
 OPERATOR_POSTAL_ADDRESS=""   # one line; the operator's postal address
+TRIAL_EMAILS_SINCE=""        # YYYY-MM-DD; only trials started on or after this day are mailed
 ```
 
 `OPERATOR_POSTAL_ADDRESS` goes in the footer of every commercial email (trial
-reminders and anything else that sells Pro). While it is empty no commercial
-email is sent at all: the worker logs "Commercial email not sent" and the trial
-reminders wait. Transactional mail (verify, password reset, receipts, data
+reminders and anything else that sells Pro). While it is empty these
+emails are not sent. The email programme and broadcasts take their address from
+System Settings instead. The older trial reminders also need
+`TRIAL_EMAILS_SINCE`: without a valid day they mail nobody, and they skip a
+trial that started before that day or ended more than three days ago.
+Transactional mail (verify, password reset, receipts, data
 export, reminders) does not depend on it. The older `EMAIL_FOOTER_ADDRESS` is
 still read as a fallback.
 
@@ -301,6 +305,8 @@ UMAMI_LANDING_WEBSITE_ID=""
   `GET` to it on start and on every release-heartbeat tick, so an external
   uptime monitor (a push/heartbeat check) notices a stopped worker. Failures
   and timeouts (5s) are logged as warnings and never stop the worker.
+- Do not set `NEXT_PUBLIC_UMAMI_WEBSITE_ID` at build time yet: the page counter
+  does not follow the "Share usage data" switch in Settings.
 - `NEXT_PUBLIC_UMAMI_WEBSITE_ID` turns on cookieless Umami analytics from
   `https://stats.needt.app`. Next.js inlines it during `npm run build`; in CI
   it comes from the repository variable of the same name and may be empty.

@@ -12,7 +12,7 @@ import {
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 
-import { LuCheck, LuChevronLeft, LuUserRound } from "react-icons/lu";
+import { LuCheck, LuChevronLeft, LuUserRound, LuX } from "react-icons/lu";
 
 import { useAlerts, useSchedule } from "@/lib/needt3/hooks/account";
 import { useConnections } from "@/lib/needt3/hooks/connections";
@@ -498,12 +498,23 @@ export function PhoneSettings({
         bodyClass="ps11-body"
         title={title}
         meta={
-          saved ? (
-            <span key={saved} className="ps11-saved" role="status">
-              <LuCheck size={13} aria-hidden />
-              Saved
-            </span>
-          ) : null
+          <>
+            {saved ? (
+              <span key={saved} className="ps11-saved" role="status">
+                <LuCheck size={13} aria-hidden />
+                Saved
+              </span>
+            ) : null}
+            <button
+              type="button"
+              className="ps11-close"
+              onClick={onClose}
+              aria-label="Close settings"
+              data-ps-close=""
+            >
+              <LuX size={16} aria-hidden />
+            </button>
+          </>
         }
       >
         {live ? (

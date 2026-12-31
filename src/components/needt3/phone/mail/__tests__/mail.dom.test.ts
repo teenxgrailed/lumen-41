@@ -256,6 +256,17 @@ describe("what is on the screen", () => {
     expect(host.textContent).toContain("unread");
   });
 
+  it("the reader's task button says a word that fits a phone", () => {
+    const button = () => host.querySelector('[data-pml-act="task"]')!;
+    mount(fakeBox({ openId: "m1" }));
+    expect(button().textContent).toBe("Task");
+    expect(button().getAttribute("aria-label")).toBe("Make a task");
+    act(() => root.unmount());
+    root = createRoot(host);
+    mount(fakeBox({ openId: "m1", made: new Map([["m1", "t1"]]) }));
+    expect(button().textContent).toBe("Made");
+  });
+
   it("offers no send, draft or trash anywhere", () => {
     const box = fakeBox();
     mount(box);

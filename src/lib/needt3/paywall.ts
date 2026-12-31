@@ -6,6 +6,12 @@
  */
 import { PLAN_LIMITS, type PlanLimits } from "@/lib/plan-limits";
 
+import {
+  NO_TRIAL_DATA,
+  type ProTrial,
+  paidSubFor,
+  renewalFor,
+} from "./charge-words";
 import type { V3Plan } from "./hooks/plan";
 import { priceStrings } from "./pricing";
 import { showsStudentPrices } from "./student-prices";
@@ -94,7 +100,11 @@ type PlanFacts =
  * not configured turn the button off and say why; nothing pretends to
  * succeed.
  */
-export function paywallCta(pick: PaywallPick, plan: PlanFacts): PaywallCta {
+export function paywallCta(
+  pick: PaywallPick,
+  plan: PlanFacts,
+  trial: ProTrial = NO_TRIAL_DATA
+): PaywallCta {
   const kind = plan?.kind ?? "free";
   /* A verified student's Pro buttons name the student price; Lifetime's is
      the same in both. */
@@ -105,7 +115,13 @@ export function paywallCta(pick: PaywallPick, plan: PlanFacts): PaywallCta {
       (kind === "monthly" || kind === "yearly") &&
       plan !== null);
   /* "No card needed" is true only of the trial; a checkout takes a card. */
-  const paidSub = offersTrial(plan) ? PRICE.trialShort : PRICE.paidShort;
+  const days = pick === "monthly" ? trial.month : trial.year;
+  const paidSub = offersTrial(plan) ? PRICE.trialShort : paidSubFor(days);
+  /* During Needt's own trial: a checkout that charges at once says so. */
+  const trialSub =
+    days === 0
+      ? "Pro is charged at checkout. Your trial days are not added on top."
+      : TRIAL_AFTER;
   const base: Omit<PaywallCta, "blocked" | "action"> =
     pick === "lifetime"
       ? {
@@ -116,13 +132,13 @@ export function paywallCta(pick: PaywallPick, plan: PlanFacts): PaywallCta {
       : pick === "monthly"
         ? {
             label: `Choose Pro · ${PRICE.monthly} / month`,
-            sub: kind === "trial" ? TRIAL_AFTER : paidSub,
-            terms: PRICE.renewalMonthly,
+            sub: kind === "trial" ? trialSub : paidSub,
+            terms: renewalFor(PRICE.renewalMonthly, days),
           }
         : {
             label: `Choose Pro · ${PRICE.yearly} / year`,
-            sub: kind === "trial" ? TRIAL_AFTER : paidSub,
-            terms: PRICE.renewalYearly,
+            sub: kind === "trial" ? trialSub : paidSub,
+            terms: renewalFor(PRICE.renewalYearly, days),
           };
 
   if (kind === "lifetime") {

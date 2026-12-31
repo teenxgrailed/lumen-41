@@ -233,7 +233,8 @@ function table(node: JSONContent, origin?: string): string {
     (row.content ?? []).map((cell) =>
       blocks(cell.content, origin)
         .join("<br>")
-        .replace(/\n/g, "<br>")
+        // A line break inside a paragraph is written "  \n".
+        .replace(/(?: {2})?\n/g, "<br>")
         .replace(/\|/g, "\\|")
     )
   );

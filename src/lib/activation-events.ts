@@ -4,7 +4,7 @@ import { createHmac } from "crypto";
 import { authSecret } from "@/lib/auth/auth-secret";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
-import { sendUmamiEvent } from "@/lib/umami-server";
+import { sendAccountEvent } from "@/lib/usage-sharing";
 
 const LOG_SOURCE = "ActivationEvents";
 
@@ -122,10 +122,11 @@ async function record(
   } else {
     await prisma.activationEvent.create({ data: { userId, name } });
   }
-  await sendUmamiEvent(
+  /* The row above stays with Needt; only this send follows the switch. */
+  await sendAccountEvent(
+    userId,
     name,
     buildActivationPayload(userId, isFounderRole(user.role), props),
-    "app",
     uid
   );
 }

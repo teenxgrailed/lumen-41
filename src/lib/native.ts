@@ -285,7 +285,7 @@ export function sameOriginPath(url: unknown): string | null {
   try {
     const origin = window.location.origin;
     const parsed = new URL(url, origin);
-    return parsed.origin === origin
+    return parsed.origin === origin && !parsed.pathname.startsWith("//")
       ? `${parsed.pathname}${parsed.search}${parsed.hash}`
       : null;
   } catch {

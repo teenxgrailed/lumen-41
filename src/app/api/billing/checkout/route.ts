@@ -8,6 +8,10 @@ import { billingSource } from "@/lib/apple-iap/entitlement";
 import { grantsAccess } from "@/lib/apple-iap/state";
 import { authenticateRequest } from "@/lib/auth/api-auth";
 import { WITHDRAWAL_WAIVER_REQUIRED_MESSAGE } from "@/lib/billing/withdrawal-waiver";
+import {
+  earlierCheckout,
+  rememberCheckout,
+} from "@/lib/creem/checkout-attempts";
 import { getCreemClient } from "@/lib/creem/client";
 import {
   BillingCheckoutSelection,
@@ -18,6 +22,7 @@ import {
   attachLifetimeCheckout,
   reserveLifetimeCheckout,
 } from "@/lib/creem/lifetime-cap";
+import { proTrialDays } from "@/lib/creem/product-trial";
 import { newDate } from "@/lib/date-utils";
 import { isFeatureEnabled } from "@/lib/feature-flags";
 import { BILLING_CHECKOUT } from "@/lib/feature-flags-keys";
@@ -34,6 +39,7 @@ import {
 import { studentDiscountForCheckout } from "@/lib/students/student-service";
 
 const LOG_SOURCE = "CreemCheckoutAPI";
+const CREATE_TIMEOUT_MS = 15_000;
 
 /** `from: "onboarding"` returns the buyer to the onboarding's last screen. */
 const fromSchema = z.literal("onboarding").optional();
@@ -62,7 +68,9 @@ const checkoutSchema = z.discriminatedUnion("plan", [
 /**
  * Whether checkout can open for this account right now (keys set and the
  * billing flag on). The onboarding's card step asks before it offers a card,
- * so a closed checkout reads as "opens soon", not as an error.
+ * so a closed checkout reads as "opens soon", not as an error. It also says
+ * how long Creem's own trial is on each Pro product, so the step can state
+ * what is charged today.
  */
 export async function GET(request: NextRequest) {
   const auth = await authenticateRequest(request, LOG_SOURCE);
@@ -70,7 +78,10 @@ export async function GET(request: NextRequest) {
   const available =
     isCreemConfigured() &&
     (await isFeatureEnabled(BILLING_CHECKOUT, auth.userId));
-  return NextResponse.json({ available });
+  return NextResponse.json({
+    available,
+    ...(available ? { trialDays: await proTrialDays() } : {}),
+  });
 }
 
 function checkoutRequestId(
@@ -215,6 +226,44 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Paid, but the webhook has not landed: the checks above cannot see it
+    // yet, only Creem can. A closed, unpaid checkout passes straight through.
+    const earlier = await earlierCheckout(auth.userId, productId);
+    if (earlier?.outcome === "paid") {
+      return NextResponse.json(
+        {
+          error:
+            "Your payment went through. Your plan will show up shortly. If it doesn't, write to hello@needt.app.",
+          code: "PAYMENT_RECEIVED",
+        },
+        { status: 409 }
+      );
+    }
+    if (earlier?.outcome === "processing") {
+      if (earlier.checkoutUrl) {
+        return NextResponse.json({ url: earlier.checkoutUrl });
+      }
+      return NextResponse.json(
+        {
+          error:
+            "A payment is still being processed. If it doesn't finish, write to hello@needt.app.",
+          code: "PAYMENT_PROCESSING",
+        },
+        { status: 409 }
+      );
+    }
+    // Nothing is sold while a payment may exist that Creem cannot report.
+    if (earlier?.outcome === "unchecked") {
+      return NextResponse.json(
+        {
+          error:
+            "We couldn't check your last checkout. Try again, or write to hello@needt.app.",
+          code: "CHECKOUT_UNCHECKED",
+        },
+        { status: 502 }
+      );
+    }
+
     // The acknowledgement is recorded before anything is reserved or created:
     // when, and the Terms version it was shown against.
     const waiverAt = newDate();
@@ -253,9 +302,15 @@ export async function POST(request: NextRequest) {
       );
     }
     if (lifetimeReservation?.reservation.checkoutUrl) {
-      return NextResponse.json({
-        url: lifetimeReservation.reservation.checkoutUrl,
-      });
+      const { creemCheckoutId, checkoutUrl } = lifetimeReservation.reservation;
+      // The worker may have opened this one, so it can be new to the list.
+      if (creemCheckoutId) {
+        await rememberCheckout(auth.userId, {
+          id: creemCheckoutId,
+          checkoutUrl,
+        });
+      }
+      return NextResponse.json({ url: checkoutUrl });
     }
 
     // A verified student (or a confirmed university sign-in address) gets
@@ -265,34 +320,44 @@ export async function POST(request: NextRequest) {
       selection
     );
 
-    const checkout = await getCreemClient().checkouts.create({
-      productId,
-      ...(discountCode ? { discountCode } : {}),
-      requestId:
-        lifetimeReservation?.reservation.requestId ??
-        checkoutRequestId(auth.userId, selection),
-      customer: {
-        email: user.email,
-        ...(user.name ? { name: user.name } : {}),
+    // Giving up cannot sell twice: the URL only ever leaves in our answer, so
+    // a checkout Creem still opens after this is one nobody can reach.
+    const checkout = await getCreemClient().checkouts.create(
+      {
+        productId,
+        ...(discountCode ? { discountCode } : {}),
+        requestId:
+          lifetimeReservation?.reservation.requestId ??
+          checkoutRequestId(auth.userId, selection),
+        customer: {
+          email: user.email,
+          ...(user.name ? { name: user.name } : {}),
+        },
+        successUrl: successUrl.toString(),
+        metadata: {
+          referenceId: auth.userId,
+          userId: auth.userId,
+          plan: selection.plan,
+          interval: selection.plan === "pro" ? selection.interval : "once",
+          withdrawalWaiver: "true",
+          withdrawalWaiverAt: waiverAt.toISOString(),
+          termsVersion: LEGAL_EFFECTIVE_DATE,
+          ...(discountCode ? { student: "true" } : {}),
+          ...(lifetimeReservation
+            ? { lifetimeReservationId: lifetimeReservation.reservation.id }
+            : {}),
+        },
       },
-      successUrl: successUrl.toString(),
-      metadata: {
-        referenceId: auth.userId,
-        userId: auth.userId,
-        plan: selection.plan,
-        interval: selection.plan === "pro" ? selection.interval : "once",
-        withdrawalWaiver: "true",
-        withdrawalWaiverAt: waiverAt.toISOString(),
-        termsVersion: LEGAL_EFFECTIVE_DATE,
-        ...(discountCode ? { student: "true" } : {}),
-        ...(lifetimeReservation
-          ? { lifetimeReservationId: lifetimeReservation.reservation.id }
-          : {}),
-      },
-    });
+      { timeoutMs: CREATE_TIMEOUT_MS }
+    );
     if (!checkout.checkoutUrl) {
       throw new Error("Creem did not return a checkout URL.");
     }
+    // Before the URL leaves: a checkout that can be paid is always on file.
+    await rememberCheckout(auth.userId, {
+      id: checkout.id,
+      checkoutUrl: checkout.checkoutUrl,
+    });
     if (lifetimeReservation) {
       await attachLifetimeCheckout(lifetimeReservation.reservation.id, {
         id: checkout.id,

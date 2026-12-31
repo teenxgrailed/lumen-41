@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import ImageExtension from "@tiptap/extension-image";
 import LinkExtension from "@tiptap/extension-link";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
-import { TableKit } from "@tiptap/extension-table";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { FileText } from "lucide-react";
@@ -16,6 +15,8 @@ import { pageContainerBlocks } from "@/components/pages/blocks";
 import { pageColorMarks } from "@/components/pages/marks";
 import { documentFromPageBlocks } from "@/components/pages/page-document";
 import type { PageBlock } from "@/components/pages/page-types";
+import "@/components/pages/table/page-table.css";
+import { pageTableExtensions } from "@/components/pages/table/table-extensions";
 
 type PublishedPage = {
   title: string;
@@ -95,7 +96,7 @@ export function PublicPageView({ token }: { token: string }) {
         defaultProtocol: "https",
         openOnClick: true,
       }),
-      TableKit.configure({ table: { resizable: false } }),
+      ...pageTableExtensions({ resizable: false }),
       BlockIdentity,
       ...pageContainerBlocks,
       ...pageColorMarks,
@@ -176,7 +177,7 @@ export function PublicPageView({ token }: { token: string }) {
           aria-label="Page cover"
         />
       )}
-      <article className="mx-auto max-w-3xl px-6 pb-24 pt-10 sm:px-10 sm:pt-14">
+      <article className="needt-page-public mx-auto max-w-3xl px-6 pb-24 pt-10 sm:px-10 sm:pt-14">
         <div className="mb-8">
           {page.icon && <div className="mb-3 text-4xl">{page.icon}</div>}
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">

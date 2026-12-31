@@ -19,6 +19,7 @@ export function HaBrief({
   lines,
   note,
   locked,
+  trial,
   onClose,
   onUpgrade,
 }: {
@@ -28,6 +29,8 @@ export function HaBrief({
   note?: string;
   /** Free: the upsell in place of the brief. */
   locked?: boolean;
+  /** This account can still start the free trial (`offersTrial`). */
+  trial?: boolean;
   onClose?: () => void;
   onUpgrade?: () => void;
 }) {
@@ -47,7 +50,7 @@ export function HaBrief({
         </div>
         {store ? null : (
           <button type="button" className="ha-btn" onClick={onUpgrade}>
-            Try Pro
+            {trial ? "Try Pro" : "See plans"}
           </button>
         )}
       </div>

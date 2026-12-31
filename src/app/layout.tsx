@@ -27,6 +27,9 @@ const FIGMA_CAPTURE_ENABLED =
 
 // Cookieless Umami analytics, inlined at build time; absent means off. It
 // loads only after the visitor accepts (CookieConsent), never from the head.
+//
+// Do not set it for the app yet: the page counter does not follow the "Share
+// usage data" switch (`prefs.usage`), so it would count people who said no.
 const UMAMI_WEBSITE_ID = process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID?.trim();
 
 export default function RootLayout({

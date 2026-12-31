@@ -15,6 +15,7 @@ import { LuCircleAlert, LuCloudOff } from "react-icons/lu";
 import { startTrial } from "@/lib/needt3/hooks/account";
 import { ApiError, sendJson } from "@/lib/needt3/hooks/core";
 import { usePlan } from "@/lib/needt3/hooks/plan";
+import { useProTrial } from "@/lib/needt3/hooks/pro-trial";
 import {
   keepProCopy,
   keepProItems,
@@ -199,14 +200,14 @@ function PkPurchasePaywall({ open, onClose, feature, cycle }: PkPaywallProps) {
   const offline = !online;
   /* The label, the sub line, "blocked" and the lifetime counter are the
      desktop paywall's: `paywallCta(pick, plan)` and the server's count. */
-  const view = pwView(pick, plan, p.lifetimeCap);
+  const trialDays = useProTrial(open);
+  const view = pwView(pick, plan, p.lifetimeCap, trialDays);
   const cta = view.cta;
   /* Terms 5.5: unticked on every open; checkout stays off until it is ticked. */
   const [waiver, setWaiver] = useState(false);
+  const [nudge, setNudge] = useState(0);
   const needsWaiver = paywallNeedsWaiver(cta);
-  const off =
-    pwDisabled(view, { online, busy: checkout.busy }) ||
-    (needsWaiver && !waiver);
+  const off = pwDisabled(view, { online, busy: checkout.busy });
 
   // A fresh open starts from the cycle asked for, with no stale error.
   const { clear } = checkout;
@@ -214,6 +215,7 @@ function PkPurchasePaywall({ open, onClose, feature, cycle }: PkPaywallProps) {
     if (!open) return;
     setPicked(pickOf(cycle));
     setWaiver(false);
+    setNudge(0);
     clear();
   }, [open, cycle, clear]);
 
@@ -236,6 +238,10 @@ function PkPurchasePaywall({ open, onClose, feature, cycle }: PkPaywallProps) {
 
   const go = () => {
     if (off) return;
+    if (needsWaiver && !waiver) {
+      setNudge((n) => n + 1);
+      return;
+    }
     if (cta.action === "trial") {
       void checkout.trial().then(async (started) => {
         // Read the plan again either way: a refusal means it is not offered.
@@ -299,6 +305,7 @@ function PkPurchasePaywall({ open, onClose, feature, cycle }: PkPaywallProps) {
                   <WithdrawalWaiver
                     checked={waiver}
                     onChange={setWaiver}
+                    nudge={nudge}
                     product={pick === "lifetime" ? "Lifetime" : "Pro"}
                     className="auth-age kp-waiver"
                   />

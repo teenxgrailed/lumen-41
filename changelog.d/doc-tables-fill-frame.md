@@ -1,0 +1,1 @@
+- In the first column, the dashed frame of a fill lines up with the selection ring.

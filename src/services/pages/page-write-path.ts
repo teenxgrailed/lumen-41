@@ -5,8 +5,8 @@ import {
 import {
   type PageActor,
   pageActorCanAccess,
-  pageActorIsAi,
   pageActorCanAccessInTransaction,
+  pageActorIsAi,
   pageActorUserId,
   pageDetailIncludeFor,
 } from "@/services/pages/page-model";
@@ -133,21 +133,7 @@ type PageWriteSource =
   | { kind: "snapshot" }
   | { kind: "collaboration"; sessionId: string; state: Uint8Array };
 
-async function persistPageBlocks(
-  actor: PageActor,
-  pageId: string,
-  blocks: PageBlockInput[],
-  createdBy: PageAuthor,
-  documentFormatVersion: 1 | 2,
-  source: PageWriteSource,
-  expectedContentRevision?: number
-) {
-  if (
-    source.kind === "snapshot" &&
-    !(await pageActorCanAccess(actor, pageId, PageAccessRole.EDITOR))
-  ) {
-    return null;
-  }
+function normalizeBlocks(blocks: PageBlockInput[], createdBy: PageAuthor) {
   if (blocks.length > 2_000) throw new Error("Page has too many blocks");
 
   const normalized = blocks.map((block, index) => ({
@@ -166,6 +152,36 @@ async function persistPageBlocks(
   if (new Set(requestedIds).size !== requestedIds.length) {
     throw new PageBlockIdentityError("Page block IDs must be unique");
   }
+  return { normalized, requestedIds };
+}
+
+/**
+ * New blocks computed from the saved ones. It runs under the page's write lock,
+ * so two writers that each add something never overwrite one another.
+ */
+export type PageBlocksMutation = (
+  current: PageBlockInput[]
+) => PageBlockInput[];
+
+async function persistPageBlocks(
+  actor: PageActor,
+  pageId: string,
+  blocks: PageBlockInput[] | PageBlocksMutation,
+  createdBy: PageAuthor,
+  documentFormatVersion: 1 | 2 | null,
+  source: PageWriteSource,
+  expectedContentRevision?: number
+) {
+  if (
+    source.kind === "snapshot" &&
+    !(await pageActorCanAccess(actor, pageId, PageAccessRole.EDITOR))
+  ) {
+    return null;
+  }
+  // A plain list is checked before the lock is taken.
+  const prepared = Array.isArray(blocks)
+    ? normalizeBlocks(blocks, createdBy)
+    : null;
 
   return prisma.$transaction(async (tx) => {
     await lockPageWrite(tx, pageId);
@@ -208,8 +224,26 @@ async function persistPageBlocks(
       throw new PageRevisionConflictError();
     }
     const userId = pageActorUserId(actor);
+    const { normalized, requestedIds } =
+      prepared ??
+      normalizeBlocks(
+        (blocks as PageBlocksMutation)(
+          page.blocks.map((block) => ({
+            id: block.id,
+            parentBlockId: block.parentBlockId,
+            type: block.type,
+            content: block.content as Prisma.InputJsonValue,
+            position: block.position,
+            createdBy: block.createdBy,
+          }))
+        ),
+        createdBy
+      );
 
-    if (page.documentFormatVersion !== documentFormatVersion) {
+    if (
+      documentFormatVersion !== null &&
+      page.documentFormatVersion !== documentFormatVersion
+    ) {
       await tx.page.update({
         where: { id: pageId },
         data: { documentFormatVersion },
@@ -369,6 +403,30 @@ export function writePageBlocks(
     { kind: "snapshot" },
     expectedContentRevision
   );
+}
+
+/**
+ * A snapshot write whose blocks are built from the saved ones inside the write
+ * lock. Same access, live-session, history and collaboration-state rules as
+ * `writePageBlocks`; a mutation that throws writes nothing.
+ */
+export function mutatePageBlocks(
+  actor: PageActor,
+  pageId: string,
+  mutate: PageBlocksMutation,
+  createdBy: PageAuthor
+) {
+  return persistPageBlocks(actor, pageId, mutate, createdBy, null, {
+    kind: "snapshot",
+  });
+}
+
+/** Whether someone has the page open for live editing right now. */
+export async function hasLivePageSession(pageId: string) {
+  const sessions = await prisma.pageCollaborationSession.count({
+    where: { pageId, expiresAt: { gt: newDate() } },
+  });
+  return sessions > 0;
 }
 
 export function storePageCollaborationDocument(

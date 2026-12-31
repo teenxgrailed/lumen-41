@@ -25,6 +25,7 @@ const KEPT = [
   "CreemWebhookEvent",
   "AppleNotificationReceipt",
   "CreemSubscriptionCursor",
+  "CreemCheckoutAttempt",
   "Workspace",
   "WorkspaceMember",
   "FeatureFlagOverride",

@@ -53,6 +53,10 @@ jest.mock("@/lib/prisma", () => {
       {},
       {
         get(_t, key: string) {
+          if (key === "$transaction")
+            return async (run: (tx: unknown) => unknown) =>
+              run({ $executeRaw: jest.fn() });
+          if (key === "$executeRaw") return async () => 1;
           if (!delegates.has(key)) delegates.set(key, delegate());
           return delegates.get(key);
         },
@@ -98,5 +102,32 @@ describe("commitOnboarding activation", () => {
     jest.mocked(prisma.user.update).mockRejectedValueOnce(new Error("db down"));
     await expect(run()).rejects.toThrow("db down");
     expect(recordActivation).not.toHaveBeenCalled();
+  });
+});
+
+describe("commitOnboarding reminders", () => {
+  const commitWith = (reminders: "5" | "off") =>
+    commitOnboarding({
+      userId: "user-1",
+      workspace,
+      answers: { ...startingAnswers(), reminders },
+      timeZone: "Europe/Berlin",
+      now: new Date("2026-10-21T10:00:00Z"),
+    });
+
+  it("writes one reminder per task when they were turned on", async () => {
+    const result = await commitWith("5");
+    expect(prisma.taskReminder.createMany).toHaveBeenCalledTimes(1);
+    const [args] = jest.mocked(prisma.taskReminder.createMany).mock.calls[0];
+    expect(args!.data).toHaveLength(result.tasks);
+  });
+
+  it('writes none after "Not now"', async () => {
+    const result = await commitWith("off");
+    expect(result.tasks).toBeGreaterThan(0);
+    expect(prisma.taskReminder.createMany).not.toHaveBeenCalled();
+    expect(prisma.notificationSettings.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({ update: { dailyPlan: false } })
+    );
   });
 });

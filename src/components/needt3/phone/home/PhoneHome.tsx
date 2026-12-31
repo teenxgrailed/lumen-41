@@ -44,6 +44,7 @@ import { usePersonTasks, useUpdateTask } from "@/lib/needt3/hooks/tasks";
 import { useWeather } from "@/lib/needt3/hooks/weather";
 import { useWeekFocus } from "@/lib/needt3/hooks/week-focus";
 import type { V3Task } from "@/lib/needt3/map";
+import { offersTrial } from "@/lib/needt3/paywall";
 import { projectColor } from "@/lib/needt3/project-color";
 import { todayLine } from "@/lib/needt3/today";
 import { weekStartOf } from "@/lib/needt3/week-focus";
@@ -120,7 +121,7 @@ import { useHomeStats } from "../../home/useHomeStats";
 import { useSpread } from "../../home/useSpread";
 import { useWeeklyReview } from "../../home/useWeeklyReview";
 import { IdeaMovedToday } from "../../idea-cards/IdeaMovedToday";
-import { useIdeaSlots } from "../../idea-cards/useIdeaSlots";
+import { useIdeaSlots, visibleRowCount } from "../../idea-cards/useIdeaSlots";
 import { openPaywall } from "../../paywall/store";
 import {
   StarterGameSlot,
@@ -716,9 +717,10 @@ export function PhoneHome({
   const dayRows = v2
     ? chrono.timed.length + (anytimeShown ? chrono.anytime.length : 0)
     : dayParts.reduce((n, [, l]) => n + l.length, 0);
+  const visibleRows = visibleRowCount(planShown, planRows, dayRows);
   const ideas = useIdeaSlots({
     day: today,
-    visibleTasks: planShown ? planRows : dayRows,
+    visibleTasks: visibleRows,
     enabled: ready && !v.dayClosed && (dayPlan.off || !dayPlan.query.isPending),
     renderTaken: (id) => {
       const t = taskById.get(id);
@@ -924,6 +926,7 @@ export function PhoneHome({
             lines={haBrief.lines}
             note={haBrief.note}
             locked={haBrief.locked}
+            trial={offersTrial(plan.data)}
             onClose={haBrief.dismiss}
             onUpgrade={() => openPaywall("Morning brief")}
           />
@@ -962,7 +965,7 @@ export function PhoneHome({
       ) : null}
       {ready ? (
         <div className="v2p-day">
-          {!planShown && dayRows === 0 ? ideas.after(0, 0) : null}
+          {visibleRows === 0 ? ideas.after(0, 0) : null}
           {!v2 && !folded && v.lateRows.length ? (
             <PkSection
               title={copy.V2pHome.overdue}

@@ -53,6 +53,27 @@ export function CookieConsent({ umamiWebsiteId }: { umamiWebsiteId?: string }) {
     }
   }, [open]);
 
+  /* How much room the banner takes off the bottom of a phone, so pages can end
+   * above it (cookie-consent.css). Gone as soon as the banner is. */
+  useEffect(() => {
+    const el = ref.current;
+    if (!open || !el) return;
+    const root = document.documentElement;
+    const write = () =>
+      root.style.setProperty(
+        "--needt-consent-space",
+        `${el.offsetHeight + 8}px`
+      );
+    write();
+    const watch =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(write);
+    watch?.observe(el);
+    return () => {
+      watch?.disconnect();
+      root.style.removeProperty("--needt-consent-space");
+    };
+  }, [open]);
+
   const choose = useCallback((choice: ConsentChoice) => {
     writeConsent(choice);
     setSaved(choice);

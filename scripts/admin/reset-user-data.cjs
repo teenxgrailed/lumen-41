@@ -42,8 +42,8 @@
  *     Session, VerificationToken, PasswordReset, AccountReauthentication,
  *     AccountDeletionRequest.
  *   Billing and entitlements: Subscription, LifetimeHold, TrialGrant,
- *     CreemWebhookEvent, CreemSubscriptionCursor, ProGift,
- *     AppleNotificationReceipt.
+ *     CreemWebhookEvent, CreemSubscriptionCursor, CreemCheckoutAttempt,
+ *     ProGift, AppleNotificationReceipt.
  *   Email consent and history: EmailPreference, EmailSend (a reset must not
  *     re-enable mail the person switched off, or re-send what was sent).
  *   Product analytics: ActivationEvent (the activation history of the account;

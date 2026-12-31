@@ -92,7 +92,7 @@ export async function agentForConnection(
           lastSeenAt: newDate(),
         },
       });
-      trackHub({
+      trackHub(auth.userId, {
         name: "agent_registered",
         agentId: agent.id,
         kind: agent.kind,

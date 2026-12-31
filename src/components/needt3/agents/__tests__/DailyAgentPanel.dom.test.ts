@@ -200,7 +200,7 @@ describe("DailyAgentPanel", () => {
     // counts the report did not send are not drawn
     expect(text()).not.toContain("saved to memory");
     expect(text()).toContain("You answered: Later");
-    expect(text()).toContain("Current");
+    expect(text()).toContain("Up to date");
     expect(text()).toContain("Run history");
     expect(text()).toContain("6 changed");
     expect(text()).toContain("No report left in time");
@@ -215,7 +215,7 @@ describe("DailyAgentPanel", () => {
     await click(q("[data-dap-run]"));
     expect(posts).toEqual([{ action: "run_now" }]);
     expect(q("[data-dap-run-hint]")?.textContent).toBe(
-      "Press Run in your AI’s scheduled task."
+      "Now run the scheduled task in Claude."
     );
   });
 
@@ -322,7 +322,11 @@ describe("DailyAgentPanel", () => {
     );
     expect(q("[data-dap-health]")?.textContent).toBe("Late");
     expect(q("[data-dap-outdated]")).toBeTruthy();
-    expect(text()).toContain("A newer prompt (v2) exists");
+    expect(text()).toContain("There is a newer prompt.");
+    expect(text()).not.toContain("v2");
+    expect(q("[data-dap-next]")?.textContent).toBe(
+      "Next: copy the new prompt into Claude, then press Run now."
+    );
     expect(q("[data-dap-copy]")?.className).toContain("dap-ink");
   });
 
@@ -336,7 +340,7 @@ describe("DailyAgentPanel", () => {
         },
       })
     );
-    expect(q("[data-dap-health]")?.textContent).toBe("No run in 48 h");
+    expect(q("[data-dap-health]")?.textContent).toBe("Not running");
     expect(text()).toContain("Last report");
   });
 

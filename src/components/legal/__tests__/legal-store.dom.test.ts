@@ -164,7 +164,7 @@ describe("/terms", () => {
     expect(text).not.toMatch(WEB_PRICES);
     expect(host.querySelector("[id='5-1-plans']")).toBeNull();
     expect(host.querySelector("[id='5-2-free-trial']")).toBeNull();
-    expect(text).not.toContain("Plan & billing → Invoices and payment");
+    expect(text).not.toContain("Plan & billing → Manage or cancel subscription");
     expect(text).not.toContain("Creem");
     expect(host.querySelector("[id='5-3-who-sells-to-you-creem']")).toBeNull();
     expect(

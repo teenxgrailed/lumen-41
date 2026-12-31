@@ -129,7 +129,11 @@ export async function createAgentToken(
     },
     include: { token: true },
   });
-  trackHub({ name: "agent_registered", agentId: agent.id, kind: agent.kind });
+  trackHub(scope.userId, {
+    name: "agent_registered",
+    agentId: agent.id,
+    kind: agent.kind,
+  });
   return {
     token,
     agent: {
