@@ -82,7 +82,7 @@ describe("Outlook sync as months go by", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.useFakeTimers({ now: new Date("2027-01-01T00:10:00Z") });
+    jest.useFakeTimers({ now: new Date("2027-01-02T12:00:00Z") });
     events.findFirst.mockResolvedValue(null);
   });
   afterEach(() => jest.useRealTimers());
@@ -101,7 +101,7 @@ describe("Outlook sync as months go by", () => {
     await syncOutlookCalendar(second.client, feed, nextSyncToken);
     expect(second.asked[0]).toContain("$deltatoken=next");
 
-    jest.setSystemTime(new Date("2027-02-01T00:10:00Z"));
+    jest.setSystemTime(new Date("2027-02-02T12:00:00Z"));
     const third = graph([lunch]);
     await syncOutlookCalendar(third.client, feed, nextSyncToken);
     expect(third.asked[0]).not.toContain("deltatoken");
