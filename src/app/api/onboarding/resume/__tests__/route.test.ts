@@ -55,6 +55,20 @@ describe("GET /api/onboarding/resume", () => {
     expect(`${location.pathname}${location.search}`).toBe("/start?step=verify");
   });
 
+  it("sends a provider sign-up that is connecting an app to the permission page, once", async () => {
+    signedIn();
+    jest.mocked(isFeatureEnabled).mockResolvedValue(true);
+    const consent = "/oauth/authorize?client_id=c&state=s";
+    const response = await GET(
+      request(`?callbackUrl=${encodeURIComponent(consent)}`)
+    );
+    const location = new URL(response.headers.get("location")!);
+    expect(`${location.pathname}${location.search}`).toBe(consent);
+    expect(response.headers.get("set-cookie")).toMatch(
+      /needt-post-auth=;.*Max-Age=0/i
+    );
+  });
+
   it("keeps the step of an absolute callback on its own address, only there", async () => {
     signedIn();
     jest.mocked(isFeatureEnabled).mockResolvedValue(true);
