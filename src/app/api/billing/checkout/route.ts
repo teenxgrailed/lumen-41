@@ -25,7 +25,10 @@ import {
 import { proTrialDays } from "@/lib/creem/product-trial";
 import { newDate } from "@/lib/date-utils";
 import { isFeatureEnabled } from "@/lib/feature-flags";
-import { BILLING_CHECKOUT } from "@/lib/feature-flags-keys";
+import {
+  BILLING_CHECKOUT,
+  ONBOARDING_FREE_EXIT,
+} from "@/lib/feature-flags-keys";
 import { LEGAL_EFFECTIVE_DATE } from "@/lib/legal/operator";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
@@ -78,9 +81,15 @@ export async function GET(request: NextRequest) {
   const available =
     isCreemConfigured() &&
     (await isFeatureEnabled(BILLING_CHECKOUT, auth.userId));
+  /* How the plans screen draws its free way on; unreadable is off. */
+  const freeExit = await isFeatureEnabled(
+    ONBOARDING_FREE_EXIT,
+    auth.userId
+  ).catch(() => false);
   return NextResponse.json({
     available,
     ...(available ? { trialDays: await proTrialDays() } : {}),
+    ...(freeExit ? { freeExit } : {}),
   });
 }
 

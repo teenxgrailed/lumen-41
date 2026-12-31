@@ -242,6 +242,7 @@ export function Ob3Flow({
   const [student, setStudent] = useState(false);
   const [giftEnd, setGiftEnd] = useState<Date>(giftEndFromNow);
   const [payOpen, setPayOpen] = useState<boolean | null>(null);
+  const [freeExit, setFreeExit] = useState(false);
   const [trial, setTrial] = useState<{ month: TrialDays; year: TrialDays }>({
     month: null,
     year: null,
@@ -584,6 +585,7 @@ export function Ob3Flow({
     void checkoutState().then((s) => {
       if (!alive) return;
       setPayOpen(s.available);
+      setFreeExit(Boolean(s.freeExit));
       setTrial(s.trialDays);
     });
     /* A saved link skips the gift step, so ask what the account has. */
@@ -1871,7 +1873,7 @@ export function Ob3Flow({
     alt = (
       <button
         type="button"
-        className="ob3-link xs"
+        className={freeExit ? "ob3-pill ob3-exit" : "ob3-link xs"}
         onClick={() => {
           setPlanSel("none");
           goTo("bar");
