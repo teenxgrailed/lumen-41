@@ -1949,7 +1949,8 @@ export function Ob3Flow({
             ))}
           </ul>
           <span className="ob3-pro-you">
-            For your week: {shown.stats.instances} tasks auto-planned every
+            For your week: {shown.stats.instances}{" "}
+            {shown.stats.instances === 1 ? "task" : "tasks"} auto-planned every
             week. Free stops at {PRICES.freeTasks} a month.
           </span>
         </button>
