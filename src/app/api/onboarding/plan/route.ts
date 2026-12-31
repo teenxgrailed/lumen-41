@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { authSecret } from "@/lib/auth/auth-secret";
+import { isApiSessionCurrent } from "@/lib/auth/session-version";
 import { logger } from "@/lib/logger";
 import { onboardingAnswersSchema, planBlocker } from "@/lib/onboarding/answers";
 import { previewWeek } from "@/lib/onboarding/server";
@@ -43,9 +44,11 @@ export async function POST(request: NextRequest) {
 
   try {
     const token = await getToken({ req: request, secret: authSecret() });
+    // A session that has ended plans as a visitor does.
+    const signedIn = token ? await isApiSessionCurrent(token) : false;
     const plan = await previewWeek({
       answers: parsed.data.answers,
-      userId: token?.sub ?? null,
+      userId: signedIn ? (token?.sub ?? null) : null,
       timeZone: parsed.data.timeZone,
       seed: parsed.data.seed,
     });
