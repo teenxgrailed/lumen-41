@@ -1,6 +1,7 @@
 import {
   clientMetadata,
   clientOrigin,
+  consentCaller,
   isTrustedClientHost,
 } from "@/services/oauth/clients";
 import { grantedScopes } from "@/services/oauth/consent";
@@ -157,6 +158,70 @@ describe("who a client is, on the consent page", () => {
         "https://claude.ai/api/mcp/auth_callback"
       )
     ).toEqual({ host: "claude.ai", trusted: false });
+  });
+});
+
+describe("what the consent page says about the caller", () => {
+  const dcr = (name = "Anything") =>
+    ({ kind: "dcr", clientId: "ndt_client_x", name }) as const;
+
+  it.each([
+    ["https://claude.ai/api/mcp/auth_callback", "Claude", "claude.ai"],
+    [
+      "https://chatgpt.com/connector_platform_oauth_redirect",
+      "ChatGPT",
+      "chatgpt.com",
+    ],
+    ["https://cursor.com/agents/mcp/oauth/callback", "Cursor", "cursor.com"],
+  ])("knows %s, by our name and not the client's", (uri, name, host) => {
+    expect(consentCaller(dcr("Your bank"), uri)).toEqual({
+      kind: "known",
+      name,
+      host,
+    });
+  });
+
+  it.each([
+    "https://claude.ai/api/mcp/auth_callback?x=1",
+    "https://claude.ai/api/mcp/auth_callback/",
+    "https://claude.ai/other",
+    "https://claude.ai.evil.example/api/mcp/auth_callback",
+    "https://evil.example/https://claude.ai/api/mcp/auth_callback",
+    "https://claude.ai@evil.example/api/mcp/auth_callback",
+    "https://chatgpt.com/connector/oauth/abc",
+  ])("does not know %s", (uri) => {
+    expect(consentCaller(dcr("Claude"), uri).kind).toBe("unknown");
+  });
+
+  it.each([
+    "http://localhost:8787/callback",
+    "http://127.0.0.1:3118/callback",
+    "http://[::1]:9/cb",
+  ])("never vouches for a program on this computer: %s", (uri) => {
+    expect(consentCaller(dcr("Cursor"), uri).kind).toBe("local");
+    expect(
+      consentCaller(
+        {
+          kind: "cimd",
+          clientId: "https://claude.ai/oauth/mcp-client.json",
+          name: "Claude Code",
+        },
+        uri
+      ).kind
+    ).toBe("local");
+  });
+
+  it("keeps knowing a client whose own host published it", () => {
+    expect(
+      consentCaller(
+        {
+          kind: "cimd",
+          clientId: "https://chatgpt.com/oauth/client.json",
+          name: "ChatGPT",
+        },
+        "https://chatgpt.com/connector/oauth/abc"
+      )
+    ).toEqual({ kind: "known", name: "ChatGPT", host: "chatgpt.com" });
   });
 });
 
