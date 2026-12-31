@@ -210,6 +210,17 @@ describe(`Google sync when the year changes (${process.env.TZ ?? "local"})`, () 
     expect(shown()).toEqual(["last-year", "next-year"]);
   });
 
+  it("leaves an event of another year deleted when the person deletes it later", async () => {
+    rows = [
+      stored("deleted-by-me", "2026-12-20T10:00:00Z", {
+        archivedAt: new Date("2027-03-10T10:00:00Z"),
+      }),
+    ];
+    google = [{ id: "deleted-by-me", at: "2026-12-20T10:00:00Z" }];
+    await syncAt("2027-04-01T10:00:00Z");
+    expect(shown()).toEqual([]);
+  });
+
   it("hides what Google deleted, and shows it again when it returns", async () => {
     google = [{ id: "lunch", at: "2027-01-05T10:00:00Z" }];
     await syncAt("2027-01-01T00:10:00Z");

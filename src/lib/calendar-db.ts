@@ -268,6 +268,8 @@ export async function persistGoogleCalendarEvents(options: {
           start: true,
           end: true,
         },
+        // Should an event have two rows, the live one comes last and is used.
+        orderBy: { archivedAt: "asc" },
       });
       const byExternalId = new Map(
         stored.map((row) => [row.externalEventId, row])
