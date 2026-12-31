@@ -204,11 +204,11 @@ describe("startDailyRun", () => {
         createdAt: new Date("2026-12-19T06:00:00Z"),
         result: {
           data: {
-            questions: ["Keep the XGIMI task?"],
+            questions: ["Keep the projector task?"],
             changes: [{ taskId: "t1", action: "moved" }],
           },
           ownerAnswers: [
-            { question: "Keep the XGIMI task?", answer: "no", at: "x" },
+            { question: "Keep the projector task?", answer: "no", at: "x" },
           ],
         },
       },
@@ -261,7 +261,7 @@ describe("startDailyRun", () => {
       };
     };
     expect(r.mode).toBe("light");
-    expect(r.askedToday).toEqual(["Keep the XGIMI task?"]);
+    expect(r.askedToday).toEqual(["Keep the projector task?"]);
     expect(r.answers.map((a) => a.answer)).toEqual(["no"]);
     expect(r.queue.undated).toBeUndefined();
     expect(r.queue.overdue).toEqual([
@@ -348,12 +348,17 @@ describe("getDailyAgent report changes", () => {
     db.hubItem.findFirst.mockResolvedValue(done);
     db.task.findMany.mockResolvedValue([
       { id: "t1", title: "Pay rent" },
-      { id: "t2", title: "Call RAV" },
+      { id: "t2", title: "Call the bank" },
     ]);
     const view = await getDailyAgent(key);
     expect(view.lastReport?.changes).toEqual([
       { taskId: "t1", action: "moved", title: "Pay rent", project: null },
-      { taskId: "t2", action: "updated", title: "Call RAV", project: null },
+      {
+        taskId: "t2",
+        action: "updated",
+        title: "Call the bank",
+        project: null,
+      },
     ]);
     expect(db.task.findMany.mock.calls[0][0].where).toMatchObject({
       userId: "u1",

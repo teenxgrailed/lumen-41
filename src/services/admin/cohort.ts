@@ -5,6 +5,11 @@ import { ONBOARDING_SOURCE } from "@/lib/onboarding/server";
 import { prisma } from "@/lib/prisma";
 
 import {
+  type CohortAssistant,
+  assistantFacts,
+  computeAssistant,
+} from "./cohort-assistant";
+import {
   STAGING_USER_NAME,
   internalEmailsFromEnv,
   isInternalAccount,
@@ -165,7 +170,7 @@ export async function getAdminCohort(
   from: string,
   to?: string,
   now: Date = newDate()
-): Promise<AdminCohort> {
+): Promise<AdminCohort & { assistant: CohortAssistant }> {
   const last = to ?? utcDay(now);
   const rows = await prisma.user.findMany({
     where: {
@@ -193,6 +198,7 @@ export async function getAdminCohort(
       !isInternalAccount(user, ownerEmails) &&
       !(user.email === null && user.name === STAGING_USER_NAME)
   );
+  const facts = await assistantFacts(users.map((user) => user.id));
   const own = users.length
     ? await prisma.task.findMany({
         where: {
@@ -227,10 +233,13 @@ export async function getAdminCohort(
         select: { userId: true },
       })
     : [];
-  return computeCohort(
-    { from, to: last },
-    users,
-    new Set(own.flatMap(({ userId }) => (userId ? [userId] : []))),
-    now
-  );
+  return {
+    ...computeCohort(
+      { from, to: last },
+      users,
+      new Set(own.flatMap(({ userId }) => (userId ? [userId] : []))),
+      now
+    ),
+    assistant: computeAssistant(users, facts, now),
+  };
 }

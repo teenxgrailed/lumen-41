@@ -11,6 +11,17 @@ const LOG_SOURCE = "PopupsNextAPI";
 
 export const runtime = "nodejs";
 
+/** The device's time zone, or null when it is not one this runtime knows. */
+const zone = (value: string | null) => {
+  if (!value || value.length > 64) return null;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return value;
+  } catch {
+    return null;
+  }
+};
+
 const flag = (value: string | null) => value === "1" || value === "true";
 
 /**
@@ -19,6 +30,7 @@ const flag = (value: string | null) => value === "1" || value === "true";
  * The one popup to show now, or `{ popup: null }`. Read-only: the host
  * reports `shown` to `POST /api/popups/:id/event`. The query carries what
  * only the client knows:
+ * - `tz`: the device's time zone, for "ends tomorrow"
  * - `platform` (web | ios | mac | windows), `appVersion`
  * - `limit` (habits | ai | boards | calendars | auto_schedule) right after a
  *   limit blocked an action
@@ -43,6 +55,7 @@ export async function GET(request: NextRequest) {
       platform,
       appVersion: version && /^\d+(\.\d+){0,3}$/.test(version) ? version : null,
       limit: isPopupLimit(limitParam) ? limitParam : null,
+      timeZone: zone(q.get("tz")),
       ctx: {
         inOnboarding: flag(q.get("onboarding")),
         inFocus: flag(q.get("focus")),

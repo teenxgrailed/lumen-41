@@ -49,12 +49,13 @@ describe("GET /api/popups/next", () => {
   it("passes what the client knows through, and ignores junk", async () => {
     jest.mocked(getNextPopup).mockResolvedValue(null);
     await next(
-      "?platform=mac&appVersion=1.4.0&limit=habits&focus=1&dialog=1&session=0&onboarding=1"
+      "?platform=mac&appVersion=1.4.0&limit=habits&focus=1&dialog=1&session=0&onboarding=1&tz=Europe/Zurich"
     );
     expect(getNextPopup).toHaveBeenCalledWith("u1", {
       platform: "mac",
       appVersion: "1.4.0",
       limit: "habits",
+      timeZone: "Europe/Zurich",
       ctx: {
         inOnboarding: true,
         inFocus: true,
@@ -62,13 +63,16 @@ describe("GET /api/popups/next", () => {
         shownThisSession: false,
       },
     });
-    await next("?platform=amiga&appVersion=latest&limit=everything");
+    await next(
+      "?platform=amiga&appVersion=latest&limit=everything&tz=Mars/Base"
+    );
     expect(getNextPopup).toHaveBeenLastCalledWith(
       "u1",
       expect.objectContaining({
         platform: "web",
         appVersion: null,
         limit: null,
+        timeZone: null,
       })
     );
   });
@@ -90,11 +94,14 @@ describe("POST /api/popups/:id/event", () => {
     expect(recordPopupEvent).not.toHaveBeenCalled();
   });
 
-  it.each(["shown", "dismiss", "click", "release"])("accepts %s", async (name) => {
-    jest.mocked(recordPopupEvent).mockResolvedValue("ok");
-    expect((await event("a1", { event: name })).status).toBe(200);
-    expect(recordPopupEvent).toHaveBeenCalledWith("u1", "a1", name);
-  });
+  it.each(["shown", "dismiss", "click", "release"])(
+    "accepts %s",
+    async (name) => {
+      jest.mocked(recordPopupEvent).mockResolvedValue("ok");
+      expect((await event("a1", { event: name })).status).toBe(200);
+      expect(recordPopupEvent).toHaveBeenCalledWith("u1", "a1", name);
+    }
+  );
 
   it("decodes a moment id", async () => {
     jest.mocked(recordPopupEvent).mockResolvedValue("ok");

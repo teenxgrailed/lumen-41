@@ -83,7 +83,7 @@ interface PickNowInput {
   today: string;
   skipped?: readonly string[];
   /**
-   * The day's highlight when one is set (the person's own pick, Maksym's
+   * The day's highlight when one is set (the person's own pick, owner
    * rule of 15.11). Open and not skipped, it is the pick ahead of everything.
    */
   highlight?: V3Task | null;

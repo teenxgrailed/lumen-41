@@ -1,0 +1,1 @@
+- The message that your trial is ending names the real day ("today", "tomorrow", "in 2 days") and also reaches you when the app has been left open for days.
