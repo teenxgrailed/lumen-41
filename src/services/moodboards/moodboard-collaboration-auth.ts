@@ -1,6 +1,7 @@
 import { verifyMoodboardCollaborationToken } from "@/services/moodboards/moodboard-collaboration-token";
 import { MoodboardAccessRole } from "@prisma/client";
 
+import { assertSessionStillLive } from "@/lib/auth/live-session";
 import {
   type MoodboardAccessActor,
   resolveMoodboardAccess,
@@ -14,6 +15,7 @@ export type MoodboardCollaborationContext = {
   actor: MoodboardAccessActor;
   moodboardId: string;
   role: MoodboardAccessRole;
+  sessionVersion: number | null;
 };
 
 export function moodboardIdFromCollaborationDocument(documentName: string) {
@@ -26,7 +28,9 @@ async function resolveCurrentMoodboardCollaborationAccess(input: {
   userId: string;
   workspaceId: string;
   moodboardId: string;
+  sessionVersion: number | null;
 }) {
+  await assertSessionStillLive(input.userId, input.sessionVersion);
   const workspace = await resolveWorkspaceAccess({
     userId: input.userId,
     requestedWorkspaceId: input.workspaceId,
@@ -39,6 +43,7 @@ async function resolveCurrentMoodboardCollaborationAccess(input: {
     actor,
     moodboardId: input.moodboardId,
     role: access.role,
+    sessionVersion: input.sessionVersion,
   };
 }
 
@@ -55,6 +60,7 @@ export async function authenticateMoodboardCollaboration(
     userId: claims.sub,
     workspaceId: claims.workspaceId,
     moodboardId,
+    sessionVersion: claims.sessionVersion ?? null,
   });
 }
 
@@ -71,5 +77,6 @@ export async function reauthorizeMoodboardCollaboration(
     userId: context.actor.userId,
     workspaceId,
     moodboardId,
+    sessionVersion: context.sessionVersion,
   });
 }

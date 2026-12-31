@@ -1,0 +1,1 @@
+- Security: a page or moodboard left open on another device closes after a password reset or "Sign out of all devices".

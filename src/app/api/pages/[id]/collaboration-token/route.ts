@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { issuePageCollaborationToken } from "@/services/pages/page-collaboration-token";
 import { pageCollaborationDocumentName } from "@/services/pages/page-collaboration-protocol";
+import { issuePageCollaborationToken } from "@/services/pages/page-collaboration-token";
 
 import { authenticateRequest } from "@/lib/auth/api-auth";
+import { requestSessionVersion } from "@/lib/auth/live-session";
 import { prisma } from "@/lib/prisma";
 
 const LOG_SOURCE = "PageCollaborationTokenAPI";
@@ -28,7 +29,11 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     );
   }
   const { id } = await params;
-  const issued = await issuePageCollaborationToken(auth, id);
+  const issued = await issuePageCollaborationToken(
+    auth,
+    id,
+    await requestSessionVersion(request)
+  );
   if (!issued) {
     return NextResponse.json({ error: "Page access denied" }, { status: 403 });
   }

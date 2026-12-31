@@ -13,6 +13,8 @@ export type PageCollaborationClaims = {
   pageId: string;
   workspaceId: string;
   role: PageAccessRole;
+  /** See `assertSessionStillLive`. Missing in a token issued before this field. */
+  sessionVersion?: number | null;
   exp: number;
   jti: string;
 };
@@ -49,6 +51,8 @@ export function verifyPageCollaborationToken(token: string) {
       typeof claims.pageId !== "string" ||
       typeof claims.workspaceId !== "string" ||
       !Object.values(PageAccessRole).includes(claims.role as PageAccessRole) ||
+      (claims.sessionVersion != null &&
+        typeof claims.sessionVersion !== "number") ||
       typeof claims.exp !== "number" ||
       claims.exp <= now ||
       typeof claims.jti !== "string"
@@ -101,7 +105,8 @@ async function initialState(pageId: string) {
 
 export async function issuePageCollaborationToken(
   actor: PageAccessActor,
-  pageId: string
+  pageId: string,
+  sessionVersion: number | null
 ) {
   const access = await resolvePageAccess(actor, pageId);
   if (!access || !actor.workspace) return null;
@@ -112,6 +117,7 @@ export async function issuePageCollaborationToken(
     pageId,
     workspaceId: actor.workspace.workspaceId,
     role: access.role,
+    sessionVersion,
     exp: Math.floor(newDate().getTime() / 1_000) + TOKEN_TTL_SECONDS,
     jti: randomBytes(12).toString("hex"),
   };
