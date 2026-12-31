@@ -38,7 +38,9 @@ function tapRequest(cookie = `${oneTapNonceCookieName(NONCE)}=v.1.s`) {
     body: JSON.stringify({ credential }),
   });
 }
-const context = { params: Promise.resolve({ nextauth: ["callback"] }) };
+const context = {
+  params: Promise.resolve({ nextauth: ["callback", "google-onetap"] }),
+};
 const cleared = (response: Response) =>
   response.headers
     .getSetCookie()

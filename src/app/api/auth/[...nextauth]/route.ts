@@ -84,27 +84,45 @@ async function getHandler(): Promise<AuthHandler> {
   }
 }
 
-const CALLBACK_PATH = /\/callback\/[^/]+$/;
+/**
+ * The provider of a `/callback/<provider>` request, or null. Read from the
+ * route segments, which are what NextAuth itself acts on, never from the URL
+ * text: the two must agree on what a request is.
+ */
+async function callbackProvider(
+  context: AuthRouteContext
+): Promise<string | null> {
+  const [action, provider] = (await context.params).nextauth ?? [];
+  return action === "callback" ? (provider ?? null) : null;
+}
 
 /**
  * The age confirmation cookie, handed to the `signIn` callback through the
  * request context (request-context.ts) instead of being read back out of
  * Next's request store from inside NextAuth.
  */
-function withAuthRequest<T>(request: NextRequest, fn: () => Promise<T>) {
+function withAuthRequest<T>(
+  request: NextRequest,
+  callback: string | null,
+  fn: () => Promise<T>
+) {
   return runWithAuthRequest(
     {
       ageToken: request.cookies.get(AGE_COOKIE)?.value,
-      isCallback: CALLBACK_PATH.test(request.nextUrl.pathname),
+      isCallback: callback !== null,
     },
     fn
   );
 }
 
 /** An OAuth return that signed somebody in has used the age cookie up. */
-function spendAgeCookie(request: NextRequest, response: Response) {
+function spendAgeCookie(
+  request: NextRequest,
+  callback: string | null,
+  response: Response
+) {
   if (!request.cookies.has(AGE_COOKIE)) return;
-  if (!CALLBACK_PATH.test(request.nextUrl.pathname)) return;
+  if (callback === null) return;
   const succeeded = signInSucceeded({
     status: response.status,
     location: response.headers.get("location"),
@@ -114,21 +132,29 @@ function spendAgeCookie(request: NextRequest, response: Response) {
 }
 
 export async function GET(request: NextRequest, context: AuthRouteContext) {
-  return withAuthRequest(request, async () => {
+  const callback = await callbackProvider(context);
+  return withAuthRequest(request, callback, async () => {
     const handler = await getHandler();
     const response = await handler(request, context);
-    spendAgeCookie(request, response);
+    spendAgeCookie(request, callback, response);
     return response;
   });
 }
 
 export async function POST(request: NextRequest, context: AuthRouteContext) {
-  return withAuthRequest(request, () => handlePost(request, context));
+  const callback = await callbackProvider(context);
+  return withAuthRequest(request, callback, () =>
+    handlePost(request, context, callback)
+  );
 }
 
-async function handlePost(request: NextRequest, context: AuthRouteContext) {
+async function handlePost(
+  request: NextRequest,
+  context: AuthRouteContext,
+  callback: string | null
+) {
   const handler = await getHandler();
-  if (request.nextUrl.pathname.endsWith("/callback/credentials")) {
+  if (callback === "credentials") {
     const email = await credentialsEmail(request);
     const locked = await enforceCredentialLock(email);
     if (locked) return locked;
@@ -155,7 +181,7 @@ async function handlePost(request: NextRequest, context: AuthRouteContext) {
     }
     return response;
   }
-  if (request.nextUrl.pathname.endsWith(`/callback/${EMAIL_CODE_PROVIDER}`)) {
+  if (callback === EMAIL_CODE_PROVIDER) {
     /* Six digits are guessable, so the per-address cap is the tight one; the
        code itself also dies after five wrong tries (email-code.ts). */
     const email = await credentialsEmail(request);
@@ -174,7 +200,7 @@ async function handlePost(request: NextRequest, context: AuthRouteContext) {
     if (limited) return limited;
     return handler(request, context);
   }
-  if (request.nextUrl.pathname.endsWith(`/callback/${ONE_TAP_PROVIDER_ID}`)) {
+  if (callback === ONE_TAP_PROVIDER_ID) {
     /* Each attempt verifies a JWT and queries the account tables. */
     const limited = await enforceRateLimits(
       [ipRule(request, "onetap:ip", 20, 15 * 60)],

@@ -4,13 +4,17 @@
  * and an in-memory adapter.
  */
 import { decode, encode } from "next-auth/jwt";
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 
 import { type Server, createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 
 import { AGE_COOKIE, issueAgeToken } from "@/lib/auth/age-confirmation";
 import { newDate } from "@/lib/date-utils";
+import {
+  enforceCredentialLock,
+  enforceRateLimits,
+} from "@/lib/security/rate-limit";
 
 import { GET, POST } from "../route";
 
@@ -87,6 +91,13 @@ jest.mock("@/lib/prisma", () => ({
     systemSettings: { findFirst: jest.fn(async () => null) },
   },
 }));
+jest.mock("@/lib/security/rate-limit", () => ({
+  ...jest.requireActual("@/lib/security/rate-limit"),
+  enforceRateLimits: jest.fn(async () => null),
+  enforceCredentialLock: jest.fn(async () => null),
+  recordCredentialFailure: jest.fn(),
+  clearCredentialFailures: jest.fn(),
+}));
 jest.mock("@/lib/logger", () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
@@ -126,6 +137,7 @@ beforeAll(async () => {
   process.env.NEEDT_E2E_OAUTH_URL = `http://127.0.0.1:${port}`;
   process.env.NEEDT_SIGNUPS_OPEN = "1";
   process.env.NEXTAUTH_SECRET = SECRET;
+  process.env.RATE_LIMIT_HASH_SECRET = SECRET;
   process.env.NEXTAUTH_URL = ORIGIN;
 });
 
@@ -156,7 +168,7 @@ const context = (...nextauth: string[]) => ({
 });
 
 /** Signs in with the provider in the current browser; who the session is for. */
-async function signInWithProvider() {
+async function signInWithProvider(path = "/api/auth/callback/google") {
   const csrf = keepCookies(
     await GET(new NextRequest(`${ORIGIN}/api/auth/csrf`), context("csrf"))
   );
@@ -174,7 +186,7 @@ async function signInWithProvider() {
   const state = new URL(start.headers.get("location")!).searchParams.get(
     "state"
   );
-  const url = `${ORIGIN}/api/auth/callback/google?code=c&state=${state}`;
+  const url = `${ORIGIN}${path}?code=c&state=${state}`;
   const cookie = `${AGE_COOKIE}=${issueAgeToken(newDate().getTime())}`;
   const back = await GET(
     new NextRequest(url, { headers: { cookie } }),
@@ -234,4 +246,36 @@ describe("a provider sign-in in a browser that already has a session", () => {
     await givenSession({ email: null, emailVerified: null }, 0);
     expect(await signInWithProvider()).toBe("owner");
   });
+
+  it("goes by the route segments, as NextAuth does", async () => {
+    await givenSession({ sessionVersion: 4 }, 3);
+    expect(await signInWithProvider("/")).not.toBe("owner");
+    expect(mockLinks.get("provider-person")).not.toBe("owner");
+  });
+});
+
+describe("sign-in limits go by the route segments", () => {
+  const post = (provider: string) =>
+    POST(
+      new NextRequest(`${ORIGIN}/`, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ email: "owner@example.com" }),
+      }),
+      context("callback", provider)
+    );
+  const refused = () => NextResponse.json({}, { status: 429 });
+
+  it("for the password lock", async () => {
+    jest.mocked(enforceCredentialLock).mockResolvedValueOnce(refused());
+    expect((await post("credentials")).status).toBe(429);
+  });
+
+  it.each(["credentials", "email-code", "google-onetap"])(
+    "for the attempts of %s",
+    async (provider) => {
+      jest.mocked(enforceRateLimits).mockResolvedValueOnce(refused());
+      expect((await post(provider)).status).toBe(429);
+    }
+  );
 });
