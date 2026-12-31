@@ -4,6 +4,7 @@ import {
   authenticateConnectorRequest,
   authenticateConnectorToken,
 } from "@/services/connectors/auth";
+import { calendarSelect } from "@/services/connectors/calendar-fields";
 import { isConnectorControlAction } from "@/services/connectors/control-actions";
 import { createLocalEvent } from "@/services/connectors/local-events";
 import { endFocusForCompletedTask } from "@/services/focus/completion-ends-focus";
@@ -95,6 +96,7 @@ async function handleControl(
       workspace.workspaceKind === WorkspaceKind.PERSONAL
         ? prisma.calendarFeed.findMany({
             where: { userId, enabled: true },
+            select: calendarSelect,
             orderBy: { createdAt: "asc" },
           })
         : Promise.resolve([]),

@@ -41,6 +41,7 @@ import {
 import { blockingProfileFields } from "@/services/blocking/profile";
 import { authorizeConnectorWorkspace } from "@/services/connectors/auth";
 import type { BearerAuth } from "@/services/connectors/bearer";
+import { calendarSelect } from "@/services/connectors/calendar-fields";
 import { CONNECTOR_CONTROL_ACTIONS } from "@/services/connectors/control-actions";
 import { createLocalEvent } from "@/services/connectors/local-events";
 import {
@@ -429,19 +430,6 @@ const LIST_TYPES = [
   "goal",
 ] as const;
 type ListType = (typeof LIST_TYPES)[number];
-
-const calendarSelect = {
-  id: true,
-  name: true,
-  type: true,
-  color: true,
-  enabled: true,
-  lastSync: true,
-  // The last sync failure, empty when the calendar is healthy.
-  error: true,
-  createdAt: true,
-  updatedAt: true,
-} as const;
 
 const mailSelect = {
   id: true,
