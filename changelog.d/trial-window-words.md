@@ -1,0 +1,1 @@
+- The trial window says exactly what Free changes: the built-in AI turns off and auto-scheduling is limited.

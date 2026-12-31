@@ -1,4 +1,5 @@
 import { priceStrings } from "@/lib/needt3/pricing";
+import { PLAN_LIMITS } from "@/lib/plan-limits";
 import { trialEndsTitle } from "@/lib/popups/moments";
 
 import type { UpsellCard } from "./UpsellPopup";
@@ -85,7 +86,7 @@ export function trialCards(opts: {
         key: "free",
         glyph: "later",
         title: "Stay on Free",
-        body: "Your tasks, pages and habits stay. What Free does not include pauses.",
+        body: `Your tasks, pages and habits stay. Needt's built-in AI turns off, and Needt auto-schedules up to ${PLAN_LIMITS.FREE.autoScheduledTasks} tasks a month.`,
         cta: "Continue on Free",
         onSelect: opts.onStayFree,
       },
