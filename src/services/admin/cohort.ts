@@ -3,23 +3,34 @@ import { FIRST_REPLAN_DEMO_SOURCE } from "@/lib/onboarding/first-replan";
 import { ONBOARDING_SOURCE } from "@/lib/onboarding/server";
 import { prisma } from "@/lib/prisma";
 
-import { internalEmailsFromEnv, isInternalAccount } from "./internal-accounts";
+import {
+  STAGING_USER_NAME,
+  internalEmailsFromEnv,
+  isInternalAccount,
+} from "./internal-accounts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Day 1 is a day after signing up. */
 export const COHORT_RETURN_DAYS = [1, 7, 14] as const;
+
+/** When the app began to store each date; older rows were not filled in. */
+const STORED_SINCE = {
+  onboarding: "2026-10-24",
+  lastVisit: "2026-11-03",
+} as const;
 
 export interface AdminCohort {
   /** The range of sign-ups, UTC days; `to` is included. */
   from: string;
   to: string;
   signups: number;
-  /** Onboarding finished (`User.onboardingCompletedAt`). */
+  /** Onboarding finished, or skipped in the older `/setup` flow. */
   onboardingDone: number;
   /**
    * People with at least one task of their own still in the database, the
-   * Trash included. Tasks onboarding wrote, demo and example tasks and tasks
-   * synced from another app do not count. A task deleted for good is not seen.
+   * Trash included. Tasks they imported or asked an assistant for count. Ideas,
+   * tasks onboarding wrote, demo and example tasks and tasks that came in by
+   * sync do not. A task deleted for good is not seen.
    */
   firstOwnTask: number;
   lastVisit: {
@@ -34,6 +45,8 @@ export interface AdminCohort {
     /** No visit was ever recorded. */
     unknown: number;
   };
+  /** What makes these numbers too low for this range, if anything. */
+  warnings: string[];
   generatedAt: string;
 }
 
@@ -89,6 +102,18 @@ export function computeCohort(
         .sort((a, b) => a.day.localeCompare(b.day)),
       unknown,
     },
+    warnings: [
+      ...(range.from < STORED_SINCE.onboarding
+        ? [
+            `Onboarding is stored since about ${STORED_SINCE.onboarding}; earlier finishes are missing.`,
+          ]
+        : []),
+      ...(range.from < STORED_SINCE.lastVisit
+        ? [
+            `Visits are stored since about ${STORED_SINCE.lastVisit}; people who left before that count as not back.`,
+          ]
+        : []),
+    ],
     generatedAt: now.toISOString(),
   };
 }
@@ -113,6 +138,7 @@ export async function getAdminCohort(
     },
     select: {
       id: true,
+      name: true,
       email: true,
       role: true,
       sandboxKind: true,
@@ -123,17 +149,37 @@ export async function getAdminCohort(
     },
   });
   const ownerEmails = internalEmailsFromEnv();
-  const users = rows.filter((user) => !isInternalAccount(user, ownerEmails));
+  const users = rows.filter(
+    (user) =>
+      !isInternalAccount(user, ownerEmails) &&
+      !(user.email === null && user.name === STAGING_USER_NAME)
+  );
   const own = users.length
     ? await prisma.task.findMany({
         where: {
           userId: { in: users.map((user) => user.id) },
+          kind: "TASK",
           isSample: false,
-          externalTaskId: null,
-          OR: [
-            { source: null },
+          // The record of a ticked repeat, not a task somebody wrote.
+          recurrenceMasterId: null,
+          AND: [
             {
-              source: { notIn: [ONBOARDING_SOURCE, FIRST_REPLAN_DEMO_SOURCE] },
+              OR: [
+                { source: null },
+                {
+                  source: {
+                    notIn: [ONBOARDING_SOURCE, FIRST_REPLAN_DEMO_SOURCE],
+                  },
+                },
+              ],
+            },
+            // An import and a two-way sync also set `externalTaskId`; only a
+            // task that came in by sync has no CREATED entry.
+            {
+              OR: [
+                { externalTaskId: null },
+                { activities: { some: { action: "CREATED" } } },
+              ],
             },
           ],
         },

@@ -1,3 +1,4 @@
+import { STAGING_USER_NAME } from "@/services/admin/internal-accounts";
 import { personalBusyBlocks } from "@/services/personal-time/service";
 import { scheduleAllTasksForUserDetailed } from "@/services/scheduling/TaskSchedulingService";
 import {
@@ -245,7 +246,7 @@ async function computeStagedSnapshot(
   });
 
   const stagingUser = await prisma.user.create({
-    data: { name: "Schedule preview staging" },
+    data: { name: STAGING_USER_NAME },
     select: { id: true },
   });
   try {

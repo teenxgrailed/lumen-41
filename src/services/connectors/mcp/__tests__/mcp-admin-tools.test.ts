@@ -518,6 +518,7 @@ describe("admin tool output", () => {
       {},
       { from: "December" },
       { from: "2026-12-10", to: "2026-12-01" },
+      { from: "2999-01-01" },
       { from: "2026-12-01", email: "a@b.c" },
     ]) {
       expect((await call("needt_admin_cohort", args)).payload).toEqual(

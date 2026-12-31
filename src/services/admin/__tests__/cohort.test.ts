@@ -62,8 +62,18 @@ describe("computeCohort", () => {
         ],
         unknown: 1,
       },
+      warnings: [],
       generatedAt: NOW.toISOString(),
     });
+  });
+
+  it("says when the range starts before a date was stored", () => {
+    const from = (day: string) =>
+      computeCohort({ from: day, to: "2026-12-31" }, [], new Set(), NOW)
+        .warnings;
+    expect(from("2026-10-01")).toHaveLength(2);
+    expect(from("2026-10-24")).toEqual([expect.stringMatching(/^Visits/)]);
+    expect(from("2026-11-03")).toEqual([]);
   });
 
   it("answers zeros for an empty range", () => {
@@ -80,6 +90,7 @@ describe("getAdminCohort", () => {
   const tasks = prisma.task.findMany as jest.Mock;
   const row = (id: string, more = {}) => ({
     ...user(id, "2026-12-10T10:00", "2026-12-10T10:30", true),
+    name: null as string | null,
     email: `${id}@person.dev`,
     role: "user",
     sandboxKind: null,
@@ -96,6 +107,7 @@ describe("getAdminCohort", () => {
       row("flagged", { internal: true }),
       row("demo", { sandboxKind: "REVIEWER" }),
       row("bot", { email: "qa@anywhere.dev" }),
+      row("staging", { email: null, name: "Schedule preview staging" }),
     ]);
     tasks.mockResolvedValue([{ userId: "person" }]);
     const cohort = await getAdminCohort("2026-12-01", undefined, NOW);
@@ -119,11 +131,23 @@ describe("getAdminCohort", () => {
       lt: at("2026-12-11T00:00"),
     });
     expect(tasks.mock.calls[0][0].where).toMatchObject({
+      kind: "TASK",
       isSample: false,
-      externalTaskId: null,
-      OR: [
-        { source: null },
-        { source: { notIn: ["onboarding", "needt-first-replan-demo"] } },
+      recurrenceMasterId: null,
+      AND: [
+        {
+          OR: [
+            { source: null },
+            { source: { notIn: ["onboarding", "needt-first-replan-demo"] } },
+          ],
+        },
+        // imported and two-way synced tasks carry an external id too
+        {
+          OR: [
+            { externalTaskId: null },
+            { activities: { some: { action: "CREATED" } } },
+          ],
+        },
       ],
     });
   });
