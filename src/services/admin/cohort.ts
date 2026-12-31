@@ -158,11 +158,12 @@ export async function getAdminCohort(
     ? await prisma.task.findMany({
         where: {
           userId: { in: users.map((user) => user.id) },
-          kind: "TASK",
           isSample: false,
           // The record of a ticked repeat, not a task somebody wrote.
           recurrenceMasterId: null,
           AND: [
+            // The idea sweep turns a stale task into an idea; it was a task.
+            { OR: [{ kind: "TASK" }, { ideaSource: "converted" }] },
             {
               OR: [
                 { source: null },
@@ -174,11 +175,11 @@ export async function getAdminCohort(
               ],
             },
             // An import and a two-way sync also set `externalTaskId`; only a
-            // task that came in by sync has no CREATED entry.
+            // task that came in by sync has an IMPORTED entry with it.
             {
               OR: [
                 { externalTaskId: null },
-                { activities: { some: { action: "CREATED" } } },
+                { activities: { none: { action: "IMPORTED" } } },
               ],
             },
           ],

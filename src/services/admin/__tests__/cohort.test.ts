@@ -131,10 +131,11 @@ describe("getAdminCohort", () => {
       lt: at("2026-12-11T00:00"),
     });
     expect(tasks.mock.calls[0][0].where).toMatchObject({
-      kind: "TASK",
       isSample: false,
       recurrenceMasterId: null,
       AND: [
+        // a stale task the idea sweep converted was still a task
+        { OR: [{ kind: "TASK" }, { ideaSource: "converted" }] },
         {
           OR: [
             { source: null },
@@ -145,7 +146,7 @@ describe("getAdminCohort", () => {
         {
           OR: [
             { externalTaskId: null },
-            { activities: { some: { action: "CREATED" } } },
+            { activities: { none: { action: "IMPORTED" } } },
           ],
         },
       ],
