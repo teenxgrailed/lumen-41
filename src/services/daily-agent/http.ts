@@ -8,7 +8,7 @@ import {
   timesLabel,
 } from "./prompt";
 import type { DailyAgentSetupInput } from "./schemas";
-import { parseRunTimes } from "./schemas";
+import { parseRunTime, parseRunTimes } from "./schemas";
 import {
   getDailyAgent,
   pauseDailyAgent,
@@ -17,13 +17,13 @@ import {
   setupDailyAgent,
 } from "./service";
 
-/** "07:00, 13:00 and 19:00" for the status, or the defaults before setup. */
+/** "07:00" or "07:00, 13:00 and 19:00" for the status, or the default before setup. */
 export function runTimesText(status: {
   runTimes?: { hour: number; minute: number }[];
 }) {
   return status.runTimes?.length
     ? timesLabel(status.runTimes)
-    : timesLabel(parseRunTimes({ times: [...DAILY_AGENT_DEFAULT_TIMES] }));
+    : timesLabel(DAILY_AGENT_DEFAULT_TIMES.map((t) => parseRunTime(t)));
 }
 
 /** The status with the prompt and the per-AI steps, for the card and REST. */

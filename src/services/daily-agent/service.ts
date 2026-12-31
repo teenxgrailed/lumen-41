@@ -23,6 +23,7 @@ import { prisma } from "@/lib/prisma";
 import { ON_TIME_MS, computeHealth } from "./health";
 import {
   DAILY_AGENT_BRIEF,
+  DAILY_AGENT_DEFAULT_TIMES,
   DAILY_AGENT_MAX_RUNS,
   DAILY_AGENT_PROMPT_VERSION,
   DAILY_AGENT_PURPOSE,
@@ -32,7 +33,7 @@ import {
   longestGapMs,
   runTimesFromRule,
 } from "./prompt";
-import { parseFocusReport } from "./schemas";
+import { parseFocusReport, parseRunTime } from "./schemas";
 import type { DailyAgentAnswerInput } from "./schemas";
 
 /**
@@ -47,8 +48,11 @@ const QUEUE_LIMIT = 15;
 const STUCK_AFTER_MS = 14 * 24 * 60 * 60 * 1000;
 
 export interface SetupInput {
-  /** Local run times; the first of the day is a full run, later ones light. */
-  times: RunTime[];
+  /**
+   * Local run times; the first of the day is a full run, later ones light.
+   * Left out: an agent already set up keeps its own, a new one gets the default.
+   */
+  times?: RunTime[];
   timezone?: string;
 }
 
@@ -83,7 +87,7 @@ async function timeZoneFor(userId: string, given?: string) {
   return settings?.timeZone || "UTC";
 }
 
-function assertTimes({ times }: SetupInput) {
+function assertTimes(times: RunTime[]) {
   if (!times.length || times.length > DAILY_AGENT_MAX_RUNS) {
     throw new HubError(
       "INVALID",
@@ -127,10 +131,13 @@ export async function setupDailyAgent(key: WorkspaceKey, input: SetupInput) {
   if (!(await dailyAgentEnabled(key.userId))) {
     throw new HubError("NOT_FOUND", "The daily agent is switched off.");
   }
-  assertTimes(input);
+  if (input.times) assertTimes(input.times);
   const timezone = await timeZoneFor(key.userId, input.timezone);
-  const rrule = dailyAgentRule(input.times);
   const existing = await findRecurrence(key);
+  const rrule = input.times
+    ? dailyAgentRule(input.times)
+    : (existing?.rrule ??
+      dailyAgentRule(DAILY_AGENT_DEFAULT_TIMES.map((t) => parseRunTime(t))));
   const now = newDate();
 
   if (existing) {

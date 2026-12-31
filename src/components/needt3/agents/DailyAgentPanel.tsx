@@ -716,7 +716,7 @@ export function DailyAgentPanel() {
   const waiting = s.setUp && s.health.status === "waiting";
   const sub = s.setUp
     ? `Your own AI visits Needt at ${timesSentence(s.runTimes)}, tidies tasks and leaves a report here.`
-    : "Your own AI visits Needt a few times a day, tidies tasks and leaves a report here.";
+    : "Your own AI visits Needt every day, tidies tasks and leaves a report here.";
 
   return (
     <section

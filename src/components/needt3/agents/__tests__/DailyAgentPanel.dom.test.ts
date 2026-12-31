@@ -381,7 +381,7 @@ describe("DailyAgentPanel", () => {
     expect(posts).toEqual([
       {
         action: "setup",
-        times: ["07:00", "13:00", "19:00"],
+        times: ["07:00"],
         timezone: expect.any(String),
       },
     ]);

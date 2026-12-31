@@ -47,11 +47,11 @@ describe("times", () => {
 
   it("writes the run times as a sentence and as a row", () => {
     expect(timesSentence(T)).toBe("07:00, 13:00 and 19:00");
-    expect(timesSentence(undefined)).toBe("07:00, 13:00 and 19:00");
+    expect(timesSentence(undefined)).toBe("07:00");
     expect(timesSentence([{ hour: 7, minute: 30 }])).toBe("07:30");
     expect(timesRow(T)).toBe("07:00 · 13:00 · 19:00");
     expect(timesInputs(T)).toEqual(["07:00", "13:00", "19:00"]);
-    expect(timesInputs([])).toEqual(["07:00", "13:00", "19:00"]);
+    expect(timesInputs([])).toEqual(["07:00"]);
   });
 
   it("allows 1 to 4 times on one minute", () => {

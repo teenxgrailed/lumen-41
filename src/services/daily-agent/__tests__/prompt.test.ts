@@ -102,6 +102,15 @@ describe("daily agent prompt", () => {
     ).toEqual([]);
   });
 
+  it("asks for one scheduled task, and for one per visit when there are more", () => {
+    const step = (label: string) =>
+      platformGuides(label).find((g) => g.platform === "claude")!.steps[2];
+    expect(step("07:00")).toBe(
+      "Paste the prompt. Set the trigger to Daily at 07:00."
+    );
+    expect(step("07:00 and 19:00")).toContain("one task per time");
+  });
+
   it("opens the run 30 minutes early and reads the time back", () => {
     expect(openTime(7, 0)).toEqual({ hour: 6, minute: 30 });
     expect(openTime(0, 10)).toEqual({ hour: 23, minute: 40 });
