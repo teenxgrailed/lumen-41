@@ -1,0 +1,1 @@
+- Admin: `needt_admin_hidden_calendar_events` sums up the Google events Needt holds but does not show.
