@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { useOnboardingCalendars } from "@/lib/needt3/hooks/onboarding-calendars";
 import { useSetPref, useSettings } from "@/lib/needt3/hooks/settings";
 import {
   CONNECT_AI_AFTER_CALENDAR,
@@ -66,6 +67,12 @@ const PREFERRED = [
 ];
 /** Picked when the setup opens: a calendar, mail and Apple. */
 const DEFAULT_PICKS = ["google-calendar", "gmail", "icloud-calendar"];
+/** The onboarding answer for a calendar, as the card it connects through. */
+const ONBOARDING_SLUG = {
+  google: "google-calendar",
+  icloud: "icloud-calendar",
+  outlook: "outlook-calendar",
+} as const;
 /** Not a source a person connects on the first day. */
 const NOT_A_SOURCE = new Set(["needt-api"]);
 export const MAX_TILES = 12;
@@ -111,6 +118,21 @@ export function tileDepth(
 export function defaultPicks(sources: readonly CnItem[]): string[] {
   const have = new Set(sources.map((s) => s.slug));
   return DEFAULT_PICKS.filter((s) => have.has(s));
+}
+
+/**
+ * What step 1 opens with: the calendars picked in onboarding that this server
+ * can connect, else the default picks.
+ */
+export function openingPicks(
+  sources: readonly CnItem[],
+  calendars: readonly (keyof typeof ONBOARDING_SLUG)[]
+): string[] {
+  const want = new Set<string>(calendars.map((c) => ONBOARDING_SLUG[c]));
+  const picked = sources
+    .filter((s) => want.has(s.slug) && s.configured)
+    .map((s) => s.slug);
+  return picked.length ? picked : defaultPicks(sources);
 }
 
 export type SourceStatus = "done" | "skipped" | "active" | "queued";
@@ -196,15 +218,17 @@ function writeRun(key: string, run: SetupRun | null) {
 
 /**
  * The setup's state over the connections controller's cards. `run` is null
- * while it is closed. Nothing opens or comes back until both the cards and
- * the person's settings are in, so step 2 never draws against an empty list.
+ * while it is closed. Nothing opens or comes back until the cards, the
+ * person's settings and the onboarding answers are in, so step 2 never draws
+ * against an empty list.
  */
 export function useConnectionsSetup(items: readonly CnItem[], loaded: boolean) {
   const settings = useSettings();
   const setPref = useSetPref();
   const userId = settings.data?.userId;
   const seen = settings.data?.prefs?.[SETUP_PREF];
-  const ready = loaded && !!settings.data;
+  const calendars = useOnboardingCalendars();
+  const ready = loaded && !!settings.data && !!calendars;
   const key = setupRunKey(userId);
   const [run, setRunState] = useState<SetupRun | null>(null);
   const checked = useRef(false);
@@ -241,17 +265,21 @@ export function useConnectionsSetup(items: readonly CnItem[], loaded: boolean) {
   useEffect(() => {
     if (checked.current || !ready) return;
     checked.current = true;
+    // A link to the AI tools tab: the setup waits for a plain visit.
+    if (window.location.hash === "#ai") return;
     const saved = readRun(key);
     if (saved) return setRunState(saved);
     const said =
       typeof seen === "string" ? seen : readSession(setupSeenKey(userId));
-    /* A link to one AI tool's steps is not the place for the calendar setup. */
-    const askedForAi = new URLSearchParams(window.location.search).has("ai");
-    if (!askedForAi && shouldAutoOpen(items, ready, said))
-      setRunState({ step: 1, picked: defaultPicks(sources), skipped: [] });
+    if (shouldAutoOpen(items, ready, said))
+      setRunState({
+        step: 1,
+        picked: openingPicks(sources, calendars ?? []),
+        skipped: [],
+      });
     // Nothing left to set up (a calendar is already there): the step is done.
     else if (offerAi) offer();
-  }, [ready, key, items, sources, seen, userId, offerAi, offer]);
+  }, [ready, key, items, sources, calendars, seen, userId, offerAi, offer]);
 
   /**
    * Saves the dismissal to the person's settings, once more after a second
@@ -274,8 +302,13 @@ export function useConnectionsSetup(items: readonly CnItem[], loaded: boolean) {
     [setPref, userId]
   );
   const open = useCallback(
-    () => setRun({ step: 1, picked: defaultPicks(sources), skipped: [] }),
-    [setRun, sources]
+    () =>
+      setRun({
+        step: 1,
+        picked: openingPicks(sources, calendars ?? []),
+        skipped: [],
+      }),
+    [setRun, sources, calendars]
   );
   /** Closes it for good: it does not open by itself again. */
   const close = useCallback(

@@ -63,6 +63,11 @@ jest.mock("@/components/needt3/connections/CalDavForm", () => ({
 jest.mock("@tanstack/react-query", () => ({
   useQueryClient: () => ({ invalidateQueries: jest.fn() }),
 }));
+/** The calendars picked in onboarding; undefined while they load. */
+let onboardingCalendars: string[] | undefined = [];
+jest.mock("@/lib/needt3/hooks/onboarding-calendars", () => ({
+  useOnboardingCalendars: () => onboardingCalendars,
+}));
 // The Telegram card has its own suite (TelegramCard.dom.test.ts); here the
 // server lists no channel, so the grid is the catalogue alone.
 jest.mock("../useTelegramChannel", () => ({
@@ -236,6 +241,7 @@ beforeEach(() => {
   viewerIsAdmin = false;
   catalogRows = null;
   planKind = "monthly";
+  onboardingCalendars = [];
   window.localStorage.clear();
   window.sessionStorage.clear();
   // The first-visit setup has its own suite at the end of this file.
@@ -992,15 +998,15 @@ describe("the first-visit setup", () => {
     click($("[data-cs-tile=notion]"));
     expect(text("[data-cs-continue]")).toBe("Continue (4)");
   });
-  it("Skip for now is saved to the person's settings and survives a sign-out", () => {
+  it("Skip for now closes the setup at once and is saved, surviving a sign-out", async () => {
     render();
     click($("[data-cs-skip]"));
-    expect(step()).toBe("3");
-    expect(text(".cs-title")).toBe("Set up later");
-    expect(serverPrefs.current[SETUP_PREF]).toBe("skipped");
-    click($("[data-cs-go]"));
     expect(step()).toBeNull();
     expect($("[data-cn-card]")).not.toBeNull();
+    expect(serverPrefs.current[SETUP_PREF]).toBe("skipped");
+    expect(window.sessionStorage.getItem(RUN)).toBeNull();
+    await frame();
+    expect(document.activeElement).toBe($("[data-cn-setup-open]"));
     // Sign-out wipes the device's storage; the setting is on the server.
     window.localStorage.clear();
     window.sessionStorage.clear();
@@ -1116,6 +1122,47 @@ describe("the first-visit setup", () => {
     click($("[data-cn-setup-open]"));
     expect(step()).toBe("1");
   });
+
+  it("opened with #ai shows AI tools; a later plain visit still gets the setup", () => {
+    window.history.replaceState(null, "", "/connections#ai");
+    render();
+    expect(step()).toBeNull();
+    expect($("[role=tab][aria-selected=true]").textContent).toContain("AI");
+    expect(serverPrefs.writes).toBe(0);
+    window.localStorage.clear();
+    window.history.replaceState(null, "", "/connections");
+    remount();
+    expect(step()).toBe("1");
+  });
+  it.each([
+    [["google"], ["google-calendar"]],
+    [["icloud"], ["icloud-calendar"]],
+    [
+      ["icloud", "google"],
+      ["google-calendar", "icloud-calendar"],
+    ],
+  ])("preselects what onboarding picked: %j", (said, want) => {
+    onboardingCalendars = said;
+    render();
+    expect(pressed()).toEqual(want);
+  });
+  it("keeps the usual picks when the picked provider is not configured", () => {
+    onboardingCalendars = ["google"];
+    catalogRows = CATALOG.map((e) =>
+      e.slug === "google-calendar" ? { ...e, configured: false } : e
+    );
+    viewerIsAdmin = true;
+    render();
+    expect(pressed()).toEqual(["google-calendar", "gmail", "icloud-calendar"]);
+  });
+  it("waits for the onboarding answers before it opens", () => {
+    onboardingCalendars = undefined;
+    render();
+    expect(step()).toBeNull();
+    onboardingCalendars = ["icloud"];
+    render();
+    expect(pressed()).toEqual(["icloud-calendar"]);
+  });
 });
 
 /* A calendar picked in onboarding: "Connect your AI" follows this step. */
@@ -1128,15 +1175,13 @@ describe("Connect your AI after the calendar step", () => {
     await flush();
   };
 
-  it("waits while the setup is open, then follows Go to Connections", async () => {
+  it("waits while the setup is open, then follows Skip for now", async () => {
     pending();
     render();
     await settle();
     expect(goToConnectAi).not.toHaveBeenCalled();
+    // "Skip for now" leaves the setup at once: the calendar step is over.
     click($("[data-cs-skip]"));
-    await settle();
-    expect(goToConnectAi).not.toHaveBeenCalled();
-    click($("[data-cs-go]"));
     await settle();
     expect(goToConnectAi).toHaveBeenCalledTimes(1);
     expect(goToConnectAi).toHaveBeenCalledWith("/connections");
