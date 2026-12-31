@@ -1,17 +1,18 @@
-import { CalendarEvent, ConnectedAccount, Prisma } from "@prisma/client";
-import ICAL from "ical.js";
-import { DAVDepth, DAVResponse, createDAVClient } from "tsdav";
-
-import { APP_NAME } from "@/lib/app-config";
-import { openConnectedAccountTokens } from "@/lib/connected-account-secrets";
-import { newDate, newDateFromYMD } from "@/lib/date-utils";
-import { logger } from "@/lib/logger";
-import { prisma } from "@/lib/prisma";
-
 import {
   UnsafeFetchError,
   assertPublicHost,
 } from "@/services/oauth/safe-fetch";
+import { CalendarEvent, ConnectedAccount, Prisma } from "@prisma/client";
+import ICAL from "ical.js";
+import { DAVDepth, DAVResponse } from "tsdav";
+
+import { APP_NAME } from "@/lib/app-config";
+import { newCalDAVClient } from "@/lib/caldav-client";
+import { openConnectedAccountTokens } from "@/lib/connected-account-secrets";
+import { newDate, newDateFromYMD } from "@/lib/date-utils";
+import { logger } from "@/lib/logger";
+import { prisma } from "@/lib/prisma";
+import { PUBLIC_ONLY } from "@/lib/public-dispatcher";
 
 import { CalendarEventWithFeed } from "@/types/calendar";
 
@@ -151,14 +152,15 @@ export class CalDAVCalendarService {
    * later resolve somewhere internal, and event hrefs come from the server's
    * own answers. So each request is limited to the account's own origin (the
    * only place the Basic credentials may go), the host is re-checked as public
-   * right now, and redirects are not followed.
+   * right now and once more as the connection is made, and redirects are not
+   * followed.
    */
   private async davFetch(
     url: string,
     init: RequestInit = {}
   ): Promise<Response> {
     const target = await assertCalDAVRequestUrl(url, this.account.caldavUrl);
-    return fetch(target, { ...init, redirect: "manual" });
+    return fetch(target, { ...PUBLIC_ONLY, ...init, redirect: "manual" });
   }
 
   /**
@@ -176,15 +178,13 @@ export class CalDAVCalendarService {
 
     try {
       // Use type assertion to tell TypeScript this is our extended client type
-      this.client = (await createDAVClient({
-        serverUrl: this.account.caldavUrl,
-        credentials: {
-          username: this.account.caldavUsername || this.account.email,
-          password: this.account.accessToken,
-        },
-        authMethod: "Basic",
-        defaultAccountType: "caldav",
-      })) as unknown as ExtendedDAVClient;
+      const client = newCalDAVClient(
+        this.account.caldavUrl,
+        this.account.caldavUsername || this.account.email,
+        this.account.accessToken
+      );
+      await client.login();
+      this.client = client as unknown as ExtendedDAVClient;
 
       return this.client;
     } catch (error) {

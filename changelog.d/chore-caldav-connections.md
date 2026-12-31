@@ -1,0 +1,1 @@
+- Security: a CalDAV account connects to servers on the public internet only, wherever its server points it.
