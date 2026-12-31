@@ -94,7 +94,7 @@
     <nav class="toc" aria-label="On this page"><span class="fh2">Start</span><a href="#quickstart">Quickstart</a><a href="#auth">Authentication</a><span class="fh2">Reference</span><a href="#reference">Endpoints</a><a href="#tasks">Tasks</a><a href="#schedule">Schedule</a><a href="#control">Control</a><a href="#errors">Errors</a><span class="fh2">Recipes</span><a href="#shortcuts">Apple Shortcuts</a><a href="#automations">n8n, Zapier, Make</a></nav>
     <article class="prose">
 <h2 id="quickstart"><i>Quickstart</i></h2>
-<p>The API is part of Pro and Lifetime (and the 14-day trial). Create a token in <span class="ui">Settings → Connections → Needt API</span>, keep it in an environment variable, and add your first task. Needt schedules it into free time and returns it with its slot.</p>
+<p>The API works on every plan, Free included. Create a token in <span class="ui">Settings → Connections → Needt API</span>, keep it in an environment variable, and add your first task. Needt schedules it into free time and returns it with its slot.</p>
 <div class="code"><div class="code-h"><span>Terminal</span><button class="copy" data-copy="#code-13">Copy</button></div><pre><code id="code-13">export NEEDT_TOKEN=&quot;needt_…&quot;</code></pre></div>
 <div class="code"><div class="code-h"><span>Create a task</span><button class="copy" data-copy="#code-14">Copy</button></div><pre><code id="code-14">curl -X POST https://use.needt.app/api/connect/tasks \
   -H &quot;Authorization: Bearer $NEEDT_TOKEN&quot; \
