@@ -22,7 +22,7 @@
  * vocabulary is an argument too, so a real workspace passes its own projects
  * and the parser never reaches for a global.
  */
-import { addCalendarDays, startOfDay } from "@/lib/date-utils";
+import { addCalendarDays, newDateFromYMD, startOfDay } from "@/lib/date-utils";
 import {
   dateLabel,
   parseDueDate,
@@ -242,27 +242,39 @@ function weekdayFromStem(stem: string): number {
   return DOW_NAMES.findIndex((name) => name.startsWith(stem.toLowerCase()));
 }
 
+/** "30 dec" on 2 January is the one just gone; "15 aug" then is the next. */
+const PAST_DAYS = 31;
+
 /**
  * A relative day word, or an explicit day and month, resolved against `now`.
  *
- * The explicit form goes through `parseDueDate`, which owns the no-year rule
- * for the whole product: a label more than six months away belongs to the
- * neighbouring year, which is what makes "31 Dec" read correctly on 1 January.
- * Two copies of that rule would disagree every New Year.
+ * The explicit form without a year goes through `parseDueDate`, which owns the
+ * no-year rule for the whole product: a label more than six months away belongs
+ * to the neighbouring year, which is what makes "31 Dec" read correctly on
+ * 1 January. Two copies of that rule would disagree every New Year. A line
+ * being written is a plan, though: a day longer than `PAST_DAYS` ago means the
+ * coming one.
  */
 function readDay(words: string, now: Date): { on: Date; label: string } | null {
   const word = words.toLowerCase().trim();
 
-  const dayMonth = /^(\d{1,2})\s+([a-z]{3,})$/.exec(word);
-  const monthDay = /^([a-z]{3,})\s+(\d{1,2})$/.exec(word);
+  const dayMonth = /^(\d{1,2})\s+([a-z]{3,})(?:\s+(\d{4}))?$/.exec(word);
+  const monthDay = /^([a-z]{3,})\s+(\d{1,2})(?:\s+(\d{4}))?$/.exec(word);
   const explicit = dayMonth
     ? `${dayMonth[1]} ${dayMonth[2].slice(0, 3)}`
     : monthDay
       ? `${monthDay[2]} ${monthDay[1].slice(0, 3)}`
       : null;
   if (explicit) {
-    const on = parseDueDate(explicit, now);
-    return on ? { on: startOfDay(on), label: dateLabel(on) } : null;
+    const near = parseDueDate(explicit, now);
+    if (!near) return null;
+    const said = (dayMonth ?? monthDay)?.[3];
+    const [date, stem] = explicit.split(" ");
+    const month = MONTHS.findIndex((name) => name.toLowerCase() === stem);
+    const past = near < addCalendarDays(startOfDay(now), -PAST_DAYS);
+    const year = said ? Number(said) : near.getFullYear() + (past ? 1 : 0);
+    const on = newDateFromYMD(year, month, Number(date));
+    return { on: startOfDay(on), label: dateLabel(on) };
   }
 
   if (word === "today" || word === "tonight") {
@@ -357,7 +369,7 @@ const PRIORITY_LABELS: Readonly<Record<CoPriority, string>> = Object.freeze({
 const RE_REPEAT = new RegExp(
   `\\b(every day|every week|every month|every (?:${DOW_STEMS})day|daily|weekly|monthly)\\b`
 );
-const RE_DAY_WORDS = `today|tonight|tomorrow|tom|this weekend|next week|in \\d+ days?|\\d{1,2} (?:${MONTH_STEMS})[a-z]*|(?:${MONTH_STEMS})[a-z]* \\d{1,2}|(?:${DOW_STEMS})(?:day)?`;
+const RE_DAY_WORDS = `today|tonight|tomorrow|tom|this weekend|next week|in \\d+ days?|\\d{1,2} (?:${MONTH_STEMS})[a-z]*(?: 20\\d{2})?|(?:${MONTH_STEMS})[a-z]* \\d{1,2}(?: 20\\d{2})?|(?:${DOW_STEMS})(?:day)?`;
 // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
 const RE_DEADLINE = new RegExp(`\\b(?:by|due) (${RE_DAY_WORDS})\\b`);
 const RE_DURATION = new RegExp(

@@ -85,7 +85,13 @@ export function toDate(v: unknown, today: string): string | null {
   const dm = /^(\d{1,2})\s+([a-z]{3})/.exec(w);
   if (dm) {
     const mi = MONTHS.findIndex((m) => m.toLowerCase() === dm[2]);
-    if (mi > -1) return `${today.slice(0, 4)}-${pad2(mi + 1)}-${pad2(+dm[1])}`;
+    if (mi > -1) {
+      // No year in the words: the nearest one, as `parseDueDate` reads it.
+      const year = Number(today.slice(0, 4));
+      const inYear = (y: number) => `${y}-${pad2(mi + 1)}-${pad2(+dm[1])}`;
+      const drift = daysBetween(today, inYear(year));
+      return inYear(year + (drift > 182 ? -1 : drift < -182 ? 1 : 0));
+    }
   }
   const di = DOW_LONG.findIndex((d) => w.length >= 3 && d.startsWith(w));
   if (di > -1) return addDays(today, (di - dow + 7) % 7);

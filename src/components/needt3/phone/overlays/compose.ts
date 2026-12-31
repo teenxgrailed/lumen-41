@@ -39,7 +39,9 @@ export function vocabularyOf(projects: readonly V3Project[]): CoVocabulary {
 
 /** A parsed day as the person's "YYYY-MM-DD": their own today decides "tomorrow". */
 function dayOfFacet(facet: { text: string; on: Date }, today: string): string {
-  const words = facet.text.replace(/^(by|due)\s+/i, "");
+  const words = facet.text.replace(/^(by|due|on)\s+/i, "");
+  // "5 jan": the parser knows which January; `toDate` reads this year's.
+  if (/\d/.test(words) && !/^in /i.test(words)) return toLocalDateKey(facet.on);
   return toDate(words, today) ?? toLocalDateKey(facet.on);
 }
 
@@ -120,14 +122,17 @@ export function writeFacet(
 
 /**
  * A day from the native date field ("2026-12-24") as the words the line
- * reads back ("dec 24"; the parser takes the next such day). "" for anything
- * that is not a date.
+ * reads back ("dec 24"), with the year when the parser would take another one.
+ * "" for anything that is not a date.
  */
-export function dateWords(day: string): string {
-  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(day);
+export function dateWords(day: string, now: Date): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
   if (!m) return "";
-  const month = MONTHS[Number(m[1]) - 1];
-  return month ? `${month.toLowerCase()} ${Number(m[2])}` : "";
+  const month = MONTHS[Number(m[2]) - 1];
+  if (!month) return "";
+  const words = `${month.toLowerCase()} ${Number(m[3])}`;
+  const read = coParse(words, now).found.date;
+  return read && toLocalDateKey(read.on) === day ? words : `${words} ${m[1]}`;
 }
 
 /** The last day the line can say: the parser reads "dec 24" as the next one. */

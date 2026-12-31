@@ -309,7 +309,7 @@ export function PkComposer({ open, onClose }: PkComposerProps) {
               min={today}
               max={dateWordsMax(today)}
               onChange={(e) => {
-                const words = dateWords(e.target.value);
+                const words = dateWords(e.target.value, newDate());
                 if (words)
                   write(k, k === "deadline" ? `by ${words}` : words, keepOpen);
               }}
