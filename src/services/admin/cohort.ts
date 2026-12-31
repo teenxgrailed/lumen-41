@@ -1,4 +1,5 @@
 import { newDate } from "@/lib/date-utils";
+import { onboardingAnswersSchema } from "@/lib/onboarding/answers";
 import { FIRST_REPLAN_DEMO_SOURCE } from "@/lib/onboarding/first-replan";
 import { ONBOARDING_SOURCE } from "@/lib/onboarding/server";
 import { prisma } from "@/lib/prisma";
@@ -26,6 +27,12 @@ export interface AdminCohort {
   signups: number;
   /** Onboarding finished, or skipped in the older `/setup` flow. */
   onboardingDone: number;
+  /**
+   * People who typed a task of their own inside onboarding, next to the
+   * ready-made ones, out of those who finished it with readable answers. Read
+   * from the saved answers, so a task renamed or deleted later still counts.
+   */
+  typedOwnTaskInOnboarding: { people: number; outOf: number };
   /**
    * People with at least one task of their own still in the database, the
    * Trash included. Tasks they imported or asked an assistant for count. Ideas,
@@ -55,6 +62,18 @@ export interface CohortUser {
   createdAt: Date | null;
   lastActiveAt: Date | null;
   onboardingCompletedAt: Date | null;
+  userSettings: { onboarding: unknown } | null;
+}
+
+const typedSchema = onboardingAnswersSchema.pick({ own: true });
+
+/**
+ * Whether the person typed a task of their own, also when it was switched off
+ * again before the week was written. Null when there are no answers to read.
+ */
+export function typedOwnTask(saved: unknown): boolean | null {
+  const parsed = typedSchema.safeParse(saved);
+  return parsed.success ? parsed.data.own.length > 0 : null;
 }
 
 const utcDay = (date: Date) => date.toISOString().slice(0, 10);
@@ -76,10 +95,19 @@ export function computeCohort(
     const day = utcDay(lastActiveAt);
     visits.set(day, (visits.get(day) ?? 0) + 1);
   }
+  const typed = users
+    .filter((user) => user.onboardingCompletedAt)
+    .map((user) => typedOwnTask(user.userSettings?.onboarding));
+  const readable = typed.filter((value) => value !== null);
+  const unread = typed.length - readable.length;
   return {
     ...range,
     signups: users.length,
     onboardingDone: users.filter((user) => user.onboardingCompletedAt).length,
+    typedOwnTaskInOnboarding: {
+      people: readable.filter(Boolean).length,
+      outOf: readable.length,
+    },
     firstOwnTask: users.filter((user) => withOwnTask.has(user.id)).length,
     lastVisit: {
       cameBack: COHORT_RETURN_DAYS.map((day) => {
@@ -103,6 +131,16 @@ export function computeCohort(
       unknown,
     },
     warnings: [
+      ...(unread > 0
+        ? [
+            `typedOwnTaskInOnboarding leaves out ${unread} who finished without saved answers (skipped, or used the older /setup).`,
+          ]
+        : []),
+      ...(readable.length > 0
+        ? [
+            "typedOwnTaskInOnboarding can be too low: text left in the box without Add is not saved, and a second run or another browser replaces the answers.",
+          ]
+        : []),
       ...(range.from < STORED_SINCE.onboarding
         ? [
             `Onboarding is stored since about ${STORED_SINCE.onboarding}; earlier finishes are missing.`,
@@ -146,6 +184,7 @@ export async function getAdminCohort(
       createdAt: true,
       lastActiveAt: true,
       onboardingCompletedAt: true,
+      userSettings: { select: { onboarding: true } },
     },
   });
   const ownerEmails = internalEmailsFromEnv();

@@ -1,5 +1,10 @@
-import { computeCohort, getAdminCohort } from "@/services/admin/cohort";
+import {
+  computeCohort,
+  getAdminCohort,
+  typedOwnTask,
+} from "@/services/admin/cohort";
 
+import { startingAnswers } from "@/lib/onboarding/answers";
 import { prisma } from "@/lib/prisma";
 
 jest.mock("@/lib/prisma", () => ({
@@ -21,6 +26,7 @@ const user = (
   createdAt: at(createdAt),
   lastActiveAt: lastActiveAt ? at(lastActiveAt) : null,
   onboardingCompletedAt: done ? at(createdAt) : null,
+  userSettings: null as { onboarding: unknown } | null,
 });
 
 describe("computeCohort", () => {
@@ -47,6 +53,7 @@ describe("computeCohort", () => {
       ...range,
       signups: 5,
       onboardingDone: 2,
+      typedOwnTaskInOnboarding: { people: 0, outOf: 0 },
       firstOwnTask: 1,
       lastVisit: {
         cameBack: [
@@ -62,7 +69,7 @@ describe("computeCohort", () => {
         ],
         unknown: 1,
       },
-      warnings: [],
+      warnings: [expect.stringMatching(/leaves out 2 who finished/)],
       generatedAt: NOW.toISOString(),
     });
   });
@@ -82,6 +89,59 @@ describe("computeCohort", () => {
       firstOwnTask: 0,
       lastVisit: { byDay: [], unknown: 0 },
     });
+  });
+});
+
+describe("a task typed inside onboarding", () => {
+  // The flow's own starting point: ready-made tasks are already picked.
+  const ready = startingAnswers();
+  const typed = {
+    ...ready,
+    own: [
+      { id: "own1", area: "work", title: "Call Anna", minutes: 15, rep: 1 },
+    ],
+  };
+
+  it("tells a typed task from ready-made ones", () => {
+    expect(ready.picks.length).toBeGreaterThan(0);
+    expect(typedOwnTask(ready)).toBe(false);
+    expect(typedOwnTask(typed)).toBe(true);
+  });
+
+  it("still counts a typed task that was switched off again", () => {
+    expect(typedOwnTask({ ...typed, reps: { own1: 0 } })).toBe(true);
+    expect(typedOwnTask({ ...typed, areas: ["fitness"] })).toBe(true);
+  });
+
+  it("does not guess without answers", () => {
+    expect(typedOwnTask(null)).toBeNull();
+    expect(typedOwnTask(undefined)).toBeNull();
+    expect(typedOwnTask("broken")).toBeNull();
+  });
+
+  it("counts finished people only, says who it leaves out, gives no title", () => {
+    const person = (id: string, onboarding: unknown, done = true) => ({
+      ...user(id, "2026-12-10T10:00", "2026-12-10T10:30", done),
+      userSettings: { onboarding },
+    });
+    const cohort = computeCohort(
+      { from: "2026-12-01", to: "2026-12-31" },
+      [
+        person("a", typed),
+        person("b", ready),
+        person("c", null),
+        person("d", typed, false),
+      ],
+      new Set(),
+      NOW
+    );
+    expect(cohort.onboardingDone).toBe(3);
+    expect(cohort.typedOwnTaskInOnboarding).toEqual({ people: 1, outOf: 2 });
+    expect(cohort.warnings).toEqual([
+      expect.stringMatching(/leaves out 1 who finished/),
+      expect.stringMatching(/can be too low/),
+    ]);
+    expect(JSON.stringify(cohort)).not.toContain("Anna");
   });
 });
 
