@@ -114,7 +114,11 @@ describe("needt_reminders", () => {
     const result = await call("needt_reminders", { taskId: "t1" });
     expect(result.isError).toBe(false);
     expect(result.payload.reminders).toEqual([view]);
-    expect(listReminders).toHaveBeenCalledWith("user-1", { taskId: "t1" });
+    expect(listReminders).toHaveBeenCalledWith(
+      "user-1",
+      { taskId: "t1" },
+      undefined
+    );
   });
 
   it("refuses to set one without the write scope", async () => {
@@ -139,11 +143,15 @@ describe("needt_reminders", () => {
       atTime: "09:00",
     });
     expect(set.isError).toBe(false);
-    expect(createReminder).toHaveBeenCalledWith("user-1", {
-      taskId: "t1",
-      offsetMinutes: 1440,
-      atTime: "09:00",
-    });
+    expect(createReminder).toHaveBeenCalledWith(
+      "user-1",
+      {
+        taskId: "t1",
+        offsetMinutes: 1440,
+        atTime: "09:00",
+      },
+      undefined
+    );
 
     jest
       .mocked(updateReminder)
@@ -153,9 +161,14 @@ describe("needt_reminders", () => {
       id: "r1",
       until: "2026-10-28T09:00:00.000Z",
     });
-    expect(updateReminder).toHaveBeenCalledWith("user-1", "r1", {
-      snoozeUntil: "2026-10-28T09:00:00.000Z",
-    });
+    expect(updateReminder).toHaveBeenCalledWith(
+      "user-1",
+      "r1",
+      {
+        snoozeUntil: "2026-10-28T09:00:00.000Z",
+      },
+      undefined
+    );
 
     jest
       .mocked(deleteReminder)
@@ -165,7 +178,7 @@ describe("needt_reminders", () => {
       id: "r1",
     });
     expect(removed.isError).toBe(false);
-    expect(deleteReminder).toHaveBeenCalledWith("user-1", "r1");
+    expect(deleteReminder).toHaveBeenCalledWith("user-1", "r1", undefined);
   });
 
   it("asks for an id before changing one", async () => {

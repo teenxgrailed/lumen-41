@@ -10,7 +10,7 @@ export async function POST(
 ) {
   const auth = await authenticateConnectorRequest(
     request,
-    WorkspaceRole.VIEWER
+    WorkspaceRole.EDITOR
   );
   if ("response" in auth) return auth.response;
   const { id } = await params;

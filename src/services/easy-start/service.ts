@@ -343,10 +343,17 @@ export type ApplyOutcome =
  */
 export async function applyProposal(
   proposalId: string,
-  userId: string
+  userId: string,
+  /** The workspace the caller is limited to, when it is. */
+  workspaceId?: string
 ): Promise<ApplyOutcome> {
   const proposal = await prisma.easyStartProposal.findFirst({
-    where: { id: proposalId, userId, status: "pending" },
+    where: {
+      id: proposalId,
+      userId,
+      status: "pending",
+      ...(workspaceId ? { task: { workspaceId } } : {}),
+    },
   });
   if (!proposal) return { status: "not_found" };
   const settings = await easyStartSettings(userId);
@@ -415,9 +422,19 @@ export async function applyProposal(
 }
 
 /** Dismiss a pending proposal. */
-export async function dismissProposal(proposalId: string, userId: string) {
+export async function dismissProposal(
+  proposalId: string,
+  userId: string,
+  /** The workspace the caller is limited to, when it is. */
+  workspaceId?: string
+) {
   const result = await prisma.easyStartProposal.updateMany({
-    where: { id: proposalId, userId, status: "pending" },
+    where: {
+      id: proposalId,
+      userId,
+      status: "pending",
+      ...(workspaceId ? { task: { workspaceId } } : {}),
+    },
     data: { status: "dismissed", resolvedAt: newDate() },
   });
   return result.count > 0;

@@ -17,7 +17,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
   );
   if (auth.response) return auth.response;
   const { id } = await params;
-  return getReminderResponse(auth.userId, id);
+  return getReminderResponse(auth.userId, id, auth.bounds);
 }
 
 export async function PATCH(request: NextRequest, { params }: RouteContext) {
@@ -27,7 +27,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
   );
   if (auth.response) return auth.response;
   const { id } = await params;
-  return updateReminderResponse(auth.userId, id, request);
+  return updateReminderResponse(auth.userId, id, request, auth.bounds);
 }
 
 export async function DELETE(request: NextRequest, { params }: RouteContext) {
@@ -37,5 +37,5 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
   );
   if (auth.response) return auth.response;
   const { id } = await params;
-  return deleteReminderResponse(auth.userId, id);
+  return deleteReminderResponse(auth.userId, id, auth.bounds);
 }

@@ -1,0 +1,1 @@
+- Security: a connection made for one workspace sees the action log, reminders and easy start proposals of that workspace only.

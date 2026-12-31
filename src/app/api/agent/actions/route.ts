@@ -8,7 +8,8 @@ const LOG_SOURCE = "agent-actions";
 
 /**
  * The caller's own action log, newest first. Filters: `runId`, `limit`
- * (1-100, default 50). Only the caller's actions are ever returned.
+ * (1-100, default 50). Only the caller's actions are ever returned, and to a
+ * connection made for one workspace only that workspace's.
  */
 export async function GET(request: NextRequest) {
   const auth = await authenticateAgentRequest(request, LOG_SOURCE);
@@ -20,7 +21,11 @@ export async function GET(request: NextRequest) {
     100
   );
   const actions = await prisma.agentAction.findMany({
-    where: { userId: auth.userId, ...(runId ? { runId } : {}) },
+    where: {
+      userId: auth.userId,
+      ...(auth.bounds ? { workspaceId: auth.bounds.workspaceId } : {}),
+      ...(runId ? { runId } : {}),
+    },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: limit,
     select: {

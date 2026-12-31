@@ -55,6 +55,7 @@ export async function authenticateAgentRequest(
       userId: auth.userId,
       workspace: auth.workspace,
       actor: "mcp" as OpActor,
+      bounds: auth.bounds,
     };
   }
   const auth = await authenticateRequest(request, logSource, {

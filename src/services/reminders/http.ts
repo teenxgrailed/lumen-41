@@ -2,6 +2,7 @@
  * (bearer token): same validation, same bodies. */
 import { NextResponse } from "next/server";
 
+import type { ConnectionBounds } from "@/services/connectors/auth";
 import { z } from "zod";
 
 import {
@@ -53,25 +54,34 @@ const listQuery = z.object({
 
 export async function listRemindersResponse(
   userId: string,
-  params: URLSearchParams
+  params: URLSearchParams,
+  bounds?: ConnectionBounds
 ) {
   const parsed = listQuery.safeParse(Object.fromEntries(params));
   if (!parsed.success) return invalid(parsed.error);
-  const reminders = await listReminders(userId, parsed.data);
+  const reminders = await listReminders(userId, parsed.data, bounds);
   return NextResponse.json(
     { reminders },
     { headers: { "Cache-Control": "no-store" } }
   );
 }
 
-export async function createReminderResponse(userId: string, request: Request) {
+export async function createReminderResponse(
+  userId: string,
+  request: Request,
+  bounds?: ConnectionBounds
+) {
   const parsed = reminderCreateSchema.safeParse(await readJson(request));
   if (!parsed.success) return invalid(parsed.error);
-  return fromResult(await createReminder(userId, parsed.data), 201);
+  return fromResult(await createReminder(userId, parsed.data, bounds), 201);
 }
 
-export async function getReminderResponse(userId: string, id: string) {
-  const row = await getReminder(userId, id);
+export async function getReminderResponse(
+  userId: string,
+  id: string,
+  bounds?: ConnectionBounds
+) {
+  const row = await getReminder(userId, id, bounds);
   if (!row) {
     return NextResponse.json({ error: "Reminder not found" }, { status: 404 });
   }
@@ -81,15 +91,20 @@ export async function getReminderResponse(userId: string, id: string) {
 export async function updateReminderResponse(
   userId: string,
   id: string,
-  request: Request
+  request: Request,
+  bounds?: ConnectionBounds
 ) {
   const parsed = reminderUpdateSchema.safeParse(await readJson(request));
   if (!parsed.success) return invalid(parsed.error);
-  return fromResult(await updateReminder(userId, id, parsed.data));
+  return fromResult(await updateReminder(userId, id, parsed.data, bounds));
 }
 
-export async function deleteReminderResponse(userId: string, id: string) {
-  const result = await deleteReminder(userId, id);
+export async function deleteReminderResponse(
+  userId: string,
+  id: string,
+  bounds?: ConnectionBounds
+) {
+  const result = await deleteReminder(userId, id, bounds);
   return result.ok
     ? new NextResponse(null, { status: 204 })
     : fromResult(result);

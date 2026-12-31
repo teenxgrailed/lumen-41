@@ -259,14 +259,18 @@ async function undoLoadedAction(
   return { ...base, status: "undone" };
 }
 
-/** Undo one action. Another user's action is reported as not found. */
+/**
+ * Undo one action. Another user's action is reported as not found, and so is
+ * one outside `workspaceId` when the caller is limited to a workspace.
+ */
 export async function undoAction(
   actionId: string,
   userId: string,
-  actor: OpActor = "user"
+  actor: OpActor = "user",
+  workspaceId?: string
 ) {
   const action = await prisma.agentAction.findFirst({
-    where: { id: actionId, userId },
+    where: { id: actionId, userId, ...(workspaceId ? { workspaceId } : {}) },
   });
   if (!action) throw new OpError("NOT_FOUND", "Action not found");
   return undoLoadedAction(action, actor);
@@ -287,16 +291,17 @@ export type RunUndoResult = {
 export async function undoRun(
   runId: string,
   userId: string,
-  actor: OpActor = "user"
+  actor: OpActor = "user",
+  workspaceId?: string
 ): Promise<RunUndoResult> {
   const run = await prisma.agentRun.findFirst({
-    where: { id: runId, userId },
+    where: { id: runId, userId, ...(workspaceId ? { workspaceId } : {}) },
     select: { id: true },
   });
   if (!run) throw new OpError("NOT_FOUND", "Run not found");
 
   const actions = await prisma.agentAction.findMany({
-    where: { runId, userId },
+    where: { runId, userId, ...(workspaceId ? { workspaceId } : {}) },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
 

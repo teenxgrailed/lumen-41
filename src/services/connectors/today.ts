@@ -394,7 +394,10 @@ export async function todayView(ctx: ConnectContext, now: Date) {
           take: 40,
         })
       : Promise.resolve([]),
-    loadPersonalOccurrences(userId, now, day.end),
+    // Personal time, like events, shows in the personal workspace only.
+    personal
+      ? loadPersonalOccurrences(userId, now, day.end)
+      : Promise.resolve([]),
     prisma.calendarSettings.findUnique({
       where: { userId },
       select: {

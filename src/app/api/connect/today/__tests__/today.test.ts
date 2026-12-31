@@ -272,7 +272,7 @@ describe("scoping", () => {
     });
   });
 
-  it("sends no calendar events from a shared workspace", async () => {
+  it("sends no calendar events or personal time from a shared workspace", async () => {
     jest
       .mocked(resolveWorkspaceAccess)
       .mockResolvedValue(workspace(WorkspaceKind.SHARED));
@@ -280,6 +280,8 @@ describe("scoping", () => {
     const body = await response.json();
     expect(body.event).toBeNull();
     expect(db.calendarEvent.findMany).not.toHaveBeenCalled();
+    expect(body.personalBlock).toBeNull();
+    expect(db.personalBlock.findMany).not.toHaveBeenCalled();
   });
 
   it("answers 404 for a habit that is not the caller's", async () => {
