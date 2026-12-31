@@ -37,6 +37,9 @@ const stub =
       )
     );
 
+jest.mock("@/lib/needt3/hooks/onboarding-calendars", () => ({
+  useOnboardingCalendars: () => [],
+}));
 jest.mock("../../../connections/ConnectionsScreen", () => ({
   ConnectionsScreen: (p: { c: Ctl }) =>
     stub("conn-desktop", {

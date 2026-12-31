@@ -100,6 +100,9 @@ jest.mock("@/lib/needt3/hooks/catalog", () => ({
 jest.mock("@/lib/needt3/hooks/connections", () => ({
   useConnections: () => accountsQ,
 }));
+jest.mock("@/lib/needt3/hooks/onboarding-calendars", () => ({
+  useOnboardingCalendars: () => [],
+}));
 jest.mock("@/lib/needt3/hooks/plan", () => ({ usePlan: () => planQ }));
 
 /* ---- places ---- */
