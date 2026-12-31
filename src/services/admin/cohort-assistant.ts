@@ -5,11 +5,10 @@ import { prisma } from "@/lib/prisma";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const RETURN_DAYS = [7, 14] as const;
 /**
- * Ended sign-ins and an outside client's changes are cleaned up after a while,
- * so for older accounts "never connected" is not known. Only sign-ups this
- * recent are compared.
+ * A sign-in that was revoked is deleted 30 days later, so for older accounts
+ * "never connected" is not known. Only sign-ups this recent are compared.
  */
-export const COMPARED_DAYS = 60;
+export const COMPARED_DAYS = 30;
 /** A split over fewer people than this would describe single persons. */
 export const SMALLEST_GROUP = 3;
 
@@ -113,7 +112,8 @@ export function computeAssistant(
       : null,
     warnings: [
       "Connecting happens inside the app, so whoever came back had more chances to connect: a difference here does not show that connecting made them come back.",
-      `Records of ended connections are cleaned up, so connectedAssistant is too low for older accounts; cameBack compares only people who finished onboarding and signed up in the last ${COMPARED_DAYS} days.`,
+      `cameBack compares only people who finished onboarding and signed up in the last ${COMPARED_DAYS} days: ended connections are deleted after that, so for older accounts connectedAssistant is too low. A revoked Default token is forgotten at once, whatever the age.`,
+      "Somebody whose AI works in Needt while they never open the app counts as not back: see calledOnly.",
       "Connected means any client: a script or the browser extension with a token counts like Claude. A call can be a scheduled run.",
       ...(shown.length < RETURN_DAYS.length && users.length > 0
         ? [
