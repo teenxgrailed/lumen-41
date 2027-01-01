@@ -38,6 +38,7 @@ let host: HTMLDivElement;
 let root: Root;
 
 beforeEach(async () => {
+  jest.mocked(askForReminders).mockClear();
   window.sessionStorage.clear();
   host = document.createElement("div");
   document.body.appendChild(host);
