@@ -912,94 +912,11 @@ export class CalDAVCalendarService {
         return;
       }
 
-      // Get the CalDAV client
-      const client = await this.getClient();
-
-      // For Fastmail compatibility, we'll use a DELETE request to a specific URL
-      // Ensure the calendar path doesn't have a trailing slash
-      const normalizedCalendarPath = calendarPath.endsWith("/")
-        ? calendarPath.slice(0, -1)
-        : calendarPath;
-
-      // Create a URL for the event using the externalEventId
-      const eventUrl = `${normalizedCalendarPath}/${externalEventId}.ics`;
-
-      let response;
-      try {
-        // Try using DELETE method first (works better with some CalDAV servers like Fastmail)
-        response = await this.davFetch(eventUrl, {
-          method: "DELETE",
-          headers: {
-            Authorization:
-              "Basic " +
-              Buffer.from(
-                `${this.account.caldavUsername || this.account.email}:${
-                  this.account.accessToken
-                }`
-              ).toString("base64"),
-          },
-        });
-
-        // Check if the response indicates success (2xx status code)
-        if (response.status < 200 || response.status >= 300) {
-          logger.error(
-            "Server returned error status when deleting event with DELETE",
-            {
-              status: response.status,
-              statusText: response.statusText,
-              calendarPath,
-              eventId: externalEventId,
-              eventUrl,
-              mode,
-            },
-            LOG_SOURCE
-          );
-
-          // If DELETE fails, fall back to the deleteObject method
-          response = await client.deleteObject({
-            url: eventUrl,
-          });
-
-          // Check if the fallback method also failed
-          if (response.status < 200 || response.status >= 300) {
-            logger.error(
-              "Server returned error status when deleting event with fallback method",
-              {
-                status: response.status,
-                statusText: response.statusText,
-                calendarPath,
-                eventId: externalEventId,
-                mode,
-              },
-              LOG_SOURCE
-            );
-            throw new Error(
-              `Failed to delete event on server: ${
-                response.statusText || response.status
-              }`
-            );
-          }
-        }
-      } catch (deleteError) {
-        logger.error(
-          "Failed to delete event on CalDAV server",
-          {
-            error:
-              deleteError instanceof Error
-                ? deleteError.message
-                : "Unknown error",
-            stack:
-              deleteError instanceof Error && deleteError.stack
-                ? deleteError.stack
-                : null,
-            calendarPath,
-            eventUrl,
-            mode,
-          },
-          LOG_SOURCE
-        );
-        throw deleteError;
-      }
+      // An occurrence row stands for its series' object.
+      const uid = event.masterEventId
+        ? (await this.findMaster(event)).externalEventId!
+        : externalEventId;
+      await this.deleteObjectByUid(calendarPath, uid);
 
       // Sync the calendar to update our local database
       await this.syncCalendar(event.feedId, calendarPath, userId);
@@ -1015,6 +932,40 @@ export class CalDAVCalendarService {
         LOG_SOURCE
       );
       throw error;
+    }
+  }
+
+  /**
+   * Deletes the object that holds this UID. A 404 at the guessed address does
+   * not prove it is gone (a server may name its files otherwise): it is only
+   * gone when a search for the UID finds nothing.
+   */
+  private async deleteObjectByUid(
+    calendarPath: string,
+    uid: string
+  ): Promise<void> {
+    const remove = (url: string) =>
+      this.davFetch(url, {
+        method: "DELETE",
+        headers: { Authorization: this.authorization() },
+      });
+    const absent = (status: number) => status === 404 || status === 410;
+
+    let response = await remove(
+      `${calendarPath.replace(/\/$/, "")}/${uid}.ics`
+    );
+    if (absent(response.status)) {
+      const found = await this.findObjectUrl(calendarPath, uid);
+      if (!found) return;
+      response = await remove(found);
+      if (absent(response.status)) return;
+    }
+    if (!response.ok) {
+      throw new Error(
+        `Failed to delete event on server: ${
+          response.statusText || response.status
+        }`
+      );
     }
   }
 
