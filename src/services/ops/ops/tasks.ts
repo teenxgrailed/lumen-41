@@ -16,7 +16,7 @@ import {
   addTaskAttachment,
   deleteTaskAttachment,
 } from "@/services/tasks/attachments";
-import { deadlineForPatch } from "@/services/tasks/deadline";
+import { deadlineForPatch, floorForPatch } from "@/services/tasks/deadline";
 import {
   planRecurringCompletion,
   upsertRecurringOccurrence,
@@ -465,6 +465,11 @@ export const taskUpdate = defineOp({
       if (due !== undefined) {
         data.dueDate = due;
         keys.push("dueDate");
+        const floor = floorForPatch(task, { dueDate: due });
+        if (floor !== undefined) {
+          data.availableFrom = floor;
+          keys.push("availableFrom");
+        }
       }
       // An explicit deadline wins; a moved due date drags an equal one along.
       const nextDeadline = deadlineForPatch(task, {
@@ -959,6 +964,9 @@ export const taskMoveToDay = defineOp({
       data.scheduledEnd = newDate(task.scheduledEnd.getTime() + shiftMs);
     } else {
       data.dueDate = startOfZonedDay(input.date, timeZone);
+      data.availableFrom = floorForPatch(task, {
+        dueDate: data.dueDate as Date,
+      });
     }
     // Always easy start: a move to a later day counts.
     const later = movedToLaterDay(
@@ -974,6 +982,7 @@ export const taskMoveToDay = defineOp({
       "scheduledStart",
       "scheduledEnd",
       "dueDate",
+      "availableFrom",
       ...(later ? (["rescheduleCount"] as const) : []),
     ]);
 
@@ -1445,6 +1454,7 @@ export const taskSpread = defineOp({
       const data: Prisma.TaskUncheckedUpdateInput = {};
       if (!input.notBefore || task.dueDate) {
         data.dueDate = dueDate;
+        data.availableFrom = floorForPatch(task, { dueDate });
         const deadline = deadlineForPatch(task, { dueDate });
         if (deadline !== undefined) data.deadline = deadline;
       }
@@ -1473,6 +1483,7 @@ export const taskSpread = defineOp({
       if (later) data.rescheduleCount = { increment: 1 };
       const fields = pickRestorable(task, [
         "dueDate",
+        "availableFrom",
         "deadline",
         "scheduledStart",
         "scheduledEnd",

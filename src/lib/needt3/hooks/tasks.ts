@@ -24,7 +24,7 @@ import {
   taskFromApi,
   taskPatchToApi,
 } from "@/lib/needt3/map";
-import { withPlacement } from "@/lib/needt3/placement";
+import { withPlacement, withoutPlacement } from "@/lib/needt3/placement";
 import { type TaskFilter, qk } from "@/lib/needt3/query-keys";
 import { serialByKey } from "@/lib/needt3/serial";
 import { tickClosesTask } from "@/lib/needt3/steps";
@@ -151,7 +151,7 @@ const touchesRoadmap = (patch: V3TaskPatch) =>
 export function useUpdateTask() {
   const tz = useTimeZone();
   const qc = useQueryClient();
-  return useUndoableMutation<UpdateVars, V3Task>({
+  const write = useUndoableMutation<UpdateVars, V3Task>({
     scope: [TASKS, [...qk.task("")].slice(0, 2)],
     label: "update the task",
     quiet: (error) => error instanceof RecurringAlreadyDoneError,
@@ -200,6 +200,17 @@ export function useUpdateTask() {
         return saved;
       }),
   });
+  /* Here and not in `request`: Undo then knows planning was on, and its own
+     write goes out as it is. */
+  const { mutateAsync } = write;
+  return {
+    ...write,
+    mutateAsync: useCallback(
+      (vars: UpdateVars) =>
+        mutateAsync({ ...vars, patch: withoutPlacement(vars.patch) }),
+      [mutateAsync]
+    ),
+  };
 }
 
 /** Close or reopen a task. */
