@@ -287,7 +287,7 @@ export const ADMIN_TOOLS: McpTool[] = [
   defineAdminTool({
     name: "needt_admin_unplanned_tasks",
     description:
-      "Admin only, read only. Of the tasks people wrote (or asked an assistant for) since `from`, a UTC day, how many the scheduler looks after (`auto`), have a time set by hand, or have neither and so are never placed (`neverPlaced`), and how many people that touches. `planned` counts the open tasks the scheduler takes now, by how their day is stored. Sums only: no titles, names, emails or ids. Our own accounts, setup tasks, samples, repeats and synced-in tasks are left out. Needs needt.admin.read.",
+      "Admin only, read only. Of the tasks people wrote (or asked an assistant for) since `from`, a UTC day, how many the scheduler looks after (`auto`), have a time set by hand, or have neither and so are never placed (`neverPlaced`), and how many people that touches. `planned` counts the open tasks the scheduler takes now, by how their day is stored. `accounts` counts people with Outlook connected and no calendar from it, with a gap setting that is not read, and with task blocks pushed to their calendar. Sums only: no titles, names, emails or ids. Our own accounts, setup tasks, samples, repeats and synced-in tasks are left out. Needs needt.admin.read.",
     annotations: {
       title: "Admin unplanned tasks",
       readOnlyHint: true,
