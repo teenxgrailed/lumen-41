@@ -57,7 +57,7 @@ const open: HocuspocusProvider[] = [];
 
 /** Somebody's editor on the page. */
 async function openPage(pageId: string) {
-  const issued = await issuePageCollaborationToken(person, pageId);
+  const issued = await issuePageCollaborationToken(person, pageId, null);
   const document = new Y.Doc();
   const provider = await new Promise<HocuspocusProvider>((resolve, reject) => {
     const created = new HocuspocusProvider({
