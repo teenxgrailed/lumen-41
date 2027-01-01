@@ -9,7 +9,9 @@ import type { V3TaskPatch } from "@/lib/needt3/map";
  * ("Later", a step of a project): nobody said it belongs to this week. A
  * caller that says `auto` itself is right.
  */
-export function withPlacement<T extends V3TaskPatch>(draft: T): T {
+export function withPlacement<T extends V3TaskPatch>(
+  draft: T
+): T & Pick<V3TaskPatch, "auto"> {
   if (draft.auto !== undefined) return draft;
   const dated = Boolean(draft.dueDate || draft.deadline);
   const placed = Boolean(draft.scheduledStart || draft.isFixed);
