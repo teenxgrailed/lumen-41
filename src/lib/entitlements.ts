@@ -7,7 +7,11 @@ import {
 } from "@prisma/client";
 
 import { endOfMonth, newDate, startOfMonth } from "@/lib/date-utils";
-import { PLAN_LIMITS, SETUP_TASK_SOURCE } from "@/lib/plan-limits";
+import {
+  HABIT_TASK_SOURCE,
+  PLAN_LIMITS,
+  SETUP_TASK_SOURCE,
+} from "@/lib/plan-limits";
 import { prisma } from "@/lib/prisma";
 import { openTaskWhere } from "@/lib/tasks/open-task";
 
@@ -176,10 +180,14 @@ export async function withHabitSlot<T>(
 
 /**
  * The setup's own tasks do not use up the month's planned tasks: they are the
- * example of what planning does, and on Free they alone could fill it.
+ * example of what planning does, and on Free they alone could fill it. Nor do
+ * the days a habit holds, which are made by Needt, not typed.
  */
-const NOT_FROM_SETUP = {
-  OR: [{ source: null }, { source: { not: SETUP_TASK_SOURCE } }],
+const COUNTED_SOURCE = {
+  OR: [
+    { source: null },
+    { source: { notIn: [SETUP_TASK_SOURCE, HABIT_TASK_SOURCE] } },
+  ],
 };
 
 export async function canAutoScheduleMore(
@@ -193,7 +201,7 @@ export async function canAutoScheduleMore(
         userId,
         ...openTaskWhere(),
         isSample: false,
-        AND: [NOT_FROM_SETUP],
+        AND: [COUNTED_SOURCE],
         lastScheduled: {
           gte: startOfMonth(now),
           lte: endOfMonth(now),

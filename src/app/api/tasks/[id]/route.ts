@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sendConnectorWebhook } from "@/services/connectors/webhooks";
 import { movedToLaterDay } from "@/services/easy-start/moves";
 import { endFocusForCompletedTask } from "@/services/focus/completion-ends-focus";
+import { habitFollowsOccurrence } from "@/services/habits/slots";
 import { IDEA_NO_DATES, ideaPatchRefused } from "@/services/ideas/rules";
 import { rescheduleRemindersSoon } from "@/services/reminders/reminders";
 import { checkStageLink, freeStageSteps } from "@/services/roadmap/stage-link";
@@ -650,6 +651,9 @@ export async function PUT(
     if (effectiveAssigneeId !== null) {
       schedulePushTaskBlock(schedulingUserId, id);
     }
+
+    if (updates.status && updates.status !== task.status)
+      await habitFollowsOccurrence(userId, updatedTask);
 
     if (
       updates.status === TaskStatus.COMPLETED &&

@@ -38,11 +38,13 @@ describe("first-run examples do not count toward Free limits", () => {
     });
   });
 
-  it("the auto-schedule allowance skips what the setup planned", async () => {
+  it("the auto-schedule allowance skips what the setup planned and the days of habits", async () => {
     db.task.count.mockResolvedValue(0);
     await canAutoScheduleMore("u1");
     expect(db.task.count.mock.calls[0][0].where.AND).toEqual([
-      { OR: [{ source: null }, { source: { not: "onboarding" } }] },
+      {
+        OR: [{ source: null }, { source: { notIn: ["onboarding", "habit"] } }],
+      },
     ]);
   });
 

@@ -11,6 +11,7 @@ import {
   startOfWeek,
   toZonedTime,
 } from "@/lib/date-utils";
+import { habitSlotsEnabled } from "@/lib/feature-flags";
 import {
   habitDateFromKey,
   habitDateKey,
@@ -18,6 +19,8 @@ import {
   normalizeUserTimeZone,
 } from "@/lib/habit-completion-date";
 import { prisma } from "@/lib/prisma";
+
+import { comingSlots, occurrenceFollowsHabit, syncHabitSlots } from "./slots";
 
 export async function materializeHabitWeek(
   userId: string,
@@ -36,6 +39,17 @@ export async function materializeHabitWeek(
     },
   });
   if (!habit) return null;
+  if (await habitSlotsEnabled(userId)) {
+    await syncHabitSlots(userId, habitId);
+    const { scheduleResult } = await scheduleAllTasksForUserDetailed(userId, {
+      workspaceId: workspace.workspaceId,
+    });
+    return {
+      habitId,
+      occurrences: (await comingSlots(habitId)).map((at) => at.toISOString()),
+      unscheduled: scheduleResult.unscheduled,
+    };
+  }
   const settings = await prisma.userSettings.findUnique({
     where: { userId },
     select: { timeZone: true, weekStartDay: true },
@@ -191,6 +205,12 @@ export async function setHabitCompletionToday(input: {
     setHabitCompletion(transaction, { ...input, dateKey })
   );
   if (!result) return null;
+  await occurrenceFollowsHabit(
+    input.userId,
+    result.habitId,
+    result.date,
+    result.completed
+  );
   return {
     habitId: result.habitId,
     date: result.date,
@@ -211,7 +231,7 @@ export async function toggleHabitToday(input: {
 }) {
   const dateKey = await habitTodayKey(input.userId, input.now);
   const date = habitDateFromKey(dateKey);
-  return prisma.$transaction(async (transaction) => {
+  const toggled = await prisma.$transaction(async (transaction) => {
     const existing = await transaction.habitCompletion.findUnique({
       where: { habitId_date: { habitId: input.habitId, date } },
       select: { id: true },
@@ -230,4 +250,12 @@ export async function toggleHabitToday(input: {
       completed: result.completed,
     };
   });
+  if (toggled)
+    await occurrenceFollowsHabit(
+      input.userId,
+      toggled.habitId,
+      toggled.date,
+      toggled.completed
+    );
+  return toggled;
 }
