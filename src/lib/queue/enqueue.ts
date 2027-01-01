@@ -12,7 +12,10 @@ import {
   getRescheduleQueue,
   getWebhookRenewQueue,
 } from "@/lib/queue/queues";
-import { CalendarWebhookProvider } from "@/lib/queue/types";
+import {
+  CalendarSyncJobData,
+  CalendarWebhookProvider,
+} from "@/lib/queue/types";
 
 const LOG_SOURCE = "QueueEnqueue";
 let reportedMissingRedis = false;
@@ -127,6 +130,24 @@ export async function enqueueAutoPlan(userId: string) {
     "auto-plan",
     { userId, automatic: true },
     `auto-plan-${userId}`
+  );
+}
+
+/** One event delete at a provider, after its Undo window. */
+export async function enqueueProviderDelete(
+  remove: NonNullable<CalendarSyncJobData["remove"]>,
+  delay: number
+) {
+  if (await skipWhenUnconfigured("provider-delete")) return null;
+  return getCalendarSyncQueue().add(
+    "delete-event",
+    { remove },
+    {
+      delay,
+      removeOnComplete: true,
+      attempts: 5,
+      backoff: { type: "exponential", delay: 30_000 },
+    }
   );
 }
 

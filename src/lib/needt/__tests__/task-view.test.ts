@@ -28,6 +28,7 @@ const baseRow: NeedtTaskRow = {
   startDate: null,
   duration: null,
   placedEstimate: null,
+  replanTrail: null,
   priority: null,
   energyLevel: null,
   preferredTime: null,

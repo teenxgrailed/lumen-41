@@ -167,8 +167,8 @@ export function useEventLifecycle() {
     inverse: (_qc, vars, result) => {
       if ("create" in vars) return result ? { remove: result.id } : null;
       if ("remove" in vars) {
-        /* A provider delete is final (nothing to restore): undo writes the
-           event back as a new one. */
+        /* A provider delete that was made at once is final: undo writes the
+           event back as a new one. A waiting one is simply restored. */
         const gone = removedProviderEvents.get(vars.remove);
         removedProviderEvents.delete(vars.remove);
         return gone
@@ -203,7 +203,9 @@ export function useEventLifecycle() {
         const type = await eventFeedType(qc, vars.remove);
         if (type && isProviderFeed({ type })) {
           try {
-            await deleteProviderEvent(type, vars.remove);
+            const { deferred } = await deleteProviderEvent(type, vars.remove);
+            // Nothing is gone yet: Undo restores instead of writing it anew.
+            if (deferred) removedProviderEvents.delete(vars.remove);
           } catch (error) {
             removedProviderEvents.delete(vars.remove);
             throw error;
