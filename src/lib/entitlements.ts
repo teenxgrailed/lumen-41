@@ -7,7 +7,7 @@ import {
 } from "@prisma/client";
 
 import { endOfMonth, newDate, startOfMonth } from "@/lib/date-utils";
-import { PLAN_LIMITS } from "@/lib/plan-limits";
+import { PLAN_LIMITS, SETUP_TASK_SOURCE } from "@/lib/plan-limits";
 import { prisma } from "@/lib/prisma";
 import { openTaskWhere } from "@/lib/tasks/open-task";
 
@@ -171,6 +171,14 @@ export async function withHabitSlot<T>(
   });
 }
 
+/**
+ * The setup's own tasks do not use up the month's planned tasks: they are the
+ * example of what planning does, and on Free they alone could fill it.
+ */
+const NOT_FROM_SETUP = {
+  OR: [{ source: null }, { source: { not: SETUP_TASK_SOURCE } }],
+};
+
 export async function canAutoScheduleMore(
   userId: string
 ): Promise<LimitStatus> {
@@ -182,6 +190,7 @@ export async function canAutoScheduleMore(
         userId,
         ...openTaskWhere(),
         isSample: false,
+        AND: [NOT_FROM_SETUP],
         lastScheduled: {
           gte: startOfMonth(now),
           lte: endOfMonth(now),

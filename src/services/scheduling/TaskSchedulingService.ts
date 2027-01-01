@@ -24,6 +24,7 @@ import { addCalendarDays, formatInTimeZone } from "@/lib/date-utils";
 import { canAutoScheduleMore } from "@/lib/entitlements";
 import { normalizeUserTimeZone } from "@/lib/habit-completion-date";
 import { logger } from "@/lib/logger";
+import { SETUP_TASK_SOURCE } from "@/lib/plan-limits";
 import { prisma } from "@/lib/prisma";
 import { activeProjectTaskWhere } from "@/lib/projects/archive";
 import { deriveProjectBlockerDependencies } from "@/lib/projects/blockers";
@@ -59,6 +60,7 @@ const DEFAULT_WORK_HOURS: SchedulingPreferences["workHours"] = {
 };
 
 type DbTaskWithRelations = {
+  source: string | null;
   id: string;
   title: string;
   assigneeId: string | null;
@@ -486,12 +488,17 @@ async function scheduleAllTasksForUserLocked(
       options.entitlementUserId || userId
     );
     const allAutoTasks = dbTasks;
-    dbTasks = selectTasksWithinAutoScheduleLimit(
-      dbTasks,
-      entitlement,
-      (task) =>
-        task.scheduledStart !== null || Boolean(task.scheduledBlocks?.length)
-    );
+    // What the setup made is planned beside the limit, as it is counted.
+    const fromSetup = dbTasks.filter((t) => t.source === SETUP_TASK_SOURCE);
+    dbTasks = [
+      ...fromSetup,
+      ...selectTasksWithinAutoScheduleLimit(
+        dbTasks.filter((t) => t.source !== SETUP_TASK_SOURCE),
+        entitlement,
+        (task) =>
+          task.scheduledStart !== null || Boolean(task.scheduledBlocks?.length)
+      ),
+    ];
 
     // The limit is real: a task it cut loses its slot instead of keeping time
     // the plan does not honour (pinned and locked ones keep theirs).
