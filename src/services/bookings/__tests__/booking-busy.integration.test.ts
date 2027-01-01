@@ -275,7 +275,7 @@ describeIntegration("booking page busy time with PostgreSQL", () => {
     const answers = await Promise.all(
       ["a", "b", "c"].map((s) => createPage({ slug: `${o.id}-${s}` }))
     );
-    expect(answers.map((r) => r.status).sort()).toEqual([201, 403, 403]);
+    expect(answers.map((r) => r!.status).sort()).toEqual([201, 403, 403]);
     expect(await prisma.bookingPage.count({ where: { userId: o.id } })).toBe(1);
   });
 
@@ -286,7 +286,7 @@ describeIntegration("booking page busy time with PostgreSQL", () => {
       slug: `${o.id}-z`,
       timeZone: "Nowhere/City",
     });
-    expect(res.status).toBe(400);
+    expect(res!.status).toBe(400);
   });
 
   it("answers no slots, without failing, for a stored bad time zone", async () => {
