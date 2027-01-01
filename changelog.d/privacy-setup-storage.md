@@ -1,0 +1,1 @@
+- Privacy Notice: what the setup and the sign-in code step keep on your device, and for how long.

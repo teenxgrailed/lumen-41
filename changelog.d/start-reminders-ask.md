@@ -1,0 +1,1 @@
+- Setup: "Turn on reminders" now asks your browser or phone to allow notifications, so the reminders arrive.

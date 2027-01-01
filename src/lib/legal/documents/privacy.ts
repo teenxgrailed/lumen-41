@@ -9,7 +9,7 @@ import { APPLE_LINKS } from "./terms";
 
 /** The Privacy Notice, as Markdown. Rendered by `src/app/privacy/page.tsx`. */
 export function privacyMarkdown(): string {
-  /* Last changed 1 January 2027: AI apps you connect to Needt (Sections 2, 3.5, 5, 7.3, 7.4, 8). The Terms and
+  /* Last changed 1 January 2027: AI apps you connect to Needt (Sections 2, 3.5, 5, 7.3, 7.4, 8), and what the setup and sign-in keep on your device (Section 11). The Terms and
      the subprocessor list keep the shared LEGAL_EFFECTIVE_DATE. */
   const date = formatLegalDate("2027-01-01");
   return `# Needt Privacy Notice
@@ -323,6 +323,9 @@ We use only what is needed to run Needt: no advertising or cross-site tracking c
 | \`needt_utm\` | Cookie, optional | Remembers the campaign tags (utm_source and similar) you arrived with, so we know which campaign led to your sign-up; set only after you accept the banner, and removed if you decline | 30 days |
 | \`needt-ui\` | Cookie, preference | Remembers whether you chose the phone or desktop layout, if you choose one | Until you change it or clear site data |
 | \`theme\` and interface settings (calendar, task list, focus timer and similar) | Local storage | Remembers your interface preferences | Until you sign out or clear site data |
+| Setup answers (names that start with \`ob3-\`) | Session storage, local storage, essential | Keeps the answers you give while setting up Needt (such as your first name, tasks and work hours), and your email address once you create an account, so a reload or a closed tab does not lose them | Used for at most 24 hours; deleted when the setup is finished, or the next time you open Needt after that. The session copy is deleted when you close the tab |
+| \`needt-code-sent\` | Session storage, essential | Remembers the email address we sent a sign-in code to, so you can still enter the code if the page reloads; the code itself is not stored | 10 minutes, or until you close the tab |
+| \`needt.push.wanted\` | Local storage, essential | Remembers that you allowed reminders during the setup, so this browser can start receiving them once you have an account | Until Needt first opens with your account, or you clear site data |
 | \`needt.dl.boost\` | Local storage, needt.app only | Keeps a decorative counter on the download page; it stays on your device | Until you clear site data |
 | \`task-data-storage\`, \`project-store\`, and the service worker's offline cache | Local storage, cache, IndexedDB | Lets Needt open quickly and work offline; holds copies of your tasks, projects and pages | Until you sign out or clear site data |
 

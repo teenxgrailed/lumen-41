@@ -26,6 +26,7 @@ import {
   renewalFor,
 } from "@/lib/needt3/charge-words";
 import { V3_FONT_CLASSES } from "@/lib/needt3/fonts";
+import { askForReminders } from "@/lib/needt3/hooks/push";
 import { priceStrings } from "@/lib/needt3/pricing";
 import { usePageRestore } from "@/lib/needt3/use-page-restore";
 import {
@@ -668,20 +669,28 @@ export function Ob3Flow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, acct]);
 
-  /* gift: save the answers, start the 14 days (once, after the email is confirmed) */
+  /* gift: save the answers, start the 14 days (once, after the email is
+     confirmed) and write the week. The week used to wait for the last screen,
+     so whoever closed the page on the plans had an empty Needt. The end writes
+     it again: the same answers write nothing, changed ones replace it. */
   useEffect(() => {
     if (step !== "gift" || !restored) return;
     setGift(false);
     let alive = true;
     /* Opening defaults say nothing: never write them over saved answers. */
     if (!untouched(a)) void saveAnswersRemote(a).catch(() => undefined);
-    void startGift().then((g) => {
-      if (!alive) return;
-      if (g.started) {
-        setGiftState("on");
-        setGiftEnd(new Date(g.endsAt));
-      } else setGiftState(g.used ? "used" : "none");
-    });
+    void startGift()
+      .then((g) => {
+        if (!alive) return;
+        if (g.started) {
+          setGiftState("on");
+          setGiftEnd(new Date(g.endsAt));
+        } else setGiftState(g.used ? "used" : "none");
+      })
+      .catch(() => undefined)
+      /* After the gift: Free holds fewer habits than a week may have. */
+      .then(() => (untouched(a) ? undefined : commitWeek(a)))
+      .catch(() => undefined);
     const t = setTimeout(() => setGift(true), 900);
     return () => {
       alive = false;
@@ -2311,7 +2320,12 @@ export function Ob3Flow({
   function onCta() {
     /* Text still in the box when the person goes on is a task they meant. */
     if (step === "tasks") addOwn();
-    if (step === "notify" && a.reminders === "off") set({ reminders: "5" });
+    if (step === "notify") {
+      if (a.reminders === "off") set({ reminders: "5" });
+      /* From the tap itself, and not waited for: a prompt the browser shows
+         quietly, or nobody answers, must not hold the setup up. */
+      if (a.reminders !== "brief") void askForReminders();
+    }
     if (store && step === "gift") {
       goTo("bar");
       return;
