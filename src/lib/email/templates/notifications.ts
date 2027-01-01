@@ -1,4 +1,5 @@
 import { APP_NAME } from "@/lib/app-config";
+import { isValidTimeZone } from "@/lib/needt3/locale-defaults";
 
 import { renderEmail } from "./layout";
 
@@ -26,32 +27,41 @@ export function getWelcomeTemplate(input: {
   });
 }
 
-/** "Friday, 30 October 2026, 10:00 UTC"; an unparseable value is printed as is. */
-function readableStart(startIso: string): string {
+/**
+ * "Friday, 30 October 2026 at 10:00 UTC", or in the zone the reader chose with
+ * its name after it. An unparseable value is printed as is, and a zone this
+ * runtime does not know reads as UTC.
+ */
+function readableStart(startIso: string, timeZone?: string): string {
   const date = new Date(startIso);
   if (Number.isNaN(date.getTime())) return startIso;
-  return new Intl.DateTimeFormat("en-GB", {
+  const zone = timeZone && isValidTimeZone(timeZone) ? timeZone : "UTC";
+  const text = new Intl.DateTimeFormat("en-GB", {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
-    timeZone: "UTC",
+    timeZone: zone,
     timeZoneName: "short",
   }).format(date);
+  return zone === "UTC" ? text : `${text} (${zone})`;
 }
 
 export function getBookingConfirmationTemplate(input: {
   title: string;
   startIso: string;
   cancelUrl: string;
+  /** The guest's zone, as they picked it on the booking page. */
+  timeZone?: string;
 }) {
+  const when = readableStart(input.startIso, input.timeZone);
   return renderEmail({
     subject: `Confirmed: ${input.title}`,
-    preheader: `Your booking is confirmed for ${readableStart(input.startIso)}.`,
+    preheader: `Your booking is confirmed for ${when}.`,
     heading: "Your booking is confirmed",
-    paragraphs: [`${input.title}: ${readableStart(input.startIso)}`],
+    paragraphs: [`${input.title}: ${when}`],
     button: { label: "Cancel booking", url: input.cancelUrl },
     note: "Plans changed? Use the button to cancel.",
     kind: "security",
