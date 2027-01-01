@@ -18,6 +18,7 @@ import {
   heldTasksWhere,
 } from "@/services/scheduling/held-busy";
 import { loadSchedulingChronotype } from "@/services/scheduling/load-chronotype";
+import { wholeDayOfHints } from "@/services/scheduling/part-of-day-hint";
 import { withUserScheduleLock } from "@/services/scheduling/user-schedule-lock";
 import { getCalibrationContext } from "@/services/time-tracking/calibration";
 
@@ -565,8 +566,12 @@ async function computePlan(userId: string, options: { workspaceId?: string }) {
       ? null
       : await loadSchedulingChronotype(userId);
 
+  const wholeDayOf = wholeDayOfHints(workSchedules);
   const engineResult = scheduleTasks({
-    tasks: dbTasks.map((task) => toSchedulableTask(task, timeZone)),
+    tasks: dbTasks.map((task) => ({
+      ...toSchedulableTask(task, timeZone),
+      wholeDayScheduleId: wholeDayOf(task),
+    })),
     busyBlocks: [
       ...busyEvents.map(
         (event): CalendarBusyBlock => ({
