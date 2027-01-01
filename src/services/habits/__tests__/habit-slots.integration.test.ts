@@ -423,6 +423,75 @@ describeIntegration.each([
     expect(await days()).toEqual([MON]);
   });
 
+  it("what a person put into a day outlives a pause and other days", async () => {
+    const id = await create({ at: "18:00" });
+    const [, tuesday, wednesday, thursday] = await rows();
+    await prisma.task.update({
+      where: { id: tuesday.id },
+      data: {
+        description: "Bring the belt",
+        parts: { create: { title: "Squats", position: 0 } },
+      },
+    });
+    await prisma.task.update({
+      where: { id: wednesday.id },
+      data: { title: "Gym with Tom" },
+    });
+    // Put away by the person: not the habit's to bring back.
+    await prisma.task.update({
+      where: { id: thursday.id },
+      data: {
+        isArchived: true,
+        archivedAt: new Date(),
+        scheduledStart: null,
+        scheduledEnd: null,
+        scheduleLocked: false,
+      },
+    });
+    const without = WEEK.filter((d) => d !== THU);
+    const kept = async () => ({
+      tuesday: await prisma.task.findUnique({
+        where: { id: tuesday.id },
+        include: { parts: true },
+      }),
+      wednesday: await prisma.task.findUnique({ where: { id: wednesday.id } }),
+    });
+
+    await patch(id, { isActive: false });
+    expect(await days()).toEqual([]);
+    expect((await run()).tasks.filter((t) => t.habitId)).toEqual([]);
+    // Renamed while paused: the day with the person's own name keeps it.
+    await patch(id, { title: "Weights", at: "19:00" });
+    expect(await days()).toEqual([]);
+    await patch(id, { isActive: true });
+    await runHabitSlotSweep();
+    expect(await hours()).toEqual(without.map((d) => `${d} 19:00`));
+    expect((await rows()).map((r) => r.title)).toEqual([
+      "Weights",
+      "Weights",
+      "Gym with Tom",
+      "Weights",
+      "Weights",
+      "Weights",
+    ]);
+    expect(await kept()).toMatchObject({
+      tuesday: { description: "Bring the belt", parts: [{ title: "Squats" }] },
+      wednesday: { title: "Gym with Tom" },
+    });
+
+    await patch(id, { daysOfWeek: [1] });
+    expect(await days()).toEqual([MON]);
+    await patch(id, { daysOfWeek: [], description: "An hour" });
+    expect(await days()).toEqual(without);
+    expect(await kept()).toMatchObject({
+      tuesday: { description: "Bring the belt", parts: [{ title: "Squats" }] },
+      wednesday: { title: "Gym with Tom", description: "An hour" },
+    });
+    expect(
+      (await rows()).every((r) => r.scheduleLocked && r.hardDeadline)
+    ).toBe(true);
+  });
+
   it("the days go on, once each, and a missed day leaves no debt", async () => {
     await create({ at: "18:00" });
     await create({ title: "Read" });

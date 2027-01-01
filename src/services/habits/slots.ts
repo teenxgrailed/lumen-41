@@ -92,11 +92,14 @@ const contentOf = (habit: Habit) => ({
 
 const ROW = {
   id: true,
+  title: true,
+  description: true,
   status: true,
   isArchived: true,
   trashedAt: true,
   somedayAt: true,
   habitOccurrenceAt: true,
+  availableFrom: true,
   scheduledStart: true,
   scheduleLocked: true,
   blockEventId: true,
@@ -114,7 +117,60 @@ const isOpen = (row: Row) =>
   row._count.timeEntries === 0 &&
   row._count.focusSessions === 0;
 
-/** Adds the days the habit misses. Returns what it read, for `alignHabit`. */
+/**
+ * Put away with its habit (`putAway`), to come back with it. Every day of a
+ * habit is made with an earliest moment (`availableFrom`) and only `putAway`
+ * takes it off, so what the person archived is told apart and left to them.
+ */
+const isPutAway = (row: Row) =>
+  row.isArchived &&
+  row.availableFrom === null &&
+  row.status === TaskStatus.TODO &&
+  !row.trashedAt &&
+  !row.somedayAt;
+
+/** An archived day holds no hour, so nothing is planned around it. */
+const AWAY = {
+  isArchived: true,
+  scheduledStart: null,
+  scheduledEnd: null,
+  scheduleLocked: false,
+} satisfies Prisma.TaskUpdateManyMutationInput;
+
+/**
+ * Takes days off the plan: archived and never deleted, because a person may
+ * have written a note in one, or added steps, a comment, a file or a link.
+ */
+async function putAway(userId: string, rows: Row[], now: Date) {
+  const ids = rows.map((row) => row.id);
+  await prisma.task.updateMany({
+    // Still open: one ticked since it was read is a done day, and stays.
+    where: { id: { in: ids }, status: TaskStatus.TODO },
+    data: {
+      ...AWAY,
+      archivedAt: now,
+      // The mark `isPutAway` reads.
+      availableFrom: null,
+      deadline: null,
+      hardDeadline: false,
+      blockEventId: null,
+      blockFeedId: null,
+      blockDirty: false,
+    },
+  });
+  await prisma.scheduledBlock.deleteMany({
+    where: { taskId: { in: ids }, task: { isArchived: true } },
+  });
+  for (const row of rows) {
+    if (row.blockEventId && row.blockFeedId)
+      void deleteTaskBlockEvent(userId, row.blockEventId, row.blockFeedId);
+  }
+}
+
+/**
+ * Adds the days the habit misses, and brings back the ones put away with it.
+ * Returns what it read, for `alignHabit`.
+ */
 async function addDays(person: Person, habit: Habit, now: Date) {
   const { userId, timeZone } = person;
   const todayKey = habitDayKey(now, timeZone);
@@ -164,7 +220,32 @@ async function addDays(person: Person, habit: Habit, now: Date) {
         skipDuplicates: true,
       })
     : { count: 0 };
-  return { todayKey, wanted, rows, dayOf, started, added: added > 0 };
+  const back = rows.filter(
+    (row) =>
+      isPutAway(row) && wanted.includes(dayOf(row)) && !started(dayOf(row))
+  );
+  for (const row of back) {
+    await prisma.task.updateMany({
+      where: { id: row.id, isArchived: true },
+      data: {
+        // Its name and its note may be the person's own: those stay.
+        ...contentOf(habit),
+        title: row.title,
+        description: row.description,
+        ...slotPlacement(habit, dayOf(row), timeZone),
+        isArchived: false,
+        archivedAt: null,
+      },
+    });
+  }
+  return {
+    todayKey,
+    wanted,
+    rows,
+    dayOf,
+    started,
+    added: added + back.length > 0,
+  };
 }
 
 /**
@@ -197,16 +278,7 @@ async function alignHabit(
       row.scheduledStart > now
     );
   });
-  if (gone.length) {
-    await prisma.task.deleteMany({
-      // Still open: one ticked since it was read is a done day, and stays.
-      where: { id: { in: gone.map((r) => r.id) }, status: TaskStatus.TODO },
-    });
-    for (const row of gone) {
-      if (row.blockEventId && row.blockFeedId)
-        void deleteTaskBlockEvent(userId, row.blockEventId, row.blockFeedId);
-    }
-  }
+  if (gone.length) await putAway(userId, gone, now);
 
   const was = before && contentOf(before);
   const content = Object.fromEntries(
@@ -214,10 +286,30 @@ async function alignHabit(
       ([key, value]) => was && was[key as keyof typeof was] !== value
     )
   ) as Partial<ReturnType<typeof contentOf>>;
+  /** A day the person named or described in their own words keeps them. */
+  const contentFor = (row: Row) => {
+    const { title, description, ...rest } = content;
+    return {
+      ...rest,
+      ...(title !== undefined && row.title === was?.title && { title }),
+      ...(description !== undefined &&
+        row.description === was?.description && { description }),
+    };
+  };
+  const changed = Object.keys(content).length > 0;
   const kept =
-    newTime || Object.keys(content).length
-      ? ahead.filter((row) => !gone.includes(row))
-      : [];
+    newTime || changed ? ahead.filter((row) => !gone.includes(row)) : [];
+  // Days put away, or just brought back, hear of a new name too.
+  if (changed) {
+    for (const row of [
+      ...gone,
+      ...rows.filter((row) => dayOf(row) >= todayKey && isPutAway(row)),
+    ])
+      await prisma.task.updateMany({
+        where: { id: row.id, status: TaskStatus.TODO },
+        data: contentFor(row),
+      });
+  }
   for (const row of kept) {
     const day = dayOf(row);
     const replace = newTime && !started(day);
@@ -230,7 +322,7 @@ async function alignHabit(
     await prisma.task.updateMany({
       where: { id: row.id, status: TaskStatus.TODO },
       data: {
-        ...content,
+        ...contentFor(row),
         // Both belong to the project the row leaves.
         ...(content.projectId !== undefined && {
           stageId: null,
@@ -449,13 +541,7 @@ export async function closeMissedDays(
   const ids = over.map((row) => row.id);
   const { count } = await prisma.task.updateMany({
     where: { id: { in: ids }, status: { not: TaskStatus.COMPLETED } },
-    data: {
-      isArchived: true,
-      archivedAt: now,
-      scheduledStart: null,
-      scheduledEnd: null,
-      scheduleLocked: false,
-    },
+    data: { ...AWAY, archivedAt: now },
   });
   await prisma.scheduledBlock.deleteMany({
     where: { taskId: { in: ids }, task: { isArchived: true } },
