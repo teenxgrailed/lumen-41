@@ -57,15 +57,21 @@ function browser({ cookie = "", search = "", store = new Map() } = {}) {
   return { ctx, doc, calls, listeners, loadUmami: () => { ctx.umami = { track: (n, d) => calls.push([n, d]) }; doc.script?.onload?.(); } };
 }
 
-test("with counting off nothing is loaded or sent, whatever the answer", () => {
-  for (const cookie of ["", "needt_consent=accepted", "needt_consent=declined"]) {
-    const b = browser({ cookie, search: "?utm_source=ad" });
-    b.ctx.NeedtConsent.track("home_view", { variant: "b" });
-    assert.equal(b.doc.script, undefined, cookie);
-    b.loadUmami();
-    b.ctx.NeedtConsent.track("signup_click", {});
+test("visits are counted without an answer and after Yes, never after No", () => {
+  for (const cookie of ["", "needt_consent=accepted"]) {
+    const b = browser({ cookie });
+    b.ctx.NeedtConsent.track("home_view", { variant: "a" });
+    assert.ok(b.doc.script, cookie);
     assert.deepEqual(b.calls, [], cookie);
+    b.loadUmami();
+    assert.deepEqual(b.calls, [["home_view", { variant: "a" }]], cookie);
   }
+  const declined = browser({ cookie: "needt_consent=declined", search: "?utm_source=ad" });
+  declined.ctx.NeedtConsent.track("home_view", {});
+  assert.equal(declined.doc.script, undefined);
+  declined.loadUmami();
+  declined.ctx.NeedtConsent.track("signup_click", {});
+  assert.deepEqual(declined.calls, []);
 });
 
 test("sign-up links open the create-account form and carry the utm tags", () => {
@@ -136,7 +142,6 @@ test("nothing is stored before an answer", () => {
     b.ctx.NeedtConsent.signupUrl("https://use.needt.app/auth/signin");
     assert.equal(tab.size, 0);
     assert.equal(b.doc.cookie, "");
-    assert.equal(b.doc.script, undefined);
   }
 });
 

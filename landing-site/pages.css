@@ -698,7 +698,8 @@ sup.ref a { text-decoration: none; font: 600 11px/1 var(--sans); color: var(--in
 .pwb-c b { display: block; margin-top: 14px; font-size: 16px; font-weight: 600; }
 .pwb-c p { margin: 6px 0 0; font-size: 14.5px; line-height: 1.5; color: var(--ink-2); }
 @media (max-width: 1000px) { .pw-cards { grid-template-columns: 1fr; max-width: 520px; margin-left: auto; margin-right: auto; } .pwc-pro { order: -1; } .pwb { grid-template-columns: 1fr 1fr; } .pwc-top p { min-height: 0; } }
-@media (max-width: 560px) { .pwb { grid-template-columns: 1fr; } .pwc { padding: 22px 20px; } }
+.pwb-c.wide { grid-column: span 2; }
+@media (max-width: 560px) { .pwb { grid-template-columns: 1fr; } .pwb-c.wide { grid-column: auto; } .pwc { padding: 22px 20px; } }
 
 /* Pricing table v21, Craft-like: one white card, plan heads with price and
    button, a glyph per row, quiet rows instead of a grid. */

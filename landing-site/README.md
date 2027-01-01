@@ -7,7 +7,8 @@ so the folder also opens from disk (`site.js` rewrites folder links to `index.ht
 ## Pages
 | Path | What |
 |---|---|
-| `/` | Home (`index.html` + `app.js`) |
+| `/` | Home (`index.html` + `app.js`; hero and one section per category in `home.css` + `home.js`; the screens are rebuilt from the app or real screenshots, see the comments in `index.html`; `assets/home/calendar*.webp` are screenshots of the app, the phone one with the bezel baked in; `assets/inter-latin.woff2` is the app’s Inter, switched on by `home.js` after load) |
+| `/features/` | Sections moved off Home (`features.css` + `features.js`; loads `site.js`, never `app.js`). Old links such as `/#tour` are forwarded by a script in the head of Home |
 | `/resources/` | Hub: ideas, MCP clients, API, blog, more |
 | `/resources/mcp/` | Remote MCP setup for Claude, ChatGPT, Claude Code, Cursor, Codex, VS Code, Gemini CLI, Windsurf, Raycast, other |
 | `/resources/api/` | Connector API reference + Shortcuts / n8n / Zapier / Make recipes |
@@ -23,7 +24,7 @@ so the folder also opens from disk (`site.js` rewrites folder links to `index.ht
   (search for `<header class="nav"` / `<footer class="foot">`).
 - Assets are cached 30 days `immutable` by nginx, so CSS/JS are linked with `?v=21` — bump it on every change.
 - Sign-up target: `window.NEEDT_SIGNUP` (inline in each page) → `https://use.needt.app/auth/signin`.
-- Analytics + consent: every `<head>` loads `consent.js` (`data-umami-id="__UMAMI_SITE_ID__"`) and `consent.css`. The one-line banner opens by itself only for a visit with `utm_*` tags; others reach it from the footer "Cookie settings". The banner asks only about the ad tag. Umami is off (`COUNT_VISITS` in `consent.js`), so nothing is counted; it used to be injected after the visitor accepts (cookie `needt_consent`, `.needt.app`, 180 days); enabling it needs `stats.needt.app`
+- Analytics + consent: every `<head>` loads `consent.js` (`data-umami-id="__UMAMI_SITE_ID__"`) and `consent.css`. The one-line banner opens by itself only for a visit with `utm_*` tags; others reach it from the footer "Cookie settings". The banner asks only about the ad tag. Umami counts every visit without a cookie, except for whoever said No (cookie `needt_consent`, `.needt.app`, 180 days); it needs `stats.needt.app`
   in `script-src` and `connect-src`.
 - Events: always through `NeedtConsent.track(name, data)` (queues until Umami is loaded and accepted; dropped when declined). `home_view` and `signup_click` come from `app.js` for any page with `<html data-home="…">`. One name per event, snake_case (`want_app_click`).
 - Links to `use.needt.app/auth/signin` get `?mode=signup` (not "Log in" links) and the visit's `utm_*` tags, in `consent.js`. Test: `node --test landing-site/tests/`.

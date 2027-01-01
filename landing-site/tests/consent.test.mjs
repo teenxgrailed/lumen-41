@@ -42,8 +42,8 @@ test("no page loads Umami directly, only the consent script may", () => {
   }
   const consent = readFileSync(join(root, "consent.js"), "utf8");
   assert.ok(consent.includes("stats.needt.app/script.js"));
-  // counting is switched off, and nothing creates the tag while it is
-  assert.match(consent, /var COUNT_VISITS = false;/);
+  // everybody is counted but those who said No, and nothing else creates the tag
+  assert.match(consent, /function counting\(\) \{\s*return read\(\) !== "declined";/);
   assert.match(consent, /function loadAnalytics\(\) \{\s*if \(!counting\(\)\) return;/);
 });
 
