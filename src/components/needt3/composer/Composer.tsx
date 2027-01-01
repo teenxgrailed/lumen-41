@@ -669,12 +669,15 @@ export function Composer({ open, onClose }: ComposerProps) {
   const facetOf = (k: Exclude<PickKind, StatePick>): ComposerFacet | null =>
     p[k];
 
-  /** Makes what the line said; for a task, its id (so it can be opened). */
+  /**
+   * Makes what the line said; for a task or a doc, its id (so it can be
+   * opened). False when it was not saved.
+   */
   async function create(
     parse: ComposerParse,
     as: CoKind,
     said: string | null
-  ): Promise<string | null> {
+  ): Promise<string | null | false> {
     const draft = composerDraft(
       parse,
       newDate(),
@@ -762,6 +765,7 @@ export function Composer({ open, onClose }: ComposerProps) {
       }
     } catch {
       // The hook has already told the person and put the cache back.
+      return false;
     }
     return null;
   }
@@ -806,6 +810,16 @@ export function Composer({ open, onClose }: ComposerProps) {
     setPickedDay(null);
     setMenu(null);
     input.current?.focus();
+    /* Not saved: the words go back into the line, unless the next ones are
+       already there. */
+    void made.then((id) => {
+      if (id !== false || input.current?.value) return;
+      setText(line);
+      setType(type);
+      setNote(note);
+      setLocation(location);
+      setPickedDay(pickedDay);
+    });
   }
 
   /** Switch the type; the typed words stay (⌘1/2/3, the tabs, arrows). */
