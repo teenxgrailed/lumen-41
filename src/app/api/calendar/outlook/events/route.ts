@@ -18,6 +18,7 @@ import { getOutlookClient } from "@/lib/outlook-calendar";
 import { syncOutlookCalendar } from "@/lib/outlook-sync";
 import { prisma } from "@/lib/prisma";
 import { enqueueCalendarSync } from "@/lib/queue/enqueue";
+import { EventChangeRefusal } from "@/lib/series-shift";
 
 const LOG_SOURCE = "OutlookCalendarEventsAPI";
 
@@ -235,6 +236,9 @@ export async function PUT(request: NextRequest) {
     });
     return NextResponse.json(record);
   } catch (error) {
+    if (error instanceof EventChangeRefusal) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     const unavailable = microsoftUnavailableResponse(error);
     if (unavailable) return unavailable;
     logger.error(
