@@ -65,7 +65,7 @@ export async function fetchPlan(
   return (await json<{ plan: WeekPlan }>(res)).plan;
 }
 
-/** What this account saved itself, on the gift step. */
+/** What this account saved itself, once it was confirmed. */
 export async function fetchSavedAnswers(): Promise<OnboardingAnswers | null> {
   const res = await fetch("/api/onboarding/answers");
   return (await json<{ answers: OnboardingAnswers | null }>(res)).answers;

@@ -26,7 +26,7 @@
     transition: background-color .18s, color .18s, transform .18s var(--spring); }
   .look-desk .ob3-cat:hover { transform: none; background: rgba(255,255,255,.82); }
   .look-desk.is-dark .ob3-cat:hover { background: rgba(255,255,255,.14); }
-  .look-desk .ob3-cat-ic, .look-desk .ob3-cat-tick, .look-desk .ob3-cat small { display: none; }
+  .look-desk .ob3-cat-ic, .look-desk .ob3-cat small { display: none; } .look-desk .ob3-cat { position: relative; } .look-desk .ob3-cat-tick { position: absolute; top: 8px; right: 8px; } .look-desk .ob3-cat:not(.is-on) .ob3-cat-tick { display: none; }
   .look-desk .ob3-cat b { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; line-height: 1.15; }
   .look-desk .ob3-cat.is-on { background: var(--tile-on); color: var(--tile-on-ink); box-shadow: none; animation: ob3-press .22s ease; }
   @keyframes ob3-press { 40% { transform: scale(.94); } 100% { transform: none; } }
@@ -53,7 +53,6 @@
   .look-desk .ob3-foot-c { width: auto; }
   .look-desk .ob3-foot-row { width: auto; }
   .look-desk .ob3-sec { display: inline-flex; }
-  .look-desk .ob3-pill { height: 52px; }
   .look-desk .ob3-cta { min-width: 150px; }
   .look-desk .ob3-alt-reshuffle { display: none; }
 
@@ -67,22 +66,6 @@
   .look-desk .ob3-rank-it.is-on small { color: inherit; opacity: .85; }
   .look-desk .ob3-rank-it.is-on .ob3-rank-n { background: #fff; color: var(--cc); }
 
-  /* week: solved groups — one band per day, the day's tasks in a line */
-  .look-desk .s-week .ob3-days { max-width: var(--board); background: transparent; border: 0; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-  .look-desk .ob3-day { border: 0; border-radius: 10px; padding: 14px 18px; background: var(--gy); color: #17162b; text-align: center; animation: ob3-solve-in .5s var(--spring) both; animation-delay: calc(var(--i) * 90ms); }
-  .look-desk .ob3-day:nth-child(4n+2) { background: var(--gg); } .look-desk .ob3-day:nth-child(4n+3) { background: var(--gb); } .look-desk .ob3-day:nth-child(4n+4) { background: var(--gp); }
-  @keyframes ob3-solve-in { from { opacity: 0; transform: scale(.96) translateY(8px); } to { opacity: 1; transform: none; } }
-  .look-desk .ob3-day h3 { font: 800 15px/1.2 var(--font); text-transform: uppercase; letter-spacing: .05em; margin: 0 0 6px; }
-  .look-desk .ob3-day h3 small { font: 500 12.5px var(--font); text-transform: none; letter-spacing: 0; opacity: .65; color: inherit; }
-  .look-desk .ob3-day { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 4px; }
-  .look-desk .ob3-day h3 { flex: 1 1 100%; }
-  .look-desk .ob3-li { width: auto; padding: 3px 8px; gap: 5px; color: #17162b; font-size: 13px; border-radius: 6px; }
-  .look-desk .ob3-li small { width: auto; color: inherit; opacity: .6; }
-  .look-desk .ob3-li i, .look-desk .ob3-li .dur { display: none; }
-  .look-desk .ob3-li b { font-weight: 700; } .look-desk .ob3-li b span { color: inherit; opacity: .6; }
-  .look-desk .ob3-li:not(:last-child)::after { content: "·"; margin-left: 6px; opacity: .45; }
-  .look-desk .ob3-li.ev { color: #17162b; opacity: .5; } .look-desk .ob3-li.ev b { font-weight: 500; }
-  .look-desk .ob3-li.is-pick { background: rgba(0,0,0,.1); }
 }
 
 /* desktop: the buttons sit right under the board, not at the bottom of the screen */
@@ -91,16 +74,3 @@
   .look-desk .ob3-foot { margin-bottom: auto; padding-top: 18px; }
 }
 
-/* week, day by day: day on the left, the day's tasks as chips on the right */
-@container ob3 (min-width: 900px) {
-  .look-desk .ob3-day { display: grid; grid-template-columns: 118px 1fr; align-items: start; gap: 6px 14px; text-align: left; padding: 14px 16px; }
-  .look-desk .ob3-day h3 { margin: 4px 0 0; display: flex; flex-direction: column; gap: 2px; }
-  .look-desk .ob3-day h3 small { font-size: 12px; }
-  .look-desk .ob3-day > :not(h3) { grid-column: 2; }
-  .look-desk .ob3-day { grid-auto-flow: row dense; }
-  .look-desk .ob3-daychips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .look-desk .ob3-li { background: rgba(255,255,255,.55); padding: 6px 10px; border-radius: 8px; font-size: 13px; }
-  .look-desk .ob3-li:not(:last-child)::after { content: none; }
-  .look-desk .ob3-li.ev { background: transparent; box-shadow: inset 0 0 0 1px rgba(23,22,43,.2) !important; opacity: .65; }
-  .look-desk .ob3-li.is-pick { background: #fff; }
-}

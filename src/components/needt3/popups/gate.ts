@@ -29,7 +29,7 @@ let shownAt = 0;
 
 const recent = (at: number) => at > 0 && Date.now() - at < POPUP_SESSION_MS;
 
-/** The two routes that are onboarding (the 19-screen start, first-run setup). */
+/** The two routes that are onboarding (the six-screen start, first-run setup). */
 export function inOnboardingRoute(pathname: string): boolean {
   return (
     pathname === "/start" ||

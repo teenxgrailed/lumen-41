@@ -703,9 +703,9 @@ export function Ob3Flow({
       </button>
     );
     sec = (
-      <button type="button" className="ob3-pill" onClick={showExamples}>
+      <Button size="lg" onClick={showExamples}>
         Nothing comes to mind
-      </button>
+      </Button>
     );
     body = (
       <div className="ob3-add ob3-line">
