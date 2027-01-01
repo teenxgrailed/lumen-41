@@ -4,7 +4,7 @@ import { authenticateRequest } from "@/lib/auth/api-auth";
 import { parseAutoScheduleSettingsUpdate } from "@/lib/auto-schedule-settings-input";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
-import { removeAllTaskBlocks } from "@/lib/task-block-push";
+import { pushAllTaskBlocks, removeAllTaskBlocks } from "@/lib/task-block-push";
 import { parseWeek } from "@/lib/work-week";
 import {
   loadWeekHours,
@@ -155,6 +155,25 @@ export async function PATCH(request: NextRequest) {
       removeAllTaskBlocks(userId).catch((error) => {
         logger.error(
           `Failed to remove task blocks on push disable`,
+          {
+            userId,
+            error: error instanceof Error ? error.message : String(error),
+          },
+          LOG_SOURCE
+        );
+      });
+    }
+
+    // Turned on, or pointed at another calendar: put the blocks there now
+    // rather than at the next run of the planner.
+    const movedTo =
+      settings.pushTasksToCalendar &&
+      (existingSettings?.pushTasksToCalendar !== true ||
+        existingSettings.pushTasksFeedId !== settings.pushTasksFeedId);
+    if (movedTo) {
+      pushAllTaskBlocks(userId).catch((error) => {
+        logger.error(
+          `Failed to push task blocks on push enable`,
           {
             userId,
             error: error instanceof Error ? error.message : String(error),

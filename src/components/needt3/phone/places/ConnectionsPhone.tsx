@@ -551,7 +551,10 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
                 <span className="pk-label ppl-label">
                   {strings.calendarsButton}
                 </span>
-                <CalendarSources accountId={A.accountId} />
+                <CalendarSources
+                  accountId={A.accountId}
+                  google={A.slug === "google-calendar"}
+                />
               </>
             ) : null}
           </div>

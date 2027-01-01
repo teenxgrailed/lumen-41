@@ -37,9 +37,10 @@ jest.mock("../../../connections/useTelegramChannel", () => ({
 jest.mock("../../../root/V3Root", () => ({ useDesignV3: () => true }));
 // Its own test covers the switches; here, only that the sheet carries them.
 jest.mock("@/components/needt3/connections/CalendarSources", () => ({
-  CalendarSources: (p: { accountId: string }) =>
+  CalendarSources: (p: { accountId: string; google: boolean }) =>
     jest.requireActual("react").createElement("div", {
       "data-cn-calendars": p.accountId,
+      "data-google": String(p.google),
     }),
 }));
 jest.mock("@/components/needt3/connections/CalDavForm", () => ({
@@ -453,6 +454,7 @@ describe("Connections", () => {
     click($('[data-ppl-conn="google-calendar"] .ppl-row-main'));
     const list = $("[data-cn-calendars]");
     expect(list?.getAttribute("data-cn-calendars")).toBe("cal-1");
+    expect(list?.getAttribute("data-google")).toBe("true");
   });
 
   it("Sync now in the account sheet queues that account and closes the sheet", async () => {

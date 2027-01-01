@@ -878,7 +878,10 @@ export function ConnectionsScreen({ c: ctl }: { c: ConnectionsController }) {
           <>
             <span className="cn-sheet-title">{strings.calendarsButton}</span>
             <span className="cn-meta">{calendars.account}</span>
-            <CalendarSources accountId={calendars.accountId} />
+            <CalendarSources
+              accountId={calendars.accountId}
+              google={calendars.slug === "google-calendar"}
+            />
             <div className="cn-setup-row-2">
               <span className="cn-setup-el-2" />
               <button

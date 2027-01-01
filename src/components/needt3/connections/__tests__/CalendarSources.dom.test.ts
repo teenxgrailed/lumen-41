@@ -1,7 +1,8 @@
 /**
  * @jest-environment jsdom
  *
- * One calendar account's switches: each calendar on or off.
+ * One calendar account's switches: each calendar on or off, and for Google
+ * whether scheduled tasks are written back, which asks before it removes.
  */
 import { act, createElement as h } from "react";
 
@@ -43,6 +44,7 @@ const feeds = [
   },
 ];
 
+let push: { pushTasksToCalendar: boolean; pushTasksFeedId: string | null };
 const writes: { url: string; body: unknown }[] = [];
 let failWrites = false;
 
@@ -65,7 +67,7 @@ jest.mock("@/lib/api/resilient-fetch", () => ({
         feed.enabled = (JSON.parse(String(init.body)) as never)["enabled"];
       return answer(200, {});
     }
-    return answer(200, feeds);
+    return answer(200, url === "/api/feeds" ? feeds : push);
   }),
 }));
 
@@ -79,7 +81,7 @@ const settle = async () => {
     });
 };
 
-async function draw(accountId = "acc") {
+async function draw(accountId = "acc", google = true) {
   box = document.createElement("div");
   document.body.appendChild(box);
   root = createRoot(box);
@@ -91,7 +93,7 @@ async function draw(accountId = "acc") {
       h(
         QueryClientProvider,
         { client },
-        h(V3PortalScope, null, h(CalendarSources, { accountId }))
+        h(V3PortalScope, null, h(CalendarSources, { accountId, google }))
       )
     );
   });
@@ -107,8 +109,12 @@ const click = async (el: Element | null) => {
   });
   await settle();
 };
+const button = (text: string) =>
+  [...box.querySelectorAll("button")].find((b) => b.textContent === text) ??
+  null;
 
 beforeEach(() => {
+  push = { pushTasksToCalendar: true, pushTasksFeedId: "own" };
   writes.length = 0;
   failWrites = false;
   feeds[0].enabled = true;
@@ -142,12 +148,46 @@ describe("calendar switches", () => {
     await click(sw("Show Me"));
     expect(sw("Show Me")?.checked).toBe(true);
   });
-});
 
-describe("an account with its own list", () => {
-  it("shows only that account's calendars", async () => {
-    await draw("icloud");
+  it("says what the Google switch does", async () => {
+    await draw();
+    expect(box.textContent).toContain(
+      "Needt writes your planned tasks there as events."
+    );
+  });
+
+  it("asks in the row before removing the blocks from Google", async () => {
+    await draw();
+    await click(sw("Show tasks in Google Calendar"));
+    expect(writes).toEqual([]);
+    expect(box.textContent).toContain(
+      "Remove Needt's task blocks from Google Calendar?"
+    );
+    await click(button("Keep"));
+    expect(writes).toEqual([]);
+    await click(sw("Show tasks in Google Calendar"));
+    await click(button("Remove"));
+    expect(writes).toEqual([
+      {
+        url: "/api/auto-schedule-settings",
+        body: { pushTasksToCalendar: false, pushTasksFeedId: "own" },
+      },
+    ]);
+  });
+
+  it("turns on into the account's own calendar", async () => {
+    push = { pushTasksToCalendar: false, pushTasksFeedId: null };
+    await draw();
+    await click(sw("Show tasks in Google Calendar"));
+    expect(writes[0].body).toEqual({
+      pushTasksToCalendar: true,
+      pushTasksFeedId: "own",
+    });
+  });
+
+  it("offers no task blocks outside Google", async () => {
+    await draw("icloud", false);
     expect(sw("Show Home")?.checked).toBe(true);
-    expect(sw("Show Me")).toBeNull();
+    expect(sw("Show tasks in Google Calendar")).toBeNull();
   });
 });

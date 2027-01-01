@@ -641,6 +641,18 @@ export async function removeAllTaskBlocks(userId: string) {
 }
 
 /**
+ * After push is turned on or given another calendar: blocks that already sit
+ * somewhere are marked to move, then every scheduled task is pushed.
+ */
+export async function pushAllTaskBlocks(userId: string) {
+  await prisma.task.updateMany({
+    where: { assigneeId: userId, blockEventId: { not: null } },
+    data: { blockDirty: true },
+  });
+  await repushDirtyBlocks(userId);
+}
+
+/**
  * Repushes all dirty blocks for a user and newly scheduled tasks without events.
  * Called after schedule-all completes to reconcile event state.
  * Covers: blockDirty=true (retries), newly scheduled (scheduledStart set but no event).
