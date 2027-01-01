@@ -44,6 +44,10 @@ jest.mock("@/lib/needt3/hooks/tasks", () => ({
   useCreateTask: () => ({ mutateAsync: createTask }),
   useTaskParts: () => ({ add: addPart }),
 }));
+const tellWhere = jest.fn();
+jest.mock("@/lib/needt3/hooks/landed", () => ({
+  useTellWhereItLanded: () => tellWhere,
+}));
 const createReminder = jest.fn();
 jest.mock("@/lib/needt3/hooks/reminders", () => ({
   ...jest.requireActual("@/lib/needt3/hooks/reminders"),

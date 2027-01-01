@@ -19,6 +19,7 @@ import {
   useToggleHabitToday,
 } from "@/lib/needt3/hooks/habits";
 import { useHomeBlocks } from "@/lib/needt3/hooks/home-blocks";
+import { useLanded } from "@/lib/needt3/hooks/landed";
 import { usePersonalPresetsVisible } from "@/lib/needt3/hooks/personal";
 import { usePlan } from "@/lib/needt3/hooks/plan";
 import { usePlanDay } from "@/lib/needt3/hooks/plan-day";
@@ -28,6 +29,7 @@ import { useTaskView } from "@/lib/needt3/hooks/task-view";
 import { usePersonTasks, useToggleTask } from "@/lib/needt3/hooks/tasks";
 import type { V3Event, V3Task } from "@/lib/needt3/map";
 import { projectColor } from "@/lib/needt3/project-color";
+import { standsOff } from "@/lib/needt3/task-day";
 import { showsTask } from "@/lib/needt3/task-view";
 import type { DayBand } from "@/lib/personal-time-days";
 
@@ -209,10 +211,12 @@ export function PhoneCalendar({ ctl }: { ctl: CalendarController }) {
   // not said on a cold load either: no tasks yet is not "Nothing planned"
   const holdTasks =
     tasksQuery.data === undefined || (day === today && !picks.settled);
+  // A task due today that stands on another day is not in this one's list, so
+  // the line above the list does not count it (Home still does).
   const daySum = useMemo(
     () =>
       daySummary(
-        tasksQuery.data ?? [],
+        (tasksQuery.data ?? []).filter((t) => t.done || !standsOff(t, day)),
         day,
         day === today ? picks.ids : undefined
       ),
@@ -222,6 +226,10 @@ export function PhoneCalendar({ ctl }: { ctl: CalendarController }) {
   const d = calDay(day);
   const week = weekOf(day, startDay);
   const grid = monthGrid(day, startDay);
+
+  useLanded((landed) => {
+    if (view === "schedule" && landed.from === day) setPicked(landed.day);
+  });
 
   const step = (k: -1 | 1) =>
     setPicked(view === "month" ? stepMonth(day, k) : addDays(day, 7 * k));
