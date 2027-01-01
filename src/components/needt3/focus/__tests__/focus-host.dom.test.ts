@@ -725,7 +725,13 @@ describe("Done with <task>?", () => {
     await mount();
     await open();
     useFocusWindow.getState().patch({
-      draft: { purpose: "Think", len: "25", custom: "", taskId: "" },
+      draft: {
+        purpose: "Think",
+        len: "25",
+        custom: "",
+        taskId: "",
+        strictness: "NORMAL",
+      },
     });
     await click("[data-fc-start]");
     await tick(25 * 60 * 1000 + 1000);

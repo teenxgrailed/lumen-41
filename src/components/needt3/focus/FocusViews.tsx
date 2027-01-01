@@ -308,16 +308,19 @@ function FcSetup({ ctl }: { ctl: FocusController }) {
               <ProBadge size="sm" locked feature={copy.PRO_MODES} />
             )}
           </span>
-          <FcSeg
-            items={copy.modes}
-            value={draft.strictness}
-            onChange={(strictness) => {
-              const pick = () => setDraft({ strictness });
-              if (strictness === "NORMAL") pick();
-              else proGuard(pro, copy.PRO_MODES, pick);
-            }}
-            label={copy.modeLabel}
-          />
+          {/* The row keeps the switch its own width, as Length's does. */}
+          <div className="fc-len-row">
+            <FcSeg
+              items={copy.modes}
+              value={draft.strictness}
+              onChange={(strictness) => {
+                const pick = () => setDraft({ strictness });
+                if (strictness === "NORMAL") pick();
+                else proGuard(pro, copy.PRO_MODES, pick);
+              }}
+              label={copy.modeLabel}
+            />
+          </div>
           <span className="fc-note" data-fc-mode-note="">
             {copy.modeNotes[draft.strictness]}
           </span>
