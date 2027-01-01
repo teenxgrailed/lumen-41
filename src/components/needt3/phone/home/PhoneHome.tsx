@@ -45,9 +45,10 @@ import { usePersonTasks, useUpdateTask } from "@/lib/needt3/hooks/tasks";
 import { useWeather } from "@/lib/needt3/hooks/weather";
 import { useWeekFocus } from "@/lib/needt3/hooks/week-focus";
 import type { V3Task } from "@/lib/needt3/map";
-import { leftWords } from "@/lib/needt3/new-tasks";
+import { lateHead } from "@/lib/needt3/new-tasks";
 import { offersTrial } from "@/lib/needt3/paywall";
 import { projectColor } from "@/lib/needt3/project-color";
+import { countsAsOverdue } from "@/lib/needt3/task-day";
 import { showsTask } from "@/lib/needt3/task-view";
 import { todayLine } from "@/lib/needt3/today";
 import { weekStartOf } from "@/lib/needt3/week-focus";
@@ -473,8 +474,7 @@ export function PhoneHome({
   });
   /* "Just the day": the past days' open work is "Left from …", not overdue. */
   const justTheDay = useNewTasksMode().mode === "day";
-  const leftOf = (l: readonly V3Task[]) =>
-    justTheDay && l.length ? leftWords(l, today) : null;
+  const headOf = (l: readonly V3Task[]) => lateHead(l, today, justTheDay);
   const row = (
     t: V3Task,
     o: {
@@ -490,7 +490,9 @@ export function PhoneHome({
       icon={o.icon}
       size={o.size}
       project={projOf(t)}
-      late={!!o.late && !t.done && !justTheDay}
+      late={
+        !!o.late && !t.done && (!justTheDay || countsAsOverdue(t, today, true))
+      }
       phase={X.phase[t.id]}
       out={!!X.out[t.id]}
       hideDue={v2 && !o.late && !o.tomorrow && t.dueDate === today}
@@ -708,8 +710,8 @@ export function PhoneHome({
           {v.lateN ? (
             <span className="v2p-prog-late">
               <span className="pk-alert-dot" />
-              {leftOf(v.sec.late.filter((t) => !t.done)) ??
-                `${v.lateN} overdue`}
+              {headOf(v.sec.late.filter((t) => !t.done)).left ??
+                `${headOf(v.sec.late.filter((t) => !t.done)).count} overdue`}
             </span>
           ) : null}
         </p>
@@ -814,8 +816,8 @@ export function PhoneHome({
   const lateAct = lateActions(v.sec.late, !!left?.over);
   const planLate = lateAct
     ? {
-        count: lateAct.count,
-        left: leftOf(v.sec.late.filter((t) => !t.done)),
+        left: headOf(v.sec.late.filter((t) => !t.done)).left,
+        count: headOf(v.sec.late.filter((t) => !t.done)).count,
         spreadFirst: lateAct.spreadFirst,
         canSpread: lateAct.spreadIds.length > 0,
         busy: spreader.busy,
@@ -1000,9 +1002,11 @@ export function PhoneHome({
           {visibleRows === 0 ? ideas.after(0, 0) : null}
           {!v2 && !folded && v.lateRows.length ? (
             <PkSection
-              title={leftOf(v.lateRows) ?? copy.V2pHome.overdue}
-              tone={justTheDay ? undefined : "late"}
-              count={justTheDay ? undefined : v.lateRows.length}
+              title={headOf(v.lateRows).left ?? copy.V2pHome.overdue}
+              tone={headOf(v.lateRows).left ? undefined : "late"}
+              count={
+                headOf(v.lateRows).left ? undefined : headOf(v.lateRows).count
+              }
               action={lateActs}
             >
               <CappedRows
@@ -1057,8 +1061,8 @@ export function PhoneHome({
           )}
           {v2 && !folded && lateRows.length ? (
             <OverdueRow
-              count={lateRows.length}
-              left={leftOf(lateRows)}
+              count={headOf(lateRows).count}
+              left={headOf(lateRows).left}
               actions={lateActs}
             >
               <CappedRows

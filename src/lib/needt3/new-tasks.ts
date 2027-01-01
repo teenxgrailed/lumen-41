@@ -7,6 +7,7 @@
 import { addDays, dayLabel, weekday } from "@/lib/needt3/derive";
 import type { V3Task } from "@/lib/needt3/map";
 import { PLACEMENT_WORD, placementOf } from "@/lib/needt3/placement";
+import { type DayFields, countsAsOverdue } from "@/lib/needt3/task-day";
 
 export const NEW_TASKS_PREF = "newTasks";
 
@@ -44,16 +45,26 @@ export function dayWord(day: string, today: string): string {
 }
 
 /**
- * The head of the past days' open work for a person on "Just the day": no
- * count and no "overdue", only where it was left. The actions stay the same.
+ * The head of the past days' open work. For a person on "Just the day" with
+ * nothing truly late there it is "Left from …", with no count and no red; a
+ * passed deadline or a missed hour is counted as overdue, as for anyone.
  */
-export function leftWords(
-  late: readonly Pick<V3Task, "dueDate">[],
-  today: string
-): string {
-  return late.every((t) => t.dueDate === addDays(today, -1))
-    ? "Left from yesterday"
-    : "Left from earlier";
+export function lateHead(
+  late: readonly DayFields[],
+  today: string,
+  justTheDay: boolean
+): { left: string | null; count: number } {
+  const count = justTheDay
+    ? late.filter((t) => countsAsOverdue(t, today, true)).length
+    : late.length;
+  if (!justTheDay || count || !late.length) return { left: null, count };
+  const yesterday = addDays(today, -1);
+  return {
+    left: late.every((t) => t.dueDate === yesterday)
+      ? "Left from yesterday"
+      : "Left from earlier",
+    count: late.length,
+  };
 }
 
 /**

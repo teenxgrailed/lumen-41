@@ -22,6 +22,8 @@ export interface DayFields {
   dueDate: string | null;
   scheduledStart?: string | null;
   noSlot?: boolean;
+  /** "YYYY-MM-DD" (or a stamp) it must be done by. */
+  deadline?: string | null;
   /** RRULE of a repeating series row; null or absent when it does not repeat. */
   repeat?: string | null;
   trashedAt?: string | null;
@@ -106,9 +108,30 @@ export function overdueTasks<T extends DayFields>(
   return tasks.filter((t) => isOverdue(t, today)).sort(byOverdue);
 }
 
+/**
+ * Whether a past day's task is said to be overdue. For a person on "Just the
+ * day" a day alone is no limit: only a deadline that has passed, or an hour of
+ * its own, makes it late.
+ */
+export function countsAsOverdue(
+  t: DayFields,
+  today: string,
+  justTheDay = false
+): boolean {
+  return (
+    isOverdue(t, today) &&
+    (!justTheDay ||
+      !!t.scheduledStart ||
+      (!!t.deadline && t.deadline.slice(0, 10) < today))
+  );
+}
+
 /** How many open tasks are overdue (badges, counters). */
-export const overdueCount = (tasks: readonly DayFields[], today: string) =>
-  tasks.filter((t) => isOverdue(t, today)).length;
+export const overdueCount = (
+  tasks: readonly DayFields[],
+  today: string,
+  justTheDay = false
+) => tasks.filter((t) => countsAsOverdue(t, today, justTheDay)).length;
 
 /** Today's tasks (open and done), timed ones by hour, untimed after. */
 export function todayTasks<T extends DayFields>(

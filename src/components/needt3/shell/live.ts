@@ -15,6 +15,7 @@ interface TaskLike {
   noSlot: boolean;
   dueDate: string | null;
   scheduledStart?: string | null;
+  deadline?: string | null;
   trashedAt?: string | null;
 }
 
@@ -27,8 +28,12 @@ export function dayProgress(tasks: readonly TaskLike[], today: string) {
 }
 
 /** Open tasks due before today (`task-day`, the one rule). */
-export function overdueCount(tasks: readonly TaskLike[], today: string) {
-  return countOverdue(tasks, today);
+export function overdueCount(
+  tasks: readonly TaskLike[],
+  today: string,
+  justTheDay = false
+) {
+  return countOverdue(tasks, today, justTheDay);
 }
 
 export function unreadCount(mail: readonly { isRead: boolean }[]) {

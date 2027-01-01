@@ -18,6 +18,7 @@ import { useProjects } from "@/lib/needt3/hooks/projects";
 import { useSettings, useTimeZone } from "@/lib/needt3/hooks/settings";
 import { usePersonTasks } from "@/lib/needt3/hooks/tasks";
 import { learnNavItem } from "@/lib/needt3/learn";
+import { newTasksMode } from "@/lib/needt3/new-tasks";
 import { isPro } from "@/lib/needt3/paywall";
 
 import { buildMenuCounts } from "./counts";
@@ -85,6 +86,8 @@ export function usePhoneCounts(): MenuCounts {
     return m;
   }, [docs.data]);
 
+  const justTheDay = newTasksMode(settings.data?.prefs) === "day";
+
   return useMemo(
     () => ({
       ...buildMenuCounts({
@@ -102,6 +105,7 @@ export function usePhoneCounts(): MenuCounts {
         connections: connections.data,
         planPicks: picks.ids,
         planPending: !picks.settled,
+        justTheDay,
       }),
       ...(agentHub.enabled ? { agents: { unread: agentHub.unread } } : {}),
       ...(budgetLocked === null ? {} : { budget: { locked: budgetLocked } }),
@@ -125,6 +129,7 @@ export function usePhoneCounts(): MenuCounts {
       agentHub.unread,
       budgetLocked,
       learnLocked,
+      justTheDay,
     ]
   );
 }

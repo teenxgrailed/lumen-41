@@ -1,4 +1,5 @@
 import type { V3Task } from "@/lib/needt3/map";
+import { countsAsOverdue } from "@/lib/needt3/task-day";
 
 import { splitHome } from "../home/derive";
 
@@ -18,9 +19,15 @@ export function badgeCount(tasks: readonly V3Task[], today: string): number {
  * now", so a day's ordinary open tasks are not counted (spec: desktop-chrome,
  * dk-badge); zero hides the badge.
  */
-export function overdueCount(tasks: readonly V3Task[], today: string): number {
+export function overdueCount(
+  tasks: readonly V3Task[],
+  today: string,
+  justTheDay = false
+): number {
   const { late } = splitHome(tasks, today);
-  return new Set(late.filter((t) => !t.done).map((t) => t.id)).size;
+  return new Set(
+    late.filter((t) => countsAsOverdue(t, today, justTheDay)).map((t) => t.id)
+  ).size;
 }
 
 export interface BadgeNavigator {

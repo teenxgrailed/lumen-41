@@ -60,9 +60,10 @@ import { usePersonTasks, useUpdateTask } from "@/lib/needt3/hooks/tasks";
 import { useWeather } from "@/lib/needt3/hooks/weather";
 import { useWeekFocus } from "@/lib/needt3/hooks/week-focus";
 import type { V3Task } from "@/lib/needt3/map";
-import { leftWords } from "@/lib/needt3/new-tasks";
+import { lateHead } from "@/lib/needt3/new-tasks";
 import { offersTrial } from "@/lib/needt3/paywall";
 import { projectColor } from "@/lib/needt3/project-color";
+import { countsAsOverdue } from "@/lib/needt3/task-day";
 import { showsTask } from "@/lib/needt3/task-view";
 import { todayLine } from "@/lib/needt3/today";
 import { weekStartOf } from "@/lib/needt3/week-focus";
@@ -298,8 +299,8 @@ function DesktopHome({
   const lateShown = late.filter(shown);
   /* "Just the day": the past days' open work is "Left from …", not overdue. */
   const justTheDay = useNewTasksMode().mode === "day";
-  const leftFrom =
-    justTheDay && lateShown.length ? leftWords(lateShown, today) : null;
+  const head = lateHead(lateShown, today, justTheDay);
+  const leftFrom = head.left;
   const inboxOpen = inbox.filter((t) => !leaving[t.id]);
   const inboxShown = inbox.filter(shown);
 
@@ -624,7 +625,7 @@ function DesktopHome({
       key={t.id}
       layout="row"
       task={t}
-      late={isLate && !justTheDay}
+      late={isLate && (!justTheDay || countsAsOverdue(t, today, true))}
       phase={leaving[t.id]}
       back={back[t.id]}
       onToggle={() => check(t)}
@@ -836,7 +837,7 @@ function DesktopHome({
     "Move to today puts them all on today. Spread gives each one the next day with room this week.";
   const overdueRow = lateShown.length ? (
     <OverdueRow
-      count={lateShown.length}
+      count={head.count}
       left={leftFrom}
       note={LATE_NOTE}
       actions={lateActs}
@@ -849,7 +850,7 @@ function DesktopHome({
     <Fold
       title={leftFrom ?? "Overdue"}
       tone={leftFrom ? undefined : "late"}
-      count={leftFrom ? undefined : lateShown.length}
+      count={leftFrom ? undefined : head.count}
       open={!fold.late}
       onToggle={flip("late")}
       note={LATE_NOTE}
@@ -1328,8 +1329,8 @@ function DesktopHome({
                         done={totals.done}
                         planned={totals.planned}
                         cap={totals.cap}
-                        overdue={lateOpen.length}
-                        left={lateOpen.length ? leftFrom : null}
+                        overdue={lateHead(lateOpen, today, justTheDay).count}
+                        left={lateHead(lateOpen, today, justTheDay).left}
                       />
                       <WeekLoad
                         days={week}
