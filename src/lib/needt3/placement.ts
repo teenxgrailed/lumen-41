@@ -49,3 +49,19 @@ export function withPlacement<T extends V3TaskPatch>(
     ? { ...draft, auto: true }
     : draft;
 }
+
+/**
+ * Taking the time or the day off a task means it: planning goes off with them
+ * and stays off until the person picks Auto, or a time. Without this the next
+ * run put the time straight back. A patch that names a day only moves the
+ * task, and one that says `auto` itself has decided.
+ */
+export function withoutPlacement<T extends V3TaskPatch>(
+  patch: T
+): T & Pick<V3TaskPatch, "auto"> {
+  const noTime = patch.scheduledStart === null && !patch.dueDate;
+  return patch.auto === undefined &&
+    (noTime || patch.dueDate === null || patch.noSlot === true)
+    ? { ...patch, auto: false }
+    : patch;
+}

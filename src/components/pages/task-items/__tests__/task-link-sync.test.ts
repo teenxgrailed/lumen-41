@@ -296,6 +296,7 @@ describe("taskCreateBody", () => {
       title: "Pay the invoice",
       status: "todo",
       dueDate: "2026-10-20T00:00:00.000Z",
+      availableFrom: "2026-10-20T00:00:00.000Z",
       isAutoScheduled: true,
     });
   });
@@ -321,10 +322,12 @@ describe("taskWriteBody", () => {
       title: "T",
       status: "completed",
       dueDate: "2026-10-20T00:00:00.000Z",
+      availableFrom: "2026-10-20T00:00:00.000Z",
     });
     expect(taskWriteBody({ checked: false, due: null }, iso)).toEqual({
       status: "todo",
       dueDate: null,
+      availableFrom: null,
     });
     expect(taskWriteBody({}, iso)).toEqual({});
   });

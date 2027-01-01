@@ -375,8 +375,8 @@ export async function POST(request: NextRequest) {
       schedulePushTaskBlock(schedulingUserId, task.id);
     }
 
-    // Needt's to place: now, not at the next periodic run. The worker tells the
-    // open screens once it has a time.
+    // Needt's to place, and nothing else would start a run for it. The worker
+    // tells the open screens once it has a time.
     if (task.isAutoScheduled && !task.scheduledStart && assigneeId)
       void enqueueReschedule(schedulingUserId).catch((error: unknown) =>
         logger.warn(
