@@ -44,12 +44,11 @@ for (const file of ["index.html"]) {
 
   test(`${file}: plain what-is-Needt line`, () => {
     const { html } = blocks(file);
-    assert.match(html, /<meta name="description" content="Needt is an AI day planner/);
-    assert.match(html, /<meta name="description" content="[^"]*Needt app[^"]*"/);
-    assert.match(html, /<meta property="og:description" content="Needt is an AI day planner/);
-    // no visually hidden copy of the sentence: the hero shows its own subtitle, which names the product areas
+    assert.match(html, /<meta name="description" content="Needt is a day planner that works with Claude/);
+    assert.match(html, /<meta property="og:description" content="Needt is a day planner that works with Claude/);
+    // no visually hidden copy of the sentence: the hero shows its own subtitle, which says what Needt is for
     assert.ok(!/hf-lead/.test(html), "no hidden hero paragraph");
-    assert.match(html, /<h1 id="hero-h" class="hf-h1">One place for you/);
-    assert.match(html, /<p class="hf-sub">Planner, agents, memory, budget and focus live in one account/);
+    assert.match(html, /<h1 id="hero-h" class="hf-h1">Tell Claude\./);
+    assert.match(html, /<p class="hf-sub">Needt is a day planner that works with Claude/);
   });
 }

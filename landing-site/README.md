@@ -7,7 +7,8 @@ so the folder also opens from disk (`site.js` rewrites folder links to `index.ht
 ## Pages
 | Path | What |
 |---|---|
-| `/` | Home (`index.html` + `app.js`) |
+| `/` | Home (`index.html` + `app.js`; hero and one section per category in `home.css` + `home.js`; the screens are rebuilt from the app or real screenshots, see the comments in `index.html`; `assets/home/calendar*.webp` are screenshots of the app, the phone one with the bezel baked in; `assets/inter-latin.woff2` is the app’s Inter, switched on by `home.js` after load) |
+| `/features/` | Sections moved off Home (`features.css` + `features.js`; loads `site.js`, never `app.js`). Old links such as `/#tour` are forwarded by a script in the head of Home |
 | `/resources/` | Hub: ideas, MCP clients, API, blog, more |
 | `/resources/mcp/` | Remote MCP setup for Claude, ChatGPT, Claude Code, Cursor, Codex, VS Code, Gemini CLI, Windsurf, Raycast, other |
 | `/resources/api/` | Connector API reference + Shortcuts / n8n / Zapier / Make recipes |
