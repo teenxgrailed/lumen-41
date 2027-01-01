@@ -1,0 +1,1 @@
+- Connected AIs: `https://mcp.needt.app/claude`, the same connector with a short list of tools.

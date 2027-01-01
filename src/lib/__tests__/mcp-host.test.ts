@@ -79,6 +79,17 @@ describe("protected resource metadata (RFC 9728)", () => {
     }
   });
 
+  it("describes the short-list address as a resource of its own", async () => {
+    const body = await (await metadata(["claude"])).json();
+    expect(body.resource).toBe("https://mcp.needt.app/claude");
+    expect(body.authorization_servers).toEqual(["https://use.needt.app"]);
+    expect(body.scopes_supported).toEqual([
+      "needt.read",
+      "needt.write",
+      "mail.read",
+    ]);
+  });
+
   it("has no document for other paths", async () => {
     expect((await metadata(["api", "mcp"])).status).toBe(404);
     expect((await metadata(["other"])).status).toBe(404);
@@ -95,6 +106,17 @@ describe("middleware on the MCP host", () => {
     expect(response.headers.get("x-middleware-rewrite")).toBe(
       "https://mcp.needt.app/api/mcp"
     );
+  });
+
+  it("rewrites /claude to the short list", async () => {
+    const response = await at("https://mcp.needt.app/claude");
+    expect(response.headers.get("x-middleware-rewrite")).toBe(
+      "https://mcp.needt.app/api/mcp/claude"
+    );
+    const document = await at(
+      "https://mcp.needt.app/.well-known/oauth-protected-resource/claude"
+    );
+    expect(document.headers.get("x-middleware-next")).toBe("1");
   });
 
   it("uses the forwarded host behind the proxy", async () => {

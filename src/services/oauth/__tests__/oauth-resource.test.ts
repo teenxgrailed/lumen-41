@@ -12,6 +12,7 @@ jest.mock("@/lib/prisma", () => ({
 }));
 
 const CANONICAL = "https://mcp.needt.app/mcp";
+const SHORT = "https://mcp.needt.app/claude";
 const ALIAS = "https://use.needt.app/api/mcp";
 const FOREIGN = "https://evil.example/api/mcp";
 
@@ -26,8 +27,9 @@ afterAll(() => {
 });
 
 describe("MCP resource aliases", () => {
-  it("accepts the canonical resource and the NEXTAUTH_URL /api/mcp alias", () => {
-    expect(mcpResourceAliases()).toEqual([CANONICAL, ALIAS]);
+  it("accepts the canonical resource, the NEXTAUTH_URL /api/mcp alias and the short list", () => {
+    expect(mcpResourceAliases()).toEqual([CANONICAL, ALIAS, SHORT]);
+    expect(isMcpResource(SHORT)).toBe(true);
     expect(isMcpResource(CANONICAL)).toBe(true);
     expect(isMcpResource(ALIAS)).toBe(true);
   });
@@ -36,6 +38,7 @@ describe("MCP resource aliases", () => {
     for (const r of [
       FOREIGN,
       `${ALIAS}/`,
+      `${SHORT}/`,
       "https://USE.needt.app/api/mcp",
       "",
       null,

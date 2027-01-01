@@ -125,6 +125,7 @@ function isMcpHostRequest(request: NextRequest): boolean {
 const MCP_METADATA_PATHS = new Set([
   "/.well-known/oauth-protected-resource",
   "/.well-known/oauth-protected-resource/mcp",
+  "/.well-known/oauth-protected-resource/claude",
   "/.well-known/mcp/server-card.json",
 ]);
 
@@ -136,6 +137,11 @@ function mcpHostResponse(request: NextRequest): NextResponse {
   const { pathname, search } = request.nextUrl;
   if (pathname === "/mcp") {
     return NextResponse.rewrite(new URL(`/api/mcp${search}`, request.url));
+  }
+  if (pathname === "/claude") {
+    return NextResponse.rewrite(
+      new URL(`/api/mcp/claude${search}`, request.url)
+    );
   }
   if (MCP_METADATA_PATHS.has(pathname)) return NextResponse.next();
   return NextResponse.json({ error: "not_found" }, { status: 404 });

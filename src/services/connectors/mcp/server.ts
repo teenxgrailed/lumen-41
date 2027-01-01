@@ -8,16 +8,15 @@ import { FOCUS_BLOCKING, HABITS_QUIT } from "@/lib/feature-flags-keys";
 import { logger } from "@/lib/logger";
 
 import { isHubTool } from "./hub-tools";
+import { FULL_SURFACE, type McpSurface } from "./surface";
 import {
   type McpTool,
   type McpToolContext,
-  findMcpTool,
   isBlockingTool,
   isDayFocusTool,
   isDayPlanTool,
   isQuitTool,
   isWriteCall,
-  listMcpTools,
   toolError,
 } from "./tools";
 
@@ -79,7 +78,8 @@ export function batchRejectedResponse(): JsonRpcResponse {
  * anything else or for arguments the tool would reject anyway.
  */
 export function toolCallOf(
-  message: unknown
+  message: unknown,
+  surface: McpSurface = FULL_SURFACE
 ): { tool: McpTool; args: unknown } | null {
   if (!message || typeof message !== "object") return null;
   const { method, params } = message as JsonRpcMessage;
@@ -88,7 +88,7 @@ export function toolCallOf(
     name?: unknown;
     arguments?: unknown;
   };
-  const tool = findMcpTool(name);
+  const tool = surface.find(name);
   if (!tool) return null;
   const parsed = tool.input.safeParse(rawArgs ?? {});
   return parsed.success ? { tool, args: parsed.data } : null;
@@ -158,12 +158,17 @@ export async function blockingToolHidden(
   );
 }
 
-async function callTool(ctx: McpToolContext, id: JsonRpcId, params: unknown) {
+async function callTool(
+  ctx: McpToolContext,
+  id: JsonRpcId,
+  params: unknown,
+  surface: McpSurface
+) {
   const { name, arguments: rawArgs } = (params ?? {}) as {
     name?: unknown;
     arguments?: unknown;
   };
-  const tool = findMcpTool(name);
+  const tool = surface.find(name);
   if (!tool)
     return failure(id, INVALID_PARAMS, `Unknown tool: ${String(name)}`);
   const hidden = await Promise.all([
@@ -219,7 +224,8 @@ async function callTool(ctx: McpToolContext, id: JsonRpcId, params: unknown) {
  */
 export async function handleMcpMessage(
   ctx: McpToolContext,
-  message: unknown
+  message: unknown,
+  surface: McpSurface = FULL_SURFACE
 ): Promise<JsonRpcResponse | null> {
   if (!message || typeof message !== "object" || Array.isArray(message)) {
     return failure(null, INVALID_REQUEST, "Invalid request");
@@ -239,8 +245,7 @@ export async function handleMcpMessage(
         protocolVersion: negotiateProtocol(params),
         capabilities: { tools: { listChanged: false } },
         serverInfo: MCP_SERVER_INFO,
-        instructions:
-          "Needt holds the person's tasks, projects, calendars, pages, habits and mail. Start with needt_whoami to see the account, scopes and workspaces; find things with needt_search or needt_list, read with needt_get, change with needt_update_task, needt_complete_task, needt_create_task, needt_add_subtasks, needt_complete_subtask, needt_create_event, needt_create_page, needt_append_page, needt_log_habit and needt_control. Tables inside pages have their own tools: needt_create_table, needt_add_table_rows, needt_update_table_row and needt_get_table. Break non-trivial work into subtasks: needt_create_task takes entry (the first small step) and subtasks in the order they are done, and the task itself is the closing step. The scheduler places tasks by itself, but you can place one: start on needt_create_task or needt_update_task puts it at that time and pins it so the scheduler leaves it; pinned: false hands it back. Every tool takes an optional workspaceId. needt_get, needt_list and needt_search answer compactly: a field that is null, empty or internal is left out (start, end, due date, completion, project and status stay, null when unset); pass verbose: true for every column. Needt can be kept current by the person's own AI on a schedule: if needt_daily_agent says it is not set up, offer once to set up a daily agent and give them its prompt.",
+        instructions: surface.instructions,
       });
     case "ping":
       return result(id, {});
@@ -253,7 +258,7 @@ export async function handleMcpMessage(
         isFeatureEnabled(FOCUS_BLOCKING, ctx.userId),
       ]);
       return result(id, {
-        tools: listMcpTools(ctx.auth.scopes, {
+        tools: surface.list(ctx.auth.scopes, {
           hub,
           quit,
           dayPlan,
@@ -263,7 +268,7 @@ export async function handleMcpMessage(
       });
     }
     case "tools/call":
-      return callTool(ctx, id, params);
+      return callTool(ctx, id, params, surface);
     default:
       return failure(id, METHOD_NOT_FOUND, `Unknown method: ${method}`);
   }

@@ -3831,7 +3831,7 @@ MCP_TOOLS.unshift(
         },
         limits: {
           writesPerMinute: 30,
-          note: "A needt_bulk call or an array of ids counts as one write. On a rate limit the answer says how many seconds to wait.",
+          note: "A call that takes several ids or items counts as one write. On a rate limit the answer says how many seconds to wait.",
         },
         token: {
           kind: ctx.auth.kind,
@@ -3884,7 +3884,29 @@ function inputWithWorkspace(tool: McpTool): z.ZodTypeAny {
 
 export function findMcpTool(name: unknown): McpTool | undefined {
   const tool = MCP_TOOLS.find((candidate) => candidate.name === name);
-  return tool ? { ...tool, input: inputWithWorkspace(tool) } : undefined;
+  return tool && callable(tool);
+}
+
+/** The tool as it is called: its own arguments plus workspaceId. */
+export function callable(tool: McpTool): McpTool {
+  return { ...tool, input: inputWithWorkspace(tool) };
+}
+
+/** One entry of `tools/list`. */
+export interface ListedTool {
+  name: string;
+  description: string;
+  inputSchema: JsonSchema;
+  annotations?: McpToolAnnotations;
+}
+
+export function listed(tool: McpTool): ListedTool {
+  return {
+    name: tool.name,
+    description: tool.description,
+    inputSchema: zodToJsonSchema(inputWithWorkspace(tool)),
+    annotations: tool.annotations,
+  };
 }
 
 /**
@@ -3930,12 +3952,7 @@ export function listMcpTools(
     dayFocus?: boolean;
     blocking?: boolean;
   } = {}
-): {
-  name: string;
-  description: string;
-  inputSchema: JsonSchema;
-  annotations?: McpToolAnnotations;
-}[] {
+): ListedTool[] {
   const admin = scopes.includes(ADMIN_READ_SCOPE);
   return MCP_TOOLS.filter(
     (tool) =>
@@ -3949,10 +3966,5 @@ export function listMcpTools(
       // Only an explicit false hides them: the public server card lists all.
       (options.dayPlan !== false || !isDayPlanTool(tool)) &&
       (options.dayFocus !== false || !isDayFocusTool(tool))
-  ).map((tool) => ({
-    name: tool.name,
-    description: tool.description,
-    inputSchema: zodToJsonSchema(inputWithWorkspace(tool)),
-    annotations: tool.annotations,
-  }));
+  ).map(listed);
 }
