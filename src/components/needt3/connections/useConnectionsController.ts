@@ -205,10 +205,9 @@ export function useConnectionsController() {
     if (how.kind === "unavailable") return void notify.info(how.reason);
     if (how.kind === "caldav") return setCaldav(true);
     if (how.kind === "imap") {
-      // A repair adds no mailbox, so only a new one is checked.
-      if (item.account) return setImap(item);
       setBusy(item.key);
-      const refusal = await mailboxRefusal();
+      // With the address, repairing a mailbox that is counted stays allowed.
+      const refusal = await mailboxRefusal(item.account);
       setBusy(null);
       return refusal ? void notify.info(refusal) : setImap(item);
     }

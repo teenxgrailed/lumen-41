@@ -154,6 +154,14 @@ describe("before the form opens", () => {
     await expect(mailboxRefusal()).resolves.toBeNull();
   });
 
+  it("names the mailbox it repairs", async () => {
+    answers({ allowed: true });
+    await mailboxRefusal("me+a@own.example");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/mail/accounts/entitlement?address=me%2Ba%40own.example"
+    );
+  });
+
   it("lets the form open when the question fails", async () => {
     fetchMock.mockRejectedValue(new TypeError("offline"));
     await expect(mailboxRefusal()).resolves.toBeNull();

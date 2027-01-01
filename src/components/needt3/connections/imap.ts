@@ -13,9 +13,14 @@ export interface ImapSettings {
  * the form opens; if the question cannot be answered the form opens anyway,
  * since saving is checked again.
  */
-export async function mailboxRefusal(): Promise<string | null> {
+export async function mailboxRefusal(
+  address?: string | null
+): Promise<string | null> {
   try {
-    const res = await fetch("/api/mail/accounts/entitlement");
+    const res = await fetch(
+      "/api/mail/accounts/entitlement" +
+        (address ? `?address=${encodeURIComponent(address)}` : "")
+    );
     if (!res.ok) return null;
     const { allowed, limit } = (await res.json()) as {
       allowed?: boolean;
