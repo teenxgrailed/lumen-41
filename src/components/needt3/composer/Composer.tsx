@@ -742,7 +742,7 @@ export function Composer({ open, onClose }: ComposerProps) {
           result ? `added-${result.id}` : undefined
         );
         if (result)
-          tellWhere(result, (label) =>
+          tellWhere(result, toLocalDateKey(newDate()), (label) =>
             undoable(label, undo, `added-${result.id}`)
           );
         if (result) {

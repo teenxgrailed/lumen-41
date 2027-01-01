@@ -37,7 +37,7 @@ function type(t: V3Task) {
     return null;
   }
   act(() => root.render(h(QueryClientProvider, { client: qc }, h(Probe))));
-  tell(t, say);
+  tell(t, "2027-01-01", say);
 }
 const placed = (scheduledStart: string) =>
   act(() => void qc.setQueryData(qk.tasks(), [task({ scheduledStart })]));

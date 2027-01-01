@@ -16,22 +16,26 @@ export interface Landed {
 
 /**
  * Typed for `from` in the evening or on a day off, a task gets the next
- * working hour there is. Null while it has no time, and when it stands on the
+ * working hour there is. The words are said from `today`, not from the day it
+ * was typed for. Null while it has no time, and when it stands on the
  * day it was typed for.
  */
 export function landedAway(
   t: Pick<V3Task, "scheduledStart">,
-  from: string
+  from: string,
+  today: string
 ): Landed | null {
   const day = scheduledDay(t);
   if (!day || !t.scheduledStart || day === from) return null;
   const clock = t.scheduledStart.slice(11, 16);
   const name =
-    day === addDays(from, 1)
-      ? "tomorrow"
-      : day < addDays(from, 7)
-        ? NAMES[weekday(day)]
-        : `${NAMES[weekday(day)]} ${Number(day.slice(8))}`;
+    day === today
+      ? "today"
+      : day === addDays(today, 1)
+        ? "tomorrow"
+        : day > today && day < addDays(today, 7)
+          ? NAMES[weekday(day)]
+          : `${NAMES[weekday(day)]} ${Number(day.slice(8))}`;
   return { from, day, label: `Planned for ${name} ${clock}` };
 }
 

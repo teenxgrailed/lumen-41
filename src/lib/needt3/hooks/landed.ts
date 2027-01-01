@@ -22,6 +22,7 @@ export function useTellWhereItLanded() {
   return useCallback(
     (
       task: Pick<V3Task, "id" | "auto" | "dueDate" | "scheduledStart">,
+      today: string,
       say: (label: string) => void
     ) => {
       const from = task.dueDate;
@@ -35,7 +36,7 @@ export function useTellWhereItLanded() {
         const now = findListItem<V3Task>(qc, qk.tasks(), task.id);
         if (!now?.scheduledStart) return;
         stop();
-        const landed = landedAway(now, from);
+        const landed = landedAway(now, from, today);
         if (!landed) return;
         say(landed.label);
         tellLanded(landed);

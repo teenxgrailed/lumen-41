@@ -256,7 +256,7 @@ export function PkComposer({ open, onClose }: PkComposerProps) {
         }
         const key = `added-${result.id}`;
         snack(addedLabel(result, today), undo, key);
-        tellWhere(result, (label) => snack(label, undo, key));
+        tellWhere(result, today, (label) => snack(label, undo, key));
       } finally {
         inflight.current = false;
         setSending(false);

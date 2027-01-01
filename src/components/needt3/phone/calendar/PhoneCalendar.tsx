@@ -8,7 +8,6 @@ import { LuCheck, LuChevronDown } from "react-icons/lu";
 
 import { proFromPlan } from "@/components/needt3/home/derive";
 
-import { daySummary } from "@/lib/needt3/day-set";
 import { addDays, addMinutes, project, stamp } from "@/lib/needt3/derive";
 import { cvDur } from "@/lib/needt3/derive";
 import { usePlanPicks } from "@/lib/needt3/hooks/day-plan";
@@ -29,7 +28,6 @@ import { useTaskView } from "@/lib/needt3/hooks/task-view";
 import { usePersonTasks, useToggleTask } from "@/lib/needt3/hooks/tasks";
 import type { V3Event, V3Task } from "@/lib/needt3/map";
 import { projectColor } from "@/lib/needt3/project-color";
-import { standsOff } from "@/lib/needt3/task-day";
 import { showsTask } from "@/lib/needt3/task-view";
 import type { DayBand } from "@/lib/personal-time-days";
 
@@ -75,6 +73,7 @@ import {
   monthGrid,
   nowProgress,
   rangeLabel,
+  standingOn,
   stepMonth,
   visibleRange,
   weekOf,
@@ -211,13 +210,14 @@ export function PhoneCalendar({ ctl }: { ctl: CalendarController }) {
   // not said on a cold load either: no tasks yet is not "Nothing planned"
   const holdTasks =
     tasksQuery.data === undefined || (day === today && !picks.settled);
-  // A task due today that stands on another day is not in this one's list, so
-  // the line above the list does not count it (Home still does).
+  // The line above the list counts what the list draws: a task stands on the
+  // day of its hour, also when it was due before (Home counts by the due day).
   const daySum = useMemo(
     () =>
-      daySummary(
-        (tasksQuery.data ?? []).filter((t) => t.done || !standsOff(t, day)),
+      standingOn(
+        tasksQuery.data ?? [],
         day,
+        today,
         day === today ? picks.ids : undefined
       ),
     [tasksQuery.data, day, today, picks.ids]
