@@ -57,6 +57,7 @@ import {
 } from "@/services/reminders/reminder-delivery";
 import { resetSandboxAccounts } from "@/services/sandbox/sandbox-service";
 import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
+import { sweepAutoReschedule } from "@/services/scheduling/auto-reschedule";
 import { executeSchedulingRun } from "@/services/scheduling/runs";
 import { processStudentRechecks } from "@/services/students/student-recheck";
 import { processTrialEndNotices } from "@/services/trials/trial-end-notice";
@@ -327,6 +328,11 @@ async function processReminder(job: Job<ReminderJobData>) {
   if (job.data.kind === "easy-start-backfill") {
     // Existing open tasks with no entry, a small batch per person per run.
     await runEasyStartBackfill();
+    return;
+  }
+  if (job.data.kind === "auto-reschedule") {
+    // A no-op while `auto_reschedule` has no row.
+    await sweepAutoReschedule();
     return;
   }
   if (job.data.kind === "someday-sweep") {
@@ -713,6 +719,12 @@ export async function start(): Promise<void> {
     "easy-start-backfill",
     { every: 3 * 60 * 60_000 },
     { name: "backfill-easy-start", data: { kind: "easy-start-backfill" } }
+  );
+  // Every 30 minutes: plan everybody again. Off until the flag is on.
+  await getReminderQueue().upsertJobScheduler(
+    "auto-reschedule-sweep",
+    { every: 30 * 60_000 },
+    { name: "sweep-auto-reschedule", data: { kind: "auto-reschedule" } }
   );
   // Daily at 03:00 UTC. Registered always; the sweep itself checks both flags,
   // so with `someday_sweep` off it reads two flag rows and returns.
