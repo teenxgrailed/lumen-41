@@ -1,6 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 
-import { formatInTimeZone, newDate } from "@/lib/date-utils";
+import { addCalendarDays, formatInTimeZone, newDate } from "@/lib/date-utils";
 import { prisma } from "@/lib/prisma";
 
 import { createV3User, signInAs } from "./helpers/v3-user";
@@ -16,6 +16,7 @@ const SIZES = [
 ] as const;
 
 const TITLES = ["Call the landlord", "Pay the phone bill", "Buy a lamp"];
+const LEFT = "Book the dentist";
 
 async function shot(page: Page, name: string) {
   await page.addStyleTag({
@@ -67,11 +68,27 @@ for (const size of SIZES) {
         });
         expect(made.ok()).toBeTruthy();
       }
+      // One left open from yesterday.
+      const yesterday = formatInTimeZone(
+        addCalendarDays(newDate(), -1, "Europe/Zurich"),
+        "Europe/Zurich",
+        "yyyy-MM-dd"
+      );
+      const late = await page.request.post("/api/tasks", {
+        data: {
+          title: LEFT,
+          dueDate: yesterday,
+          estimatedMinutes: 45,
+          priority: "none",
+          defaultReminders: false,
+        },
+      });
+      expect(late.ok()).toBeTruthy();
       const rows = await prisma.task.findMany({
         where: { userId: user.id },
         select: { scheduledStart: true, isAutoScheduled: true },
       });
-      expect(rows).toHaveLength(TITLES.length);
+      expect(rows).toHaveLength(TITLES.length + 1);
       for (const row of rows) {
         expect(row).toEqual({ scheduledStart: null, isAutoScheduled: false });
       }
@@ -81,6 +98,8 @@ for (const size of SIZES) {
       for (const title of TITLES) {
         await expect(page.getByText(title).first()).toBeVisible();
       }
+      await expect(page.getByText("Left from yesterday")).toBeVisible();
+      await expect(page.getByText(/\d+ overdue/)).toHaveCount(0);
       await shot(page, `home-${size.name}`);
 
       await page.goto("/settings#day");

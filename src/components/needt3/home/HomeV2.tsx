@@ -27,9 +27,12 @@ export function OverdueRow({
   count,
   actions,
   note,
+  left,
   children,
 }: {
   count: number;
+  /** "Just the day": these words instead of the red count. */
+  left?: string | null;
   /** The existing Spread / Move to today buttons. */
   actions: ReactNode;
   note?: string;
@@ -51,7 +54,9 @@ export function OverdueRow({
           data-hv2-late-toggle=""
           onClick={() => setOpen((o) => !o)}
         >
-          <span className="hv2-late-n">{overdueLabel(count)}</span>
+          <span className={left ? "hv2-late-left" : "hv2-late-n"}>
+            {left ?? overdueLabel(count)}
+          </span>
           <span className="hv2-late-go">
             {open ? "Hide" : "Sort out"}
             <span aria-hidden="true">{open ? " ↑" : " →"}</span>

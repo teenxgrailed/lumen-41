@@ -55,6 +55,22 @@ export interface JustTheDay {
   availableFrom?: Date;
 }
 
+/** Whether the person is on "Just the day". */
+export async function wantsNoHours(
+  userId: string,
+  db: Pick<Prisma.TransactionClient, "userSettings"> = prisma
+) {
+  const settings = await db.userSettings.findUnique({
+    where: { userId },
+    select: { prefs: true },
+  });
+  return (
+    newTasksMode(
+      settings?.prefs as Record<string, unknown> | null | undefined
+    ) === "day"
+  );
+}
+
 /** What to write over a new task's own columns; null = leave them alone. */
 export async function justTheDay(
   input: NewTaskDayInput

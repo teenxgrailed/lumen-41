@@ -255,12 +255,15 @@ export function WeekStats({
   planned,
   cap,
   overdue,
+  left,
 }: {
   tasks: number;
   done: number;
   planned: number;
   cap: number;
   overdue: number;
+  /** "Just the day": "Left from yesterday" in place of the red count. */
+  left?: string | null;
 }) {
   const pct = cap ? Math.min(1, planned / cap) : 0;
   return (
@@ -312,25 +315,29 @@ export function WeekStats({
         </div>
       </Card>
       <Card
-        hue={overdue ? "var(--destructive)" : "var(--text-primary)"}
+        hue={overdue && !left ? "var(--destructive)" : "var(--text-primary)"}
         className="hd-card-habits hd-card-sm"
-        label="Overdue"
+        label={left ? "Left open" : "Overdue"}
         title={
           overdue
             ? `${overdue} ${overdue === 1 ? "task was" : "tasks were"} due before today and are still open`
             : "Nothing left behind"
         }
       >
-        <CardLabel text="Overdue" />
+        <CardLabel text={left ? "Left open" : "Overdue"} />
         <div className="hd-card-foot">
           <span className="hd-card-stack">
-            <span className={`hd-card-big hd-num${overdue ? " is-late" : ""}`}>
-              {overdue ? `${overdue} overdue` : "Nothing overdue"}
+            <span
+              className={`hd-card-big hd-num${overdue && !left ? " is-late" : ""}`}
+            >
+              {left ?? (overdue ? `${overdue} overdue` : "Nothing overdue")}
             </span>
             <span className="hd-card-sub hd-card-clip">
-              {overdue
-                ? "Due before today and still open — they eat into this week."
-                : "Nothing from before today is still open."}
+              {left
+                ? "Still open from a day before today."
+                : overdue
+                  ? "Due before today and still open — they eat into this week."
+                  : "Nothing from before today is still open."}
             </span>
           </span>
         </div>

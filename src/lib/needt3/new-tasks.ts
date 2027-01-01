@@ -44,6 +44,19 @@ export function dayWord(day: string, today: string): string {
 }
 
 /**
+ * The head of the past days' open work for a person on "Just the day": no
+ * count and no "overdue", only where it was left. The actions stay the same.
+ */
+export function leftWords(
+  late: readonly Pick<V3Task, "dueDate">[],
+  today: string
+): string {
+  return late.every((t) => t.dueDate === addDays(today, -1))
+    ? "Left from yesterday"
+    : "Left from earlier";
+}
+
+/**
  * The placement as a task's card says it. With "Just the day" a task that has
  * a day and no hour says the day, not "Not planned": nothing is missing.
  * `today` is given only for a person on "Just the day".

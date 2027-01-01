@@ -196,6 +196,35 @@ describeIntegration("a task typed in the app on Postgres", () => {
       expect(await row(late)).toEqual(OFF);
     }, 120_000);
 
+    it("takes none on Just the day, and says why; one set to Auto is planned", async () => {
+      const today = await old("Today", 0);
+      const late = await old("Late", -1);
+      await prisma.userSettings.update({
+        where: { userId },
+        data: { prefs: { newTasks: "day" } },
+      });
+      const press = () =>
+        planMyDay({ userId, workspace, actor: "user", takeDue: true });
+      try {
+        const none = await press();
+        expect(none.headline).toBe(
+          "Your tasks have a day, not an hour. Pick Auto on a task to give it one"
+        );
+        expect(await row(today)).toEqual(OFF);
+        expect(await row(late)).toEqual(OFF);
+
+        const auto = await old("Auto", 0, { isAutoScheduled: true });
+        expect((await press()).placed).toBe(1);
+        expect((await row(auto)).scheduledStart).not.toBeNull();
+        expect(await row(today)).toEqual(OFF);
+      } finally {
+        await prisma.userSettings.update({
+          where: { userId },
+          data: { prefs: {} },
+        });
+      }
+    }, 120_000);
+
     it("takes ten at a time, today's first, and says how many are left", async () => {
       const late = await Promise.all(
         Array.from({ length: 11 }, (_, i) => old(`Late ${i}`, -1 - i))

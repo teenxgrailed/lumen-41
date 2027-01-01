@@ -1,5 +1,10 @@
 import { createDraft } from "@/lib/needt3/day";
-import { dayWord, newTasksMode, placementWord } from "@/lib/needt3/new-tasks";
+import {
+  dayWord,
+  leftWords,
+  newTasksMode,
+  placementWord,
+} from "@/lib/needt3/new-tasks";
 
 const TODAY = "2027-01-01";
 const untimed = { isFixed: false, auto: false, scheduledStart: null };
@@ -24,6 +29,14 @@ describe("New tasks", () => {
       "Not planned"
     );
     expect(placementWord({ ...task, auto: true }, TODAY)).toBe("Auto");
+  });
+
+  it("says where the past days' work was left, without a count", () => {
+    const due = (dueDate: string) => ({ dueDate });
+    expect(leftWords([due("2026-12-31")], TODAY)).toBe("Left from yesterday");
+    expect(leftWords([due("2026-12-31"), due("2026-12-20")], TODAY)).toBe(
+      "Left from earlier"
+    );
   });
 
   it("marks a draft whose day nobody named", () => {

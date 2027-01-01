@@ -49,6 +49,7 @@ import {
 import { useHighlight, useSetHighlight } from "@/lib/needt3/hooks/highlight";
 import { useHomeBlocks } from "@/lib/needt3/hooks/home-blocks";
 import { useMissedKeep } from "@/lib/needt3/hooks/missed-keep";
+import { useNewTasksMode } from "@/lib/needt3/hooks/new-tasks";
 import { usePersonalDay } from "@/lib/needt3/hooks/personal";
 import { usePlan } from "@/lib/needt3/hooks/plan";
 import { usePlanDay } from "@/lib/needt3/hooks/plan-day";
@@ -59,6 +60,7 @@ import { usePersonTasks, useUpdateTask } from "@/lib/needt3/hooks/tasks";
 import { useWeather } from "@/lib/needt3/hooks/weather";
 import { useWeekFocus } from "@/lib/needt3/hooks/week-focus";
 import type { V3Task } from "@/lib/needt3/map";
+import { leftWords } from "@/lib/needt3/new-tasks";
 import { offersTrial } from "@/lib/needt3/paywall";
 import { projectColor } from "@/lib/needt3/project-color";
 import { showsTask } from "@/lib/needt3/task-view";
@@ -294,6 +296,10 @@ function DesktopHome({
   // v2: one chronological list and a collapsed Anytime row
   const chrono = chronological(sections);
   const lateShown = late.filter(shown);
+  /* "Just the day": the past days' open work is "Left from …", not overdue. */
+  const justTheDay = useNewTasksMode().mode === "day";
+  const leftFrom =
+    justTheDay && lateShown.length ? leftWords(lateShown, today) : null;
   const inboxOpen = inbox.filter((t) => !leaving[t.id]);
   const inboxShown = inbox.filter(shown);
 
@@ -618,7 +624,7 @@ function DesktopHome({
       key={t.id}
       layout="row"
       task={t}
-      late={isLate}
+      late={isLate && !justTheDay}
       phase={leaving[t.id]}
       back={back[t.id]}
       onToggle={() => check(t)}
@@ -829,16 +835,21 @@ function DesktopHome({
   const LATE_NOTE =
     "Move to today puts them all on today. Spread gives each one the next day with room this week.";
   const overdueRow = lateShown.length ? (
-    <OverdueRow count={lateShown.length} note={LATE_NOTE} actions={lateActs}>
+    <OverdueRow
+      count={lateShown.length}
+      left={leftFrom}
+      note={LATE_NOTE}
+      actions={lateActs}
+    >
       <Capped list={lateShown} render={(t) => row(t, true)} />
     </OverdueRow>
   ) : null;
 
   const lateFold = lateShown.length ? (
     <Fold
-      title="Overdue"
-      tone="late"
-      count={lateShown.length}
+      title={leftFrom ?? "Overdue"}
+      tone={leftFrom ? undefined : "late"}
+      count={leftFrom ? undefined : lateShown.length}
       open={!fold.late}
       onToggle={flip("late")}
       note={LATE_NOTE}
@@ -1318,6 +1329,7 @@ function DesktopHome({
                         planned={totals.planned}
                         cap={totals.cap}
                         overdue={lateOpen.length}
+                        left={lateOpen.length ? leftFrom : null}
                       />
                       <WeekLoad
                         days={week}
