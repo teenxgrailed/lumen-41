@@ -9,7 +9,7 @@ import {
   resolveBusyFeedIds,
 } from "@/services/scheduling/busy-feeds";
 import { NOT_IN_SOMEDAY } from "@/services/scheduling/candidates";
-import { dayFloor } from "@/services/scheduling/day-floor";
+import { chosenDay } from "@/services/scheduling/day-floor";
 import { selectTasksWithinAutoScheduleLimit } from "@/services/scheduling/entitlement-selection";
 import { AutoScheduleSettingsMissingError } from "@/services/scheduling/errors";
 import {
@@ -63,6 +63,7 @@ const DEFAULT_WORK_HOURS: SchedulingPreferences["workHours"] = {
 type DbTaskWithRelations = {
   source: string | null;
   blockEventId?: string | null;
+  habitId: string | null;
   id: string;
   title: string;
   assigneeId: string | null;
@@ -201,13 +202,19 @@ function convertDbTaskToTaskWithRelations(
   };
 }
 
+/** The limit a task has beside the day chosen for it; a repeat and a habit have none. */
+function limitBesideDay(task: DbTaskWithRelations): Date | null {
+  if (task.habitId || (task.isRecurring && task.recurrenceRule)) return null;
+  return task.deadline ?? (task.hardDeadline ? task.dueDate : null);
+}
+
 function toSchedulableTask(
   task: DbTaskWithRelations,
   timeZone: string
 ): SchedulableTask {
-  const floor = dayFloor(task, timeZone);
+  const onDay = chosenDay(task, timeZone);
   const availabilityDates = [
-    floor.availableFrom,
+    task.availableFrom,
     task.startDate,
     task.postponedUntil,
   ].filter((value): value is Date => value !== null);
@@ -228,12 +235,13 @@ function toSchedulableTask(
     // A series row's date is its current occurrence: the deadline it was
     // created with is stale after the first completion and would flag it as
     // at risk for ever.
-    deadline:
-      task.isRecurring && task.recurrenceRule && task.dueDate
+    deadline: onDay
+      ? limitBesideDay(task)
+      : task.isRecurring && task.recurrenceRule && task.dueDate
         ? task.dueDate
         : (task.deadline ?? task.dueDate),
     hardDeadline: task.hardDeadline,
-    plannedDay: floor.plannedDay,
+    chosenDay: onDay,
     availableFrom:
       availabilityDates.length > 0
         ? availabilityDates.reduce((latest, value) =>

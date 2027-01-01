@@ -137,7 +137,6 @@ describe("task mapping", () => {
     expect(taskPatchToApi({ value: null, dueDate: null }, TZ)).toEqual({
       valueCents: null,
       dueDate: null,
-      availableFrom: null,
     });
   });
 
