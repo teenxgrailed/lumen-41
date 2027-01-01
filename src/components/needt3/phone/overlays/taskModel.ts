@@ -25,6 +25,7 @@ type T = Pick<
   | "scheduledEnd"
   | "estimatedMinutes"
   | "isFixed"
+  | "auto"
   | "chunk"
   | "splitAllowed"
   | "deadline"

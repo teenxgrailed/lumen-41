@@ -20,6 +20,8 @@
  */
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 
+import { withPlacement } from "@/lib/needt3/placement";
+
 /** The node attributes a linked item carries (see `task-item-extension`). */
 export const TASK_ATTRS = ["task", "taskId", "taskDue"] as const;
 
@@ -239,6 +241,25 @@ export function reconcile(input: {
     }
   }
   return actions;
+}
+
+/**
+ * The body that makes the task for an item (`POST /api/tasks`), without the
+ * page and project the caller adds. An item with a day gets its time from
+ * Needt, like any task typed in the app.
+ */
+export function taskCreateBody(
+  action: Extract<SyncAction, { kind: "create" }>,
+  toIso: (day: string) => string | null
+): Record<string, unknown> {
+  const { auto } = withPlacement({ dueDate: action.due, done: action.checked });
+  return {
+    id: action.taskId,
+    title: action.title,
+    status: action.checked ? "completed" : "todo",
+    ...(action.due ? { dueDate: toIso(action.due) } : {}),
+    ...(auto ? { isAutoScheduled: true } : {}),
+  };
 }
 
 /** The body of a write to the task for an item patch (`PUT /api/tasks/:id`). */

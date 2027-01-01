@@ -23,6 +23,7 @@ const base = {
   scheduledEnd: null as string | null,
   estimatedMinutes: 30 as number | null,
   isFixed: false,
+  auto: false,
   chunk: null as number | null,
   splitAllowed: true,
   deadline: null as string | null,
