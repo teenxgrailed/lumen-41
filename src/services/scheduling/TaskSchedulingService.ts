@@ -843,8 +843,9 @@ async function scheduleAllTasksForUserLocked(
   try {
     logger.info("Starting task scheduling for user", { userId }, LOG_SOURCE);
 
-    const { now, timeZone, dbTasks, movableIds, cutIds, result } =
+    const { now, timeZone, dbTasks, movableIds, cutIds, keptIds, result } =
       await computePlan(userId, options);
+    const kept = new Set(keptIds);
 
     if (cutIds.length > 0) {
       await prisma.task.updateMany({
@@ -903,6 +904,8 @@ async function scheduleAllTasksForUserLocked(
             task.source === HABIT_TASK_SOURCE &&
             !task.scheduleLocked &&
             !task.isFrozen &&
+            // Left where it is (`keepPlaced`): it has its hour, and no block here.
+            !kept.has(task.id) &&
             task.noSlot !== noSlot &&
             firstBlockByTask.has(task.id) !== noSlot
         )

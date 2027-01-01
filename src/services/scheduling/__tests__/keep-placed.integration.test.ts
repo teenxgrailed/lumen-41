@@ -124,6 +124,29 @@ describeIntegration("keepPlaced with PostgreSQL", () => {
       const added = await create("new one");
       expect([...starts(await again(now)).keys()]).toEqual([added.id]);
 
+      // A habit's day with no hour of its own: placed, then left and listed.
+      const dayStart = fromZonedTime(`${day}T00:00:00`, timeZone);
+      const habitDay = await create("stretch", {
+        source: "habit",
+        noSlot: true,
+        availableFrom: dayStart,
+        deadline: new Date(dayStart.getTime() + 24 * 3_600_000),
+        hardDeadline: true,
+        duration: 30,
+      });
+      const habit = () =>
+        prisma.task.findUniqueOrThrow({
+          where: { id: habitDay.id },
+          select: { noSlot: true, scheduledStart: true },
+        });
+      await scheduleAllTasksForUser(id);
+      const placed = await habit();
+      expect(placed).toMatchObject({ noSlot: false });
+      expect(placed.scheduledStart).not.toBeNull();
+      await scheduleAllTasksForUser(id, { keepPlaced: true });
+      await scheduleAllTasksForUser(id, { keepPlaced: true });
+      expect(await habit()).toEqual(placed);
+
       // The written run leaves kept rows as they were.
       await scheduleAllTasksForUser(id);
       const rows = () =>
