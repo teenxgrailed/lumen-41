@@ -134,11 +134,14 @@ export interface UndoableMutationOptions<V, R> {
   optimistic?: (qc: QueryClient, vars: V) => void;
   request: (vars: V) => Promise<R>;
   /**
-   * For a write the offline worker keeps: it goes out without a network too,
-   * and what it resolves to until the server has answered. Any other write
-   * waits for the network in this tab and is lost with it.
+   * For writes the offline worker can keep: which of them, and what they
+   * resolve to until the server has answered. These go out without a network
+   * too. Any other write waits for the network in this tab.
    */
-  offline?: (qc: QueryClient, vars: V) => R;
+  offline?: {
+    keeps: (qc: QueryClient, vars: V) => boolean;
+    result: (qc: QueryClient, vars: V) => R;
+  };
   /**
    * For a write that cannot be taken back: without a network it fails at once
    * and says so, instead of happening later when nobody expects it.
@@ -248,11 +251,11 @@ export function useUndoableMutation<V, R>(opts: UndoableMutationOptions<V, R>) {
           },
         };
       } catch (error) {
-        if (error instanceof SavedOffline) {
+        if (offline && error instanceof SavedOffline) {
           // The change stays on screen; a refetch would only bring the old row.
           const inverseVars = back;
           return {
-            result: offline ? offline(qc, vars) : (undefined as R),
+            result: offline.result(qc, vars),
             undo: async () => {
               if (inverseVars != null) await run(inverseVars);
             },
@@ -288,17 +291,41 @@ export function useUndoableMutation<V, R>(opts: UndoableMutationOptions<V, R>) {
   /* No retry: `run` has already reverted the cache and told the person when it
      fails, so the app-wide `mutations.retry` would replay the whole thing — a
      second write, a second revert, a second "Could not ..." card. */
-  return useMutation<Undoable<R>, Error, V>({
+  const write = useMutation<Undoable<R>, Error, V>({
     mutationFn: run,
     retry: false,
-    /* By default a write waits while the browser is offline, so the worker
-       that would keep it never sees it. */
-    networkMode:
-      neverLater || (offline && offlineWorkerRuns()) ? "always" : "online",
+    networkMode: neverLater ? "always" : "online",
   });
+  /* By default a write waits while the browser is offline, so the worker that
+     would keep it never sees it. */
+  const kept = useMutation<Undoable<R>, Error, V>({
+    mutationFn: run,
+    retry: false,
+    networkMode: "always",
+  });
+  const { mutate, mutateAsync } = write;
+  const { mutate: keep, mutateAsync: keepAsync } = kept;
+  const keeps = offline?.keeps;
+  const isKept = useCallback(
+    (vars: V) => Boolean(keeps?.(qc, vars)) && offlineWorkerRuns(),
+    [keeps, qc]
+  );
+  const either: typeof write = {
+    ...write,
+    mutate: useCallback<typeof mutate>(
+      (vars, options) => (isKept(vars) ? keep : mutate)(vars, options),
+      [isKept, keep, mutate]
+    ),
+    mutateAsync: useCallback<typeof mutateAsync>(
+      (vars, options) =>
+        (isKept(vars) ? keepAsync : mutateAsync)(vars, options),
+      [isKept, keepAsync, mutateAsync]
+    ),
+  };
+  return offline ? either : write;
 }
 
-const offlineWorkerRuns = () =>
+export const offlineWorkerRuns = () =>
   typeof navigator !== "undefined" && !!navigator.serviceWorker?.controller;
 
 /** Patch every cached list under `prefix` whose items have an `id`. */

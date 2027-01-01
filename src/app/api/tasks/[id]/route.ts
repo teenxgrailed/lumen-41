@@ -676,7 +676,7 @@ export async function PUT(
       }
     }
 
-    await completeOfflineMutation(offlineRecordId);
+    await completeOfflineMutation(offlineRecordId, updatedTask.updatedAt);
     rescheduleRemindersSoon({ taskId: id });
     return NextResponse.json({
       ...withOriginPageId(updatedTask),

@@ -41,6 +41,7 @@ import {
   dropListItem,
   fetchJson,
   findListItem,
+  offlineWorkerRuns,
   patchListItem,
   previousFields,
   revisionHeader,
@@ -151,6 +152,33 @@ const ROADMAP_FIELDS = [
 const touchesRoadmap = (patch: V3TaskPatch) =>
   ROADMAP_FIELDS.some((k) => k in patch);
 
+/** A tick, another day, a time, a length: what may wait on the device. */
+const OFFLINE_FIELDS: ReadonlySet<string> = new Set<keyof V3TaskPatch>([
+  "done",
+  "dueDate",
+  "notBefore",
+  "scheduledStart",
+  "scheduledEnd",
+  "estimatedMinutes",
+  "isFixed",
+  "auto",
+  "noSlot",
+]);
+
+/**
+ * Not for a repeating task or a habit: its tick moves it to the next date on the server,
+ * which would overwrite a day chosen offline.
+ */
+function keepsOffline(qc: QueryClient, { id, patch }: UpdateVars) {
+  const task = cachedTask(qc, id);
+  return (
+    !!task?.updatedAt &&
+    !task.repeat &&
+    !task.fullTimeAuto &&
+    Object.keys(patch).every((key) => OFFLINE_FIELDS.has(key))
+  );
+}
+
 /** Patch a task. Resolves to `{ result, undo }`; undo writes the old fields back. */
 export function useUpdateTask() {
   const tz = useTimeZone();
@@ -159,7 +187,10 @@ export function useUpdateTask() {
     scope: [TASKS, [...qk.task("")].slice(0, 2)],
     label: "update the task",
     quiet: (error) => error instanceof RecurringAlreadyDoneError,
-    offline: (qc, { id }) => cachedTask(qc, id)!,
+    offline: {
+      keeps: keepsOffline,
+      result: (qc, { id }) => cachedTask(qc, id)!,
+    },
     inverse: (qc, { id, patch }) => {
       const cur = findListItem<V3Task>(qc, TASKS, id);
       return cur ? { id, patch: previousFields(cur, patch) } : null;
@@ -182,7 +213,14 @@ export function useUpdateTask() {
           `/api/tasks/${id}`,
           "PUT",
           taskPatchToApi(patch, tz),
-          revisionHeader(held?.updatedAt)
+          {
+            ...revisionHeader(held?.updatedAt),
+            ...(offlineWorkerRuns() && keepsOffline(qc, { id, patch })
+              ? {
+                  "x-needt-keep-offline": encodeURIComponent(held?.title ?? ""),
+                }
+              : {}),
+          }
         );
         if (noticeRecurringAlreadyDone(raw)) {
           // The failed write restores the list as it was before the tick;

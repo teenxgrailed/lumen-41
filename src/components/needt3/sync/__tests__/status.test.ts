@@ -70,6 +70,10 @@ describe("deriveSyncStatus", () => {
     expect(held.waiting).toBe("3 changes waiting");
     expect(held.detail).toMatch(/Keep this tab open/);
     // Nothing waiting and nothing that keeps a draft: no promise at all.
+    expect(
+      deriveSyncStatus({ ...base, online: false, source: { collab: "local" } })
+        .label
+    ).toBe("Offline");
     expect(deriveSyncStatus({ ...base, online: false }).label).toBe("Offline");
     expect(deriveSyncStatus({ ...base, online: false, source: {} }).label).toBe(
       "Offline"

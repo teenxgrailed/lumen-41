@@ -40,8 +40,8 @@ export function deriveSyncStatus(input: SyncInput): SyncView {
   if (!online) {
     const drafted = source?.save === "offline" || source?.save === "failed";
     // "Kept" is true of the worker's queue and of a document's own draft. A
-    // write held by the open tab is neither.
-    const kept = queuedN > 0 || Boolean(source?.save || source?.collab);
+    // write held by the open tab, or a board's canvas, is neither.
+    const kept = queuedN > 0 || Boolean(source?.save);
     const waiting = queuedN + held;
     return {
       kind: "offline",

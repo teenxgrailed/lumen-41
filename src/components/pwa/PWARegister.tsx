@@ -132,16 +132,23 @@ export function PWARegister() {
       setQueueCount(Number(event.data.count) || 0);
       // The server will not take these. Say so once, where it can be seen,
       // then let go of them; a hidden tab asks again when it is shown.
-      const refused = Number(event.data.refused) || 0;
-      if (!refused || document.visibilityState === "hidden") return;
+      const refused = (event.data.refused ?? []) as string[];
+      const seen =
+        document.visibilityState !== "hidden" &&
+        document.querySelector(".needt-v3");
+      if (!refused.length || !seen) return;
+      const names = [...new Set(refused)].filter(Boolean);
       notify.warning(
-        refused === 1
-          ? "A change made offline was not saved"
-          : `${refused} changes made offline were not saved`,
+        names.length === 1
+          ? `Your offline change to “${names[0]}” was not saved`
+          : "Some changes made offline were not saved",
         {
           description:
-            "The task was changed or removed in the meantime. Make the change again if you still need it.",
+            names.length > 1
+              ? `Check ${names.map((name) => `“${name}”`).join(", ")}.`
+              : "Check the task, and make the change again if you still need it.",
           dedupeKey: "offline-refused",
+          duration: 20_000,
         }
       );
       navigator.serviceWorker.controller?.postMessage({

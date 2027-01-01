@@ -1,3 +1,3 @@
-- What you tick or change in a task without a network is kept on the device and sent later, also after you close or reload Needt. Several changes to one task arrive as one. If the task was changed elsewhere meanwhile, Needt says that yours was not saved.
+- A task you tick, move or give a time without a network is kept on the device and sent later, also after you close or reload Needt. If Needt cannot save it then, it tells you which task.
 - Without a network Needt no longer says "changes kept" about changes that only the open page holds. It asks you to keep Needt open.
 - Deleting a task for good needs a network, and says so.

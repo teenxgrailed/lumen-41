@@ -71,17 +71,28 @@ afterEach(() => {
 const state = (data: object) =>
   act(() => fromWorker({ type: "NEEDT_OFFLINE_STATE", count: 1, ...data }));
 
-it("says it once and lets go", () => {
-  state({ state: "conflict", refused: 1 });
+const inApp = (run: () => void) => {
+  const app = document.createElement("div");
+  app.className = "needt-v3";
+  document.body.appendChild(app);
+  run();
+  app.remove();
+};
+
+it("names the task, says it once and lets go", () => {
+  // The sign-in page shows no notices: nothing is said or dropped there.
+  state({ state: "conflict", refused: ["Call Anna"] });
+  expect(mockWarning).not.toHaveBeenCalled();
+  inApp(() => state({ state: "conflict", refused: ["Call Anna"] }));
   expect(mockWarning.mock.calls[0][0]).toBe(
-    "A change made offline was not saved"
+    "Your offline change to “Call Anna” was not saved"
   );
   expect(sent).toEqual(["NEEDT_DROP_REFUSED"]);
 });
 
 it("waits with it while nobody looks at the tab", () => {
   shown("hidden");
-  state({ state: "conflict", refused: 2 });
+  inApp(() => state({ state: "conflict", refused: ["a", "b"] }));
   expect(mockWarning).not.toHaveBeenCalled();
   shown("visible");
   act(() => void document.dispatchEvent(new Event("visibilitychange")));
@@ -89,10 +100,10 @@ it("waits with it while nobody looks at the tab", () => {
 });
 
 it("sends what waits again, and nothing when the queue is empty", () => {
-  state({ state: "retry", refused: 0 });
+  state({ state: "retry", refused: [] });
   act(() => void jest.advanceTimersByTime(31_000));
   expect(sent).toEqual(["NEEDT_SYNC_NOW"]);
-  state({ state: "idle", count: 0, refused: 0 });
+  state({ state: "idle", count: 0, refused: [] });
   act(() => void jest.advanceTimersByTime(61_000));
   expect(sent).toEqual(["NEEDT_SYNC_NOW"]);
   expect(mockWarning).not.toHaveBeenCalled();
@@ -104,12 +115,12 @@ it("leaves the offline line to the app's own screens", () => {
     value: false,
   });
   act(() => void window.dispatchEvent(new Event("offline")));
-  state({ state: "pending", refused: 0 });
+  state({ state: "pending", refused: [] });
   expect(host.textContent).toBe("1 change saved locally.");
   const app = document.createElement("div");
   app.className = "needt-v3";
   document.body.appendChild(app);
-  state({ state: "pending", count: 2, refused: 0 });
+  state({ state: "pending", count: 2, refused: [] });
   expect(host.textContent).toBe("");
   app.remove();
   Object.defineProperty(navigator, "onLine", {

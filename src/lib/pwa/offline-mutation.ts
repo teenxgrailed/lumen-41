@@ -140,7 +140,14 @@ export async function replayOfflineMutation(input: {
   );
 }
 
-export async function completeOfflineMutation(recordId: string | null) {
+/**
+ * `updatedAt` is the row after the write. A device that never got the answer
+ * asks again, and needs it for what it changed on top.
+ */
+export async function completeOfflineMutation(
+  recordId: string | null,
+  updatedAt?: Date | null
+) {
   if (!recordId) return;
   await prisma.idempotencyRecord.update({
     where: { id: recordId },
@@ -148,7 +155,11 @@ export async function completeOfflineMutation(recordId: string | null) {
       status: IdempotencyStatus.SUCCEEDED,
       result: {
         status: 202,
-        body: { queued: true, replayed: true },
+        body: {
+          queued: true,
+          replayed: true,
+          ...(updatedAt ? { updatedAt: updatedAt.toISOString() } : {}),
+        },
       },
     },
   });

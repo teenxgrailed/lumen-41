@@ -34,14 +34,21 @@ let update: ReturnType<typeof useUpdateTask>;
 let remove: ReturnType<typeof useDeleteTaskForever>;
 const answer = jest.fn();
 
-function mount(worker: boolean) {
+function mount(worker: boolean, row0: Partial<V3Task> = {}) {
   Object.defineProperty(navigator, "serviceWorker", {
     configurable: true,
     value: worker ? { controller: {} } : undefined,
   });
   client = new QueryClient();
   client.setQueryData(qk.tasks(), [
-    { id: "t1", title: "Tick me", done: false, status: "todo" } as V3Task,
+    {
+      id: "t1",
+      title: "Tick me",
+      done: false,
+      status: "todo",
+      updatedAt: "2027-01-01T10:00:00.000Z",
+      ...row0,
+    } as V3Task,
   ]);
   root = createRoot(document.createElement("div"));
   const Probe = () => {
@@ -134,4 +141,16 @@ it("says at once that deleting for good needs a network, and deletes nothing lat
   expect(asked).toBeGreaterThan(0);
   await act(async () => onlineManager.setOnline(true));
   expect(deletes()).toBe(asked);
+});
+
+it.each<
+  [string, Partial<V3Task>, Parameters<typeof update.mutate>[0]["patch"]]
+>([
+  ["a repeating task", { repeat: "FREQ=DAILY" }, { done: true }],
+  ["a new title", {}, { title: "Other" }],
+])("lets %s wait in the page instead", async (_, more, patch) => {
+  mount(true, more);
+  await act(async () => update.mutate({ id: "t1", patch }));
+  expect(global.fetch).not.toHaveBeenCalled();
+  expect(client.getMutationCache().getAll()[0].state.isPaused).toBe(true);
 });
