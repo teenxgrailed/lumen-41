@@ -1,0 +1,1 @@
+- The name you type in the setup is now the name on your account. People who signed up by email kept the first part of their address instead.
