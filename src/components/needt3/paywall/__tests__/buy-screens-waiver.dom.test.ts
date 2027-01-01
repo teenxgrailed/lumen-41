@@ -3,8 +3,7 @@
  *
  * No buy screen asks for a checkout while the withdrawal box is unticked:
  * the desktop paywall, the phone paywall and the price buttons in Settings.
- * (Onboarding's card step: ob3-charge.dom.test.ts.) Each one also names
- * Creem's trial from the same answer.
+ * Each one also names Creem's trial from the same answer.
  */
 import { act, createElement as h } from "react";
 

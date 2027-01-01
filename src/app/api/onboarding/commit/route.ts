@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { planConnectAiOffer } from "@/services/onboarding/connect-ai-offer";
 import { seedFirstReplanDemoAfterStart } from "@/services/onboarding/sample-http";
 import { WorkspaceRole } from "@prisma/client";
 import { z } from "zod";
@@ -22,8 +21,6 @@ const bodySchema = z.object({
   /** Omit to use the saved answers. */
   answers: onboardingAnswersSchema.optional(),
   timeZone: z.string().max(64).default("UTC"),
-  /** Written before the last screens of the setup, which may not be reached. */
-  early: z.boolean().default(false),
 });
 
 /**
@@ -76,12 +73,7 @@ export async function POST(request: NextRequest) {
         timeZone: parsed.data.timeZone,
       });
     }
-    const offerAi = await planConnectAiOffer(auth.userId, {
-      calendarChosen: answers.calendars.length > 0,
-      firstWeek: result.firstWeek,
-      early: parsed.data.early,
-    });
-    return NextResponse.json({ ...result, offerAi });
+    return NextResponse.json(result);
   } catch (error) {
     logger.error(
       "Onboarding commit failed",

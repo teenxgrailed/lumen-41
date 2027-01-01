@@ -3,10 +3,7 @@ import {
   signupsClosedMessage,
 } from "@/lib/auth/signups-copy";
 import { isStoreDistribution } from "@/lib/native";
-import { NO_TRIAL_DATA, type ProTrial } from "@/lib/needt3/charge-words";
-import { type ApiBilling, planKind } from "@/lib/needt3/hooks/plan";
 import { browserLocale } from "@/lib/needt3/locale-defaults";
-import { showsStudentPrices } from "@/lib/needt3/student-prices";
 import type { OnboardingAnswers } from "@/lib/onboarding/answers";
 import type { WeekPlan } from "@/lib/onboarding/plan";
 import type { CommitResult } from "@/lib/onboarding/server";
@@ -83,17 +80,12 @@ export async function saveAnswersRemote(answers: OnboardingAnswers) {
   await json(res);
 }
 
-export async function commitWeek(
-  answers: OnboardingAnswers,
-  { early = false }: { early?: boolean } = {}
-) {
+export async function commitWeek(answers: OnboardingAnswers) {
   const res = await post("/api/onboarding/commit", {
     answers,
     timeZone: browserZone(),
-    ...(early ? { early } : {}),
   });
-  /* offerAi: "Connect your AI" follows, before the calendar opens. */
-  return json<CommitResult & { offerAi?: boolean }>(res);
+  return json<CommitResult>(res);
 }
 
 export async function startGift(): Promise<
@@ -106,71 +98,6 @@ export async function startGift(): Promise<
   }
   const b = (await res.json().catch(() => ({}))) as { code?: string };
   return { started: false, used: b.code === "TRIAL_USED" };
-}
-
-export interface CheckoutState {
-  available: boolean;
-  /** Creem's trial on Pro, in days; 0 = charged at checkout, null = unknown. */
-  trialDays: ProTrial;
-  /** Flag `onboarding_free_exit`: the free way on is a full button. */
-  freeExit?: boolean;
-}
-
-export async function checkoutState(): Promise<CheckoutState> {
-  const closed = {
-    available: false,
-    trialDays: NO_TRIAL_DATA,
-  };
-  try {
-    const res = await fetch("/api/billing/checkout");
-    if (!res.ok) return closed;
-    const body = (await res.json()) as Partial<CheckoutState>;
-    return {
-      available: Boolean(body.available),
-      trialDays: body.trialDays ?? closed.trialDays,
-      ...(body.freeExit ? { freeExit: true } : {}),
-    };
-  } catch {
-    return closed;
-  }
-}
-
-/** What the account already has: its gift, and whether Pro is student-priced. */
-export interface AccountFacts {
-  student: boolean;
-  gift: { state: "on" | "used" | "none"; endsAt: string | null };
-}
-
-export async function accountFacts(): Promise<AccountFacts | null> {
-  try {
-    const res = await fetch("/api/billing");
-    if (!res.ok) return null;
-    const b = (await res.json()) as ApiBilling;
-    const ends = b.trialEndsAt ? String(b.trialEndsAt) : null;
-    return {
-      student: showsStudentPrices({ ...b, kind: planKind(b) }),
-      gift: {
-        state: b.isTrial ? "on" : ends ? "used" : "none",
-        endsAt: ends,
-      },
-    };
-  } catch {
-    return null;
-  }
-}
-
-export async function startCheckout(
-  plan: "pro" | "lifetime",
-  interval: "month" | "year",
-  withdrawalWaiver: true
-): Promise<string> {
-  const res = await post("/api/billing/checkout", {
-    plan,
-    withdrawalWaiver,
-    from: "onboarding",
-    ...(plan === "pro" ? { interval } : {}),
-  });
-  return (await json<{ url: string }>(res)).url;
 }
 
 /** Throws when there was no answer: that is not "no way to sign in". */

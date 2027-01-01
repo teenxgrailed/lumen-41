@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 
 import StartPage from "@/app/start/page";
 
+import { EARLY_LINE_SCRIPT } from "@/components/onboarding/ob3-early-tap";
+
 import { prisma } from "@/lib/prisma";
 
 jest.mock("next-auth/next", () => ({ getServerSession: jest.fn() }));
@@ -51,5 +53,49 @@ describe("/start for an account that signed in without an email (X)", () => {
     jest.mocked(getServerSession).mockResolvedValue(null);
     await render();
     expect(redirect).not.toHaveBeenCalled();
+  });
+});
+
+describe("addresses of screens the setup no longer has", () => {
+  const open = (step: string) =>
+    StartPage({ searchParams: Promise.resolve({ step }) }) as Promise<{
+      props: { children: unknown };
+    }>;
+  const signIn = () => {
+    jest
+      .mocked(getServerSession)
+      .mockResolvedValue({ user: { id: "u" } } as never);
+    jest.mocked(prisma.user.findUnique).mockResolvedValue({
+      email: "a@x.test",
+      emailVerified: new Date(),
+    } as never);
+  };
+
+  it.each(["plans", "card", "gift", "bar"])(
+    "?step=%s with an account opens the end",
+    async (old) => {
+      signIn();
+      const page = await open(old);
+      expect(redirect).not.toHaveBeenCalled();
+      expect(page.props.children).toMatchObject({
+        props: { startStep: "opening" },
+      });
+    }
+  );
+
+  it("?step=plans without an account goes to the account screen", async () => {
+    jest.mocked(getServerSession).mockResolvedValue(null);
+    await open("plans");
+    expect(redirect).toHaveBeenCalledWith("/start?step=account");
+  });
+
+  it("?step=notify opens the days, with the early-typing script", async () => {
+    jest.mocked(getServerSession).mockResolvedValue(null);
+    const page = await open("notify");
+    expect(redirect).not.toHaveBeenCalled();
+    expect(page.props.children).toMatchObject([
+      { props: { dangerouslySetInnerHTML: { __html: EARLY_LINE_SCRIPT } } },
+      { props: { startStep: "days" } },
+    ]);
   });
 });

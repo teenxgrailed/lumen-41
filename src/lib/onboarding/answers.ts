@@ -137,8 +137,6 @@ export const EXAMPLE_PICKS: readonly string[] = ["work1", "home3", "people2"];
 
 /** Why an answers object is not good enough to plan with, or null. */
 export function planBlocker(a: OnboardingAnswers): string | null {
-  if (a.areas.length === 0 && a.own.length === 0)
-    return "Pick at least one area.";
   if (a.workdays.length === 0) return "Pick at least one workday.";
   if (a.hours.end - a.hours.start < 3)
     return "A workday needs at least three hours.";
@@ -167,7 +165,10 @@ export interface PlanTask {
 export function planTasks(a: OnboardingAnswers): PlanTask[] {
   const out: PlanTask[] = [];
   for (const t of CATALOG_TASKS) {
-    if (!a.picks.includes(t.id) || !a.areas.includes(t.area)) continue;
+    if (!a.picks.includes(t.id)) continue;
+    /* An example goes with its area; one the person took stays theirs. */
+    const taken = a.examples.length > 0 && !a.examples.includes(t.id);
+    if (!a.areas.includes(t.area) && !taken) continue;
     out.push({
       id: t.id,
       area: t.area,

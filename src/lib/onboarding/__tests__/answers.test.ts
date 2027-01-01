@@ -1,6 +1,7 @@
 import {
   defaultAnswers,
   onboardingAnswersSchema,
+  openingAnswers,
   planBlocker,
   planTasks,
   rankedAreas,
@@ -37,9 +38,45 @@ describe("onboardingAnswersSchema", () => {
   });
 });
 
+describe("openingAnswers", () => {
+  it("chooses nothing, reminds of nothing and plans at a time", () => {
+    expect(openingAnswers()).toMatchObject({
+      areas: [],
+      picks: [],
+      own: [],
+      examples: [],
+      rituals: [],
+      reminders: "off",
+      timing: "time",
+    });
+  });
+
+  it("refuses a day or a time that is not one", () => {
+    const own = {
+      id: "own1",
+      area: "home",
+      title: "Call",
+      minutes: 30,
+      rep: 1,
+    };
+    const ok = (more: object) =>
+      onboardingAnswersSchema.safeParse({ own: [{ ...own, ...more }] }).success;
+    expect(ok({ day: "2027-01-05", time: "23:59" })).toBe(true);
+    expect(ok({ day: "tomorrow" })).toBe(false);
+    expect(ok({ time: "24:00" })).toBe(false);
+  });
+});
+
 describe("planBlocker", () => {
-  it("needs an area, a workday and real hours", () => {
-    expect(planBlocker(defaultAnswers())).toMatch(/area/);
+  it("lets a typed task through with no area", () => {
+    const own = [
+      { id: "own1", area: "home", title: "Call", minutes: 30, rep: 1 },
+    ];
+    expect(planBlocker({ ...openingAnswers(), own })).toBeNull();
+  });
+
+  it("needs a workday and real hours, and no area", () => {
+    expect(planBlocker(defaultAnswers())).toBeNull();
     const ok = startingAnswers();
     expect(planBlocker(ok)).toBeNull();
     expect(planBlocker({ ...ok, workdays: [] })).toMatch(/workday/);
@@ -56,14 +93,15 @@ describe("planTasks", () => {
       reps: { fitness0: 5, work0: 0 },
       own: [
         { id: "own1", area: "work", title: "Call", minutes: 15, rep: 3 },
-        { id: "own2", area: "money", title: "Gone", minutes: 15, rep: 1 },
+        { id: "own2", area: "money", title: "Kept", minutes: 15, rep: 1 },
       ],
     };
     const t = planTasks(a);
     expect(t.find((x) => x.id === "fitness0")?.rep).toBe(5);
     expect(t.find((x) => x.id === "work0")).toBeUndefined();
     expect(t.find((x) => x.id === "own1")?.rep).toBe(3);
-    expect(t.find((x) => x.id === "own2")).toBeUndefined();
+    /* A typed task stays though its area is not one of the chosen. */
+    expect(t.find((x) => x.id === "own2")?.title).toBe("Kept");
     expect(t.find((x) => x.id === "fix-review")?.ritual).toBe(true);
   });
 

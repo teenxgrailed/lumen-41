@@ -1,1 +1,0 @@
-- Setup: your week is planned in about two seconds, on the same screen that shows it.

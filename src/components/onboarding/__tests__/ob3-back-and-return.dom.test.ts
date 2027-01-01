@@ -1,21 +1,32 @@
 /**
  * @jest-environment jsdom
  *
- * The browser's Back, a reload and a closed tab must not cost a visitor the
- * week they were planning.
+ * The browser's Back and Forward, a reload and a closed tab must not cost a
+ * visitor the week they were planning.
  */
-import { act, createElement as h } from "react";
-
-import { type Root, createRoot } from "react-dom/client";
+import { act } from "react";
 
 import { openingAnswers } from "@/lib/onboarding/answers";
 
-import { Ob3Flow } from "../Ob3Flow";
-import { commitWeek, fetchPlan, registerEmail } from "../ob3-api";
-
-(
-  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
-).IS_REACT_ACT_ENVIRONMENT = true;
+import { commitWeek, registerEmail } from "../ob3-api";
+import {
+  SESSION,
+  browserBack,
+  browserForward,
+  button,
+  createByEmail,
+  forward,
+  freezeDate,
+  host,
+  lineBox,
+  mount,
+  place,
+  step,
+  tabDraft,
+  tap,
+  type,
+  unmount,
+} from "./ob3-harness";
 
 jest.mock("@/styles/onboarding/ob3-desk.css", () => ({}));
 jest.mock("@/styles/onboarding/ob3.css", () => ({}));
@@ -24,249 +35,161 @@ jest.mock("@/lib/needt3/fonts", () => ({ V3_FONT_CLASSES: "" }));
 jest.mock("next-auth/react", () => ({ signIn: jest.fn(async () => ({})) }));
 jest.mock("../WarmApp", () => ({ WarmApp: () => null }));
 jest.mock("../Ob3Sky", () => ({ Ob3Sky: () => null }));
-jest.mock("@/components/needt3/phone/auth/BarStyleStep", () => ({
-  BarStyleStep: () => null,
-}));
-jest.mock("../ob3-api", () => ({
-  startGift: jest.fn(async () => ({ started: false, used: false })),
-  checkoutState: jest.fn(async () => ({
-    available: false,
-    trialDays: { month: null, year: null },
-  })),
-  accountFacts: jest.fn(async () => null),
-  browserZone: () => "UTC",
-  fetchPlan: jest.fn(() => new Promise(() => undefined)),
-  saveAnswersRemote: jest.fn(async () => undefined),
-  signInProviders: jest.fn(async () => []),
-  publicSignupOpen: jest.fn(async () => true),
-  registerEmail: jest.fn(async () => undefined),
-  emailVerified: jest.fn(async () => false),
-  fetchSavedAnswers: jest.fn(async () => null),
-  commitWeek: jest.fn(() => new Promise(() => undefined)),
-}));
-
-let host: HTMLDivElement;
-let root: Root;
-
-const mount = async (startStep?: string) => {
-  host = document.createElement("div");
-  document.body.appendChild(host);
-  root = createRoot(host);
-  await act(async () => {
-    root.render(h(Ob3Flow, { session: null, startStep }));
-  });
-};
-const unmount = () => {
-  act(() => root.unmount());
-  host.remove();
-};
-const step = () => host.querySelector(".ob3")!.getAttribute("data-step");
-const tap = (label: string) =>
-  act(async () => {
-    (
-      Array.from(host.querySelectorAll("button")).find(
-        (b) => b.textContent?.trim() === label || b.ariaLabel === label
-      ) as HTMLButtonElement
-    ).click();
-  });
-const forward = () =>
-  act(async () => host.querySelector<HTMLButtonElement>(".ob3-cta")!.click());
-const type = (el: HTMLInputElement, value: string) =>
-  act(async () => {
-    Object.getOwnPropertyDescriptor(
-      HTMLInputElement.prototype,
-      "value"
-    )!.set!.call(el, value);
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-const browserBack = () =>
-  act(async () => {
-    const walked = new Promise((r) =>
-      window.addEventListener("popstate", r, { once: true })
-    );
-    window.history.back();
-    await walked;
-  });
+jest.mock("../ob3-api", () => jest.requireActual("./ob3-api-mock").apiMock());
 
 beforeEach(() => {
+  jest.clearAllMocks();
+  freezeDate();
   window.sessionStorage.clear();
   window.localStorage.clear();
   window.history.pushState(null, "", "/start");
 });
-afterEach(unmount);
+afterEach(() => {
+  unmount();
+  jest.useRealTimers();
+});
 
-it("Back goes to the screen before, and the address names the screen", async () => {
-  await mount();
+const LINE = "Call the landlord";
+const HOUR = 60 * 60 * 1000;
+const anHourLater = () => jest.setSystemTime(Date.now() + HOUR);
+const closeTab = () => {
+  unmount();
+  window.sessionStorage.clear();
+};
+const visitorCopy = () => window.localStorage.getItem("ob3-draft-visitor");
+
+/** tasks → week → cats → days → account */
+const toAccount = async () => {
+  await place(LINE);
   await forward();
+  await forward();
+  await forward();
+  expect(step()).toBe("account");
+};
+
+it("Back and Forward walk the screens, and the address names the screen", async () => {
+  await mount();
+  await place(LINE);
   await forward();
   expect(step()).toBe("cats");
   expect(window.location.search).toBe("?step=cats");
   await browserBack();
-  expect(step()).toBe("name");
+  expect(step()).toBe("week");
   await browserBack();
-  expect(step()).toBe("welcome");
+  expect(step()).toBe("tasks");
+  expect(lineBox().value).toBe(LINE);
+  await browserForward();
+  expect(step()).toBe("week");
 });
 
-const PLAN = {
-  tasks: [],
-  weekStart: "2027-01-04",
-  days: [{ day: 0, short: "Mon", long: "Monday", n: 4, mon: "Jan" }],
-  events: [],
-  placed: [],
-  left: [],
-  stats: {
-    eventCount: 0,
-    freeBefore: 0,
-    freeAfter: 0,
-    planned: 0,
-    lunches: 0,
-    instances: 0,
-    splitTasks: 0,
-    maxRepeatPerDay: 0,
-    byArea: {},
-  },
-  steps: Array.from({ length: 7 }, (_, i) => [`Line ${i}`, "done"]),
-  range: { lo: 9, hi: 18 },
-  source: "sample",
-  calendarName: null,
-};
+it("a reload stays on the screen, with what was answered", async () => {
+  await mount();
+  await place(LINE);
+  await forward();
+  await act(async () =>
+    host.querySelector<HTMLButtonElement>(".ob3-cat")!.click()
+  );
+  unmount();
+  await mount("cats");
+  expect(step()).toBe("cats");
+  expect(tabDraft().a.areas).toHaveLength(1);
+  expect(tabDraft().a.own[0].title).toBe(LINE);
+});
 
-it("the week plans for two seconds on its own screen, once", async () => {
-  jest.useFakeTimers();
-  try {
-    jest.mocked(fetchPlan).mockResolvedValue(PLAN as never);
-    await mount("calendar");
-    await forward();
-    expect(window.location.search).toBe("?step=week");
-    expect(step()).toBe("thinking");
-    expect(host.querySelector(".ob3-cta")).toBeNull();
-    for (const ms of [1750, 250])
-      await act(async () => {
-        await jest.advanceTimersByTimeAsync(ms);
-      });
-    expect(step()).toBe("week");
-    // On to the reminders and back: the plan is still there.
-    await forward();
-    expect(step()).toBe("notify");
-    await tap("Back");
-    expect(step()).toBe("week");
-    await tap("Back");
-    expect(step()).toBe("calendar");
-    // The answers may have changed: it plans again.
-    await forward();
-    expect(step()).toBe("thinking");
-  } finally {
-    jest
-      .mocked(fetchPlan)
-      .mockImplementation(() => new Promise(() => undefined));
-    jest.useRealTimers();
-  }
+it("typed, the tab closed, opened an hour later: the line is still in the field", async () => {
+  await mount();
+  await type(lineBox(), LINE);
+  closeTab();
+  anHourLater();
+  await mount();
+  expect(step()).toBe("tasks");
+  expect(lineBox().value).toBe(LINE);
+  await forward();
+  expect(step()).toBe("week");
+  expect(tabDraft().a.own).toMatchObject([{ title: LINE }]);
 });
 
 it("a closed tab: the answers and the place are still there", async () => {
   await mount();
-  await tap("Get started");
-  await type(host.querySelector("input")!, "Anna");
-  await tap("Hi, Anna");
-  await tap("Continue");
-  expect(step()).toBe("tasks");
-  unmount();
-  window.sessionStorage.clear();
+  await place(LINE);
+  await forward();
+  closeTab();
+  anHourLater();
   await mount();
-  expect(step()).toBe("tasks");
+  expect(step()).toBe("cats");
   await tap("Back");
+  expect(host.textContent).toContain(LINE);
   await tap("Back");
-  expect(host.querySelector("input")!.value).toBe("Anna");
+  expect(lineBox().value).toBe(LINE);
 });
 
 it("an address that names a screen wins over the place they left", async () => {
   await mount();
-  await tap("Get started");
-  await type(host.querySelector("input")!, "Anna");
-  unmount();
-  window.sessionStorage.clear();
-  await mount("account");
-  expect(step()).toBe("account");
+  await place(LINE);
+  closeTab();
+  await mount("days");
+  expect(step()).toBe("days");
 });
 
 it("answers older than a day are forgotten", async () => {
   window.localStorage.setItem(
     "ob3-draft-visitor",
     JSON.stringify({
-      a: { ...openingAnswers(), name: "Anna" },
-      step: "tasks",
+      a: openingAnswers(),
+      line: LINE,
+      step: "cats",
       expires: Date.now() - 1,
     })
   );
   await mount();
-  expect(step()).toBe("welcome");
-  expect(window.localStorage.getItem("ob3-draft-visitor")).toBeNull();
+  expect(step()).toBe("tasks");
+  expect(lineBox().value).toBe("");
+  expect(visitorCopy()).toBeNull();
 });
 
 it("making an account removes the visitor's copy, and Back skips the form", async () => {
-  await mount("notify");
-  await tap("Not now");
-  expect(window.localStorage.getItem("ob3-draft-visitor")).not.toBeNull();
-  await tap("Continue with email");
-  await act(async () =>
-    (host.querySelector('input[type="checkbox"]') as HTMLInputElement).click()
-  );
-  await type(host.querySelector('input[type="email"]')!, "a@example.com");
-  await type(host.querySelector('input[type="password"]')!, "long enough 1");
-  await tap("Create account");
+  await mount();
+  await toAccount();
+  expect(visitorCopy()).not.toBeNull();
+  await createByEmail();
   expect(registerEmail).toHaveBeenCalled();
   expect(step()).toBe("verify");
-  expect(window.localStorage.getItem("ob3-draft-visitor")).toBeNull();
+  expect(visitorCopy()).toBeNull();
   await browserBack();
-  expect(step()).toBe("notify");
-  await tap("Not now");
+  expect(step()).toBe("days");
+  await forward();
   expect(step()).toBe("verify");
 });
 
 it("Back does not leave while the week is being written", async () => {
-  host = document.createElement("div");
-  document.body.appendChild(host);
-  root = createRoot(host);
-  const session = { userId: "u1", verified: true, email: "a@example.com" };
-  await act(async () => {
-    root.render(h(Ob3Flow, { session, startStep: "plans" }));
-  });
-  window.history.pushState({ ob3: "plans" }, "", "/start?step=plans");
-  await tap("Continue without a subscription");
+  await mount(undefined, SESSION);
+  await place(LINE);
+  await forward();
+  await forward();
+  await forward();
   expect(step()).toBe("opening");
-  expect(window.location.search).toBe("?step=plans");
+  expect(window.location.search).toBe("?step=days");
   await browserBack();
   expect(step()).toBe("opening");
-  expect(window.location.search).toBe("?step=plans");
+  expect(window.location.search).toBe("?step=days");
 });
 
 describe("once the week is written", () => {
-  const session = { userId: "u1", verified: true, email: "a@example.com" };
-  const answers = { ...openingAnswers(), name: "Anna" };
-  const mountSignedIn = async (startStep?: string) => {
-    host = document.createElement("div");
-    document.body.appendChild(host);
-    root = createRoot(host);
-    await act(async () => {
-      root.render(h(Ob3Flow, { session, startStep }));
-    });
-  };
   const write = async () => {
-    window.sessionStorage.setItem(
-      "ob3-draft",
-      JSON.stringify({ a: answers, billing: "year", planSel: "none" })
-    );
     jest
       .mocked(commitWeek)
       .mockResolvedValue({ tasks: 1, nextWeek: false } as never);
-    await mountSignedIn("plans");
-    await tap("Continue without a subscription");
+    await mount(undefined, SESSION);
+    await place(LINE);
+    await forward();
+    await forward();
+    await forward();
     expect(step()).toBe("opening");
   };
   const copies = () => [
     window.sessionStorage.getItem("ob3-draft"),
     window.localStorage.getItem("ob3-draft-owned"),
-    window.localStorage.getItem("ob3-draft-visitor"),
+    visitorCopy(),
   ];
 
   it("Back from the next page brings no draft to life and writes nothing", async () => {
@@ -275,8 +198,8 @@ describe("once the week is written", () => {
     const writes = jest.mocked(commitWeek).mock.calls.length;
     unmount();
     // The entry left behind is the last choice, loaded again.
-    await mountSignedIn("plans");
-    expect(step()).toBe("plans");
+    await mount("days", SESSION);
+    expect(step()).toBe("days");
     expect(copies()).toEqual([null, null, null]);
     expect(commitWeek).toHaveBeenCalledTimes(writes);
   });
@@ -288,63 +211,59 @@ describe("once the week is written", () => {
     await act(async () => {
       window.dispatchEvent(event);
     });
-    expect(step()).toBe("plans");
+    expect(step()).toBe("days");
   });
 
   it("the bare address starts anew and keeps answers again", async () => {
     await write();
     unmount();
-    await mountSignedIn();
-    await forward();
-    await type(host.querySelector("input")!, "Bea");
-    expect(copies()[0]).toContain("Bea");
+    await mount(undefined, SESSION);
+    await type(lineBox(), "Water the plants");
+    expect(copies()[0]).toContain("Water the plants");
   });
 });
 
 it.each(["google", "apple"])(
   "back from %s with an account: the visitor's copy is gone, the answers stay",
   async (provider) => {
-    await mount("notify");
-    await tap("Not now");
-    expect(window.localStorage.getItem("ob3-draft-visitor")).not.toBeNull();
+    await mount();
+    await toAccount();
+    expect(visitorCopy()).not.toBeNull();
     unmount();
     // The provider returns to this tab, with a session.
     window.history.pushState(null, "", `/start?step=verify&acct=${provider}`);
-    host = document.createElement("div");
-    document.body.appendChild(host);
-    root = createRoot(host);
-    await act(async () => {
-      root.render(
-        h(Ob3Flow, {
-          session: { userId: "u1", verified: true, email: "a@example.com" },
-          startStep: "verify",
-        })
-      );
-    });
-    expect(window.localStorage.getItem("ob3-draft-visitor")).toBeNull();
+    await mount("verify", SESSION);
+    expect(visitorCopy()).toBeNull();
     const own = JSON.parse(window.localStorage.getItem("ob3-draft-owned")!);
     expect(own).toMatchObject({
       email: "a@example.com",
-      a: { reminders: "off" },
+      a: { own: [{ title: LINE }] },
     });
+    expect(host.textContent).toContain(
+      `Signed in with ${provider === "apple" ? "Apple" : "Google"}`
+    );
   }
 );
 
 it("an account made with an emailed code: the setup opens without the visitor's copy", async () => {
-  await mount("notify");
-  await tap("Not now");
-  unmount();
-  window.sessionStorage.clear();
-  host = document.createElement("div");
-  document.body.appendChild(host);
-  root = createRoot(host);
-  await act(async () => {
-    root.render(
-      h(Ob3Flow, {
-        session: { userId: "u1", verified: true, email: "a@example.com" },
-      })
-    );
-  });
-  expect(step()).toBe("welcome");
-  expect(window.localStorage.getItem("ob3-draft-visitor")).toBeNull();
+  await mount();
+  await place(LINE);
+  closeTab();
+  await mount(undefined, SESSION);
+  expect(step()).toBe("tasks");
+  expect(lineBox().value).toBe("");
+  expect(visitorCopy()).toBeNull();
+});
+
+it("only a visitor on the first screen is offered to sign in", async () => {
+  const link = () => host.querySelector('a[href="/auth/signin"]');
+  await mount();
+  expect(link()).not.toBeNull();
+  await place(LINE);
+  expect(link()).toBeNull();
+  closeTab();
+  window.localStorage.clear();
+  await mount(undefined, SESSION);
+  expect(link()).toBeNull();
+  expect(button("Nothing comes to mind")).toBeDefined();
 });

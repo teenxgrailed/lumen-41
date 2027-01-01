@@ -1,1 +1,0 @@
-- The setup is two screens shorter: your 14 days of Pro start by themselves, and the bottom bar is chosen in Settings.

@@ -23,7 +23,12 @@ import {
   type OnboardingAnswers,
   openingAnswers,
 } from "@/lib/onboarding/answers";
-import { AREAS, WEEKDAY_SHORT, areaById } from "@/lib/onboarding/catalog";
+import {
+  AREAS,
+  CATALOG_TASKS,
+  WEEKDAY_SHORT,
+  areaById,
+} from "@/lib/onboarding/catalog";
 import { dur, durH, hhmm } from "@/lib/onboarding/format";
 import type { OwnPlace, WeekPlan } from "@/lib/onboarding/plan";
 import type { CommitResult } from "@/lib/onboarding/server";
@@ -229,6 +234,15 @@ export function Ob3Flow({
     }
     if (from === left && left && !isStep(startStep) && isStep(left.step))
       setK(clampStepForSession(STEPS3.indexOf(left.step), false));
+    /* An address in the middle, with nothing said yet: from the beginning. */
+    const said = from && (from.a.own.length || from.a.picks.length);
+    if (
+      !said &&
+      !weekWritten() &&
+      isStep(startStep) &&
+      STEPS3.indexOf(startStep) < ACCOUNT_STEP_INDEX
+    )
+      setK(0);
     /* Typed before the page could answer. */
     const early = takeEarlyLine();
     if (early) setLine(early);
@@ -353,7 +367,11 @@ export function Ob3Flow({
     if (!restored || weekWritten()) return;
     const d: Draft = { a, line, acct, giftEnd: giftEnd.toISOString() };
     writeDraft(d);
-    if (untouched(d)) return;
+    if (untouched(d)) {
+      /* An emptied field is not brought back in the next tab. */
+      if (!signedIn.current) clearVisitorDraft();
+      return;
+    }
     if (owner.current) writeOwnedDraft(owner.current, d);
     else if (!signedIn.current) writeVisitorDraft({ a, step, line });
   }, [restored, a, line, acct, giftEnd, step]);
@@ -374,9 +392,10 @@ export function Ob3Flow({
   const goTo = (s: Step3) => go(STEPS3.indexOf(s));
   const next = () => {
     /* Back behind the sign-up and forward again: the account is made. */
-    if (step === "days" && signedIn.current)
+    if (step === "days" && signedIn.current) {
+      setAcct((x) => x ?? "email");
       goTo(session?.verified ? "opening" : "verify");
-    else go(k + 1);
+    } else go(k + 1);
   };
   const back = () => goTo(STEPS3[Math.max(0, k - 1)]);
 
@@ -589,8 +608,19 @@ export function Ob3Flow({
   const placeLine = () => {
     const text = line.trim();
     if (!text) return;
-    setPlan((p) => (a.own[0]?.line === text ? p : null));
-    set({ own: [readLine(text, new Date())], picks: [], examples: [] });
+    /* The same line again keeps what was changed about it since. */
+    if (a.own[0]?.line !== text) {
+      /* Examples the person took stay, with their areas; the rest was only
+         there to show how it works. */
+      const taken = a.picks.filter((id) => !a.examples.includes(id));
+      setPlan(null);
+      set({
+        own: [readLine(text, new Date())],
+        ...(a.own.length
+          ? {}
+          : { picks: taken, examples: [], areas: taken.map(areaOfTask) }),
+      });
+    }
     go(k + 1);
   };
   const showExamples = () => {
@@ -600,7 +630,8 @@ export function Ob3Flow({
       own: [],
       picks: [...EXAMPLE_PICKS],
       examples: [...EXAMPLE_PICKS],
-      areas: EXAMPLE_PICKS.map((id) => id.replace(/\d+$/, "")),
+      areas: EXAMPLE_PICKS.map(areaOfTask),
+      timing: "time",
     });
     go(k + 1);
   };
@@ -725,13 +756,18 @@ export function Ob3Flow({
               plan={plan}
               lunch={a.lunch}
               hour={!justDay || first.said}
-              onTime={(time) =>
+              onTime={(time) => {
+                /* An hour that has passed today is the next one. */
+                const ahead =
+                  new Date(`${first.date}T${time}:00`).getTime() > Date.now();
                 set({
                   own: a.own.map((o) =>
-                    o.id === first.id ? { ...o, day: first.date, time } : o
+                    o.id === first.id
+                      ? { ...o, day: ahead ? first.date : null, time }
+                      : o
                   ),
-                })
-              }
+                });
+              }}
             />
           ) : null
         ) : planErr ? null : (
@@ -1266,6 +1302,9 @@ function BackGlyph() {
   );
 }
 
+const areaOfTask = (id: string) =>
+  CATALOG_TASKS.find((t) => t.id === id)?.area ?? id;
+
 /** "Today, 10:30 · 30 min", or the day alone. */
 const placeWords = (p: OwnPlace, hour: boolean) => {
   const day = dayWords(p.date);
@@ -1279,7 +1318,7 @@ const dayHead = (date: string) => {
     <h3>
       {words[0].toUpperCase() + words.slice(1)}{" "}
       <small>
-        {new Date(`${date}T12:00:00`).toLocaleDateString("en", {
+        {new Date(`${date}T12:00:00`).toLocaleDateString("en-GB", {
           weekday: "short",
           day: "numeric",
           month: "short",
@@ -1327,15 +1366,12 @@ function OwnDay({
       style={{ "--cc": "var(--acc)" } as never}
     >
       {hour && place.time ? (
-        <label className="ob3-time">
-          <span>{place.time}</span>
-          <input
-            type="time"
-            value={place.time}
-            onChange={(e) => e.target.value && onTime(e.target.value)}
-            aria-label={`Time of ${place.title}`}
-          />
-        </label>
+        <TimeField
+          key={place.time}
+          time={place.time}
+          label={`Time of ${place.title}`}
+          onTime={onTime}
+        />
       ) : null}
       <i />
       <b>{place.title}</b>
@@ -1367,6 +1403,45 @@ function OwnDay({
         </div>
       </section>
     </div>
+  );
+}
+
+/** Shows the hour as it is being typed, and passes it on once it is whole. */
+function TimeField({
+  time,
+  label,
+  onTime,
+}: {
+  time: string;
+  label: string;
+  onTime: (time: string) => void;
+}) {
+  const [value, setValue] = useState(time);
+  const pass = useRef(onTime);
+  pass.current = onTime;
+  const waiting = useRef<string | null>(null);
+  const hand = () => {
+    if (waiting.current) pass.current(waiting.current);
+    waiting.current = null;
+  };
+  useEffect(() => {
+    waiting.current = value && value !== time ? value : null;
+    if (!waiting.current) return;
+    const t = setTimeout(hand, 700);
+    return () => clearTimeout(t);
+  }, [value, time]);
+  /* "Looks good" pressed right after the change still takes it along. */
+  useEffect(() => hand, []);
+  return (
+    <label className="ob3-time">
+      <span>{value || time}</span>
+      <input
+        type="time"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        aria-label={label}
+      />
+    </label>
   );
 }
 
