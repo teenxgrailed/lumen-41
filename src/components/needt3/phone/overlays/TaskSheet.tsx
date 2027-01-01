@@ -39,6 +39,7 @@ import {
   FULL_TIME_ROW,
   FULL_TIME_VALUE_ON,
 } from "@/lib/needt3/full-time";
+import { useAutoLimit } from "@/lib/needt3/hooks/auto-limit";
 import { useDayHighlight } from "@/lib/needt3/hooks/highlight";
 import { useProjects } from "@/lib/needt3/hooks/projects";
 import { useSetPref, useSettings } from "@/lib/needt3/hooks/settings";
@@ -245,6 +246,7 @@ function TaskSheetBody({
   const hoursName = t.scheduleId
     ? (schedules.find((s) => s.id === t.scheduleId)?.name ?? null)
     : null;
+  const limit = useAutoLimit(t);
   const repeatCurrent = repeatKey(t.repeat);
 
   const addPart = () => {
@@ -313,7 +315,7 @@ function TaskSheetBody({
             hint={
               at
                 ? `${pickCopy.planned} ${at} ${pickCopy.needt_may_move_it}`
-                : pickCopy.needt_finds_the_slot
+                : (limit?.hint ?? pickCopy.needt_finds_the_slot)
             }
             data={{ "data-pov-pick-opt": "auto" }}
           >
@@ -818,7 +820,7 @@ function TaskSheetBody({
               <span className="pov-sched-title">{copy.scheduling}</span>
               {schedOpen ? null : (
                 <span className="pov-sched-sum">
-                  {scheduleSummary(t, today, hoursName)}
+                  {limit?.line ?? scheduleSummary(t, today, hoursName)}
                 </span>
               )}
             </span>

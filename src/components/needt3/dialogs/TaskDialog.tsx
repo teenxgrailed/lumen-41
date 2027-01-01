@@ -64,6 +64,7 @@ import {
   fullTimeHint,
   fullTimePatch,
 } from "@/lib/needt3/full-time";
+import { useAutoLimit } from "@/lib/needt3/hooks/auto-limit";
 import { findListItem } from "@/lib/needt3/hooks/core";
 import { useCreateDoc } from "@/lib/needt3/hooks/docs";
 import { useCalendars, useEventLifecycle } from "@/lib/needt3/hooks/events";
@@ -431,7 +432,8 @@ export function TaskDialog({
   const closed = tparts.filter((p) => p.done).length;
   const firstOpen = tparts.find((p) => !p.done);
   const wayIn = entry.trim() || firstOpen?.title || null;
-  const schedDefault = isSchedDefault(t);
+  const limit = useAutoLimit(t);
+  const schedDefault = isSchedDefault(t) && !limit;
   const inProgress =
     !t.done && (t.status === "in_progress" || t.Stage === "doing");
   const updated = tdAgo(t.updatedAt, newDate().getTime(), tz);
@@ -1517,7 +1519,7 @@ export function TaskDialog({
               >
                 <LuCalendarClock size={13} aria-hidden />
                 <span className="tdc-sum-text">
-                  {schedSummary(t, hoursName)}
+                  {limit?.line ?? schedSummary(t, hoursName)}
                 </span>
               </button>
             ) : null}
@@ -1565,7 +1567,9 @@ export function TaskDialog({
                         Fixed
                       </button>
                     </span>
-                    <span className="tdc-srow-hint">{placementHint(t)}</span>
+                    <span className="tdc-srow-hint">
+                      {limit?.hint ?? placementHint(t)}
+                    </span>
                   </div>
                   <div className="tdc-srow">
                     <span className="tdc-srow-label">Min. work block</span>
