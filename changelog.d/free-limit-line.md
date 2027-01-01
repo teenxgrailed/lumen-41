@@ -1,0 +1,1 @@
+- On Free, a task that got no time because this month's planned tasks are used now says so on its card.

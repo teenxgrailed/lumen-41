@@ -212,15 +212,27 @@ describe("scheduling", () => {
     expect(schedSummary(s, "Personal")).toBe(
       "Fixed 09:30 · min block 25 min · hard deadline 4 Sep · personal"
     );
-    expect(schedSummary(t({ splitAllowed: false }))).toBe("Auto · don’t split");
+    expect(schedSummary(t({ auto: true, splitAllowed: false }))).toBe(
+      "Auto · don’t split"
+    );
+    // Nobody is going to place it: the card must not say "Auto".
+    expect(schedSummary(t({ splitAllowed: false }))).toBe(
+      "Not planned · don’t split"
+    );
   });
 
   it("explains placement", () => {
-    expect(placementHint(t())).toBe("Needt finds the slot");
+    expect(placementHint(t({ auto: true }))).toBe("Needt finds the slot");
+    expect(placementHint(t())).toBe(
+      "Needt won’t give it a time. Pick Auto to plan it"
+    );
     expect(placementHint(t({ isFixed: true }))).toBe("Stays where you put it");
     expect(placementHint(t({ scheduledStart: `${TODAY}T09:00` }))).toBe(
-      "Planned 09:00 — Needt may move it"
+      "Stays at 09:00"
     );
+    expect(
+      placementHint(t({ auto: true, scheduledStart: `${TODAY}T09:00` }))
+    ).toBe("Planned 09:00 — Needt may move it");
   });
 });
 

@@ -9,6 +9,7 @@ import {
   connectorTokenExpiresAt,
   isConnectorTokenExpired,
 } from "@/services/connectors/auth-tokens";
+import { webhookAddressError } from "@/services/connectors/webhook-address";
 
 import { authenticateRequest } from "@/lib/auth/api-auth";
 import { logger } from "@/lib/logger";
@@ -95,15 +96,26 @@ export async function PATCH(request: NextRequest) {
     const locked = await refuseSandbox(auth.userId, "webhooks");
     if (locked) return locked;
 
-    await ensureConnectorSettings(auth.userId);
+    const current = await ensureConnectorSettings(auth.userId);
     const body = await request.json();
+    const webhookUrl =
+      typeof body.webhookUrl === "string"
+        ? body.webhookUrl.trim() || null
+        : null;
+    // Only a new address is checked: a flag change must not fail on an old one.
+    if (webhookUrl && webhookUrl !== current.webhookUrl) {
+      const error = await webhookAddressError(webhookUrl);
+      if (error) {
+        return NextResponse.json(
+          { error, code: "BAD_WEBHOOK_URL" },
+          { status: 400 }
+        );
+      }
+    }
     const settings = await prisma.connectorSettings.update({
       where: { userId: auth.userId },
       data: {
-        webhookUrl:
-          typeof body.webhookUrl === "string"
-            ? body.webhookUrl.trim() || null
-            : null,
+        webhookUrl,
         webhookSchedule: Boolean(body.webhookSchedule),
         webhookTaskComplete: Boolean(body.webhookTaskComplete),
       },

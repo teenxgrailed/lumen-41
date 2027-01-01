@@ -20,6 +20,7 @@ import { hasUnsavedWork } from "@/lib/pwa/unsaved-work";
 import { useNeedt3Ui } from "@/store/needt3-ui";
 
 import { V3PortalScope } from "../../ctx/PortalScope";
+import { usePaywallStore } from "../../paywall/store";
 import { PhoneUiProvider } from "../../root/phone-ui-context";
 import { FocusHost } from "../FocusHost";
 import { useFocusWindow } from "../store";
@@ -79,6 +80,7 @@ interface Row {
   pausedAt: string | null;
   pausedTotalSeconds: number;
   phase: string;
+  strictness?: string;
 }
 
 let server: Row | null;
@@ -111,6 +113,7 @@ function fakeFetch(url: string, init?: RequestInit) {
           pausedAt: null,
           pausedTotalSeconds: 0,
           phase: body.phase,
+          strictness: body.strictness ?? "NORMAL",
         };
         return Promise.resolve(reply({ session: server }));
       case "pause":
@@ -722,7 +725,13 @@ describe("Done with <task>?", () => {
     await mount();
     await open();
     useFocusWindow.getState().patch({
-      draft: { purpose: "Think", len: "25", custom: "", taskId: "" },
+      draft: {
+        purpose: "Think",
+        len: "25",
+        custom: "",
+        taskId: "",
+        strictness: "NORMAL",
+      },
     });
     await click("[data-fc-start]");
     await tick(25 * 60 * 1000 + 1000);
@@ -819,5 +828,133 @@ describe("the automatic reload for a new version", () => {
     act(() => root.unmount());
     expect(hasUnsavedWork()).toBe(false);
     root = createRoot(host);
+  });
+});
+
+describe("focus modes", () => {
+  const plan = (kind: string) => qc.setQueryData(qk.plan(), { kind });
+  const pick = (mode: string) => click(`[data-fc-seg='${mode}']`);
+  const running = async (mode: string, ui: PhoneUi = "desktop") => {
+    plan("monthly");
+    await mount(ui);
+    await open();
+    await click("[data-fc-seg='25']");
+    await pick(mode);
+    await click("[data-fc-start]");
+  };
+
+  it("starts Normal, sending no strictness, when nothing is picked", async () => {
+    await mount();
+    await open();
+    expect(q("[data-fc-seg='NORMAL']")?.getAttribute("aria-checked")).toBe(
+      "true"
+    );
+    await click("[data-fc-start]");
+    expect(posts("start")[0].body).not.toHaveProperty("strictness");
+    expect(posts("start")[0].body).toMatchObject({ mode: "POMODORO" });
+  });
+
+  it("opens the paywall on Free and keeps Normal", async () => {
+    plan("free");
+    await mount();
+    await open();
+    expect(q("[data-fc-mode] [data-pro-badge='locked']")).not.toBeNull();
+    for (const mode of ["TIMEOUT", "DEEP_FOCUS"]) {
+      usePaywallStore.setState({ open: false, feature: null });
+      await pick(mode);
+      expect(usePaywallStore.getState()).toMatchObject({
+        open: true,
+        feature: mode === "TIMEOUT" ? "Timeout" : "Deep Focus",
+      });
+      expect(q(`[data-fc-seg='${mode}']`)?.getAttribute("aria-checked")).toBe(
+        "false"
+      );
+    }
+    await click("[data-fc-start]");
+    expect(posts("start")[0].body).not.toHaveProperty("strictness");
+  });
+
+  it("says when the server refuses a Pro mode", async () => {
+    plan("monthly");
+    await mount();
+    await open();
+    await pick("TIMEOUT");
+    (globalThis as { fetch?: unknown }).fetch = jest.fn(async () => ({
+      ok: false,
+      status: 403,
+      statusText: "Forbidden",
+      text: async () => JSON.stringify({ error: "UPGRADE_REQUIRED" }),
+    }));
+    await click("[data-fc-start]");
+    expect(error).toHaveBeenCalledWith("That focus mode needs Pro.");
+    expect(q("[data-fc-window]")?.getAttribute("data-fc-window")).toBe("setup");
+  });
+
+  it("makes a Timeout session wait before it can be ended", async () => {
+    await running("TIMEOUT");
+    expect(posts("start")[0].body).toMatchObject({ strictness: "TIMEOUT" });
+    await click("[data-fc-stop]");
+    expect(posts("request-stop")).toHaveLength(1);
+    const end = () => q<HTMLButtonElement>("[data-fc-end-confirm]")!;
+    expect(end().disabled).toBe(true);
+    expect(end().textContent).toBe("End session · 5 s");
+    // A second press does not ask again, which would lengthen the wait.
+    await click("[data-fc-stop]");
+    expect(posts("request-stop")).toHaveLength(1);
+    expect(posts("stop")).toHaveLength(0);
+    await tick(5500);
+    expect(end().disabled).toBe(false);
+    await click("[data-fc-end-confirm]");
+    expect(posts("stop")[0].body).toMatchObject({ completed: false });
+  });
+
+  it("offers no early end in Deep Focus", async () => {
+    await running("DEEP_FOCUS");
+    expect(q("[data-fc-stop]")).toBeNull();
+    expect(q("[data-fc-locked]")?.textContent).toContain("locked");
+    await tick(25 * 60_000 + 1000);
+    expect(posts("stop")[0].body).toMatchObject({ completed: true });
+  });
+
+  it("promises that finishing ends Deep Focus only when a task is picked", async () => {
+    plan("monthly");
+    await mount();
+    await open();
+    await pick("DEEP_FOCUS");
+    const note = () => q("[data-fc-mode-note]")?.textContent;
+    expect(note()).toBe("No ending early. Finishing the task still ends it.");
+    await click("[data-fc-task='t1']");
+    expect(note()).toBe("No ending early.");
+  });
+
+  it.each(["desktop", "phone"] as const)(
+    "pauses and folds away a Deep Focus session with no task (%s)",
+    async (ui) => {
+      plan("monthly");
+      await mount(ui);
+      await open();
+      await click("[data-fc-task='t1']");
+      await pick("DEEP_FOCUS");
+      await click("[data-fc-start]");
+      expect(posts("start")[0].body).toMatchObject({ taskId: null });
+      await click("[data-fc-pause]");
+      expect(posts("pause")).toHaveLength(1);
+      await click("[data-fc-pause]");
+      expect(posts("resume")).toHaveLength(1);
+      await click("[data-fc-action='minimise']");
+      expect(useNeedt3Ui.getState().focusOpen).toBe(false);
+      expect(posts("stop")).toHaveLength(0);
+    }
+  );
+
+  it("completes the task from a locked phone session without a stop", async () => {
+    await running("DEEP_FOCUS", "phone");
+    expect(q("[data-fc-stop]")).toBeNull();
+    await click("[data-fc-done-task]");
+    expect(complete).toHaveBeenCalledWith({
+      id: "t1",
+      patch: { done: true },
+    });
+    expect(posts("stop")).toHaveLength(0);
   });
 });
