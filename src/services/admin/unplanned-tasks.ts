@@ -34,8 +34,21 @@ export interface AdminUnplannedTasks {
   };
   /** Open tasks the scheduler takes, whoever made them: what a new rule moves. */
   planned: PlannedSums;
+  accounts: AccountSums;
   notes: string[];
   generatedAt: string;
+}
+
+/** People whose settings no longer have a screen, or do less than they say. */
+export interface AccountSums {
+  /** Connected Outlook for the calendar. */
+  outlook: number;
+  /** Of those, with no Outlook calendar in Needt. */
+  outlookWithoutCalendar: number;
+  /** No `SchedulingPreferences` row and a gap under 15 minutes. */
+  shortGapIgnored: number;
+  /** Task blocks go to their own calendar. */
+  blocksPushed: number;
 }
 
 /** A count of tasks and of the people they belong to. */
@@ -199,10 +212,42 @@ export async function getAdminUnplannedTasks(
       habitId: true,
     },
   });
+  const theirs = { id: { in: ids } };
+  const outlook = { some: { provider: "OUTLOOK" } };
+  const [outlookPeople, withoutCalendar, shortGapIgnored, blocksPushed] =
+    await Promise.all([
+      prisma.user.count({ where: { ...theirs, connectedAccounts: outlook } }),
+      prisma.user.count({
+        where: {
+          ...theirs,
+          connectedAccounts: outlook,
+          calendars: { none: { type: "OUTLOOK" } },
+        },
+      }),
+      prisma.user.count({
+        where: {
+          ...theirs,
+          schedulingPreferences: null,
+          autoScheduleSettings: { bufferMinutes: { lt: 15 } },
+        },
+      }),
+      prisma.user.count({
+        where: {
+          ...theirs,
+          autoScheduleSettings: { pushTasksToCalendar: true },
+        },
+      }),
+    ]);
   return {
     from,
     ...computeUnplannedTasks(rows),
     planned: computePlanned(planned),
+    accounts: {
+      outlook: outlookPeople,
+      outlookWithoutCalendar: withoutCalendar,
+      shortGapIgnored,
+      blocksPushed,
+    },
     notes: [
       "The flags are read as they are now: a task switched to or from Auto later counts as it stands today.",
       "Left out: our own accounts, tasks the setup wrote, samples, repeats and tasks that came in by sync. A task deleted for good is not seen.",
