@@ -9,9 +9,10 @@ import {
   type OnboardingAnswers,
   onboardingAnswersSchema,
 } from "@/lib/onboarding/answers";
-
-export const VISITOR_DRAFT_KEY = "ob3-draft-visitor";
-const TTL_MS = 24 * 60 * 60 * 1000;
+import {
+  SETUP_DRAFT_TTL_MS,
+  VISITOR_DRAFT_KEY,
+} from "@/lib/onboarding/setup-drafts";
 
 export interface VisitorDraft {
   a: OnboardingAnswers;
@@ -22,7 +23,10 @@ export function writeVisitorDraft(draft: VisitorDraft) {
   try {
     localStorage.setItem(
       VISITOR_DRAFT_KEY,
-      JSON.stringify({ ...draft, expires: newDate().getTime() + TTL_MS })
+      JSON.stringify({
+        ...draft,
+        expires: newDate().getTime() + SETUP_DRAFT_TTL_MS,
+      })
     );
   } catch {
     /* blocked storage: a new tab starts over */
