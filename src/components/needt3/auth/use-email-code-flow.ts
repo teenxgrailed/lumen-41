@@ -1,5 +1,7 @@
 import * as React from "react";
 
+import { newDate } from "@/lib/date-utils";
+
 import {
   CODE_TEXT,
   type EmailCodeApi,
@@ -51,6 +53,15 @@ export function useEmailCodeFlow(input: {
     const id = window.setTimeout(() => setResendIn((n) => n - 1), 1000);
     return () => window.clearTimeout(id);
   }, [step, resendIn]);
+
+  /* The page was loaded again while the mail was being read. */
+  const { sentAt } = api;
+  React.useEffect(() => {
+    if (!sentAt) return;
+    const gone = Math.floor((newDate().getTime() - sentAt) / 1000);
+    setStep("code");
+    setResendIn(Math.max(0, RESEND_SECONDS - gone));
+  }, [sentAt]);
 
   const mailBad = touched && !canSendCode(mail);
 
@@ -120,11 +131,12 @@ export function useEmailCodeFlow(input: {
   );
 
   const changeEmail = React.useCallback(() => {
+    api.forget?.();
     setStep("email");
     setCodeState("");
     setMessage(null);
     setNetErr(false);
-  }, []);
+  }, [api]);
 
   return {
     step,

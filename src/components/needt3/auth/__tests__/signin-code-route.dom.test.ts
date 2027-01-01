@@ -21,7 +21,7 @@ import { V3SignInRoute } from "../SignInRoute";
 const signIn = jest.fn();
 const getSession = jest.fn();
 jest.mock("@/lib/needt3/fonts", () => ({ V3_FONT_CLASSES: "" }));
-jest.mock("@/styles/v3-entry.css", () => ({}), { virtual: true });
+jest.mock("@/styles/auth-entry.css", () => ({}), { virtual: true });
 jest.mock("next-auth/react", () => ({
   getProviders: async () => ({}),
   getSession: (...a: unknown[]) => getSession(...a),
@@ -54,6 +54,7 @@ const location = {
 };
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   jest.clearAllMocks();
   requestStatus = 200;
   mediaListeners = [];
@@ -134,6 +135,61 @@ describe("sign in with a code", () => {
     expect(call).toBeDefined();
     expect(JSON.parse(call[1].body)).toEqual({ email: "person@example.com" });
     expect(q("[data-auth-code-step]")).not.toBeNull();
+  });
+
+  describe("the tab was dropped while the mail was being read", () => {
+    const loadAgain = async () => {
+      act(() => root.unmount());
+      root = createRoot(host);
+      await mount();
+    };
+    const send = async () => {
+      await type(
+        q<HTMLInputElement>('input[aria-label="Email"]') as HTMLInputElement,
+        "person@example.com"
+      );
+      await act(async () => {
+        q<HTMLElement>("[data-auth-send-code]")?.click();
+      });
+    };
+
+    it("the code field is still there and signs the same address in", async () => {
+      signIn.mockResolvedValue({ ok: true });
+      getSession.mockResolvedValue({ newAccount: true });
+      await mount();
+      await send();
+      await loadAgain();
+      expect(q("[data-auth-code-step]")?.textContent).toContain(
+        "person@example.com"
+      );
+      await type(
+        q<HTMLInputElement>('input[aria-label="Code"]') as HTMLInputElement,
+        "123456"
+      );
+      expect(signIn).toHaveBeenCalledWith(
+        "email-code",
+        expect.objectContaining({ email: "person@example.com" })
+      );
+      expect(sessionStorage.getItem("needt-code-sent")).toBeNull();
+    });
+
+    it("not after the code has run out, nor after asking for another address", async () => {
+      await mount();
+      await send();
+      const sent = JSON.parse(sessionStorage.getItem("needt-code-sent")!);
+      sessionStorage.setItem(
+        "needt-code-sent",
+        JSON.stringify({ ...sent, at: sent.at - 11 * 60 * 1000 })
+      );
+      await loadAgain();
+      expect(q("[data-auth-code-step]")).toBeNull();
+      await send();
+      await act(async () => {
+        q<HTMLElement>("[data-auth-change-email]")?.click();
+      });
+      await loadAgain();
+      expect(q("[data-auth-code-step]")).toBeNull();
+    });
   });
 
   it("a returning person goes where they were going", async () => {

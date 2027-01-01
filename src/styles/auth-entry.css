@@ -1,0 +1,33 @@
+/* The part of v3-entry.css that the sign-in family needs (AuthScope.tsx), in
+ * the same order. "Start free" on needt.app opens /auth/signin, so this is the
+ * first stylesheet of a new person's phone; see onboarding-entry.css for why
+ * it is not the whole. src/styles/__tests__/onboarding-entry.test.ts checks it.
+ */
+@import "./v3/ds-tokens.css?auth";
+@import "./v3/exposure-wordmark.css?auth";
+@import "./v3/themes.css?auth";
+@import "./v3/composer.css?auth";
+@import "./v3/app.css?auth";
+@import "./v3/base.css?auth";
+@import "./v3/auth.css?auth";
+@import "./v3-overrides/motion.css?auth";
+@import "./v3-overrides/type.css?auth";
+@import "./v3-overrides/scenes.css?auth";
+@import "./v3-overrides/paywall.css?auth";
+@import "./v3-overrides/auth-sky.css?auth";
+@import "./v3-overrides/auth-redo.css?auth";
+@import "./v3-overrides/onboarding-map.css?auth";
+@import "./v3-overrides/keep-pro.css?auth";
+@import "./v3-overrides/tooltips.css?auth";
+@import "./v3-overrides/layout.css?auth";
+@import "./v3-overrides/phone-ground.css?auth";
+@import "./v3-overrides/ios-sign.css?auth";
+@import "./v3-overrides/needt-loading.css?auth";
+@import "./v3-overrides/touch-hover.css?auth";
+@import "./v3-overrides/dvh.css?auth";
+@import "./v3-overrides/raised.css?auth";
+@import "./ds/tokens.css?auth";
+@import "./ds/components.css?auth";
+@import "./v3-overrides/idle-pause.css?auth";
+@import "./v3-overrides/phone-text.css?auth";
+@import "./v3-overrides/raised-members.css?auth";

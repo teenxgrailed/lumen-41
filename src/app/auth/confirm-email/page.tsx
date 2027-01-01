@@ -1,3 +1,6 @@
+// The part of v3-entry.css these screens need; the app's frame has it all.
+import "@/styles/auth-entry.css";
+
 import { V3ConfirmEmailRoute } from "@/components/needt3/auth/ConfirmEmailRoute";
 
 import { requestPhoneUi } from "@/lib/needt3/request-phone-ui";

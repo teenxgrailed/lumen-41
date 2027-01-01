@@ -21,7 +21,7 @@ jest.mock("../link-logic", () => ({
 jest.mock("../AuthScope", () => ({
   AuthScope: ({ children }: { children: unknown }) => children,
 }));
-jest.mock("@/styles/v3-entry.css", () => ({}), { virtual: true });
+jest.mock("@/styles/auth-entry.css", () => ({}), { virtual: true });
 jest.mock("@/lib/needt3/fonts", () => ({ V3_FONT_CLASSES: "" }));
 
 let host: HTMLDivElement;

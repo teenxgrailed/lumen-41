@@ -83,10 +83,14 @@ export async function saveAnswersRemote(answers: OnboardingAnswers) {
   await json(res);
 }
 
-export async function commitWeek(answers: OnboardingAnswers) {
+export async function commitWeek(
+  answers: OnboardingAnswers,
+  { early = false }: { early?: boolean } = {}
+) {
   const res = await post("/api/onboarding/commit", {
     answers,
     timeZone: browserZone(),
+    ...(early ? { early } : {}),
   });
   /* offerAi: "Connect your AI" follows, before the calendar opens. */
   return json<CommitResult & { offerAi?: boolean }>(res);

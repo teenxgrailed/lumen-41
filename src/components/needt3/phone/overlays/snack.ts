@@ -23,10 +23,13 @@ export const SNACK_PLAIN_MS = 2600;
 
 export function snack(
   text: string,
-  undo?: () => void | Promise<unknown>
+  undo?: () => void | Promise<unknown>,
+  /** The same key again replaces the message instead of adding one. */
+  key?: string
 ): string {
   return notify.success(text, {
     duration: undo ? SNACK_UNDO_MS : SNACK_PLAIN_MS,
+    ...(key ? { dedupeKey: key } : {}),
     ...(undo
       ? { action: { label: copy.undo, onClick: () => void undo() } }
       : {}),

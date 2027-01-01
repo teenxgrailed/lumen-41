@@ -117,6 +117,37 @@ describe("coParse — the duration", () => {
   });
 });
 
+describe("coParse — a length without the for", () => {
+  const length = (line: string) => coParse(line, NOW).found.duration;
+
+  it("reads it the way the setup teaches it", () => {
+    expect(length("Call the landlord 15 min")?.minutes).toBe(15);
+    expect(length("Call the landlord 20m tomorrow")?.minutes).toBe(20);
+    expect(length("Gym 1h")).toMatchObject({ minutes: 60, label: "1 h" });
+  });
+
+  it("reads a part of an hour whole, with a point or a comma", () => {
+    for (const line of ["Gym 1.5h", "Gym 1,5 h", "Gym for 1.5 hours"])
+      expect(length(line)).toMatchObject({ minutes: 90 });
+    expect(length("Walk 0.5h")?.minutes).toBe(30);
+  });
+
+  it("leaves 15h alone: it is a clock in German and French", () => {
+    for (const line of ["Zahnarzt 15h", "Dentiste 9h", "Train 14h30"])
+      expect(length(line)).toBeNull();
+    expect(length("Hike for 9h")?.minutes).toBe(540);
+    expect(length("Hike 9 hours")?.minutes).toBe(540);
+    expect(length("Deep work 4h")?.minutes).toBe(240);
+  });
+
+  it("takes the one with a for first, and nothing a day or a clock has", () => {
+    expect(length("Watch the 10 min intro for 30 min")?.minutes).toBe(30);
+    expect(length("Call mum tomorrow 15:00")).toBeNull();
+    expect(length("Write 2 pages")).toBeNull();
+    expect(length("Rest 0 min")).toBeNull();
+  });
+});
+
 describe("coParse — the project", () => {
   it("reads a project by name", () => {
     const parsed = coParse("Fix the pipeline Operations", NOW);

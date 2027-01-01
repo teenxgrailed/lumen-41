@@ -1,0 +1,1 @@
+- A task in Trash no longer sends its reminder, and its block leaves your Google calendar. Restoring the task brings the block back.

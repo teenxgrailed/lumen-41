@@ -11,7 +11,7 @@ import { ConnectAiScreen } from "../OnboardingMap";
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
-jest.mock("@/styles/v3-entry.css", () => ({}));
+jest.mock("@/styles/auth-entry.css", () => ({}));
 jest.mock("@/lib/needt3/fonts", () => ({ V3_FONT_CLASSES: "" }));
 jest.mock("../AuthSky", () => ({
   AuthSky: ({ children }: { children: unknown }) => children,

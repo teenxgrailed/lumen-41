@@ -52,6 +52,7 @@ import {
 import { IosSignIn } from "./IosSignIn";
 import type { EmailCodeApi } from "./email-code-logic";
 import { fetchPublicSignup, signupFlags } from "./public-signup-state";
+import { forgetSentCode, readSentCode, rememberSentCode } from "./sent-code";
 import { useAuthSteps } from "./use-auth-fields";
 import { useGoogleOneTap } from "./use-google-one-tap";
 
@@ -101,6 +102,8 @@ export function V3SignInRoute({
   autoProvider,
   startRecover = false,
   startMode,
+  providerIds,
+  signupOpen,
 }: {
   callbackUrl?: string;
   error?: string;
@@ -110,6 +113,10 @@ export function V3SignInRoute({
   startRecover?: boolean;
   /** `?mode=signup` (the needt.app links): open on the create-account form. */
   startMode?: "signup";
+  /** What the server already knows, so the buttons are there from the first
+      paint instead of arriving after the scripts. Left out: the page asks. */
+  providerIds?: readonly string[];
+  signupOpen?: boolean;
   /** The server's pick for the first render (`phoneUiFrom`). The card is the
       same at every width now; the page still passes it. */
   initialUi?: PhoneUi;
@@ -148,16 +155,23 @@ export function V3SignInRoute({
   }, []);
   /* null until /api/auth/public-signup has answered: neither "Create one" nor
      the waitlist line is drawn before then. */
-  const [allowSignup, setAllowSignup] = React.useState<boolean | null>(null);
+  const [allowSignup, setAllowSignup] = React.useState<boolean | null>(
+    signupOpen ?? null
+  );
   const [configured, setConfigured] = React.useState<readonly AuthProvider[]>(
-    []
+    () =>
+      configuredSignInProviders(
+        Object.fromEntries((providerIds ?? []).map((id) => [id, true]))
+      )
   );
   /* The iOS app shows its own sign-in (Apple, Google, email); "Continue with
      email" falls through to this page's form. Decided after mount, so the
      server render and the first client render agree. */
   const [iosApp, setIosApp] = React.useState(false);
   const [iosEmail, setIosEmail] = React.useState(false);
-  const [providersLoaded, setProvidersLoaded] = React.useState(false);
+  const [providersLoaded, setProvidersLoaded] = React.useState(
+    providerIds !== undefined
+  );
   React.useEffect(() => {
     setIosApp(isIosApp());
   }, []);
@@ -211,7 +225,8 @@ export function V3SignInRoute({
   }, [callbackUrl]);
 
   React.useEffect(() => {
-    void fetchPublicSignup().then(setAllowSignup);
+    if (signupOpen === undefined) void fetchPublicSignup().then(setAllowSignup);
+    if (providerIds !== undefined) return;
     void getProviders()
       .then((available: Record<string, ClientSafeProvider> | null) => {
         if (!available) return;
@@ -225,6 +240,8 @@ export function V3SignInRoute({
           LOG_SOURCE
         );
       });
+    // Once, on arrival: the server's answer does not change under the page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const submit = React.useCallback(
@@ -447,10 +464,24 @@ export function V3SignInRoute({
   /* Sign in with a mailed code (email-code-service.ts): the main path under
      the providers; "Use password" opens the old email + password form. */
   const [usePassword, setUsePassword] = React.useState(false);
+  const [sentAt, setSentAt] = React.useState<number | null>(null);
+  React.useEffect(() => {
+    const sent = error ? null : readSentCode();
+    if (!sent) return;
+    typed.current = sent.email;
+    setMail(sent.email);
+    setMode(sent.signup ? "signup" : "login");
+    setAgeChecked(sent.ageChecked);
+    setSentAt(sent.at);
+    // Once, on arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const emailCode = React.useMemo<EmailCodeApi>(
     () => ({
       usePassword,
       setUsePassword,
+      sentAt,
+      forget: forgetSentCode,
       send: async (email) => {
         try {
           const response = await fetch("/api/auth/email-code/request", {
@@ -458,7 +489,10 @@ export function V3SignInRoute({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ email }),
           });
-          if (response.ok) return "sent";
+          if (response.ok) {
+            rememberSentCode({ email, signup: mode === "signup", ageChecked });
+            return "sent";
+          }
           if (response.status === 429) return "limited";
           if (response.status === 400) return "invalid";
           return "network";
@@ -483,6 +517,7 @@ export function V3SignInRoute({
           });
           if (result?.error === "AgeConfirmRequired") return "age";
           if (result?.error) return "wrong";
+          forgetSentCode();
           /* The server says whether this sign-in made the account. */
           const session = await getSession().catch(() => null);
           newAccount.current = session?.newAccount === true;
@@ -506,7 +541,7 @@ export function V3SignInRoute({
         }
       },
     }),
-    [usePassword, safeCallbackUrl, leave]
+    [usePassword, sentAt, mode, ageChecked, safeCallbackUrl, leave]
   );
 
   /* Opened by the iOS app's sign-in sheet with `?provider=`: go straight to
