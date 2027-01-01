@@ -47,10 +47,18 @@ export async function updateProviderEvent(
   return firstEvent(res);
 }
 
-/** Deletes at the provider and drops the local row (the route does both). */
+/**
+ * Deletes an event of a synced calendar. `deferred` when the delete waits out
+ * the Undo window: a restore then calls it off. Otherwise it is already made.
+ */
 export async function deleteProviderEvent(
   type: string,
   eventId: string
-): Promise<void> {
-  await sendJson(routeOf(type), "DELETE", { eventId });
+): Promise<{ deferred: boolean }> {
+  const res = await sendJson<{ deferred?: boolean } | null>(
+    routeOf(type),
+    "DELETE",
+    { eventId, defer: true }
+  );
+  return { deferred: !!res?.deferred };
 }

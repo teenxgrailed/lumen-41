@@ -198,7 +198,7 @@ it("deletes a Google event at the provider", async () => {
     await api.life!.mutateAsync({ remove: "g1" });
   });
   expect(writes()).toEqual([
-    ["DELETE", "/api/calendar/google/events", { eventId: "g1" }],
+    ["DELETE", "/api/calendar/google/events", { eventId: "g1", defer: true }],
   ]);
   expect(cached().map((e) => e.id)).toEqual(["l1"]);
 });

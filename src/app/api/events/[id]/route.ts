@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { releaseProviderDelete } from "@/services/calendar/deferred-delete";
 import { rescheduleRemindersSoon } from "@/services/reminders/reminders";
 import { WorkspaceRole } from "@prisma/client";
 
@@ -115,6 +116,16 @@ export async function PATCH(
         { error: "Restore the event before editing it" },
         { status: 409 }
       );
+    }
+    if (restore === true) {
+      // A delete still waiting at a connected calendar is called off.
+      const held = await releaseProviderDelete(existingEvent);
+      if (held === "late") {
+        return NextResponse.json(
+          { error: "It is already deleted in your calendar" },
+          { status: 409 }
+        );
+      }
     }
     // Only the fields a person edits. Sync identity (feedId, externalEventId,
     // masterEventId, ...) and bookkeeping columns are never client-writable.
