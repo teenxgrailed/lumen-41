@@ -58,6 +58,7 @@ describe("computePlanned", () => {
       assigneeId: "a",
       isAutoScheduled: true,
       dueDate: null as Date | null,
+      availableFrom: null as Date | null,
       recurrenceRule: null as string | null,
       habitId: null as string | null,
     };
@@ -68,7 +69,7 @@ describe("computePlanned", () => {
         row,
         { ...row, dueDate: utc },
         { ...row, dueDate: local },
-        { ...row, dueDate: local },
+        { ...row, dueDate: local, availableFrom: local },
         { ...row, dueDate: local, recurrenceRule: "FREQ=WEEKLY" },
         { ...row, assigneeId: "b", isAutoScheduled: false },
         { ...row, assigneeId: "b", habitId: "h" },
@@ -78,6 +79,7 @@ describe("computePlanned", () => {
       repeatLocalDay: { tasks: 1, people: 1 },
       localDay: { tasks: 2, people: 1 },
       utcDay: { tasks: 1, people: 1 },
+      chosenDay: { tasks: 1, people: 1 },
       switchedOff: { tasks: 1, people: 1 },
       habitDays: { tasks: 1, people: 1 },
     });

@@ -52,6 +52,8 @@ export interface PlannedSums {
   localDay: Reach;
   /** A day from the API or an assistant: midnight UTC. */
   utcDay: Reach;
+  /** "Not before" is the due day itself: the day is when to do it, not a limit. */
+  chosenDay: Reach;
   /** Planning taken off by the person, still on by the scheduler's own flag. */
   switchedOff: Reach;
   /** Habit days; their deadline is the next midnight. */
@@ -62,6 +64,7 @@ export interface PlannedRow {
   assigneeId: string | null;
   isAutoScheduled: boolean;
   dueDate: Date | null;
+  availableFrom: Date | null;
   recurrenceRule: string | null;
   habitId: string | null;
 }
@@ -84,6 +87,11 @@ export function computePlanned(rows: readonly PlannedRow[]): PlannedSums {
     repeatLocalDay: reach((row) => local(row) && Boolean(row.recurrenceRule)),
     localDay: reach((row) => local(row) && !row.recurrenceRule),
     utcDay: reach((row) => row.dueDate !== null && !local(row)),
+    chosenDay: reach(
+      (row) =>
+        row.dueDate !== null &&
+        row.availableFrom?.getTime() === row.dueDate.getTime()
+    ),
     switchedOff: reach((row) => !row.isAutoScheduled),
     habitDays: reach((row) => row.habitId !== null),
   };
@@ -186,6 +194,7 @@ export async function getAdminUnplannedTasks(
       assigneeId: true,
       isAutoScheduled: true,
       dueDate: true,
+      availableFrom: true,
       recurrenceRule: true,
       habitId: true,
     },
