@@ -1,1 +1,3 @@
 - Signing out always clears what Needt kept on the device for offline use. A dropped connection or a maintenance page no longer does.
+- Signing out without a network says that you are still signed in, and asks first when changes made offline would be lost.
+- What you typed in the setup before making an account is still there after a reload.
