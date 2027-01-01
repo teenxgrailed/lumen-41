@@ -134,6 +134,80 @@ export async function resumeWebPush(): Promise<boolean> {
   }
 }
 
+/** Set when somebody said yes before there was an account to subscribe. */
+const WANTED_KEY = "needt.push.wanted";
+
+/**
+ * "Turn on reminders" in the setup. Asks the browser or the phone for its
+ * permission, from the tap itself. There may be no account yet, so the
+ * subscription waits for the app's first start (`startWantedPush`). Where
+ * pushes cannot arrive, or the answer was given before, nothing is asked.
+ */
+export async function askForReminders(): Promise<void> {
+  try {
+    if (isIosApp()) {
+      // The app registers its token by itself once this is granted.
+      await requestNativePushPermission();
+      return;
+    }
+    if (isDesktopApp()) {
+      await requestDesktopNotifications();
+      return;
+    }
+    const env = readPushEnv();
+    if (!env.supported || (env.isIos && !env.standalone)) return;
+    if (env.permission === "denied") return;
+    const answer =
+      env.permission === "granted"
+        ? "granted"
+        : await Notification.requestPermission();
+    if (answer === "granted") localStorage.setItem(WANTED_KEY, "1");
+  } catch {
+    /* No prompt here: Settings, Notifications still turns them on. */
+  }
+}
+
+/** At the app's start: subscribes this browser if the setup was told yes. */
+export async function startWantedPush(): Promise<boolean> {
+  try {
+    if (localStorage.getItem(WANTED_KEY) !== "1") return false;
+    const env = readPushEnv();
+    if (!env.supported || env.permission !== "granted") {
+      localStorage.removeItem(WANTED_KEY);
+      return false;
+    }
+    const server = await loadConfig();
+    if (!server.publicKey) return false;
+    await subscribeWebPush(server.publicKey);
+    localStorage.removeItem(WANTED_KEY);
+    return true;
+  } catch {
+    // Kept: the next start tries again.
+    return false;
+  }
+}
+
+async function subscribeWebPush(publicKey: string): Promise<void> {
+  const registration = await readyRegistration();
+  if (!registration) throw new Error("no service worker");
+  const key = urlBase64ToUint8Array(publicKey);
+  let subscription: PushSubscription;
+  try {
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: key,
+    });
+  } catch {
+    // A subscription made with another key blocks subscribe(); drop it.
+    await (await registration.pushManager.getSubscription())?.unsubscribe();
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: key,
+    });
+  }
+  await saveSubscription(subscription);
+}
+
 export type PushController = {
   state: PushState;
   /** True inside the iOS app, where this is APNs and not Web Push. */
@@ -281,24 +355,7 @@ function useWebPush(active: boolean): PushController {
         setState("unconfigured");
         return "failed" as const;
       }
-      const registration = await readyRegistration();
-      if (!registration) throw new Error("no service worker");
-      const key = urlBase64ToUint8Array(server.publicKey);
-      let subscription: PushSubscription;
-      try {
-        subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: key,
-        });
-      } catch {
-        // A subscription made with another key blocks subscribe(); drop it.
-        await (await registration.pushManager.getSubscription())?.unsubscribe();
-        subscription = await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: key,
-        });
-      }
-      await saveSubscription(subscription);
+      await subscribeWebPush(server.publicKey);
       setState("on");
       return "ok" as const;
     } catch {
