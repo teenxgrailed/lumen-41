@@ -10,6 +10,7 @@ import {
   getAdminSignupStats,
 } from "@/services/admin/overview";
 import { getAdminSignInMethods } from "@/services/admin/sign-in-methods";
+import { getAdminUnplannedTasks } from "@/services/admin/unplanned-tasks";
 import { getAdminUserDetail, searchAdminUsers } from "@/services/admin/users";
 import { listBugReports } from "@/services/bug-reports/bug-report-service";
 import { createAnnouncement } from "@/services/popups/announcements";
@@ -280,6 +281,27 @@ export const ADMIN_TOOLS: McpTool[] = [
     invoke: (ctx) =>
       audited(ctx, "needt_admin_hidden_calendar_events", {}, () =>
         getAdminHiddenCalendarEvents()
+      ),
+  }),
+  defineAdminTool({
+    name: "needt_admin_unplanned_tasks",
+    description:
+      "Admin only, read only. Of the tasks people wrote (or asked an assistant for) since `from`, a UTC day, how many the scheduler looks after (`auto`), have a time set by hand, or have neither and so are never placed (`neverPlaced`), and how many people that touches. Sums only: no titles, names, emails or ids. Our own accounts, setup tasks, samples, repeats and synced-in tasks are left out. Needs needt.admin.read.",
+    annotations: {
+      title: "Admin unplanned tasks",
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    },
+    scopes: adminScopes,
+    input: z
+      .object({
+        from: z.string().date().describe("First day, YYYY-MM-DD."),
+      })
+      .strict(),
+    invoke: (ctx, args) =>
+      audited(ctx, "needt_admin_unplanned_tasks", { from: args.from }, () =>
+        getAdminUnplannedTasks(args.from)
       ),
   }),
   defineAdminTool({
