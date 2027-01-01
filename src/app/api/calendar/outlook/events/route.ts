@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { holdProviderDelete } from "@/services/calendar/deferred-delete";
+
 import { authenticateRequest } from "@/lib/auth/api-auth";
 import {
   deleteCalendarEvent,
@@ -261,7 +263,8 @@ export async function DELETE(request: NextRequest) {
 
     const userId = auth.userId;
 
-    const { eventId, mode } = (await request.json().catch(() => null)) ?? {};
+    const { eventId, mode, defer } =
+      (await request.json().catch(() => null)) ?? {};
     if (!eventId) {
       return NextResponse.json({ error: "Event ID required" }, { status: 400 });
     }
@@ -277,6 +280,17 @@ export async function DELETE(request: NextRequest) {
 
     if (validatedEvent instanceof NextResponse) {
       return validatedEvent;
+    }
+
+    // With an Undo on screen the delete waits; see deferred-delete.
+    if (
+      defer === true &&
+      (await holdProviderDelete(
+        validatedEvent,
+        mode === "series" ? "series" : "single"
+      ))
+    ) {
+      return NextResponse.json({ success: true, deferred: true });
     }
 
     // Delete from Outlook Calendar

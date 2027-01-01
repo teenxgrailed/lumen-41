@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { holdProviderDelete } from "@/services/calendar/deferred-delete";
+
 import { authenticateRequest } from "@/lib/auth/api-auth";
 import { CalDAVCalendarService } from "@/lib/caldav-calendar";
 import { getEvent, validateEvent } from "@/lib/calendar-db";
@@ -270,7 +272,7 @@ export async function DELETE(request: NextRequest) {
     if (!body || typeof body !== "object") {
       return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
     }
-    const { eventId, mode } = body;
+    const { eventId, mode, defer } = body;
     if (mode !== undefined && mode !== "single" && mode !== "series") {
       return NextResponse.json(
         { error: "Invalid delete mode" },
@@ -302,6 +304,14 @@ export async function DELETE(request: NextRequest) {
 
     if (validatedEvent instanceof NextResponse) {
       return validatedEvent;
+    }
+
+    // With an Undo on screen the delete waits; see deferred-delete.
+    if (
+      defer === true &&
+      (await holdProviderDelete(validatedEvent, mode || "single"))
+    ) {
+      return NextResponse.json({ success: true, deferred: true });
     }
 
     // Get the calendar path

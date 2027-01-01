@@ -14,6 +14,7 @@ import {
   sweepPendingDeliveries,
 } from "@/services/agent-hub/webhooks";
 import { syncBugReportToGithub } from "@/services/bug-reports/bug-report-service";
+import { runProviderDelete } from "@/services/calendar/deferred-delete";
 import { sweepDailyAgentHealth } from "@/services/daily-agent/alerts";
 import { sweepSomeday } from "@/services/day-plan/someday";
 import { runDayPlanTouchSweep } from "@/services/day-plan/touches";
@@ -206,6 +207,13 @@ async function processCalendarSync(
   token?: string
 ) {
   await deferTrailingJob(job, token, getCalendarSyncQueue());
+  if (job.data.remove) {
+    await runProviderDelete(
+      job.data.remove,
+      job.attemptsMade + 1 >= (job.opts.attempts ?? 1)
+    );
+    return;
+  }
   if (job.data.taskMappingId) {
     await syncTaskMapping(job.data.taskMappingId);
     return;
