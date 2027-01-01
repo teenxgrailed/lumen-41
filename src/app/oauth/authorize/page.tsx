@@ -27,6 +27,7 @@ import { getAuthOptions } from "@/lib/auth/auth-options";
 import { getEmailVerificationStatus } from "@/lib/auth/email-verification-access";
 import { SECTION_TITLES } from "@/lib/needt3/section-titles";
 
+import { BrowserLocaleInputs } from "./BrowserLocaleInputs";
 import { WorkspacePicker } from "./WorkspacePicker";
 
 export const dynamic = "force-dynamic";
@@ -181,6 +182,8 @@ export default async function AuthorizePage({ searchParams }: PageProps) {
             <input key={key} type="hidden" name={key} value={value} />
           );
         })}
+
+        <BrowserLocaleInputs />
 
         <fieldset className="space-y-2">
           <legend className="mb-2 text-[12px] font-medium text-muted-foreground">

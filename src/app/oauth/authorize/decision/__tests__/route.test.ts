@@ -1,10 +1,16 @@
 import { getServerSession } from "next-auth";
 import { NextRequest } from "next/server";
 
-import { validateAuthorizationRequest } from "@/services/oauth/authorize";
+import {
+  clientRedirect,
+  mcpScopesOf,
+  validateAuthorizationRequest,
+} from "@/services/oauth/authorize";
+import { consentWorkspaces, grantedScopes } from "@/services/oauth/consent";
 import { createAuthorizationCode } from "@/services/oauth/grants";
 
 import { getEmailVerificationStatus } from "@/lib/auth/email-verification-access";
+import { applyFirstRunLocale } from "@/lib/first-run-locale-server";
 
 import { POST } from "../route";
 
@@ -15,6 +21,9 @@ jest.mock("@/lib/auth/auth-options", () => ({
 jest.mock("@/lib/auth/admin-role", () => ({ isAdminUserId: jest.fn() }));
 jest.mock("@/lib/auth/email-verification-access", () => ({
   getEmailVerificationStatus: jest.fn(),
+}));
+jest.mock("@/lib/first-run-locale-server", () => ({
+  applyFirstRunLocale: jest.fn(),
 }));
 jest.mock("@/lib/public-url", () => ({
   publicAppUrl: () => new URL("https://app.example.test/"),
@@ -42,8 +51,12 @@ jest.mock("@/services/oauth/grants", () => ({
   createAuthorizationCode: jest.fn(),
 }));
 
-function allowRequest() {
-  const body = new URLSearchParams({ client_id: "c", decision: "allow" });
+function allowRequest(extra: Record<string, string> = {}) {
+  const body = new URLSearchParams({
+    client_id: "c",
+    decision: "allow",
+    ...extra,
+  });
   return new NextRequest("https://app.example.test/oauth/authorize/decision", {
     method: "POST",
     headers: {
@@ -88,5 +101,38 @@ describe("POST /oauth/authorize/decision email gate", () => {
     const response = await POST(allowRequest());
     expect(validateAuthorizationRequest).toHaveBeenCalled();
     expect(response.status).toBe(400);
+  });
+
+  describe("the browser's time zone", () => {
+    const zone = { timeZone: "Europe/Berlin", locale: "de-DE" };
+    beforeEach(() => {
+      jest.mocked(getEmailVerificationStatus).mockResolvedValue({
+        email: "a@example.test",
+        verified: true,
+        required: true,
+      });
+      jest.mocked(validateAuthorizationRequest).mockResolvedValue({
+        ok: true,
+        request: { client: { id: "c1" }, redirectUri: "https://x.test/cb" },
+      } as never);
+      jest.mocked(mcpScopesOf).mockReturnValue(["needt.read"]);
+      jest.mocked(grantedScopes).mockReturnValue(["needt.read"]);
+      jest
+        .mocked(consentWorkspaces)
+        .mockResolvedValue([{ workspace: { id: "w1" } }] as never);
+      jest.mocked(clientRedirect).mockReturnValue("https://x.test/cb");
+    });
+
+    it("is set before the app gets its code", async () => {
+      const response = await POST(allowRequest({ workspaceId: "w1", ...zone }));
+      expect(response.status).toBe(303);
+      expect(applyFirstRunLocale).toHaveBeenCalledWith("u1", zone);
+      expect(createAuthorizationCode).toHaveBeenCalled();
+    });
+
+    it("is left alone when the person cancels", async () => {
+      await POST(allowRequest({ decision: "deny", ...zone }));
+      expect(applyFirstRunLocale).not.toHaveBeenCalled();
+    });
   });
 });
