@@ -46,6 +46,7 @@ export async function runAutoPlan(userId: string): Promise<AutoPlanOutcome> {
     return { ran: false, reason: "undone" };
   }
 
+  // idea-exempt: any edit at all means the person is at their tasks.
   const edited = await prisma.task.findFirst({
     where: {
       OR: [{ userId }, { assigneeId: userId }],

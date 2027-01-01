@@ -11,6 +11,7 @@ export interface PlannedMove {
 /** A plan's moves, against the times the tasks have now. Reads only. */
 export async function movesOf(plan: SchedulePlan): Promise<PlannedMove[]> {
   const ids = [...plan.movableIds, ...plan.cutIds];
+  // idea-exempt: only the ids the plan chose, and it leaves ideas out.
   const rows = await prisma.task.findMany({
     where: { id: { in: ids } },
     select: {
