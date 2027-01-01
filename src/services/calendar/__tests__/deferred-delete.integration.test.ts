@@ -96,7 +96,7 @@ describeIntegration("a delete that waits for Undo, on Postgres", () => {
         }),
         { params: Promise.resolve({ id }) }
       )
-    ).status;
+    )?.status;
 
   it("hides at once and deletes nothing until the job runs", async () => {
     const made = await event();

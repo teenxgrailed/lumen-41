@@ -12,6 +12,8 @@ import { deleteOutlookEvent } from "@/lib/outlook-calendar";
 import { prisma } from "@/lib/prisma";
 import { enqueueProviderDelete } from "@/lib/queue/enqueue";
 
+import type { CalendarEventWithFeed } from "@/types/calendar";
+
 const LOG_SOURCE = "DeferredEventDelete";
 
 /** Longer than the toast's Undo stays on screen. */
@@ -39,9 +41,13 @@ async function rowsOf(
  * caller then deletes at once, as before.
  */
 export async function holdProviderDelete(
-  event: { id: string; masterEventId: string | null },
+  { id }: { id: string },
   mode: DeleteMode
 ): Promise<boolean> {
+  const event = await prisma.calendarEvent.findUniqueOrThrow({
+    where: { id },
+    select: { id: true, masterEventId: true },
+  });
   const rows = await rowsOf(event, mode);
   await prisma.calendarEvent.updateMany({
     where: { ...rows, archivedAt: null },
@@ -134,7 +140,8 @@ export async function runProviderDelete(
       );
     } else if (feed.type === "CALDAV" && (feed.url || feed.caldavPath)) {
       await new CalDAVCalendarService(feed.account).deleteEvent(
-        event,
+        // The stored row; the app's event type is a narrower view of it.
+        event as unknown as CalendarEventWithFeed,
         (feed.url || feed.caldavPath)!,
         externalEventId,
         input.mode,
