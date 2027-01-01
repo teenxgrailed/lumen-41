@@ -940,6 +940,9 @@ export class TaskSyncManager {
       for (const key of deletedTaskKeys) {
         const localTask = localTaskByExternalId.get(key);
         if (!localTask) continue;
+        // Moved to a project of the person's own: theirs to keep, whatever
+        // happens to it at the provider.
+        if (localTask.projectId !== mapping.projectId) continue;
 
         try {
           // Check if this task was recently modified locally
@@ -1118,10 +1121,12 @@ export class TaskSyncManager {
       scheduleLocked: task.scheduleLocked || false,
     } as unknown as TaskWithSync;
 
-    // Skip tasks that don't have an external ID for this provider
+    // Skip tasks that don't have an external ID in this list: one moved here
+    // from another list belongs to that one
     if (
       !taskWithSync.externalTaskId ||
-      taskWithSync.source !== mapping.provider.type
+      taskWithSync.source !== mapping.provider.type ||
+      taskWithSync.externalListId !== mapping.externalListId
     ) {
       return;
     }
@@ -1282,7 +1287,11 @@ export class TaskSyncManager {
           syncHash: new TaskChangeTracker().generateTaskHash(localTask),
         },
       });
-    } else if (localUpdatedAt > (localTask.externalUpdatedAt || new Date(0))) {
+    } else if (
+      // A task moved out of the mapped project takes updates, but sends none.
+      localTask.projectId === mapping.projectId &&
+      localUpdatedAt > (localTask.externalUpdatedAt || new Date(0))
+    ) {
       // Local is newer - update external with local data
       logger.debug(
         `Local task ${localTask.id} is newer, updating external task`,
