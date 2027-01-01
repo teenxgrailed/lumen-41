@@ -243,3 +243,51 @@ describe("once the week is written", () => {
     expect(copies()[0]).toContain("Bea");
   });
 });
+
+it.each(["google", "apple"])(
+  "back from %s with an account: the visitor's copy is gone, the answers stay",
+  async (provider) => {
+    await mount("notify");
+    await tap("Not now");
+    expect(window.localStorage.getItem("ob3-draft-visitor")).not.toBeNull();
+    unmount();
+    // The provider returns to this tab, with a session.
+    window.history.pushState(null, "", `/start?step=verify&acct=${provider}`);
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root.render(
+        h(Ob3Flow, {
+          session: { userId: "u1", verified: true, email: "a@example.com" },
+          startStep: "verify",
+        })
+      );
+    });
+    expect(window.localStorage.getItem("ob3-draft-visitor")).toBeNull();
+    const own = JSON.parse(window.localStorage.getItem("ob3-draft-owned")!);
+    expect(own).toMatchObject({
+      email: "a@example.com",
+      a: { reminders: "off" },
+    });
+  }
+);
+
+it("an account made with an emailed code: the setup opens without the visitor's copy", async () => {
+  await mount("notify");
+  await tap("Not now");
+  unmount();
+  window.sessionStorage.clear();
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  root = createRoot(host);
+  await act(async () => {
+    root.render(
+      h(Ob3Flow, {
+        session: { userId: "u1", verified: true, email: "a@example.com" },
+      })
+    );
+  });
+  expect(step()).toBe("welcome");
+  expect(window.localStorage.getItem("ob3-draft-visitor")).toBeNull();
+});
