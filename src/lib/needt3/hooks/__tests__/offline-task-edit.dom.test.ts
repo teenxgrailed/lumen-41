@@ -125,7 +125,13 @@ it("says at once that deleting for good needs a network, and deletes nothing lat
   });
   expect(notify.error).toHaveBeenCalledTimes(1);
   expect(row().title).toBe("Tick me");
-  const asked = jest.mocked(global.fetch).mock.calls.length;
+  // The logger sends its own request; only the deletes count.
+  const deletes = () =>
+    jest
+      .mocked(global.fetch)
+      .mock.calls.filter(([, init]) => init?.method === "DELETE").length;
+  const asked = deletes();
+  expect(asked).toBeGreaterThan(0);
   await act(async () => onlineManager.setOnline(true));
-  expect(global.fetch).toHaveBeenCalledTimes(asked);
+  expect(deletes()).toBe(asked);
 });
