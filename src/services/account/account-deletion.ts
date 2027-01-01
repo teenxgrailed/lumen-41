@@ -109,6 +109,14 @@ async function tombstoneSharedContent(
     where: { habit: { userId }, habitId: { not: null } },
     data: { habitId: null, habitOccurrenceAt: null },
   });
+  // Both are found through the owner, whom the updates below take away.
+  await tx.taskPart.updateMany({
+    where: { task: { userId, workspaceId: workspaceFilter } },
+    data: { title: "Deleted step" },
+  });
+  await tx.projectCover.deleteMany({
+    where: { project: { userId, workspaceId: workspaceFilter } },
+  });
   // Learned memories are the person's own and never outlive the account,
   // in any workspace they were made in.
   await tx.agentMemory.deleteMany({ where: { userId } });
@@ -121,6 +129,7 @@ async function tombstoneSharedContent(
         description: null,
         color: null,
         icon: null,
+        coverUrl: null,
         externalId: null,
         externalSource: null,
         lastSyncedAt: null,
@@ -134,6 +143,9 @@ async function tombstoneSharedContent(
         assigneeId: null,
         title: "Deleted task",
         description: null,
+        entry: null,
+        contextTag: null,
+        originQuote: null,
         externalTaskId: null,
         externalListId: null,
         source: null,
@@ -368,6 +380,16 @@ async function tombstoneSharedContent(
       tx.moodboardSnapshot.updateMany({
         where: { moodboardId: { in: moodboardIds } },
         data: { scene: {} },
+      }),
+      tx.moodboardItem.updateMany({
+        where: { moodboardId: { in: moodboardIds } },
+        data: {
+          url: null,
+          text: null,
+          title: null,
+          thumbnailUrl: null,
+          source: Prisma.JsonNull,
+        },
       }),
     ]);
   }

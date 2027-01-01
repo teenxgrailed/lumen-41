@@ -1,0 +1,1 @@
+- Account deletion: subtasks, first steps, project covers and moodboard items left in a shared workspace are blanked too.
