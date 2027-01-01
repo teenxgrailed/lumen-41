@@ -15,6 +15,14 @@ pending batch before enqueueing work, processes at most 50 users, and resumes
 on the next invocation. Per-user `cronWindow:userId` deduplication makes an
 interrupted batch safe to replay.
 
+## Periodic jobs
+
+The worker's scheduled jobs are listed in `src/lib/queue/periodic.ts`. A job is
+late after two intervals without a good run (ten minutes at least), counted
+from its first registration until it has run once. Late jobs show on
+Admin → Operations and as `overdueJobs` in `needt_admin_overview`; they raise a
+warning (Sentry and the log, no mail). A new scheduled job goes into that list.
+
 ## Backups and restore drill
 
 Configure encrypted Coolify/PostgreSQL backups:
