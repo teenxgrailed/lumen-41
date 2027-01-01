@@ -776,19 +776,10 @@ export class CalDAVCalendarService {
       headers: { Authorization: this.authorization() },
     });
     if (response.status === 404) {
-      // The server names its files otherwise: find the one with this UID.
-      const client = await this.getClient();
-      const objects = await client.fetchCalendarObjects({
-        calendar: { url: calendarPath },
-      });
-      const held = objects.find((object) =>
-        String(object.data ?? "")
-          .replace(/\r?\n[ \t]/g, "")
-          .split(/\r?\n/)
-          .includes(`UID:${uid}`)
-      );
-      if (held) {
-        url = held.url;
+      // The server names its files otherwise: ask it for this UID.
+      const found = await this.findObjectUrl(calendarPath, uid);
+      if (found) {
+        url = found;
         response = await this.davFetch(url, {
           headers: { Authorization: this.authorization() },
         });
@@ -806,6 +797,57 @@ export class CalDAVCalendarService {
       etag: response.headers?.get("etag") ?? null,
       data: await response.text(),
     };
+  }
+
+  /** The address of the object holding this UID, or null. */
+  private async findObjectUrl(
+    calendarPath: string,
+    uid: string
+  ): Promise<string | null> {
+    const client = await this.getClient();
+    const answer = await client.calendarQuery({
+      url: calendarPath,
+      props: { getetag: {}, "calendar-data": {} },
+      filters: {
+        "comp-filter": {
+          _attributes: { name: "VCALENDAR" },
+          "comp-filter": {
+            _attributes: { name: "VEVENT" },
+            "prop-filter": {
+              _attributes: { name: "UID" },
+              "text-match": {
+                _attributes: { collation: "i;octet" },
+                _text: uid,
+              },
+            },
+          },
+        },
+      },
+      depth: "1" as DAVDepth,
+    });
+    await this.assertCalendarAnswered(client, calendarPath, answer);
+    // A server may ignore the filter, and a text match takes a part of a
+    // value: the UID line itself is compared.
+    const held = this.extractCalendarData(answer).find((object) =>
+      this.extractICalData(object)
+        .replace(/\r?\n[ \t]/g, "")
+        .split(/\r?\n/)
+        .includes(`UID:${uid}`)
+    );
+    if (!held?.url) return null;
+    // The address comes from the server and gets the password: same
+    // protocol and host as the calendar, or nothing is sent.
+    const calendar = new URL(calendarPath, this.account.caldavUrl ?? undefined);
+    const object = new URL(held.url, calendar);
+    if (
+      object.protocol !== calendar.protocol ||
+      object.host !== calendar.host
+    ) {
+      throw new UnsafeFetchError(
+        "The calendar server pointed this event at another host."
+      );
+    }
+    return object.toString();
   }
 
   /**
