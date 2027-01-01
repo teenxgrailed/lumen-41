@@ -44,6 +44,9 @@ export const PHASES: ReadonlyArray<readonly [string, readonly Step3[]]> = [
 /** The page is dark only while Needt plans, for the gift and while it opens. */
 export const DARK_STEPS: readonly Step3[] = ["thinking", "gift", "opening"];
 
+/** They move on by themselves, so the browser's Back never stops on them. */
+export const PASSING_STEPS: readonly Step3[] = ["thinking", "verify"];
+
 /**
  * Everything after "account" belongs to an account: confirming it, the gift,
  * the plan, the card, the bottom bar (`prefs.barStyle`, written on tap) and

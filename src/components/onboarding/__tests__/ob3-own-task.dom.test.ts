@@ -38,6 +38,7 @@ let root: Root;
 
 beforeEach(async () => {
   window.sessionStorage.clear();
+  window.localStorage.clear();
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
