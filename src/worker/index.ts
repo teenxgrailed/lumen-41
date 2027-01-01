@@ -30,6 +30,7 @@ import { deliverFocusEnded } from "@/services/focus/focus-end-notification";
 import { expireProGifts } from "@/services/gifts/gifts";
 import { runHabitEveningPush } from "@/services/habits/evening-push";
 import { runHabitPresenceSweep } from "@/services/habits/presence-sweep";
+import { runHabitSlotSweep } from "@/services/habits/slots";
 import { runIdeaSweep } from "@/services/ideas/sweep";
 import {
   processImportRun,
@@ -281,7 +282,8 @@ async function processReschedule(job: Job<RescheduleJobData>, token?: string) {
   if (job.data.runId) {
     await executeSchedulingRun(job.data.runId);
   } else {
-    await scheduleAllTasksForUser(job.data.userId);
+    // Nobody asked: a new task or a calendar sync started it.
+    await scheduleAllTasksForUser(job.data.userId, { keepPlaced: true });
     // A run started from the API does this itself (`executeSchedulingRun`).
     await repushDirtyBlocks(job.data.userId);
   }
@@ -316,6 +318,10 @@ async function processReminder(job: Job<ReminderJobData>) {
   }
   if (job.data.kind === "habit-evening") {
     await runHabitEveningPush();
+    return;
+  }
+  if (job.data.kind === "habit-slots") {
+    await runHabitSlotSweep();
     return;
   }
   if (job.data.kind === "day-plan-touch") {

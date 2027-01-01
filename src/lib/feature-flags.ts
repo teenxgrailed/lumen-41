@@ -16,6 +16,7 @@ import {
   HABITS_CARDS_V1,
   HABITS_QUIT,
   HABIT_EVENING_PUSH,
+  HABIT_SLOTS,
   HOME_EVENING_TOMORROW,
   HOME_V2,
   IDEA_CARDS,
@@ -173,6 +174,18 @@ export async function dailyAgentScreenEnabled(
 /** The 20:00 habit push is on for this account (`HABIT_EVENING_PUSH`). */
 export async function habitEveningPushEnabled(userId: string) {
   return isFeatureEnabled(HABIT_EVENING_PUSH, userId);
+}
+
+/**
+ * A habit holds its place in the plan (`HABIT_SLOTS`). Fails closed: a flag read
+ * that throws is "off", so no task is made, changed or removed for a habit.
+ */
+export async function habitSlotsEnabled(userId: string) {
+  try {
+    return await isFeatureEnabled(HABIT_SLOTS, userId);
+  } catch {
+    return false;
+  }
 }
 
 /**

@@ -58,7 +58,9 @@ export async function runAutoPlan(userId: string): Promise<AutoPlanOutcome> {
 
   // The personal workspace only, in this version.
   const workspace = await resolveWorkspaceAccess({ userId });
+  // Nobody asked for this run: places that still hold stay.
   const plan = await planScheduleForUser(userId, {
+    keepPlaced: true,
     workspaceId:
       workspace.dataScope.mode === "workspace"
         ? workspace.workspaceId

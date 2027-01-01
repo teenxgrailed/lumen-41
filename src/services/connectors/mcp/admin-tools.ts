@@ -307,7 +307,7 @@ export const ADMIN_TOOLS: McpTool[] = [
   defineAdminTool({
     name: "needt_admin_unplanned_tasks",
     description:
-      "Admin only, read only. Of the tasks people wrote (or asked an assistant for) since `from`, a UTC day, how many the scheduler looks after (`auto`), have a time set by hand, or have neither and so are never placed (`neverPlaced`), and how many people that touches. `planned` counts the open tasks the scheduler takes now, by how their day is stored. `accounts` counts people with Outlook connected and no calendar from it, with a gap setting that is not read, and with task blocks pushed to their calendar. Sums only: no titles, names, emails or ids. Our own accounts, setup tasks, samples, repeats and synced-in tasks are left out. Needs needt.admin.read.",
+      "Admin only, read only. Of the tasks people wrote (or asked an assistant for) since `from`, a UTC day, how many the scheduler looks after (`auto`), have a time set by hand, or have neither and so are never placed (`neverPlaced`), and how many people that touches. `planned` counts the open tasks the scheduler takes now, by how their day is stored. `accounts` counts people with Outlook connected and no calendar from it, with a gap setting that is not read, and with task blocks pushed to their calendar, and open tasks that wait on each other round a circle. Sums only: no titles, names, emails or ids. Our own accounts, setup tasks, samples, repeats and synced-in tasks are left out. Needs needt.admin.read.",
     annotations: {
       title: "Admin unplanned tasks",
       readOnlyHint: true,
@@ -336,7 +336,7 @@ export const ADMIN_TOOLS: McpTool[] = [
   defineAdminTool({
     name: "needt_admin_reschedule_preview",
     description:
-      "Admin only, read only. What planning everybody's tasks again now would change, before it is scheduled to happen: a dry run of the scheduler for each person with auto-schedule settings (our own accounts left out), as sums only. People, people with a change, tasks moved (within an hour, the same day, another day), tasks that would get a time for the first time and tasks that would lose theirs. No names or titles. Nothing is changed. A call plans for at most about 40 seconds: when nextCursor is not null, call again with it and add the sums. Needs needt.admin.read.",
+      "Admin only, read only. What planning everybody's tasks again now would change, before it is scheduled to happen: a dry run of the scheduler for each person with auto-schedule settings (our own accounts left out), as sums only. People, people with a change, tasks moved (within an hour, the same day, another day), tasks that would get a time for the first time and tasks that would lose theirs. Also split by people seen in the last 14 days or not and by whether the present start has passed; for tasks still ahead, how many go earlier, later and past their Deadline; why tasks lose their time; and, for active people, how many would move again if the plan were run a second time (same moment and an hour later), by the button and by a run nobody asked for. No names or titles. Nothing is changed. A call plans for at most about 40 seconds: when nextCursor is not null, call again with it and add the sums. Needs needt.admin.read.",
     annotations: {
       title: "Admin reschedule preview",
       readOnlyHint: true,

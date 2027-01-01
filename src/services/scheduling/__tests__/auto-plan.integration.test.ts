@@ -124,6 +124,12 @@ describeIntegration("the hourly replan on Postgres", () => {
       reason: "nothing-to-move",
     });
     expect(await actions()).toBe(count);
+    // The second run in a row says nothing: "Needt moved…" was sent once.
+    expect(
+      jest
+        .mocked(publishRealtimeEvent)
+        .mock.calls.filter((call) => call[1] === "auto-planned")
+    ).toHaveLength(1);
     await prisma.$executeRaw`UPDATE "Task" SET "updatedAt" = ${left.updatedAt} WHERE id = ${taskId}`;
 
     await expect(undoAction(shown.actionId!, userId)).resolves.toMatchObject({

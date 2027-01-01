@@ -1,15 +1,17 @@
 import {
+  type AheadSums,
   type MoveSums,
   PREVIEW_BUDGET_MS,
+  countAhead,
   countMove,
   getAdminReschedulePreview,
 } from "../reschedule-preview";
 
-const planFor = jest.fn<Promise<unknown>, [string]>(async () => ({
+const planFor = jest.fn<Promise<unknown>, [string, unknown?]>(async () => ({
   timeZone: "UTC",
   movableIds: [],
   cutIds: [],
-  result: { blocks: [] },
+  result: { blocks: [], unscheduled: [] },
 }));
 const people = ["a", "b", "c"].map((id) => ({
   id,
@@ -18,10 +20,12 @@ const people = ["a", "b", "c"].map((id) => ({
   role: "user",
   sandboxKind: null,
   internal: false,
+  // Only "b" has been in the app lately.
+  lastActiveAt: id === "b" ? new Date(0) : null,
 }));
 
 jest.mock("@/services/scheduling/TaskSchedulingService", () => ({
-  planScheduleForUser: (id: string) => planFor(id),
+  planScheduleForUser: (id: string, options?: unknown) => planFor(id, options),
 }));
 jest.mock("@/lib/prisma", () => ({
   prisma: {
@@ -67,13 +71,15 @@ it("sorts each task into one sum, by the person's own day", () => {
 it("stops after the time budget and goes on from the cursor", async () => {
   let now = 0;
   const clock = () => new Date(now);
-  planFor.mockImplementation(async () => {
-    now += PREVIEW_BUDGET_MS / 2 + 1;
+  planFor.mockImplementation(async (_id, options) => {
+    // The second look at an active person is not a person of its own.
+    if (!options) now += PREVIEW_BUDGET_MS / 2 + 1;
     return {
+      now: new Date(now),
       timeZone: "UTC",
       movableIds: [],
       cutIds: [],
-      result: { blocks: [] },
+      result: { blocks: [], unscheduled: [] },
     };
   });
   const first = await getAdminReschedulePreview({}, clock);
@@ -85,5 +91,45 @@ it("stops after the time budget and goes on from the cursor", async () => {
   );
   expect(rest.people).toMatchObject({ total: 3, planned: 1 });
   expect(rest.nextCursor).toBeNull();
-  expect(planFor.mock.calls.map(([id]) => id)).toEqual(["a", "b", "c"]);
+  // Active people get two more plans: the same moment and an hour later.
+  expect(planFor.mock.calls.map(([id]) => id)).toEqual([
+    "a",
+    "b",
+    "b",
+    "b",
+    "b",
+    "b",
+    "c",
+  ]);
+  expect(first.byActivity.active.people).toBe(1);
+  expect(first.byActivity.other.people).toBe(1);
+  expect(first.stability).toMatchObject({ people: 1, failed: 0 });
+});
+
+it("counts which way a task still ahead goes, and past its Deadline", () => {
+  const sums: AheadSums = { earlier: 0, later: 0, laterPastDeadline: 0 };
+  const now = at("2027-01-04T09:00:00Z");
+  const noon = at("2027-01-05T12:00:00Z");
+  const move = (before: string, after: string, deadline: string | null) =>
+    countAhead(
+      sums,
+      {
+        before: at(before),
+        beforeEnd: at(before),
+        after: at(after),
+        afterEnd: at(after),
+        deadline: deadline ? at(deadline) : null,
+      },
+      now,
+      "UTC"
+    );
+  move("2027-01-05T10:00:00Z", "2027-01-04T10:00:00Z", null);
+  move("2027-01-05T10:00:00Z", "2027-01-06T10:00:00Z", noon.toISOString());
+  // A date alone is due at the end of that day.
+  move("2027-01-05T10:00:00Z", "2027-01-05T20:00:00Z", "2027-01-05T00:00:00Z");
+  // Already past it before: moving later does not make it newly late.
+  move("2027-01-05T13:00:00Z", "2027-01-06T10:00:00Z", noon.toISOString());
+  // Missed tasks are not counted here.
+  move("2027-01-01T10:00:00Z", "2027-01-06T10:00:00Z", noon.toISOString());
+  expect(sums).toEqual({ earlier: 1, later: 3, laterPastDeadline: 1 });
 });

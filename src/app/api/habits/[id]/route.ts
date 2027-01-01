@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { quitGate, quitGateResponse } from "@/services/habits/quit-service";
+import { syncHabitSlots } from "@/services/habits/slots";
 import { HabitKind, WorkspaceRole } from "@prisma/client";
 import { z } from "zod";
 
@@ -85,6 +86,7 @@ export async function PATCH(request: NextRequest, { params }: RouteContext) {
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
   }
   const habit = await prisma.habit.update({ where: { id }, data: parsed.data });
+  await syncHabitSlots(auth.userId, id, existing);
   return NextResponse.json({ habit });
 }
 
@@ -121,6 +123,7 @@ async function restoreHabit(id: string, body: unknown, auth: HabitAuth) {
       { status: 403 }
     );
   }
+  await syncHabitSlots(auth.userId, id);
   return NextResponse.json({ habit: restored.value });
 }
 
@@ -145,5 +148,6 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
     where: { id },
     data: { archivedAt: newDate(), isActive: false },
   });
+  await syncHabitSlots(auth.userId, id);
   return new NextResponse(null, { status: 204 });
 }

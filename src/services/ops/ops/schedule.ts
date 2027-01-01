@@ -181,6 +181,8 @@ export const scheduleAuto = defineOp({
     await plan(due.ids, true);
     try {
       await scheduleAllTasksForUser(ctx.userId, {
+        // The scheduled replan: nobody asked, so places that hold stay.
+        keepPlaced: input.automatic,
         workspaceId:
           ctx.workspace.dataScope.mode === "workspace"
             ? ctx.workspaceId

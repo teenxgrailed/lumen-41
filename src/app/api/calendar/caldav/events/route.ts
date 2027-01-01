@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { authenticateRequest } from "@/lib/auth/api-auth";
 import { CalDAVCalendarService } from "@/lib/caldav-calendar";
+import { IcsRefusal } from "@/lib/caldav-ics-patch";
 import { getEvent, validateEvent } from "@/lib/calendar-db";
 import { newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
@@ -214,15 +215,18 @@ export async function PUT(request: NextRequest) {
       event,
       calendarPath,
       validatedEvent.externalEventId,
+      // Only what the request names: the rest stays as the server has it.
       {
-        title: updates.title || validatedEvent.title,
-        description: updates.description ?? validatedEvent.description,
-        location: updates.location ?? validatedEvent.location,
-        start: updates.start ? newDate(updates.start) : validatedEvent.start,
-        end: updates.end ? newDate(updates.end) : validatedEvent.end,
-        allDay: updates.allDay ?? validatedEvent.allDay,
-        isRecurring: updates.isRecurring ?? validatedEvent.isRecurring,
-        recurrenceRule: updates.recurrenceRule ?? validatedEvent.recurrenceRule,
+        title: updates.title || undefined,
+        description: updates.description ?? undefined,
+        location: updates.location ?? undefined,
+        start: updates.start ? newDate(updates.start) : undefined,
+        end: updates.end ? newDate(updates.end) : undefined,
+        allDay: updates.allDay ?? undefined,
+        recurrenceRule:
+          updates.isRecurring === false
+            ? ""
+            : (updates.recurrenceRule ?? undefined),
       },
       mode ?? "series",
       userId
@@ -238,6 +242,9 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json(updatedEvent);
   } catch (error) {
+    if (error instanceof IcsRefusal) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     logger.error(
       "Failed to update CalDAV event",
       {

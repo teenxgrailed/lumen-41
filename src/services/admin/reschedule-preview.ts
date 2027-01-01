@@ -1,7 +1,15 @@
-import { planScheduleForUser } from "@/services/scheduling/TaskSchedulingService";
-import { type PlannedMove, movesOf } from "@/services/scheduling/planned-moves";
+import {
+  type SchedulePlan,
+  planScheduleForUser,
+} from "@/services/scheduling/TaskSchedulingService";
+import { effectiveDeadline } from "@/services/scheduling/engine";
+import {
+  type TaskMove,
+  movesOf,
+  spans,
+} from "@/services/scheduling/planned-moves";
 
-import { formatInTimeZone, newDate } from "@/lib/date-utils";
+import { addDays, formatInTimeZone, newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 
@@ -11,10 +19,17 @@ import {
   isInternalAccount,
 } from "./internal-accounts";
 
+export type {
+  PlannedMove,
+  TaskMove,
+} from "@/services/scheduling/planned-moves";
+
 const LOG_SOURCE = "AdminReschedulePreview";
 const HOUR_MS = 60 * 60 * 1_000;
 /** A call stops taking people after this and says where to go on. */
 export const PREVIEW_BUDGET_MS = 40_000;
+/** Seen in the app this recently: "active". */
+const ACTIVE_DAYS = 14;
 
 export interface MoveSums {
   /** Tasks the scheduler may move. */
@@ -29,6 +44,52 @@ export interface MoveSums {
   stillWithout: number;
 }
 
+/** One kind of account, by whether the start a task has now has passed. */
+export interface GroupSums {
+  people: number;
+  withChanges: number;
+  /** Had a start before now. */
+  past: MoveSums;
+  /** Has a start now or later. */
+  ahead: MoveSums;
+  /** Had no time. */
+  noTime: MoveSums;
+}
+
+export interface AheadSums {
+  /** New first start before the present one. */
+  earlier: number;
+  later: number;
+  /** Of `later`: would end after the Deadline and does not now. */
+  laterPastDeadline: number;
+}
+
+export interface Rerun {
+  /** Tasks with a time in the first plan. */
+  checked: number;
+  /** Of those, another first start (or none) in the second. */
+  movedAgain: number;
+}
+
+export interface RerunSums {
+  /** The first plan taken as written, planned again at the same moment. */
+  sameNow: Rerun;
+  /** The same, one hour later. */
+  hourLater: Rerun;
+  /** Of `hourLater`: tasks whose first-plan start had not come yet. */
+  hourLaterStillAhead: Rerun;
+}
+
+export interface StabilitySums {
+  /** Active people planned again. */
+  people: number;
+  failed: number;
+  /** The second run is the person's press: everything is laid out again. */
+  button: RerunSums;
+  /** The second run is one nobody asked for: places that hold stay. */
+  auto: RerunSums;
+}
+
 export interface AdminReschedulePreview {
   people: {
     /** With auto-schedule settings, our own accounts left out. */
@@ -41,6 +102,12 @@ export interface AdminReschedulePreview {
   };
   /** Sums of the people planned in this call only. */
   tasks: MoveSums;
+  /** `tasks` again, split; the three of both groups add up to it. */
+  byActivity: { active: GroupSums; other: GroupSums };
+  ahead: AheadSums;
+  /** Why the `lost` tasks get no time: the plan limit or the engine's reason. */
+  lostBecause: Record<string, number>;
+  stability: StabilitySums;
   /** Pass back as `cursor` for the rest; null when everyone is done. */
   nextCursor: string | null;
   notes: string[];
@@ -81,6 +148,113 @@ export function countMove(
   return true;
 }
 
+const emptyRerunSums = (): RerunSums => ({
+  sameNow: { checked: 0, movedAgain: 0 },
+  hourLater: { checked: 0, movedAgain: 0 },
+  hourLaterStillAhead: { checked: 0, movedAgain: 0 },
+});
+
+const emptyGroup = (): GroupSums => ({
+  people: 0,
+  withChanges: 0,
+  past: emptySums(),
+  ahead: emptySums(),
+  noTime: emptySums(),
+});
+
+export function countAhead(
+  sums: AheadSums,
+  move: Omit<TaskMove, "id">,
+  now: Date,
+  timeZone: string
+): void {
+  const { before, after, beforeEnd, afterEnd, deadline } = move;
+  if (!before || !after || before < now) return;
+  if (after < before) sums.earlier += 1;
+  if (after <= before) return;
+  sums.later += 1;
+  if (!deadline || !afterEnd) return;
+  const due = effectiveDeadline(deadline, timeZone);
+  if (afterEnd > due && !(beforeEnd && beforeEnd > due)) {
+    sums.laterPastDeadline += 1;
+  }
+}
+
+/** Counts what the second plan does to the times of the first. */
+export function countRerun(
+  sums: Rerun,
+  first: SchedulePlan,
+  second: SchedulePlan,
+  from: Date | null = null
+): void {
+  const again = spans(second);
+  const kept = new Set(second.keptIds);
+  for (const [id, span] of spans(first)) {
+    if (from && span.start < from) continue;
+    sums.checked += 1;
+    if (
+      !kept.has(id) &&
+      again.get(id)?.start.getTime() !== span.start.getTime()
+    ) {
+      sums.movedAgain += 1;
+    }
+  }
+}
+
+/** Plans four times more, each time as if the first plan had been written. */
+async function replan(
+  userId: string,
+  first: SchedulePlan,
+  stability: StabilitySums
+): Promise<void> {
+  const assume = {
+    movableIds: first.movableIds,
+    cutIds: first.cutIds,
+    blocks: first.result.blocks,
+    at: first.now,
+  };
+  const later = new Date(first.now.getTime() + HOUR_MS);
+  try {
+    const sums = { button: emptyRerunSums(), auto: emptyRerunSums() };
+    for (const mode of ["button", "auto"] as const) {
+      const keepPlaced = mode === "auto";
+      const same = await planScheduleForUser(userId, {
+        now: first.now,
+        assume,
+        keepPlaced,
+      });
+      const after = await planScheduleForUser(userId, {
+        now: later,
+        assume,
+        keepPlaced,
+      });
+      countRerun(sums[mode].sameNow, first, same);
+      countRerun(sums[mode].hourLater, first, after);
+      countRerun(sums[mode].hourLaterStillAhead, first, after, later);
+    }
+    // Added only when every plan was made, so the modes compare.
+    for (const mode of ["button", "auto"] as const) {
+      for (const key of [
+        "sameNow",
+        "hourLater",
+        "hourLaterStillAhead",
+      ] as const) {
+        stability[mode][key].checked += sums[mode][key].checked;
+        stability[mode][key].movedAgain += sums[mode][key].movedAgain;
+      }
+    }
+    stability.people += 1;
+  } catch (error) {
+    // The first plan is already in the sums; only the second is missing.
+    stability.failed += 1;
+    logger.warn(
+      "Could not plan a person's schedule again",
+      { error: error instanceof Error ? error.message : String(error) },
+      LOG_SOURCE
+    );
+  }
+}
+
 /**
  * What planning everybody again now would change, as sums. Each person is the
  * scheduler's own plan, which writes nothing. People go one at a time, and a
@@ -100,6 +274,7 @@ export async function getAdminReschedulePreview(
       role: true,
       sandboxKind: true,
       internal: true,
+      lastActiveAt: true,
     },
     orderBy: { id: "asc" },
   });
@@ -112,9 +287,24 @@ export async function getAdminReschedulePreview(
         !(user.email === null && user.name === STAGING_USER_NAME)
     )
     .map((user) => user.id);
+  const activeSince = addDays(started, -ACTIVE_DAYS);
+  const activeIds = new Set(
+    accounts
+      .filter((user) => user.lastActiveAt && user.lastActiveAt >= activeSince)
+      .map((user) => user.id)
+  );
   const remaining = ids.filter((id) => !options.cursor || id > options.cursor);
 
   const tasks = emptySums();
+  const byActivity = { active: emptyGroup(), other: emptyGroup() };
+  const ahead: AheadSums = { earlier: 0, later: 0, laterPastDeadline: 0 };
+  const lostBecause: Record<string, number> = {};
+  const stability: StabilitySums = {
+    people: 0,
+    failed: 0,
+    button: emptyRerunSums(),
+    auto: emptyRerunSums(),
+  };
   let planned = 0;
   let withChanges = 0;
   let failed = 0;
@@ -130,12 +320,36 @@ export async function getAdminReschedulePreview(
     }
     try {
       const plan = await planScheduleForUser(id);
+      const moves = await movesOf(plan);
+      const group = byActivity[activeIds.has(id) ? "active" : "other"];
+      const cut = new Set(plan.cutIds);
+      const reasons = new Map(
+        plan.result.unscheduled.map((task) => [task.taskId, task.reason])
+      );
       let changed = false;
-      for (const move of await movesOf(plan)) {
+      for (const move of moves) {
         changed = countMove(tasks, move, plan.timeZone) || changed;
+        const split = !move.before
+          ? group.noTime
+          : move.before < plan.now
+            ? group.past
+            : group.ahead;
+        countMove(split, move, plan.timeZone);
+        countAhead(ahead, move, plan.now, plan.timeZone);
+        if (move.before && !move.after) {
+          const why = cut.has(move.id)
+            ? "PLAN_LIMIT"
+            : (reasons.get(move.id) ?? "OTHER");
+          lostBecause[why] = (lostBecause[why] ?? 0) + 1;
+        }
       }
       planned += 1;
-      if (changed) withChanges += 1;
+      group.people += 1;
+      if (changed) {
+        withChanges += 1;
+        group.withChanges += 1;
+      }
+      if (activeIds.has(id)) await replan(id, plan, stability);
     } catch (error) {
       failed += 1;
       logger.warn(
@@ -149,11 +363,17 @@ export async function getAdminReschedulePreview(
   return {
     people: { total: ids.length, planned, withChanges, failed },
     tasks,
+    byActivity,
+    ahead,
+    lostBecause,
+    stability,
     nextCursor,
     notes: [
       "The scheduler's plan from now, nothing written; the real run, later, starts from a later time.",
       "moved: withinHour is an hour or less either way; sameDay and otherDay are further, by the person's own day.",
       "Only a task's first start is compared.",
+      `active: used Needt in the last ${ACTIVE_DAYS} days. past and ahead: the start the task has now, against the moment of the plan.`,
+      "stability (active people only): the first plan is taken as written, nothing is, and planned again: button lays everything out, auto keeps the places that hold.",
     ],
     generatedAt: started.toISOString(),
   };

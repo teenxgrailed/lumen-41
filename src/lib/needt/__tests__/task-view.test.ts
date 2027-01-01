@@ -27,6 +27,7 @@ const baseRow: NeedtTaskRow = {
   dueDate: null,
   startDate: null,
   duration: null,
+  placedEstimate: null,
   priority: null,
   energyLevel: null,
   preferredTime: null,
