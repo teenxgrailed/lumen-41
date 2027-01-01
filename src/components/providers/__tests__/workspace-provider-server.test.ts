@@ -2,7 +2,7 @@
  * What the server sends: /start is readable before any script runs, every
  * other page still waits for its workspace.
  */
-import { createElement as h } from "react";
+import { type ReactNode, createElement as h } from "react";
 
 import { usePathname } from "next/navigation";
 
@@ -23,7 +23,7 @@ jest.mock("../workspace-bootstrap", () => ({
   reportWorkspaceBootstrapFailure: jest.fn(),
 }));
 
-const html = (path: string, child = h("p", null, "screen")) => {
+const html = (path: string, child: ReactNode = h("p", null, "screen")) => {
   jest.mocked(usePathname).mockReturnValue(path);
   return renderToString(h(WorkspaceProvider, null, child));
 };

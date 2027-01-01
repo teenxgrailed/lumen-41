@@ -58,7 +58,7 @@ interface WorkspaceContextValue {
    so they are in the server's HTML: waiting for the session kept them blank
    until every script had loaded (6.5 s on a mid-range phone on slow 4G). A
    part of such a page that does need the workspace sits in <WhenReady>. */
-const VISITOR_PATHS = ["/start"];
+const VISITOR_PATHS = ["/start", "/auth/signin"];
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 

@@ -51,6 +51,7 @@ import {
 
 import { Ob3Sky } from "./Ob3Sky";
 import { DayList, Week } from "./Ob3Week";
+import { WarmApp } from "./WarmApp";
 import {
   accountFacts,
   checkoutState,
@@ -2311,6 +2312,9 @@ export function Ob3Flow({
           data-step={step}
         >
           <Ob3Sky />
+          {signedIn.current && k >= STEPS3.indexOf("thinking") ? (
+            <WarmApp />
+          ) : null}
           <header className="ob3-top">
             <span className="ob3-brand">
               <Mark3 size={28} />

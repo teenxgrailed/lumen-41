@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth/next";
 import { redirect } from "next/navigation";
 
-import SignInPage from "@/app/(app)/auth/signin/page";
+import SignInPage from "@/app/auth/signin/page";
 
 import { settingsSectionFromUrl } from "@/components/needt3/settings/derive";
 
@@ -19,7 +19,11 @@ import {
 jest.mock("next-auth/next", () => ({ getServerSession: jest.fn() }));
 jest.mock("next/navigation", () => ({ redirect: jest.fn() }));
 jest.mock("@/lib/auth/auth-options", () => ({
-  getAuthOptions: jest.fn().mockResolvedValue({}),
+  getAuthOptions: jest.fn().mockResolvedValue({ providers: [] }),
+}));
+jest.mock("@/lib/auth/signups", () => ({ areSignupsOpen: async () => true }));
+jest.mock("@/lib/auth/public-signup", () => ({
+  isPublicSignupEnabled: async () => true,
 }));
 jest.mock("@/lib/needt3/request-phone-ui", () => ({
   requestPhoneUi: jest

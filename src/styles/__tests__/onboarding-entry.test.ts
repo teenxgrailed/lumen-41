@@ -1,6 +1,7 @@
 /**
- * /start loads a part of the app's stylesheet. The part keeps the order of the
- * whole, and holds the sheets of every shared class the flow puts on screen.
+ * /start and the sign-in family load a part of the app's stylesheet. A part
+ * keeps the order of the whole, and holds the sheets of every shared class its
+ * pages put on screen.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,37 +14,63 @@ const imports = (f: string) =>
 const whole = imports("v3-entry.css").flatMap((f) =>
   f === "v3/index.css" ? imports(f).map((x) => `v3/${x}`) : [f]
 );
-const part = imports("onboarding-entry.css");
+const ENTRIES: [string, string[]][] = [
+  [
+    "onboarding-entry.css",
+    [
+      "needt3/auth/AgeConfirm.tsx",
+      "needt3/paywall/WithdrawalWaiver.tsx",
+      "needt3/phone/auth/BarStyleStep.tsx",
+      "needt3/phone/menu/BarStylePicker.tsx",
+      "needt3/scenes/PxSky.tsx",
+    ],
+  ],
+  [
+    "auth-entry.css",
+    [
+      "needt3/auth/AddEmailScreen.tsx",
+      "needt3/auth/AgeConfirm.tsx",
+      "needt3/auth/AuthScreen.tsx",
+      "needt3/auth/AuthSky.tsx",
+      "needt3/auth/CheckInboxScreen.tsx",
+      "needt3/auth/ConfirmEmailRoute.tsx",
+      "needt3/auth/DesktopCompleteRoute.tsx",
+      "needt3/auth/DesktopHandoffRoute.tsx",
+      "needt3/auth/EmailCodeBlock.tsx",
+      "needt3/auth/IosSignIn.tsx",
+      "needt3/auth/KeepProPreview.tsx",
+      "needt3/auth/LinkFaces.tsx",
+      "needt3/auth/OnboardingMap.tsx",
+      "needt3/auth/TelegramSignIn.tsx",
+    ],
+  ],
+];
 
-it("is a part of v3-entry.css in the same order", () => {
-  expect(part.length).toBeGreaterThan(10);
-  expect(whole.filter((f) => part.includes(f))).toEqual(part);
-});
+describe.each(ENTRIES)("%s", (entry, files) => {
+  const part = imports(entry);
 
-it("holds every sheet that styles a shared class of the flow", () => {
-  const css = part.map(read).join("\n");
-  const files = [
-    "needt3/auth/AgeConfirm.tsx",
-    "needt3/paywall/WithdrawalWaiver.tsx",
-    "needt3/phone/auth/BarStyleStep.tsx",
-    "needt3/phone/menu/BarStylePicker.tsx",
-    "needt3/scenes/PxSky.tsx",
-  ];
-  const classes = new Set(
-    files.flatMap((f) =>
-      [
-        ...readFileSync(join(STYLES, "../components", f), "utf8").matchAll(
-          /className=(?:"([^"]+)"|\{"([^"]+)")/g
-        ),
-      ].flatMap((m) => (m[1] ?? m[2]).trim().split(/\s+/))
-    )
-  );
-  const everywhere = whole.map(read).join("\n");
-  const missing = [...classes].filter(
-    (c) =>
-      new RegExp(`\\.${c}(?![\\w-])`).test(everywhere) &&
-      !new RegExp(`\\.${c}(?![\\w-])`).test(css)
-  );
-  expect(classes.size).toBeGreaterThan(10);
-  expect(missing).toEqual([]);
+  it("is a part of v3-entry.css in the same order", () => {
+    expect(part.length).toBeGreaterThan(10);
+    expect(whole.filter((f) => part.includes(f))).toEqual(part);
+  });
+
+  it("holds every sheet that styles a class of its pages", () => {
+    const css = part.map(read).join("\n");
+    const everywhere = whole.map(read).join("\n");
+    const classes = new Set(
+      files.flatMap((f) =>
+        [
+          ...readFileSync(join(STYLES, "../components", f), "utf8").matchAll(
+            /className=(?:"([^"]+)"|\{"([^"]+)")/g
+          ),
+        ].flatMap((m) => (m[1] ?? m[2]).trim().split(/\s+/))
+      )
+    );
+    const named = (c: string, sheet: string) =>
+      new RegExp(`\\.${c}(?![\\w-])`).test(sheet);
+    expect(classes.size).toBeGreaterThan(10);
+    expect(
+      [...classes].filter((c) => named(c, everywhere) && !named(c, css))
+    ).toEqual([]);
+  });
 });

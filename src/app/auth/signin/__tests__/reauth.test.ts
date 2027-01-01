@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth/next";
 import { redirect } from "next/navigation";
 
-import SignInPage from "@/app/(app)/auth/signin/page";
+import SignInPage from "@/app/auth/signin/page";
 
 /*
  * The add-email link and form send a person to sign-in when the session they
@@ -15,7 +15,15 @@ jest.mock("next/navigation", () => ({
     throw new Error(`REDIRECT ${to}`);
   }),
 }));
-jest.mock("@/lib/auth/auth-options", () => ({ getAuthOptions: jest.fn() }));
+jest.mock("@/lib/auth/auth-options", () => ({
+  getAuthOptions: jest.fn(async () => ({
+    providers: [{ id: "google" }, { id: "credentials" }],
+  })),
+}));
+jest.mock("@/lib/auth/signups", () => ({ areSignupsOpen: async () => true }));
+jest.mock("@/lib/auth/public-signup", () => ({
+  isPublicSignupEnabled: async () => false,
+}));
 jest.mock("@/components/needt3/auth/SignInRoute", () => ({
   V3SignInRoute: () => null,
 }));
@@ -26,6 +34,15 @@ jest.mock("@/lib/needt3/request-phone-ui", () => ({
 const LINK = "/auth/confirm-email?email=a%40b.co&token=t&add=1";
 const render = (params: Record<string, string>) =>
   SignInPage({ searchParams: Promise.resolve(params) });
+
+it("hands the page the sign-in buttons and whether sign-up is open", async () => {
+  jest.mocked(getServerSession).mockResolvedValue(null);
+  const element = (await render({})) as {
+    props: { providerIds: string[]; signupOpen: boolean };
+  };
+  expect(element.props.providerIds).toEqual(["google", "credentials"]);
+  expect(element.props.signupOpen).toBe(false);
+});
 
 beforeEach(() => {
   jest.clearAllMocks();

@@ -1,0 +1,1 @@
+- Creating an account or signing in opens about nine seconds sooner on a phone with a slow connection. If the phone reloads the page while you read the mail with your code, the field for the code is still there.
