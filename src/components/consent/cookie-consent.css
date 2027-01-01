@@ -126,6 +126,12 @@ html[data-display-mode="browser"][data-safari-bar="bottom"] .needt-consent {
   .needt-consent {
     left: 8px;
     right: 8px;
+    gap: 6px;
+    padding-left: 10px;
+  }
+  .needt-consent__btn {
+    min-width: 36px;
+    padding: 0 6px;
   }
 }
 @keyframes needt-consent-in {
