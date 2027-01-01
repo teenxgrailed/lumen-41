@@ -325,6 +325,7 @@ We use only what is needed to run Needt: no advertising or cross-site tracking c
 | \`theme\` and interface settings (calendar, task list, focus timer and similar) | Local storage | Remembers your interface preferences | Until you sign out or clear site data |
 | Setup answers (names that start with \`ob3-\`) | Session storage, local storage, essential | Keeps the answers you give while setting up Needt (such as your first name, tasks and work hours), and your email address once you create an account, so a reload or a closed tab does not lose them | Until the setup is finished, at most 24 hours in local storage; the session copy until you close the tab |
 | \`needt-code-sent\` | Session storage, essential | Remembers the email address we sent a sign-in code to, so you can still enter the code if the page reloads; the code itself is not stored | 10 minutes, or until you close the tab |
+| \`needt.push.wanted\` | Local storage, essential | Remembers that you allowed reminders during the setup, so this browser can start receiving them once you have an account | Until Needt first opens with your account, or you clear site data |
 | \`needt.dl.boost\` | Local storage, needt.app only | Keeps a decorative counter on the download page; it stays on your device | Until you clear site data |
 | \`task-data-storage\`, \`project-store\`, and the service worker's offline cache | Local storage, cache, IndexedDB | Lets Needt open quickly and work offline; holds copies of your tasks, projects and pages | Until you sign out or clear site data |
 
