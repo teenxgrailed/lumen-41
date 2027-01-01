@@ -9,8 +9,12 @@
 .cc p { flex: 1 1 auto; min-width: 0; margin: 0; color: var(--ink-2, rgba(14, 21, 32, .68)); }
 .cc a { color: var(--ink, #0e1520); text-decoration: underline; text-underline-offset: 2px; }
 .cc-actions { display: flex; flex: none; gap: 4px; }
-.cc-actions .btn { min-width: 48px; height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; }
+.cc-actions .btn { min-width: 40px; height: 32px; padding: 0 8px; border-radius: 8px; font-size: 13px; }
 .cc .btn:focus-visible, .cc a:focus-visible { outline: 2px solid var(--blue, #2e6de9); outline-offset: 2px; }
+/* The narrowest phones: the question stays on one line. */
+@media (max-width: 374.98px) {
+  .cc { left: 8px; right: 8px; }
+}
 @media (min-width: 761px) {
   .cc { left: 20px; right: auto; bottom: 20px; width: max-content; max-width: calc(100vw - 40px); }
 }

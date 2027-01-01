@@ -57,26 +57,15 @@ function browser({ cookie = "", search = "", store = new Map() } = {}) {
   return { ctx, doc, calls, listeners, loadUmami: () => { ctx.umami = { track: (n, d) => calls.push([n, d]) }; doc.script?.onload?.(); } };
 }
 
-test("an event sent before Umami is ready is delivered when it loads", () => {
-  const b = browser({ cookie: "needt_consent=accepted" });
-  b.ctx.NeedtConsent.track("home_view", { variant: "a" });
-  assert.deepEqual(b.calls, []);
-  b.loadUmami();
-  assert.deepEqual(b.calls, [["home_view", { variant: "a" }]]);
-});
-
-test("a visitor who has not answered yet is counted once they accept; one who declines is not", () => {
-  const pending = browser();
-  pending.ctx.NeedtConsent.track("home_view", { variant: "b" });
-  pending.doc.cookie = "needt_consent=accepted";
-  pending.ctx.umami = { track: (n) => pending.calls.push(n) };
-  pending.ctx.NeedtConsent.track("signup_click", {});
-  assert.deepEqual(pending.calls, ["home_view", "signup_click"]);
-
-  const declined = browser({ cookie: "needt_consent=declined" });
-  declined.ctx.NeedtConsent.track("home_view", {});
-  declined.loadUmami();
-  assert.deepEqual(declined.calls, []);
+test("with counting off nothing is loaded or sent, whatever the answer", () => {
+  for (const cookie of ["", "needt_consent=accepted", "needt_consent=declined"]) {
+    const b = browser({ cookie, search: "?utm_source=ad" });
+    b.ctx.NeedtConsent.track("home_view", { variant: "b" });
+    assert.equal(b.doc.script, undefined, cookie);
+    b.loadUmami();
+    b.ctx.NeedtConsent.track("signup_click", {});
+    assert.deepEqual(b.calls, [], cookie);
+  }
 });
 
 test("sign-up links open the create-account form and carry the utm tags", () => {
@@ -140,7 +129,7 @@ test("the banner opens by itself only for a visit with campaign tags and no choi
   }
 });
 
-test("nothing is stored and Umami is not loaded before an answer", () => {
+test("nothing is stored before an answer", () => {
   for (const search of ["", "?utm_source=ad"]) {
     const tab = new Map();
     const b = browser({ search, store: tab });

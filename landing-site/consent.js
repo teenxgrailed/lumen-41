@@ -1,14 +1,16 @@
 /* Needt cookie consent (landing). One choice for needt.app and use.needt.app:
    the first-party cookie needt_consent=accepted|declined, scoped to .needt.app, 180 days.
-   Nothing non-essential is loaded or stored before "accepted": the self-hosted,
-   cookieless Umami script and this tab's copy of the campaign tags. The one-line
-   banner opens by itself only for a visit that arrived with campaign tags (utm_*).
+   The one-line banner asks one thing, whether to remember the ad the visitor came
+   from, and opens by itself only for a visit with campaign tags (utm_*). Yes keeps
+   this tab's copy of the tags and turns on nothing else. Visit counting is off
+   (COUNT_VISITS): the banner does not ask about it.
    The app (use.needt.app) reads the same cookie. */
 (function () {
   "use strict";
   var COOKIE = "needt_consent";
   var MAX_AGE = 15552000; /* 180 days */
   var UMAMI_SRC = "https://stats.needt.app/script.js";
+  var COUNT_VISITS = false; /* the owner decides; never tied to Yes */
   var PRIVACY = "https://use.needt.app/privacy";
   var me = document.currentScript;
   var umamiId = (me && me.getAttribute("data-umami-id")) || "";
@@ -42,18 +44,18 @@
     } catch (e) {}
   }
 
-  /* Events wait here until Umami is loaded and the visitor accepted. A first-time
-     visitor answers the banner after the page load, so a bare umami.track() at
-     "load" lost that visit; a queued event is sent the moment both are true.
-     A declined visitor drops everything. */
+  /* Events wait here until Umami is loaded, so one sent at "load" is not lost.
+     With counting off, or after No, everything is dropped. */
+  function counting() {
+    return COUNT_VISITS && read() !== "declined";
+  }
   var queue = [];
 
   function flush() {
-    if (read() === "declined") {
+    if (!counting()) {
       queue = [];
       return;
     }
-    if (read() !== "accepted") return;
     if (!(window.umami && typeof window.umami.track === "function")) return;
     while (queue.length) {
       var e = queue.shift();
@@ -64,12 +66,13 @@
   }
 
   function track(name, data) {
-    if (read() === "declined") return;
+    if (!counting()) return;
     if (queue.length < 20) queue.push([name, data]);
     flush();
   }
 
   function loadAnalytics() {
+    if (!counting()) return;
     if (!umamiId || umamiId.indexOf("__") === 0) return; /* ID not set at deploy yet */
     if (document.querySelector("script[data-needt-umami]")) {
       flush();
@@ -118,7 +121,7 @@
     el.setAttribute("aria-label", "Cookie consent");
     el.tabIndex = -1;
     el.innerHTML =
-      '<p>Ad-link cookie and stats? <a href="' + PRIVACY + '">Privacy</a></p>' +
+      '<p>Remember which ad sent you? <a href="' + PRIVACY + '">Privacy</a></p>' +
       '<div class="cc-actions">' +
       '<button type="button" class="btn btn-raised btn-sm" data-cc="declined">No</button>' +
       '<button type="button" class="btn btn-raised btn-sm" data-cc="accepted">Yes</button>' +
@@ -270,11 +273,9 @@
   function init() {
     var v = read();
     /* umami.disabled lives in per-origin localStorage, the choice in the shared cookie: re-sync */
-    if (v === "accepted") {
-      setUmamiDisabled(false);
-      loadAnalytics();
-    } else if (v === "declined") setUmamiDisabled(true);
-    else if (fromAdLink()) open(false);
+    setUmamiDisabled(v === "declined");
+    loadAnalytics();
+    if (!v && fromAdLink()) open(false);
   }
   if (document.body) init();
   else document.addEventListener("DOMContentLoaded", init);
