@@ -24,7 +24,7 @@ import {
 } from "react-icons/fi";
 
 import { Art } from "@/components/needt3/menu/Art";
-import { StScreen } from "@/components/needt3/states/StScreen";
+import { StError, StScreen } from "@/components/needt3/states/StScreen";
 import { Task } from "@/components/needt3/task/Task";
 
 import { formatInTimeZone } from "@/lib/date-utils";
@@ -43,10 +43,11 @@ import {
   firstName,
   headerAccounts,
   initials,
+  mailReconnectHref,
   providerLabel,
   providerLink,
 } from "./derive";
-import { headerCopy, makeMenuCopy } from "./strings";
+import { headerCopy, makeMenuCopy, openFailed } from "./strings";
 import type { Mailbox } from "./useMailbox";
 
 const copy = strings["MailScreen.jsx"];
@@ -180,12 +181,7 @@ function ConnBanner({
   since: string | null;
 }) {
   const name = providerLabel(provider);
-  const reconnect =
-    provider === "GMAIL"
-      ? "/api/mail/oauth/google/auth"
-      : provider === "OUTLOOK"
-        ? "/api/mail/oauth/outlook/auth"
-        : "/settings#integrations";
+  const reconnect = mailReconnectHref(provider);
   return (
     <div data-conn-banner={address} className="ml-banner nx-swap" role="status">
       <span className="ml-banner-ico">
@@ -684,6 +680,18 @@ export function MailScreen({ box }: { box: Mailbox }) {
                   // Sanitized on the server (sanitizeMailHtml) before it is stored and again on read.
                   dangerouslySetInnerHTML={{ __html: thread.data.bodyHtml }}
                 />
+              ) : thread.isError ? (
+                // The list's preview is the start of the message: shown alone
+                // it would pass for the whole of it.
+                <StError text={openFailed.text} onRetry={thread.refetch}>
+                  <a
+                    className="nx-btn nx-btn-secondary nx-btn-sm"
+                    data-ml-reconnect=""
+                    href={mailReconnectHref(account?.provider)}
+                  >
+                    {openFailed.reconnect}
+                  </a>
+                </StError>
               ) : (
                 <div className="ml-body">
                   <p className="ml-p">{open.preview}</p>

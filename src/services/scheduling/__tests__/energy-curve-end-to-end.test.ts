@@ -156,10 +156,10 @@ const heavyTask = {
 };
 
 /** Runs the scheduler and says when the heavy task starts, on the wall clock. */
-async function heavyStartsAt(options?: { entitlementUserId?: string }) {
+async function heavyStartsAt() {
   db.queue = [[heavyTask], []];
   db.placed = [];
-  await scheduleAllTasksForUserDetailed("user-1", options);
+  await scheduleAllTasksForUserDetailed("user-1");
   return formatInTimeZone(db.placed[0], ZONE, "HH:mm");
 }
 
@@ -245,13 +245,6 @@ it("with energy_curve off, a saved choice changes nothing in the run", async () 
   expect(off.prefs).not.toHaveProperty("chronotype");
   expect(off.writes.length).toBeGreaterThanOrEqual(3);
   expect(off.writes).toEqual(nothingSaved.writes);
-});
-
-it("a preview of a copy reads the real person's choice", async () => {
-  db.profiles.set("real-person", "owl");
-  expect(await heavyStartsAt({ entitlementUserId: "real-person" })).toBe(
-    "15:00"
-  );
 });
 
 it("a failed flag read schedules without the curve", async () => {

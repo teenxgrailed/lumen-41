@@ -56,3 +56,42 @@ export async function queryAdminLogs(query: AdminLogQuery) {
     },
   };
 }
+
+/** What the daily cleanup removed, counted by day and kind (`LogSummary`). */
+export async function queryLogSummary(query: {
+  level?: string;
+  source?: string;
+  from?: Date;
+  to?: Date;
+  page: number;
+  limit: number;
+}) {
+  const where = {
+    ...(query.level ? { level: query.level.toLowerCase() } : {}),
+    ...(query.source ? { source: query.source } : {}),
+    ...(query.from || query.to
+      ? { day: { gte: query.from, lte: query.to } }
+      : {}),
+  };
+  const [total, rows] = await Promise.all([
+    prisma.logSummary.count({ where }),
+    prisma.logSummary.findMany({
+      where,
+      orderBy: [{ day: "desc" }, { count: "desc" }, { kind: "asc" }],
+      skip: (query.page - 1) * query.limit,
+      take: query.limit,
+    }),
+  ]);
+  return {
+    rows: rows.map((row) => ({
+      ...row,
+      day: row.day.toISOString().slice(0, 10),
+    })),
+    pagination: {
+      total,
+      pages: Math.ceil(total / query.limit),
+      current: query.page,
+      limit: query.limit,
+    },
+  };
+}

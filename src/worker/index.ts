@@ -8,7 +8,6 @@ import {
   processAccountExport,
 } from "@/services/account/account-export";
 import { deleteExpiredReauthentications } from "@/services/account/account-reauthentication";
-import { RECURRENCE_SWEEP_INTERVAL_MS } from "@/services/agent-hub/constants";
 import { spawnDueRecurrences } from "@/services/agent-hub/recurrences";
 import {
   processWebhookDelivery,
@@ -31,6 +30,7 @@ import { deliverFocusEnded } from "@/services/focus/focus-end-notification";
 import { expireProGifts } from "@/services/gifts/gifts";
 import { runHabitEveningPush } from "@/services/habits/evening-push";
 import { runHabitPresenceSweep } from "@/services/habits/presence-sweep";
+import { runHabitSlotSweep } from "@/services/habits/slots";
 import { runIdeaSweep } from "@/services/ideas/sweep";
 import {
   processImportRun,
@@ -43,7 +43,13 @@ import {
 import { deliverNudgePushes } from "@/services/nudges/nudge-push";
 import { generateProactiveNudges } from "@/services/nudges/proactive-assist";
 import { cleanupOAuth } from "@/services/oauth/cleanup";
+import { runDailyCleanup } from "@/services/operations/cleanup";
 import { collectOperationsHealth } from "@/services/operations/health";
+import {
+  recordPeriodicFailure,
+  recordPeriodicRegistration,
+  recordPeriodicSuccess,
+} from "@/services/operations/periodic-runs";
 import {
   pruneAgentActionLog,
   pruneOrphanTrialGrants,
@@ -57,20 +63,16 @@ import {
 } from "@/services/reminders/reminder-delivery";
 import { resetSandboxAccounts } from "@/services/sandbox/sandbox-service";
 import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
+import { runAutoPlan } from "@/services/scheduling/auto-plan";
+import { sweepAutoReschedule } from "@/services/scheduling/auto-reschedule";
 import { executeSchedulingRun } from "@/services/scheduling/runs";
 import { processStudentRechecks } from "@/services/students/student-recheck";
 import { processTrialEndNotices } from "@/services/trials/trial-end-notice";
 import { processTrialLifecycle } from "@/services/trials/trial-lifecycle";
-import {
-  CALDAV_SYNC_INTERVAL_MS,
-  sweepCalDavFeeds,
-} from "@/worker/caldav-sweep";
+import { sweepCalDavFeeds } from "@/worker/caldav-sweep";
 import { sweepChannelRows } from "@/worker/channel-update-cleanup";
 import { startExternalHeartbeat } from "@/worker/external-heartbeat";
-import {
-  STALE_FEED_SWEEP_INTERVAL_MS,
-  sweepStaleFeeds,
-} from "@/worker/feed-sweep";
+import { sweepStaleFeeds } from "@/worker/feed-sweep";
 import { syncFeedByType } from "@/worker/feed-sync";
 import {
   startWorkerHealthServer,
@@ -82,14 +84,12 @@ import {
   processMailSyncJob,
   shouldReportFailure,
 } from "@/worker/mail-sync";
+import { connectOutlookAccountsWithoutCalendars } from "@/worker/outlook-repair";
 import { runWorkerStartupChecks } from "@/worker/startup";
-import {
-  STALE_TASK_MAPPING_SWEEP_INTERVAL_MS,
-  sweepStaleTaskMappings,
-} from "@/worker/task-mapping-sweep";
+import { sweepStaleTaskMappings } from "@/worker/task-mapping-sweep";
 import { syncTaskMapping } from "@/worker/task-mapping-sync";
 import * as Sentry from "@sentry/node";
-import { ConnectionOptions, Job, Worker } from "bullmq";
+import { ConnectionOptions, Job, Queue, Worker } from "bullmq";
 import { randomUUID } from "node:crypto";
 
 import {
@@ -122,21 +122,25 @@ import {
   getRedisConnection,
 } from "@/lib/queue/connection";
 import {
+  enqueueEditReplan,
   enqueueReminderDelivery,
   enqueueReschedule,
   enqueueWebhookRenew,
   ensureMailSyncSchedule,
 } from "@/lib/queue/enqueue";
+import { PERIODIC_JOBS, type PeriodicJob } from "@/lib/queue/periodic";
 import {
   closeQueues,
   getAccountLifecycleQueue,
   getBugReportSyncQueue,
   getCalendarSyncQueue,
   getEmailLifecycleQueue,
+  getFocusQueue,
   getHubRecurrenceQueue,
   getHubWebhookQueue,
   getImportQueue,
   getLifetimeCheckoutReconciliationQueue,
+  getMailSyncQueue,
   getNudgeQueue,
   getOAuthCleanupQueue,
   getReminderQueue,
@@ -174,7 +178,6 @@ import { repushDirtyBlocks } from "@/lib/task-block-push";
 import { hashLegacyTrialEmailKeys } from "@/lib/trials/trial-service";
 
 const LOG_SOURCE = "NeedtWorker";
-const WEBHOOK_RENEW_INTERVAL_MS = 6 * 60 * 60 * 1_000;
 let workerHealthServer: Awaited<
   ReturnType<typeof startWorkerHealthServer>
 > | null = null;
@@ -218,6 +221,14 @@ async function processCalendarSync(
       return;
     }
     if (job.data.kind === "stale-sweep") {
+      const repaired = await connectOutlookAccountsWithoutCalendars();
+      if (repaired > 0) {
+        await logger.info(
+          "Imported missing Outlook calendars",
+          { repaired },
+          LOG_SOURCE
+        );
+      }
       const queued = await sweepStaleFeeds();
       await logger.info("Queued stale feed syncs", { queued }, LOG_SOURCE);
       return;
@@ -265,10 +276,19 @@ async function processCalendarSync(
 
 async function processReschedule(job: Job<RescheduleJobData>, token?: string) {
   await deferTrailingJob(job, token, getRescheduleQueue());
+  if (job.data.automatic) {
+    const outcome = await runAutoPlan(job.data.userId, job.data.edited);
+    // Something else was changed meanwhile: the edit's replan waits again.
+    if (job.data.edited && !outcome.ran && outcome.reason === "editing") {
+      await enqueueEditReplan(job.data.userId, job.data.edited);
+    }
+    return;
+  }
   if (job.data.runId) {
     await executeSchedulingRun(job.data.runId);
   } else {
-    await scheduleAllTasksForUser(job.data.userId);
+    // Nobody asked: a new task or a calendar sync started it.
+    await scheduleAllTasksForUser(job.data.userId, { keepPlaced: true });
     // A run started from the API does this itself (`executeSchedulingRun`).
     await repushDirtyBlocks(job.data.userId);
   }
@@ -305,6 +325,10 @@ async function processReminder(job: Job<ReminderJobData>) {
     await runHabitEveningPush();
     return;
   }
+  if (job.data.kind === "habit-slots") {
+    await runHabitSlotSweep();
+    return;
+  }
   if (job.data.kind === "day-plan-touch") {
     // One flag row read while `day_plan` is off for everybody.
     await runDayPlanTouchSweep();
@@ -330,6 +354,11 @@ async function processReminder(job: Job<ReminderJobData>) {
   if (job.data.kind === "easy-start-backfill") {
     // Existing open tasks with no entry, a small batch per person per run.
     await runEasyStartBackfill();
+    return;
+  }
+  if (job.data.kind === "auto-reschedule") {
+    // A no-op while `auto_reschedule` has no row.
+    await sweepAutoReschedule();
     return;
   }
   if (job.data.kind === "someday-sweep") {
@@ -433,6 +462,15 @@ async function processAccountLifecycle(job: Job<AccountLifecycleJobData>) {
       },
       LOG_SOURCE
     );
+    return;
+  }
+  if (job.data.kind === "cleanup") {
+    const { failed } = await runDailyCleanup();
+    // Thrown after every kind has had its turn, so the run is recorded as
+    // failed and not as a good one.
+    if (failed.length) {
+      throw new Error(`Daily cleanup failed for: ${failed.join(", ")}`);
+    }
     return;
   }
   await expireAccountExports();
@@ -593,6 +631,38 @@ for (const worker of workers) {
   });
 }
 
+/* The queue each periodic job is registered on. */
+const PERIODIC_QUEUES: Record<
+  PeriodicJob["queue"],
+  () => Pick<Queue, "upsertJobScheduler">
+> = {
+  webhookRenew: getWebhookRenewQueue,
+  calendarSync: getCalendarSyncQueue,
+  reschedule: getRescheduleQueue,
+  mailSync: getMailSyncQueue,
+  bugReportSync: getBugReportSyncQueue,
+  reminders: getReminderQueue,
+  nudges: getNudgeQueue,
+  hubRecurrence: getHubRecurrenceQueue,
+  lifetimeCheckoutReconciliation: getLifetimeCheckoutReconciliationQueue,
+  trials: getTrialQueue,
+  oauthCleanup: getOAuthCleanupQueue,
+  accountLifecycle: getAccountLifecycleQueue,
+  emailLifecycle: getEmailLifecycleQueue,
+  hubWebhooks: getHubWebhookQueue,
+  imports: getImportQueue,
+  focus: getFocusQueue,
+};
+
+for (const worker of workers) {
+  worker.on("completed", (job) => {
+    void recordPeriodicSuccess(job.repeatJobKey);
+  });
+  worker.on("failed", (job, error) => {
+    void recordPeriodicFailure(job?.repeatJobKey, error);
+  });
+}
+
 export async function start(): Promise<void> {
   // Listen first. Everything below talks to Redis and Postgres and can take
   // a while on a cold host; a health check that cannot connect until all of
@@ -635,170 +705,17 @@ export async function start(): Promise<void> {
   externalHeartbeatInterval = startExternalHeartbeat(
     WORKER_RELEASE_HEARTBEAT_INTERVAL_MS
   );
-  await getWebhookRenewQueue().upsertJobScheduler(
-    "calendar-webhook-renewal",
-    { every: WEBHOOK_RENEW_INTERVAL_MS },
-    { name: "renew-webhooks", data: {} }
-  );
-  await enqueueWebhookRenew();
-  await getCalendarSyncQueue().upsertJobScheduler(
-    "caldav-sync-sweep",
-    { every: CALDAV_SYNC_INTERVAL_MS },
-    { name: "sweep-caldav", data: { kind: "sweep" } }
-  );
-  await getCalendarSyncQueue().upsertJobScheduler(
-    "stale-feed-sweep",
-    { every: STALE_FEED_SWEEP_INTERVAL_MS },
-    { name: "sweep-stale-feeds", data: { kind: "stale-sweep" } }
-  );
-  await getCalendarSyncQueue().upsertJobScheduler(
-    "stale-task-mapping-sweep",
-    { every: STALE_TASK_MAPPING_SWEEP_INTERVAL_MS },
-    { name: "sweep-stale-task-mappings", data: { kind: "task-stale-sweep" } }
-  );
-  await getBugReportSyncQueue().upsertJobScheduler(
-    "bug-report-retry",
-    { every: 30 * 60 * 1_000 },
-    { name: "retry-unsynced-reports", data: {} }
-  );
-  await getReminderQueue().upsertJobScheduler(
-    "task-reminder-sweep",
-    { every: 60_000 },
-    { name: "sweep-reminders", data: { kind: "sweep" } }
-  );
-  await getReminderQueue().upsertJobScheduler(
-    "notification-digest-sweep",
-    { every: 5 * 60_000 },
-    { name: "sweep-digests", data: { kind: "digest" } }
-  );
-  await getReminderQueue().upsertJobScheduler(
-    "notification-activity-push-sweep",
-    { every: 2 * 60_000 },
-    { name: "sweep-activity-pushes", data: { kind: "activity" } }
-  );
-  await getReminderQueue().upsertJobScheduler(
-    "habit-presence-sweep",
-    { every: 5 * 60_000 },
-    { name: "sweep-habit-presence", data: { kind: "habits" } }
-  );
-  // Every 5 minutes: each person's 20:00 is a different instant, and the
-  // sweep itself decides who is inside the window. Flag off = one row read.
-  await getReminderQueue().upsertJobScheduler(
-    "habit-evening-push-sweep",
-    { every: 5 * 60_000 },
-    { name: "sweep-habit-evening", data: { kind: "habit-evening" } }
-  );
-  // Every 5 minutes: the morning and evening touches are due in a 5-minute
-  // window of each person's own clock; the sweep decides who is inside it.
-  await getReminderQueue().upsertJobScheduler(
-    "day-plan-touch-sweep",
-    { every: 5 * 60_000 },
-    { name: "sweep-day-plan-touch", data: { kind: "day-plan-touch" } }
-  );
-  // Every 30 minutes: stuck tasks made smaller, overloaded days eased. The
-  // sweep reads one flag row while `always_easy_start` is off.
-  await getReminderQueue().upsertJobScheduler(
-    "easy-start-sweep",
-    { every: 30 * 60_000 },
-    { name: "sweep-easy-start", data: { kind: "easy-start-sweep" } }
-  );
-  // Every 15 minutes: open tasks that are really ideas (read the news, watch a
-  // breakdown) move to Ideas, at most 5 per person per run, each with Undo. The
-  // sweep reads one flag row while `idea_cards` is off.
-  await getReminderQueue().upsertJobScheduler(
-    "idea-sweep",
-    { every: 15 * 60_000 },
-    { name: "sweep-ideas", data: { kind: "idea-sweep" } }
-  );
-  // Every 3 hours: a small batch of existing tasks with no entry gets one
-  // (the backfill). The run reads one flag row while the kill switch is off.
-  await getReminderQueue().upsertJobScheduler(
-    "easy-start-backfill",
-    { every: 3 * 60 * 60_000 },
-    { name: "backfill-easy-start", data: { kind: "easy-start-backfill" } }
-  );
-  // Daily at 03:00 UTC. Registered always; the sweep itself checks both flags,
-  // so with `someday_sweep` off it reads two flag rows and returns.
-  await getReminderQueue().upsertJobScheduler(
-    "someday-sweep",
-    { pattern: "0 3 * * *", tz: "UTC" },
-    { name: "sweep-someday", data: { kind: "someday-sweep" } }
-  );
-  // Daily at 03:30 UTC: old messenger update ids and expired link codes.
-  await getReminderQueue().upsertJobScheduler(
-    "channel-update-cleanup",
-    { pattern: "30 3 * * *", tz: "UTC" },
-    {
-      name: "cleanup-channel-updates",
-      data: { kind: "channel-update-cleanup" },
+  for (const periodic of PERIODIC_JOBS) {
+    await PERIODIC_QUEUES[periodic.queue]().upsertJobScheduler(
+      periodic.id,
+      periodic.repeat,
+      { name: periodic.name, data: periodic.data }
+    );
+    await recordPeriodicRegistration(periodic.id);
+    if (periodic.id === "calendar-webhook-renewal") {
+      await enqueueWebhookRenew();
     }
-  );
-  await getNudgeQueue().upsertJobScheduler(
-    "proactive-nudge-sweep",
-    { every: 15 * 60_000 },
-    { name: "sweep-nudges", data: { kind: "sweep" } }
-  );
-  await getHubRecurrenceQueue().upsertJobScheduler(
-    "hub-recurrence-sweep",
-    { every: RECURRENCE_SWEEP_INTERVAL_MS },
-    { name: "sweep-hub-recurrences", data: { kind: "sweep" } }
-  );
-  await getLifetimeCheckoutReconciliationQueue().upsertJobScheduler(
-    "lifetime-checkout-reconciliation",
-    { every: 15 * 60_000 },
-    { name: "sweep-lifetime-checkouts", data: { kind: "sweep" } }
-  );
-  await getTrialQueue().upsertJobScheduler(
-    "trial-lifecycle-sweep",
-    { every: 60 * 60_000 },
-    { name: "sweep-trials", data: { kind: "sweep" } }
-  );
-  await getTrialQueue().upsertJobScheduler(
-    "student-recheck-sweep",
-    { every: 60 * 60_000 },
-    { name: "sweep-student-rechecks", data: { kind: "student-recheck" } }
-  );
-  await getOAuthCleanupQueue().upsertJobScheduler(
-    "oauth-cleanup-sweep",
-    { every: 60 * 60_000 },
-    { name: "sweep-oauth", data: { kind: "sweep" } }
-  );
-  await getAccountLifecycleQueue().upsertJobScheduler(
-    "account-lifecycle-sweep",
-    { every: 60 * 60_000 },
-    { name: "sweep-account-lifecycle", data: { kind: "sweep" } }
-  );
-  // 04:00 UTC: night in Europe, evening in the Americas.
-  await getAccountLifecycleQueue().upsertJobScheduler(
-    "sandbox-nightly-reset",
-    { pattern: "0 4 * * *", tz: "UTC" },
-    { name: "reset-sandbox-accounts", data: { kind: "sandbox-reset" } }
-  );
-  await getEmailLifecycleQueue().upsertJobScheduler(
-    "email-lifecycle-sweep",
-    { every: 15 * 60_000 },
-    { name: "sweep-email", data: { kind: "sweep" } }
-  );
-  await getEmailLifecycleQueue().upsertJobScheduler(
-    "pro-gift-expiry",
-    { every: 60 * 60_000 },
-    { name: "gifts", data: { kind: "gifts" } }
-  );
-  await getEmailLifecycleQueue().upsertJobScheduler(
-    "email-broadcast-sender",
-    { every: 60_000 },
-    { name: "broadcasts", data: { kind: "broadcasts" } }
-  );
-  await getHubWebhookQueue().upsertJobScheduler(
-    "hub-webhook-sweep",
-    { every: 5 * 60_000 },
-    { name: "sweep-hub-webhooks", data: { kind: "sweep" } }
-  );
-  await getImportQueue().upsertJobScheduler(
-    "import-stuck-run-sweep",
-    { every: 10 * 60_000 },
-    { name: "sweep-imports", data: { kind: "sweep" } }
-  );
+  }
   const mailAccountIds = await listActiveMailAccountIds();
   await Promise.all(
     mailAccountIds.map((accountId) => ensureMailSyncSchedule(accountId))

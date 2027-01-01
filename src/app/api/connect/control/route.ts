@@ -8,6 +8,7 @@ import { calendarSelect } from "@/services/connectors/calendar-fields";
 import { isConnectorControlAction } from "@/services/connectors/control-actions";
 import { createLocalEvent } from "@/services/connectors/local-events";
 import { endFocusForCompletedTask } from "@/services/focus/completion-ends-focus";
+import { habitFollowsOccurrence } from "@/services/habits/slots";
 import { freeStageSteps } from "@/services/roadmap/stage-link";
 import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
 import { WorkspaceKind, WorkspaceRole } from "@prisma/client";
@@ -217,9 +218,13 @@ async function handleControl(
       const done = await prisma.task.findFirst({
         where: { id: body.id, ...scope },
       });
-      if (done) await endFocusForCompletedTask({ userId, task: done });
+      if (done) {
+        await habitFollowsOccurrence(userId, done);
+        await endFocusForCompletedTask({ userId, task: done });
+      }
     }
     await scheduleAllTasksForUser(userId, {
+      keepPlaced: true,
       workspaceId:
         workspace.dataScope.mode === "workspace"
           ? workspace.workspaceId
@@ -484,6 +489,7 @@ async function handleControl(
     }
     if (action === "restore_task") {
       await scheduleAllTasksForUser(userId, {
+        keepPlaced: true,
         workspaceId:
           workspace.dataScope.mode === "workspace"
             ? workspace.workspaceId

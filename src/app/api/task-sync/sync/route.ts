@@ -5,6 +5,7 @@ import { z } from "zod";
 import { authenticateRequest } from "@/lib/auth/api-auth";
 import { workspaceDataScopeWhere } from "@/lib/auth/workspace-auth";
 import { logger } from "@/lib/logger";
+import { microsoftUnavailableResponse } from "@/lib/microsoft-unavailable-response";
 import { prisma } from "@/lib/prisma";
 import { TaskSyncManager } from "@/lib/task-sync/task-sync-manager";
 import type { SyncResult } from "@/lib/task-sync/types";
@@ -238,6 +239,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         result,
       });
     } catch (error) {
+      const unavailable = microsoftUnavailableResponse(error);
+      if (unavailable) return unavailable;
       logger.error(
         "Error during sync",
         {

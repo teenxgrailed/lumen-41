@@ -1,6 +1,7 @@
 import { sendConnectorWebhook } from "@/services/connectors/webhooks";
 import { movedToLaterDay } from "@/services/easy-start/moves";
 import { queueEasyStart } from "@/services/easy-start/queue";
+import { habitFollowsOccurrence } from "@/services/habits/slots";
 import { ideaPatchRefused } from "@/services/ideas/rules";
 import { pairForPatch } from "@/services/scheduling/day-floor";
 import {
@@ -752,6 +753,7 @@ export const taskComplete = defineOp({
       touched: [touched("task", updated, task)],
       afterCommit: [
         () => schedulePushTaskBlock(schedulingUserId, task.id),
+        () => habitFollowsOccurrence(ctx.userId, updated),
         () => recomputeTaskActuals(task.id).then(() => undefined),
         () =>
           sendConnectorWebhook({
@@ -792,7 +794,10 @@ export const taskUncomplete = defineOp({
       before: { fields },
       inverse: { op: "task.restore", input: { taskId: task.id, fields } },
       touched: [touched("task", updated, task)],
-      afterCommit: [publishTasksUpdated(ctx.userId)],
+      afterCommit: [
+        () => habitFollowsOccurrence(ctx.userId, updated),
+        publishTasksUpdated(ctx.userId),
+      ],
     };
   },
 });
@@ -1154,6 +1159,9 @@ export const taskRestore = defineOp({
       touched: [touched("task", updated, task)],
       afterCommit: [
         () => schedulePushTaskBlock(schedulingUserId, task.id),
+        ...(updated.status !== task.status
+          ? [() => habitFollowsOccurrence(ctx.userId, updated)]
+          : []),
         publishTasksUpdated(ctx.userId),
       ],
     };

@@ -1,403 +1,168 @@
 import { Client } from "@microsoft/microsoft-graph-client";
-import type { Prisma } from "@prisma/client";
 
 import {
+  type CalendarEventSyncInput,
+  persistGoogleCalendarEvents,
+} from "@/lib/calendar-db";
+import {
+  type CalendarSyncWindow,
   currentSyncToken,
-  insideSyncWindow,
   packSyncToken,
 } from "@/lib/calendar-sync-window";
-import { REMOVED_UPSTREAM, isTombstone } from "@/lib/calendar-tombstone";
-import { convertToUTC, newDate, newDateFromYMD } from "@/lib/date-utils";
+import { REMOVED_UPSTREAM } from "@/lib/calendar-tombstone";
+import { createAllDayDate, newDate } from "@/lib/date-utils";
+import { getGoogleSyncWindow } from "@/lib/google-sync-window";
 import { logger } from "@/lib/logger";
-import { convertOutlookRecurrenceToRRule } from "@/lib/outlook-calendar";
 import { prisma } from "@/lib/prisma";
 
-interface OutlookAttendee {
-  emailAddress: {
-    address: string;
-    name: string;
-  };
-  status: {
-    response: string;
-  };
+const LOG_SOURCE = "OutlookSync";
+const PAGE_SIZE = 200;
+const GRAPH_ORIGIN = "https://graph.microsoft.com/";
+
+/* One header: a second `Prefer` would replace the first. Times come back in
+   UTC and descriptions as text. */
+const PREFER = `odata.maxpagesize=${PAGE_SIZE}, outlook.timezone="UTC", outlook.body-content-type="text"`;
+
+interface GraphTime {
+  dateTime: string;
+  timeZone?: string;
 }
 
-interface OutlookEvent {
+export interface OutlookEvent {
   id: string;
-  subject?: string;
-  body?: {
-    content: string;
-  };
-  start: {
-    dateTime: string;
-    timeZone: string;
-  };
-  end: {
-    dateTime: string;
-    timeZone: string;
-  };
-  location?: {
-    displayName: string;
-  };
-  recurrence?: {
-    pattern: {
-      type: string;
-      interval: number;
-      month?: number;
-      dayOfMonth?: number;
-      daysOfWeek?: string[];
-      firstDayOfWeek?: string;
-      index?: string;
-    };
-    range: {
-      type: string;
-      startDate: string;
-      endDate?: string;
-      numberOfOccurrences?: number;
-    };
-  };
+  subject?: string | null;
+  body?: { content?: string | null } | null;
+  start?: GraphTime | null;
+  end?: GraphTime | null;
+  location?: { displayName?: string | null } | null;
   isAllDay?: boolean;
+  isCancelled?: boolean;
   showAs?: string;
-  responseStatus?: { response?: string };
+  responseStatus?: { response?: string } | null;
   createdDateTime?: string;
   lastModifiedDateTime?: string;
-  isOrganizer?: boolean;
-  attendees?: OutlookAttendee[];
-  seriesMasterId?: string;
-}
-const PAGE_SIZE = 200;
-
-const LOG_SOURCE = "OutlookSync";
-
-export function getOutlookSyncWindow(reference = newDate()) {
-  return {
-    timeMin: newDateFromYMD(reference.getFullYear() - 1, 0, 1),
-    timeMax: newDateFromYMD(reference.getFullYear() + 1, 11, 31),
-  };
+  organizer?: {
+    emailAddress?: { name?: string; address?: string };
+  } | null;
+  attendees?: {
+    emailAddress?: { name?: string; address?: string };
+    status?: { response?: string };
+  }[];
+  seriesMasterId?: string | null;
+  type?: string;
 }
 
-export function extractOutlookDeltaToken(deltaLink?: string | null) {
-  if (!deltaLink) return undefined;
-  try {
-    const url = new URL(deltaLink, "https://graph.microsoft.com");
-    return (
-      url.searchParams.get("$deltatoken") ??
-      url.searchParams.get("deltatoken") ??
-      undefined
-    );
-  } catch {
-    return undefined;
-  }
-}
+/** The same stretch of time Google is asked for. */
+export const getOutlookSyncWindow: (reference?: Date) => CalendarSyncWindow =
+  getGoogleSyncWindow;
 
-// Helper to create base event data shared between master and instance events
-export function createBaseEventData(
-  event: OutlookEvent,
-  feedId: string,
-  isRecurring: boolean,
-  isMaster: boolean
-) {
-  let start, end;
+/** UTC as `PREFER` asks for it: "2027-01-05T09:00:00.0000000", no offset. */
+const instant = (time: GraphTime) => newDate(`${time.dateTime.slice(0, 19)}Z`);
 
-  // Handle all-day events specially
-  if (event.isAllDay) {
-    // Extract just the date part without time
-    const startStr = event.start.dateTime.split("T")[0];
-    const endStr = event.end.dateTime.split("T")[0];
+/**
+ * An all-day event starts at midnight of its date. Should Graph have moved
+ * that midnight into UTC, the nearest midnight is still the right date.
+ */
+const calendarDate = (time: GraphTime) =>
+  createAllDayDate(
+    newDate(instant(time).getTime() + 12 * 60 * 60_000)
+      .toISOString()
+      .slice(0, 10)
+  );
 
-    // Create dates at local midnight for all-day events
-    // This ensures they display on the correct day in the calendar
-    start = newDateFromYMD(
-      parseInt(startStr.split("-")[0]),
-      parseInt(startStr.split("-")[1]) - 1,
-      parseInt(startStr.split("-")[2])
-    );
+const responseName = (response?: string) =>
+  response === "tentativelyAccepted"
+    ? "tentative"
+    : response === "none" || response === "notResponded"
+      ? "needsAction"
+      : response;
 
-    end = newDateFromYMD(
-      parseInt(endStr.split("-")[0]),
-      parseInt(endStr.split("-")[1]) - 1,
-      parseInt(endStr.split("-")[2])
-    );
-  } else {
-    // Regular events use the normal UTC conversion
-    start = convertToUTC(event.start.dateTime, event.start.timeZone);
-    end = convertToUTC(event.end.dateTime, event.end.timeZone);
-  }
+/** Null for what is not on the calendar: cancelled meetings, unusable rows. */
+export function toCalendarEvent(
+  event: OutlookEvent
+): CalendarEventSyncInput | null {
+  if (!event.id || event.isCancelled) return null;
+  if (!event.start?.dateTime || !event.end?.dateTime) return null;
+
+  const allDay = Boolean(event.isAllDay);
+  const read = allDay ? calendarDate : instant;
+  const organizer = event.organizer?.emailAddress;
 
   return {
-    feedId,
     externalEventId: event.id,
     title: event.subject || "Untitled Event",
-    description: event.body?.content || null,
-    start,
-    end,
-    location: event.location?.displayName || null,
-    isRecurring,
-    isMaster,
-    allDay: event.isAllDay || false,
-    status: event.showAs || "busy",
-    transparent: event.showAs === "free",
+    description: event.body?.content?.trim() || undefined,
+    start: read(event.start),
+    end: read(event.end),
+    location: event.location?.displayName || undefined,
+    isRecurring: Boolean(event.seriesMasterId),
+    recurringEventId: event.seriesMasterId ?? undefined,
+    allDay,
+    // "cancelled" is what the scheduler's readers know; those never get here.
+    status: event.showAs === "tentative" ? "tentative" : "confirmed",
+    /* Shown as free, or as working from somewhere else, takes no time.
+       Tentative does, as a tentative Google event does. */
+    transparent: event.showAs === "free" || event.showAs === "workingElsewhere",
     selfDeclined: event.responseStatus?.response === "declined",
-    created: event.createdDateTime ? newDate(event.createdDateTime) : newDate(),
+    created: event.createdDateTime ? newDate(event.createdDateTime) : undefined,
     lastModified: event.lastModifiedDateTime
       ? newDate(event.lastModifiedDateTime)
-      : newDate(),
-    sequence: 0,
-    organizer: event.isOrganizer ? { set: { email: "" } } : { set: null },
-    attendees: {
-      set: event.attendees
-        ? event.attendees.map((a: OutlookAttendee) => ({
-            email: a.emailAddress.address,
-            name: a.emailAddress.name,
-            status: a.status.response,
-          }))
-        : [],
-    },
-  };
-}
-
-// Helper to save an event to the database
-export async function saveEventToDatabase(
-  eventData: Prisma.CalendarEventCreateInput | Prisma.CalendarEventUpdateInput,
-  feedId: string,
-  externalEventId: string,
-  isMaster: boolean = false
-) {
-  const synchronizedEventData = {
-    ...eventData,
+      : undefined,
+    organizer: organizer
+      ? { name: organizer.name, email: organizer.address }
+      : undefined,
+    attendees: event.attendees?.map((attendee) => ({
+      name: attendee.emailAddress?.name,
+      email: attendee.emailAddress?.address ?? "",
+      status: responseName(attendee.status?.response),
+    })),
     syncStatus: "SYNCED",
   };
-  const existingEvent = await prisma.calendarEvent.findFirst({
-    where: {
-      feedId,
-      externalEventId,
-      ...(isMaster ? { isMaster: true } : {}),
-    },
-  });
-
-  if (existingEvent) {
-    if (isTombstone(existingEvent)) return existingEvent;
-    return await prisma.calendarEvent.update({
-      where: { id: existingEvent.id },
-      data: {
-        ...synchronizedEventData,
-        archivedAt: null,
-      } as Prisma.CalendarEventUpdateInput,
-    });
-  }
-
-  return await prisma.calendarEvent.create({
-    data: synchronizedEventData as Prisma.CalendarEventCreateInput,
-  });
 }
 
-// Helper to fetch all events from Outlook with pagination
-export async function fetchAllEvents(
-  client: Client,
-  calendarId: string,
-  syncToken?: string | null,
-  forceFullSync?: boolean
-) {
-  let allEvents = [];
-  let nextLink = null;
-
-  // Initial request - use delta query if sync token is provided
-  const apiPath = `/me/calendars/${calendarId}/calendarView/delta`;
-  const queryParams = [];
-
-  // Always include startDateTime and endDateTime as required by the API
-
-  if (syncToken && !forceFullSync) {
-    logger.debug(
-      "Using delta query for incremental sync",
-      undefined,
-      LOG_SOURCE
-    );
-    queryParams.push(`$deltatoken=${syncToken}`);
-  } else {
-    const { timeMin, timeMax } = getOutlookSyncWindow();
-    queryParams.push(`startDateTime=${timeMin.toISOString()}`);
-    queryParams.push(`endDateTime=${timeMax.toISOString()}`);
+/** All pages of a list or a delta round, and the link the round ends with. */
+async function readPages(client: Client, url: string) {
+  const items: OutlookEvent[] = [];
+  let next: string | undefined = url;
+  let deltaLink: string | undefined;
+  while (next) {
+    const response: {
+      value?: OutlookEvent[];
+      "@odata.nextLink"?: string;
+      "@odata.deltaLink"?: string;
+    } = await client.api(next).header("Prefer", PREFER).get();
+    items.push(...(response.value ?? []));
+    next = response["@odata.nextLink"];
+    deltaLink = response["@odata.deltaLink"] ?? deltaLink;
   }
-
-  let response = await client
-    .api(apiPath + (queryParams.length > 0 ? `?${queryParams.join("&")}` : ""))
-    .header("Prefer", `odata.maxpagesize=${PAGE_SIZE}`)
-    .get();
-
-  allEvents = response.value;
-  nextLink = response["@odata.nextLink"];
-  let deltaLink = response["@odata.deltaLink"]; // Track deltaLink from first response
-
-  // Handle pagination
-  while (nextLink) {
-    logger.debug(
-      "Fetching next page of events",
-      {
-        nextLink,
-      },
-      LOG_SOURCE
-    );
-    response = await client
-      .api(nextLink)
-      .header("Prefer", `odata.maxpagesize=${PAGE_SIZE}`)
-      .get();
-    allEvents = allEvents.concat(response.value);
-    nextLink = response["@odata.nextLink"];
-
-    // Update deltaLink if present in this response
-    if (response["@odata.deltaLink"]) {
-      deltaLink = response["@odata.deltaLink"];
-    }
-  }
-
-  logger.debug(
-    "Sync completed",
-    {
-      totalEvents: String(allEvents.length),
-      hasDeltaLink: !!deltaLink,
-    },
-    LOG_SOURCE
-  );
-
-  // For delta query, the response includes information about deleted events
-  const deletedEvents = allEvents.filter(
-    (event: OutlookEvent & { "@removed"?: boolean }) => event["@removed"]
-  );
-  const activeEvents = allEvents.filter(
-    (event: OutlookEvent & { "@removed"?: boolean }) => !event["@removed"]
-  );
-
-  return {
-    events: activeEvents,
-    deletedEventIds: deletedEvents.map((event: OutlookEvent) => event.id),
-    nextSyncToken: extractOutlookDeltaToken(deltaLink),
-  };
+  return { items, deltaLink };
 }
 
-// Helper to fetch instances for a recurring event
-export async function fetchEventInstances(
-  client: Client,
-  calendarId: string,
-  masterId: string
-) {
-  let allInstances = [];
-  let nextLink = null;
-  const { timeMin, timeMax } = getOutlookSyncWindow();
+const statusOf = (error: unknown) =>
+  Number((error as { statusCode?: number } | null)?.statusCode);
 
-  // Initial request
-  let response = await client
-    .api(`/me/calendars/${calendarId}/events/${masterId}/instances`)
-    .query({
-      startDateTime: timeMin.toISOString(),
-      endDateTime: timeMax.toISOString(),
-    })
-    .select(
-      "id,subject,start,end,body,location,seriesMasterId,showAs,responseStatus"
-    )
-    .orderby("start/dateTime")
-    .top(PAGE_SIZE)
-    .get();
-
-  allInstances = response.value;
-  nextLink = response["@odata.nextLink"];
-
-  // Handle pagination
-  while (nextLink) {
-    logger.debug(
-      "Fetching next page of instances",
-      {
-        nextLink,
-      },
-      LOG_SOURCE
-    );
-    response = await client.api(nextLink).get();
-    allInstances = allInstances.concat(response.value);
-    nextLink = response["@odata.nextLink"];
-  }
-
-  return allInstances;
+/** 410 Gone, or the error codes Graph uses for a state it has dropped. */
+function isExpiredDeltaState(error: unknown): boolean {
+  const code = String((error as { code?: unknown } | null)?.code ?? "");
+  return statusOf(error) === 410 || /syncState|resync/i.test(code);
 }
 
-// Helper to process a master event and its instances
-export async function processMasterEvent(
-  client: Client,
-  masterEvent: OutlookEvent,
-  feed: { id: string; url: string },
-  failures: { count: number } = { count: 0 }
-) {
-  const processedIds = new Set<string>();
-  processedIds.add(masterEvent.id);
-
-  try {
-    // Create master event data
-    const masterEventData = {
-      ...createBaseEventData(masterEvent, feed.id, true, true),
-      recurrenceRule: masterEvent.recurrence
-        ? convertOutlookRecurrenceToRRule(masterEvent.recurrence)
-        : null,
-      masterEventId: null,
-      recurringEventId: null,
-    };
-
-    // Save master event
-    const savedMaster = await saveEventToDatabase(
-      masterEventData,
-      feed.id,
-      masterEvent.id,
-      true
-    );
-    // Fetch and process instances
-    const instances = await fetchEventInstances(
-      client,
-      feed.url,
-      masterEvent.id
-    );
-
-    // Process each instance
-    for (const instance of instances) {
-      try {
-        processedIds.add(instance.id);
-
-        const instanceData = {
-          ...createBaseEventData(instance, feed.id, true, false),
-          recurrenceRule: masterEvent.recurrence
-            ? convertOutlookRecurrenceToRRule(masterEvent.recurrence)
-            : null,
-          recurringEventId: masterEvent.id,
-          masterEventId: savedMaster.id,
-        };
-
-        await saveEventToDatabase(instanceData, feed.id, instance.id, false);
-      } catch (error) {
-        failures.count += 1;
-        logger.error(
-          "Failed to process instance",
-          {
-            error: error instanceof Error ? error.message : "Unknown error",
-            eventId: instance.id,
-            subject: instance.subject,
-          },
-          LOG_SOURCE
-        );
-      }
-    }
-  } catch (error) {
-    failures.count += 1;
-    logger.error(
-      "Failed to process master event",
-      {
-        error: error instanceof Error ? error.message : "Unknown error",
-        masterEventId: masterEvent.id,
-        masterSubject: masterEvent?.subject || "Unknown",
-      },
-      LOG_SOURCE
-    );
-  }
-
-  return processedIds;
+/** Worth failing the run over: the sign-in, throttling, an outage, no network. */
+function isRetryable(error: unknown): boolean {
+  const status = statusOf(error);
+  return !(status >= 400 && status < 500) || status === 401 || status === 429;
 }
 
+const viewQuery = ({ timeMin, timeMax }: CalendarSyncWindow) =>
+  `startDateTime=${timeMin.toISOString()}&endDateTime=${timeMax.toISOString()}`;
+
+/**
+ * The delta query only answers "did anything change". When it says yes, the
+ * whole window is read again through `calendarView`, which gives every
+ * occurrence with all its fields; the delta answer gives most occurrences as
+ * bare ids and times, and deleted, moved and excepted ones need joining back to
+ * their series.
+ */
 export async function syncOutlookCalendar(
   client: Client,
   feed: { id: string; url: string },
@@ -407,164 +172,78 @@ export async function syncOutlookCalendar(
 ) {
   const startedAt = newDate();
   const window = getOutlookSyncWindow(startedAt);
-  const lastSyncToken = currentSyncToken(storedSyncToken, startedAt);
-  let fullSync = Boolean(forceFullSync || !lastSyncToken);
-  let syncResult;
-  try {
-    syncResult = await fetchAllEvents(
-      client,
-      feed.url,
-      lastSyncToken,
-      forceFullSync
-    );
-  } catch (error) {
-    const statusCode =
-      typeof error === "object" && error !== null && "statusCode" in error
-        ? Number((error as { statusCode?: number }).statusCode)
-        : undefined;
-    if (!lastSyncToken || statusCode !== 410) throw error;
-    logger.info(
-      "Outlook delta token expired; retrying full sync",
-      { feedId: feed.id },
-      LOG_SOURCE
-    );
-    fullSync = true;
-    syncResult = await fetchAllEvents(client, feed.url, null, true);
-  }
-  const { events: allEvents, deletedEventIds, nextSyncToken } = syncResult;
-  logger.debug(
-    "Fetched events from Outlook",
-    {
-      totalCount: allEvents.length,
-      deletedEventsCount: deletedEventIds?.length || 0,
-      nextSyncToken: nextSyncToken ? "present" : "not present",
-    },
-    LOG_SOURCE
-  );
-  // A save that fails must fail the run: the caller stores the new delta
-  // token on success, and Graph would never send the missed event again.
-  const failures = { count: 0 };
-  // Handle deleted events first if this is a delta sync
-  if (lastSyncToken && deletedEventIds?.length > 0) {
-    for (const eventId of deletedEventIds) {
-      try {
-        // Find and delete the event from our database
-        const existingEvent = await prisma.calendarEvent.findFirst({
-          where: {
-            feedId: feed.id,
-            externalEventId: eventId,
-          },
-        });
-        if (existingEvent && !existingEvent.archivedAt) {
-          await prisma.calendarEvent.update({
-            where: { id: existingEvent.id },
-            data: { archivedAt: newDate(), syncStatus: REMOVED_UPSTREAM },
-          });
-        }
-      } catch (error) {
-        failures.count += 1;
-        logger.error(
-          "Failed to delete event",
-          {
-            error: error instanceof Error ? error.message : "Unknown error",
-            eventId,
-          },
-          LOG_SOURCE
-        );
-      }
-    }
-  }
+  const calendar = `/me/calendars/${encodeURIComponent(feed.url)}`;
+  const stored = forceFullSync
+    ? null
+    : currentSyncToken(storedSyncToken, startedAt);
+  let deltaLink: string | undefined;
+  let changed = false;
 
-  // First, collect master events and non-recurring events
-  const masterEvents = new Map();
-  const nonRecurringEvents = [];
-
-  for (const event of allEvents) {
-    if (event.recurrence) {
-      masterEvents.set(event.id, event);
-    } else if (!event.seriesMasterId) {
-      nonRecurringEvents.push(event);
-    }
-  }
-
-  logger.debug(
-    "Retrieved events from Outlook",
-    {
-      totalCount: allEvents.length,
-      masterEventsCount: masterEvents.size,
-      nonRecurringCount: nonRecurringEvents.length,
-      deletedEventsCount: deletedEventIds?.length || 0,
-      nextSyncToken: nextSyncToken ? "present" : "not present",
-    },
-    LOG_SOURCE
-  );
-
-  // Process each event
-  const processedEventIds = new Set<string>();
-
-  // First, process non-recurring events
-  for (const event of nonRecurringEvents) {
+  // Tokens of the earlier importer are not links; they start over.
+  if (stored?.startsWith(GRAPH_ORIGIN)) {
     try {
-      processedEventIds.add(event.id);
-
-      const eventData = {
-        ...createBaseEventData(event, feed.id, false, false),
-        recurrenceRule: null,
-        masterEventId: null,
-        recurringEventId: null,
-      };
-
-      await saveEventToDatabase(eventData, feed.id, event.id);
+      const round = await readPages(client, stored);
+      deltaLink = round.deltaLink;
+      if (round.items.length === 0 && deltaLink) {
+        return {
+          processedEventIds: new Set<string>(),
+          nextSyncToken: packSyncToken(deltaLink, startedAt),
+        };
+      }
+      changed = true;
     } catch (error) {
-      failures.count += 1;
-      logger.error(
-        "Failed to process non-recurring event",
-        {
-          error: error instanceof Error ? error.message : "Unknown error",
-          eventId: event.id,
-          subject: event.subject,
-        },
+      if (!isExpiredDeltaState(error)) throw error;
+      logger.info(
+        "Outlook delta state expired; reading the calendar again",
+        { feedId: feed.id },
         LOG_SOURCE
       );
     }
   }
 
-  // Then, process recurring events
-  for (const [, masterEvent] of masterEvents) {
-    const processedIds = await processMasterEvent(
-      client,
-      masterEvent,
-      feed,
-      failures
-    );
-    processedIds.forEach((id) => processedEventIds.add(id));
+  // Taken before the read, so a change made during it shows up next time.
+  if (!changed) {
+    try {
+      deltaLink = (
+        await readPages(
+          client,
+          `${calendar}/calendarView/delta?${viewQuery(window)}`
+        )
+      ).deltaLink;
+    } catch (error) {
+      if (isRetryable(error)) throw error;
+      // Without it every sync reads the window, which is still correct.
+      logger.warn(
+        "Outlook calendar has no delta query",
+        { feedId: feed.id, status: statusOf(error) },
+        LOG_SOURCE
+      );
+    }
   }
 
-  if (failures.count > 0) {
-    throw new Error(
-      `Outlook sync could not save ${failures.count} change(s); the delta token was not advanced.`
-    );
-  }
+  const { items } = await readPages(
+    client,
+    `${calendar}/calendarView?${viewQuery(window)}&$top=${PAGE_SIZE}`
+  );
+  const events = items
+    .map(toCalendarEvent)
+    .filter((event): event is CalendarEventSyncInput => event !== null);
 
-  if (fullSync) {
-    const externalEventIds = Array.from(processedEventIds);
-    await prisma.calendarEvent.updateMany({
-      where: {
-        feedId: feed.id,
-        archivedAt: null,
-        externalEventId:
-          externalEventIds.length > 0
-            ? { notIn: externalEventIds }
-            : { not: null },
-        // A series' own row keeps the date it began on, however long ago.
-        OR: [{ isMaster: true }, insideSyncWindow(window)],
-      },
-      data: { archivedAt: newDate(), syncStatus: REMOVED_UPSTREAM },
-    });
-  }
+  // A save that fails fails the run: the caller keeps the old token.
+  await persistGoogleCalendarEvents({
+    feedId: feed.id,
+    events,
+    replaceWindow: window,
+  });
+  // The earlier importer also kept a row per series, on top of its first
+  // occurrence.
+  await prisma.calendarEvent.updateMany({
+    where: { feedId: feed.id, isMaster: true, archivedAt: null },
+    data: { archivedAt: newDate(), syncStatus: REMOVED_UPSTREAM },
+  });
 
   return {
-    processedEventIds,
-    nextSyncToken: nextSyncToken && packSyncToken(nextSyncToken, startedAt),
+    processedEventIds: new Set(events.map((event) => event.externalEventId)),
+    nextSyncToken: deltaLink && packSyncToken(deltaLink, startedAt),
   };
 }

@@ -151,6 +151,15 @@ export const scheduleAuto = defineOp({
   transactional: false,
   input: z
     .object({
+      automatic: z
+        .boolean()
+        .optional()
+        .describe("Set only by the scheduled replan, not by a person."),
+      edited: z
+        .array(z.string())
+        .max(500)
+        .optional()
+        .describe("With automatic: the tasks whose edit asked for the run."),
       takeDue: z
         .boolean()
         .optional()
@@ -177,6 +186,8 @@ export const scheduleAuto = defineOp({
     await plan(due.ids, true);
     try {
       await scheduleAllTasksForUser(ctx.userId, {
+        // The scheduled replan: nobody asked, so places that hold stay.
+        keepPlaced: input.automatic,
         workspaceId:
           ctx.workspace.dataScope.mode === "workspace"
             ? ctx.workspaceId
@@ -253,7 +264,8 @@ export const scheduleAuto = defineOp({
         /* A schedule applied with no preview: its own event, never
            replan_shown or keep_applied. Only when something moved. */
         () => {
-          if (changed.size > 0) {
+          // A run that started by itself is nobody using the product.
+          if (changed.size > 0 && !input.automatic) {
             recordActivation("plan_applied", ctx.userId, {
               source: ctx.actor,
             });

@@ -124,7 +124,8 @@ self.addEventListener("message", (event) => {
     event.waitUntil(
       flushQueue()
         .catch(() => undefined)
-        .then(() => event.ports[0]?.postMessage({ ok: true }))
+        .then(waitingCount)
+        .then((left) => event.ports[0]?.postMessage({ ok: true, left }))
     );
   } else if (event.data?.type === "NEEDT_OFFLINE_STATE_REQUEST") {
     event.waitUntil(broadcastQueueState());
@@ -349,7 +350,12 @@ async function networkFirstPrivate(request) {
       await new Promise((resolve) => setTimeout(resolve, 400));
       response = await fetch(request, { cache: "no-cache" }).catch(() => first);
     }
-    if (response.ok && cacheName && isHtml(response)) {
+    if (
+      response.ok &&
+      cacheName &&
+      cacheName === privateCacheName("pages") &&
+      isHtml(response)
+    ) {
       const cache = await caches.open(cacheName);
       await cache.put(request, response.clone());
     }
@@ -414,6 +420,8 @@ async function snapshotFirst(request) {
     const response = await fetch(request, { cache: "no-store" });
     if (response.ok && key) {
       const body = await response.clone().text();
+      // Signed out while the answer was on its way: keep nothing of it.
+      if (scopedKey(request.url) !== key) return response;
       await putSnapshot(key, body, response.headers.get("content-type"));
       const cacheName = privateCacheName("api");
       const cache = await caches.open(cacheName);
@@ -516,21 +524,44 @@ async function restoreActiveScope() {
   return activeScope;
 }
 
-async function flushQueue() {
+// One pass at a time. Clearing the device stops the pass and waits for it, so
+// nothing is written back after the clear and nothing of the person who left
+// goes out under the next one's session.
+let sending = null;
+let sendingStop = null;
+
+function flushQueue() {
+  if (!sending) {
+    sendingStop = new AbortController();
+    sending = sendQueue(sendingStop.signal).finally(() => {
+      sending = null;
+      sendingStop = null;
+    });
+  }
+  return sending;
+}
+
+async function sendQueue(signal) {
   await restoreActiveScope();
-  if (!activeScope) return;
+  if (!activeScope || signal.aborted) return;
+  const { userId } = activeScope;
   const db = await openDb();
   const allItems = await getAll(db, STORE_QUEUE);
+  // Every workspace of the person: each item names its own in its headers.
   const items = allItems
     .filter(
       (item) =>
-        item.scopeKey === activeScope.key &&
+        item.userId === userId &&
         ["pending", "retry", "syncing", "sign_in_required"].includes(
           item.status
         )
     )
     .sort((a, b) => a.createdAt - b.createdAt);
+  // A refused change holds back the later ones of its own workspace only.
+  const held = new Set();
   for (const item of items) {
+    if (signal.aborted) return;
+    if (held.has(item.scopeKey)) continue;
     await updateQueueItem(db, item, { status: "syncing" });
     await broadcastQueueState();
     try {
@@ -538,6 +569,7 @@ async function flushQueue() {
         method: item.method,
         headers: item.headers,
         body: item.body || undefined,
+        signal,
       });
       if (response.status >= 200 && response.status < 300) {
         await deleteItem(db, STORE_QUEUE, item.id);
@@ -559,13 +591,15 @@ async function flushQueue() {
               : response.status >= 500
                 ? "retry"
                 : "rejected";
+      if (signal.aborted) return;
       await updateQueueItem(db, item, {
         status,
         lastHttpStatus: response.status,
         attempts: item.attempts + 1,
       });
-      break;
+      held.add(item.scopeKey);
     } catch {
+      if (signal.aborted) return;
       await updateQueueItem(db, item, {
         status: "retry",
         attempts: item.attempts + 1,
@@ -582,6 +616,8 @@ async function updateQueueItem(db, item, patch) {
 
 async function clearOfflineData() {
   activeScope = null;
+  sendingStop?.abort();
+  await sending?.catch(() => undefined);
   const keys = await caches.keys();
   await Promise.all(
     keys
@@ -599,6 +635,14 @@ async function clearOfflineData() {
     state: "idle",
     count: 0,
   });
+}
+
+/** How many changes of the person who is signed in have not been sent. */
+async function waitingCount() {
+  if (!activeScope) return 0;
+  const { userId } = activeScope;
+  const items = await getAll(await openDb(), STORE_QUEUE).catch(() => []);
+  return items.filter((item) => item.userId === userId).length;
 }
 
 async function broadcastQueueState() {

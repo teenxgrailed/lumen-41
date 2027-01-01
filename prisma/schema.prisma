@@ -982,6 +982,8 @@ model Task {
   scheduleId      String?
   schedule        WorkSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
   scheduleScore   Float?
+  /// The person's estimate the place was given for (`keepPlaced`).
+  placedEstimate  Int?
   // True while the scheduler had to place the task after its due date because
   // nothing fit before it (DEADLINE_AT_RISK). Rewritten on every run.
   scheduleAtRisk  Boolean       @default(false)
@@ -3191,6 +3193,19 @@ model Log {
   @@index([timestamp, level])
   @@index([expiresAt])
   @@index([source, level])
+}
+
+/// What the cleanup removed from `Log`, counted: no text a person wrote and
+/// nothing that names one (see `services/operations/log-kind.ts`).
+model LogSummary {
+  /// The UTC day the log rows were written.
+  day    DateTime @db.Date
+  level  String
+  source String
+  kind   String
+  count  Int
+
+  @@id([day, level, source, kind])
 }
 
 /// One person's choice for one optional email category (tips, offers, updates,

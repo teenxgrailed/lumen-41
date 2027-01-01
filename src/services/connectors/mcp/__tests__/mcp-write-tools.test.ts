@@ -247,6 +247,7 @@ describe("MCP write tools", () => {
         "2026-10-20T09:00:00.000Z"
       );
       expect(scheduleAllTasksForUser).toHaveBeenCalledWith("user-1", {
+        keepPlaced: true,
         workspaceId: "workspace-1",
       });
     });

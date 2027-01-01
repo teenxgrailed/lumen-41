@@ -138,6 +138,7 @@ jest.mock("@/lib/prisma", () => {
       },
     },
     userSettings: { findUnique: async () => ({ timeZone: "Europe/Zurich" }) },
+    personalBlock: { findMany: async () => state.personal },
     autoScheduleSettings: {
       findUnique: async () => ({
         workHourStart: 9,
@@ -167,7 +168,7 @@ jest.mock("@/services/scheduling/busy-feeds", () => ({
   resolveBusyFeedIds: async () => ["feed"],
 }));
 jest.mock("@/services/scheduling/TaskSchedulingService", () => ({
-  scheduleAllTasksForUserDetailed: jest.fn(),
+  planScheduleForUser: jest.fn(),
 }));
 jest.mock("@/services/personal-time/service", () => ({
   personalBusyBlocks: async () => state.personal,
@@ -186,7 +187,7 @@ jest.mock("@/lib/logger", () => ({
 const d = (iso: string) => new Date(iso);
 // Wednesday 18.11.2026, 10:07 in Zurich.
 const NOW = d("2026-11-18T09:07:00Z");
-const workspace = { workspaceId: "w1" } as never;
+const workspace = { workspaceId: "w1", dataScope: { mode: "user" } } as never;
 
 const row = (
   id: string,

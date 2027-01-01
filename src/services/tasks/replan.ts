@@ -1,5 +1,5 @@
 import { logger } from "@/lib/logger";
-import { enqueueReschedule } from "@/lib/queue/enqueue";
+import { enqueueEditReplan } from "@/lib/queue/enqueue";
 
 const LOG_SOURCE = "TaskReplan";
 
@@ -47,9 +47,12 @@ export function changesPlan(before: Row, after: Row): boolean {
   );
 }
 
-/** Starts a run for the person; the write that asked for it never waits. */
-export function replanAfter(userId: string) {
-  void enqueueReschedule(userId).catch((error: unknown) =>
+/**
+ * Asks for the replan after an edit (with Undo, as the hourly one); the write
+ * that asked for it never waits.
+ */
+export function replanAfter(userId: string, taskId: string) {
+  void enqueueEditReplan(userId, [taskId]).catch((error: unknown) =>
     logger.warn(
       "Could not start planning after a change",
       { error: error instanceof Error ? error.message : String(error) },

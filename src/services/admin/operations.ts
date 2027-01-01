@@ -37,6 +37,7 @@ export async function getAdminOperations() {
     lastSuccessfulBySource,
     queues: health.queues,
     cronStates: health.cronStates,
+    overdue: health.overdue,
     lastError: runs.find((run) => run.status === "FAILED") ?? null,
     failedRuns: runs.filter((run) => run.status === "FAILED").slice(0, 20),
     services,

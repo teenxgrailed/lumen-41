@@ -103,7 +103,10 @@ interface TaskState {
   ) => Promise<void>;
 
   // Auto-scheduling actions
-  scheduleAllTasks: () => Promise<SchedulingSummary>;
+  /** `auto`: run after an edit, which keeps the places that still hold. */
+  scheduleAllTasks: (options?: {
+    auto?: boolean;
+  }) => Promise<SchedulingSummary>;
   triggerScheduleAllTasks: () => Promise<void>;
   notifyScheduleAnimation: () => void;
 }
@@ -458,7 +461,7 @@ export const useTaskStore = create<TaskState>()(
       triggerScheduleAllTasks: async () => {
         set({ loading: true, error: null });
         try {
-          await get().scheduleAllTasks();
+          await get().scheduleAllTasks({ auto: true });
         } catch (error) {
           set({ error: error as Error });
           throw error;
@@ -468,16 +471,19 @@ export const useTaskStore = create<TaskState>()(
       },
 
       // Auto-scheduling actions
-      scheduleAllTasks: async () => {
+      scheduleAllTasks: async (options) => {
         set({ loading: true, error: null });
         try {
-          const response = await fetch("/api/tasks/schedule-all", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "Idempotency-Key": crypto.randomUUID(),
-            },
-          });
+          const response = await fetch(
+            `/api/tasks/schedule-all${options?.auto ? "?auto=1" : ""}`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "Idempotency-Key": crypto.randomUUID(),
+              },
+            }
+          );
           if (!response.ok) throw new Error("Failed to schedule tasks");
           const initial = (await response.json()) as SchedulingRunResponse;
           const completed = await waitForSchedulingRun(initial);

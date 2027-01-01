@@ -51,8 +51,25 @@ export interface SchedulableTask {
   scheduledStart?: Date | null;
   scheduledEnd?: Date | null;
   scheduleId?: string | null;
+  /**
+   * The whole day `scheduleId` is a part of, when that part is a hint and not
+   * hours the person chose. With no room left in the part, the task takes
+   * another hour of the same day before it takes another day.
+   */
+  wholeDayScheduleId?: string | null;
   isRecurring?: boolean;
   recurrenceRule?: string | null;
+  /** The blocks the task has now. Read only with `keepPlaced`. */
+  placed?: PlacedSpan[];
+  /** The estimate `placed` was given for; null on a place nobody recorded. */
+  placedEstimate?: number | null;
+}
+
+export interface PlacedSpan {
+  start: Date;
+  end: Date;
+  chunkIndex: number;
+  chunkCount: number;
 }
 
 export interface CalendarBusyBlock {
@@ -160,6 +177,8 @@ export interface ScheduleResult {
    * because the task does have a time.
    */
   atRisk?: AtRiskTask[];
+  /** With `keepPlaced`: tasks left where they are. Not in `blocks`. */
+  keptIds?: string[];
 }
 
 export interface AtRiskTask {
@@ -805,6 +824,63 @@ function findHardDeadlineOverflowSlot(
   );
 }
 
+/**
+ * Whether the blocks a task still has ahead are a place the scheduler could
+ * give it now.
+ */
+function stillFits(
+  task: SchedulableTask,
+  ahead: PlacedSpan[],
+  input: ScheduleInput,
+  taken: ReadonlyArray<{ start: Date; end: Date }>,
+  placedTaskEnds: Map<string, Date>
+): boolean {
+  const { prefs, now } = input;
+  /* Only the person changing the estimate takes the place away. The learned
+     ratio moves by itself as tasks are finished, and must move nothing. */
+  const estimate =
+    task.estimatedMinutes ?? task.durationMinutes ?? DEFAULT_ESTIMATE_MINUTES;
+  if (task.placedEstimate != null) {
+    if (task.placedEstimate !== estimate) return false;
+  } else {
+    // A place with no record: as long as the estimate, plain or as scaled now.
+    const length = task.placed!.reduce(
+      (sum, span) => sum + minutesBetween(span.start, span.end),
+      0
+    );
+    const scaled = splitTaskIntoChunks(task, prefs).reduce(
+      (sum, chunk) => sum + chunk.minutes,
+      0
+    );
+    if (length !== estimate && length !== scaled) return false;
+  }
+
+  const readyAt = findDependencyReadyAt(task, placedTaskEnds, new Set(), now);
+  if (!readyAt) return false;
+  const earliest =
+    task.availableFrom && task.availableFrom > readyAt
+      ? task.availableFrom
+      : readyAt;
+
+  return ahead.every(({ start, end }) => {
+    if (start < earliest) return false;
+    if (task.deadline && end > task.deadline) return false;
+    if (
+      task.chosenDay &&
+      localDateKey(start, prefs.timeZone) !== task.chosenDay
+    ) {
+      return false;
+    }
+    if (taken.some((b) => overlaps(start, end, b.start, b.end))) return false;
+    return [task.scheduleId, task.wholeDayScheduleId ?? task.scheduleId].some(
+      (scheduleId) =>
+        getWorkWindows(start, prefs, scheduleId).some(
+          (window) => window.start <= start && end <= window.end
+        )
+    );
+  });
+}
+
 function toFrozenBlock(task: SchedulableTask): ScheduledBlock | null {
   if (!task.scheduledStart || !task.scheduledEnd) {
     return null;
@@ -823,13 +899,125 @@ function toFrozenBlock(task: SchedulableTask): ScheduledBlock | null {
   };
 }
 
-export function scheduleTasks(input: {
+/** Most extra passes one run spends making room for late tasks. */
+const MAX_RELEASE_PASSES = 60;
+
+export interface ScheduleInput {
   tasks: SchedulableTask[];
   busyBlocks: CalendarBusyBlock[];
   energyProfile: EnergyProfile;
   prefs: SchedulingPreferences;
   now: Date;
-}): ScheduleResult {
+  /**
+   * For runs nobody asked for: a task whose place still holds stays there and
+   * is busy time for the rest. Left out, everything is laid out again.
+   */
+  keepPlaced?: boolean;
+}
+
+/** Tasks this run places that end up after their Deadline, or get no time. */
+function lateIds(result: ScheduleResult): Set<string> {
+  return new Set([
+    ...(result.atRisk ?? []).map((task) => task.taskId),
+    ...result.unscheduled
+      .filter((task) => task.reason === "HARD_DEADLINE_MISSED")
+      .map((task) => task.taskId),
+  ]);
+}
+
+export function scheduleTasks(input: ScheduleInput): ScheduleResult {
+  const released = new Set<string>();
+  let result = scheduleOnce(input, released);
+  if (!input.keepPlaced) return result;
+
+  /* A task that would miss its Deadline only because others stay may move
+     some of them: ones with no date of their own that start before it, and no
+     more of them than it takes. */
+  const byId = new Map(input.tasks.map((task) => [task.id, task]));
+  const blockers = new Set(
+    input.tasks.flatMap((task) => [
+      ...(task.dependsOnId ? [task.dependsOnId] : []),
+      ...(task.dependencyIds ?? []),
+    ])
+  );
+  let passes = 0;
+  const pass = (moved: string[]) => {
+    passes += 1;
+    return scheduleOnce(input, new Set([...released, ...moved]));
+  };
+  for (const lateId of lateIds(result)) {
+    const late = byId.get(lateId);
+    if (!late?.deadline || !lateIds(result).has(lateId)) continue;
+    const due = effectiveDeadline(late.deadline, input.prefs.timeZone);
+    const candidates = (result.keptIds ?? [])
+      .map((id) => byId.get(id)!)
+      .filter(
+        (task) =>
+          !task.deadline &&
+          !task.chosenDay &&
+          !blockers.has(task.id) &&
+          task.scheduledStart &&
+          task.scheduledStart > input.now &&
+          task.scheduledStart < due
+      )
+      .sort(
+        (a, b) => a.scheduledStart!.getTime() - b.scheduledStart!.getTime()
+      );
+
+    if (!candidates.length || passes >= MAX_RELEASE_PASSES) continue;
+    // Late even with every one of them out of the way: nothing to look for.
+    // Left out rather than laid out again: they come after a dated task anyway,
+    // and placing them all would cost a whole run.
+    const out = new Set(candidates.map((task) => task.id));
+    passes += 1;
+    const free = scheduleOnce(
+      { ...input, tasks: input.tasks.filter((task) => !out.has(task.id)) },
+      released
+    );
+    if (lateIds(free).has(lateId)) continue;
+
+    // An answer saves this task and makes no other one late.
+    const already = lateIds(result);
+    const saves = (next: ScheduleResult) => {
+      const late = lateIds(next);
+      return !late.has(lateId) && [...late].every((id) => already.has(id));
+    };
+
+    const tried: string[] = [];
+    let solved: ScheduleResult | null = null;
+    for (const candidate of candidates) {
+      if (passes >= MAX_RELEASE_PASSES) break;
+      tried.push(candidate.id);
+      const next = pass(tried);
+      if (saves(next)) {
+        solved = next;
+        break;
+      }
+      // One that takes another task's room when moved stays where it is.
+      if ([...lateIds(next)].some((id) => !already.has(id))) tried.pop();
+    }
+    if (!solved) continue;
+    // Put back every one the late task turns out not to need.
+    let needed = [...tried];
+    for (const id of [...tried].reverse()) {
+      if (passes >= MAX_RELEASE_PASSES) break;
+      const without = needed.filter((other) => other !== id);
+      const next = pass(without);
+      if (saves(next)) {
+        needed = without;
+        solved = next;
+      }
+    }
+    for (const id of needed) released.add(id);
+    result = solved;
+  }
+  return result;
+}
+
+function scheduleOnce(
+  input: ScheduleInput,
+  released: ReadonlySet<string>
+): ScheduleResult {
   // Deterministic scheduling pass:
   // 1. Keep frozen task blocks as immutable busy time.
   // 2. Sort remaining tasks by dependency, priority, deadline pressure, age,
@@ -925,7 +1113,60 @@ export function scheduleTasks(input: {
     ])
   );
 
+  const kept = new Set<string>();
+  if (input.keepPlaced) {
+    const taken: Array<{ start: Date; end: Date }> = [...occupied];
+    const running = (task: SchedulableTask) =>
+      (task.placed ?? []).some(
+        (span) => span.start <= input.now && span.end > input.now
+      );
+    // What is going on right now first: nothing may take its place from it.
+    for (const task of [
+      ...candidateTasks.filter(running),
+      ...candidateTasks.filter((task) => !running(task)),
+    ]) {
+      if (released.has(task.id) || !task.placed?.length) continue;
+      const ahead = task.placed.filter((span) => span.end > input.now);
+      if (!ahead.length) continue;
+      if (
+        !running(task) &&
+        !stillFits(task, ahead, input, taken, placedTaskEnds)
+      ) {
+        continue;
+      }
+      kept.add(task.id);
+      const chunks = splitTaskIntoChunks(task, input.prefs);
+      for (const span of ahead) {
+        taken.push(span);
+        occupied.push({
+          id: `${task.id}:${span.chunkIndex}`,
+          title: task.title,
+          start: span.start,
+          end: addMinutes(
+            span.end,
+            chunks[span.chunkIndex]?.bufferAfterMinutes ?? 0
+          ),
+        });
+        if (task.energyRequired === "HIGH") {
+          const key = localDateKey(span.start, input.prefs.timeZone);
+          deepWorkByDay.set(
+            key,
+            (deepWorkByDay.get(key) ?? 0) + minutesBetween(span.start, span.end)
+          );
+        }
+      }
+      placedTaskEnds.set(
+        task.id,
+        ahead.reduce(
+          (latest, span) => (span.end > latest ? span.end : latest),
+          ahead[0].end
+        )
+      );
+    }
+  }
+
   for (const task of candidateTasks) {
+    if (kept.has(task.id)) continue;
     const availableFrom =
       task.availableFrom && task.availableFrom > input.now
         ? task.availableFrom
@@ -1009,7 +1250,7 @@ export function scheduleTasks(input: {
         deepWorkByDay,
         true
       );
-      const firstFitSlot =
+      const inOwnHours =
         strictSlot ??
         findSlot(
           chunk,
@@ -1021,6 +1262,28 @@ export function scheduleTasks(input: {
           deepWorkByDay,
           false
         );
+      const inWholeDay = task.wholeDayScheduleId
+        ? findSlot(
+            {
+              ...chunk,
+              task: { ...task, scheduleId: task.wholeDayScheduleId },
+            },
+            occupied,
+            input.energyProfile,
+            input.prefs,
+            cursor,
+            planningHorizonEnd,
+            deepWorkByDay,
+            false
+          )
+        : null;
+      const firstFitSlot =
+        inWholeDay &&
+        (!inOwnHours ||
+          localDateKey(inWholeDay.start, input.prefs.timeZone) <
+            localDateKey(inOwnHours.start, input.prefs.timeZone))
+          ? inWholeDay
+          : inOwnHours;
       const workScheduleSlot = leanTowardFocus(
         firstFitSlot,
         task,
@@ -1208,7 +1471,13 @@ export function scheduleTasks(input: {
     placedTaskEnds.set(task.id, latestEnd);
   }
 
-  return { blocks, unscheduled, frozenBlocks, atRisk };
+  return {
+    blocks,
+    unscheduled,
+    frozenBlocks,
+    atRisk,
+    ...(input.keepPlaced ? { keptIds: [...kept] } : {}),
+  };
 }
 
 export function rescheduleFromNow(input: {

@@ -264,6 +264,7 @@ function countLine(n: number | null, one: string, many: string): string | null {
   return plural(n, one, many);
 }
 
+// No line for booking pages until the app has a screen for them again.
 function limitLines(l: Limits): string[] {
   const tasks =
     l.autoScheduledTasks === null
@@ -276,7 +277,6 @@ function limitLines(l: Limits): string[] {
     tasks,
     countLine(l.boards, "board", "boards"),
     countLine(l.mailboxes, "mail account", "mail accounts"),
-    countLine(l.bookingPages, "booking page", "booking pages"),
     l.remindersPerTask === null
       ? "Unlimited reminders per task"
       : countLine(

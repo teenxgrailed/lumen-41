@@ -1,1 +1,1 @@
-- Changing a planned task (its length, day, priority), finishing it or putting it in Trash now plans the rest of your day again. Before, the plan stayed as it was.
+- After you change a task's length, day, deadline or priority, finish it or delete it, Needt plans around the change a couple of minutes later. If other tasks moved, it says how many, with Undo.

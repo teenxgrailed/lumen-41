@@ -43,6 +43,12 @@ export interface PlanLimits {
 /** `Task.source` of what the setup wrote; it does not use up `autoScheduledTasks`. */
 export const SETUP_TASK_SOURCE = "onboarding";
 
+/**
+ * `Task.source` of a day a habit holds (`@/services/habits/slots`). It does not
+ * use up `autoScheduledTasks`: habits have a limit of their own.
+ */
+export const HABIT_TASK_SOURCE = "habit";
+
 export const PLAN_LIMITS = {
   FREE: {
     calendars: 1,

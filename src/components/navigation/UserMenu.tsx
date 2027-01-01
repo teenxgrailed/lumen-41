@@ -77,7 +77,7 @@ export function UserMenu() {
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
-    await signOutOfNeedt();
+    if (!(await signOutOfNeedt())) setIsLoggingOut(false);
   };
 
   const handleWorkspaceSwitch = async (workspaceId: string) => {

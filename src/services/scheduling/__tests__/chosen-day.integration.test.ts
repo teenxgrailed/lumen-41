@@ -45,7 +45,7 @@ import {
   withoutPlacement,
 } from "@/lib/needt3/placement";
 import { prisma } from "@/lib/prisma";
-import { enqueueReschedule } from "@/lib/queue/enqueue";
+import { enqueueEditReplan } from "@/lib/queue/enqueue";
 
 /**
  * The promise behind a typed day, on real Postgres with the real scheduler and
@@ -58,6 +58,7 @@ const describeIntegration =
 
 jest.mock("@/lib/auth/api-auth", () => ({ authenticateRequest: jest.fn() }));
 jest.mock("@/lib/queue/enqueue", () => ({
+  enqueueEditReplan: jest.fn(async () => null),
   isQueueConfigured: () => false,
   enqueueReschedule: jest.fn(async () => null),
 }));
@@ -425,13 +426,13 @@ describeIntegration.each([
   it("a change to a planned task starts planning again, a new name does not", async () => {
     const task = await typers[0][1]("Call Anna tomorrow");
     await run();
-    jest.mocked(enqueueReschedule).mockClear();
+    jest.mocked(enqueueEditReplan).mockClear();
     await change(task, { title: "Call Bob" });
-    expect(enqueueReschedule).not.toHaveBeenCalled();
+    expect(enqueueEditReplan).not.toHaveBeenCalled();
     await change(task, { estimatedMinutes: 180 });
-    expect(enqueueReschedule).toHaveBeenCalledWith(userId);
+    expect(enqueueEditReplan).toHaveBeenCalledWith(userId, [task.id]);
     await change(task, { done: true });
-    expect(enqueueReschedule).toHaveBeenCalledTimes(2);
+    expect(enqueueEditReplan).toHaveBeenCalledTimes(2);
   });
 
   it("an event in the person's own calendar follows a task the run moved", async () => {

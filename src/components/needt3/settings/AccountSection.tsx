@@ -2,15 +2,14 @@
 
 import { useState } from "react";
 
-import { signOut, useSession } from "next-auth/react";
+import { useSession } from "next-auth/react";
 
 import { FiKey, FiMonitor, FiUsers } from "react-icons/fi";
 
 import { AccountSettings } from "@/components/settings/AccountSettings";
 
-import { releaseNativePushToken } from "@/lib/needt3/hooks/push";
+import { signOutOfNeedt } from "@/lib/auth/client-sign-out";
 import { notify } from "@/lib/notifications";
-import { clearNeedtOfflineData } from "@/lib/pwa/offline-client";
 
 import { BrandIcon, brandIdFor } from "../brand";
 import { initialsOf } from "../shell/Avatar";
@@ -49,9 +48,7 @@ export function AccountSection() {
   const name = user?.name || user?.email?.split("@")[0] || "Account";
 
   const leave = async () => {
-    await releaseNativePushToken();
-    await clearNeedtOfflineData();
-    await signOut({ callbackUrl: "/auth/signin" });
+    await signOutOfNeedt();
   };
 
   const mailLink = async () => {

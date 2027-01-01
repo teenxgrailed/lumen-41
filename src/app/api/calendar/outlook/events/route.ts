@@ -8,6 +8,7 @@ import {
 } from "@/lib/calendar-db";
 import { newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
+import { microsoftUnavailableResponse } from "@/lib/microsoft-unavailable-response";
 import {
   createOutlookEvent,
   deleteOutlookEvent,
@@ -16,6 +17,8 @@ import {
 import { getOutlookClient } from "@/lib/outlook-calendar";
 import { syncOutlookCalendar } from "@/lib/outlook-sync";
 import { prisma } from "@/lib/prisma";
+import { enqueueCalendarSync } from "@/lib/queue/enqueue";
+import { EventChangeRefusal } from "@/lib/series-shift";
 
 const LOG_SOURCE = "OutlookCalendarEventsAPI";
 
@@ -137,6 +140,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(pendingEvent, { status: 202 });
     }
   } catch (error) {
+    const unavailable = microsoftUnavailableResponse(error);
+    if (unavailable) return unavailable;
     logger.error(
       "Failed to create Outlook calendar event:",
       {
@@ -198,16 +203,31 @@ export async function PUT(request: NextRequest) {
       throw new Error("Failed to get event ID from Outlook Calendar");
     }
 
-    // Get the updated event and its instances
-    const client = await getOutlookClient(
-      validatedEvent.feed.accountId,
-      userId
-    );
-    await syncOutlookCalendar(
-      client,
-      { id: validatedEvent.feed.id, url: validatedEvent.feed.url },
-      validatedEvent.feed.syncToken
-    );
+    /* The edit is saved at Microsoft by now: a failed read back must not
+       answer as if it were lost. The next sync brings it. */
+    try {
+      const client = await getOutlookClient(
+        validatedEvent.feed.accountId,
+        userId
+      );
+      await syncOutlookCalendar(
+        client,
+        { id: validatedEvent.feed.id, url: validatedEvent.feed.url },
+        validatedEvent.feed.syncToken
+      );
+    } catch (syncError) {
+      logger.warn(
+        "Outlook event updated but the refresh sync is pending",
+        {
+          feedId: validatedEvent.feed.id,
+          error:
+            syncError instanceof Error ? syncError.message : "Unknown error",
+        },
+        LOG_SOURCE
+      );
+      await enqueueCalendarSync(validatedEvent.feed.id).catch(() => null);
+      return NextResponse.json(event, { status: 202 });
+    }
 
     const record = await prisma.calendarEvent.findFirst({
       where: {
@@ -216,6 +236,11 @@ export async function PUT(request: NextRequest) {
     });
     return NextResponse.json(record);
   } catch (error) {
+    if (error instanceof EventChangeRefusal) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
+    const unavailable = microsoftUnavailableResponse(error);
+    if (unavailable) return unavailable;
     logger.error(
       "Failed to update Outlook calendar event:",
       {
@@ -272,6 +297,8 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    const unavailable = microsoftUnavailableResponse(error);
+    if (unavailable) return unavailable;
     logger.error(
       "Failed to delete Outlook calendar event:",
       {

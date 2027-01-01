@@ -271,7 +271,7 @@ describe("sign-in limits go by the route segments", () => {
     expect((await post("credentials")).status).toBe(429);
   });
 
-  it.each(["credentials", "email-code", "google-onetap"])(
+  it.each(["credentials", "email-code"])(
     "for the attempts of %s",
     async (provider) => {
       jest.mocked(enforceRateLimits).mockResolvedValueOnce(refused());

@@ -9,6 +9,7 @@ import { useSettingsStore } from "@/store/settings";
 
 import { createOutlookAllDayDate, newDate, newDateFromYMD } from "./date-utils";
 import { MSGraphCalendar, MSGraphUser } from "./outlook";
+import { EventChangeRefusal, shiftSeries } from "./series-shift";
 import { TokenManager } from "./token-manager";
 
 const LOG_SOURCE = "OutlookCalendar";
@@ -95,7 +96,6 @@ export class OutlookCalendarService {
         }
       },
       defaultVersion: "v1.0",
-      debugLogging: true,
     });
   }
 
@@ -381,11 +381,33 @@ export async function getOutlookClient(accountId: string, userId: string) {
   });
 }
 
+/** Every calendar of the account; Graph answers ten at a time by default. */
+export async function listAllOutlookCalendars(client: Client) {
+  const calendars: { id: string; name: string; color?: string }[] = [];
+  let next: string | undefined = "/me/calendars?$top=100";
+  while (next) {
+    const response: {
+      value?: { id?: string; name?: string; hexColor?: string }[];
+      "@odata.nextLink"?: string;
+    } = await client.api(next).get();
+    for (const calendar of response.value ?? []) {
+      if (!calendar.id || !calendar.name) continue;
+      calendars.push({
+        id: calendar.id,
+        name: calendar.name,
+        // `color` is a preset's name; only `hexColor` is a colour.
+        color: calendar.hexColor || undefined,
+      });
+    }
+    next = response["@odata.nextLink"];
+  }
+  return calendars;
+}
+
 export async function listOutlookCalendars(accountId: string, userId: string) {
   const client = await getOutlookClient(accountId, userId);
   try {
-    const response = await client.api("/me/calendars").get();
-    return response.value;
+    return await listAllOutlookCalendars(client);
   } catch (error) {
     logger.error(
       "Failed to list calendars",
@@ -553,6 +575,52 @@ export async function getOutlookEvent(
   }
 }
 
+/** Graph writes a wall clock with seven decimals and no offset. */
+const graphWall = (value: { dateTime: string }) =>
+  newDate(`${value.dateTime.slice(0, 19)}Z`);
+
+/**
+ * The new start and end of an Outlook series, in the series' own zone, or an
+ * empty object when they stay. A move to another date is refused: the repeat
+ * is tied to its days.
+ */
+async function outlookSeriesTimes(
+  client: Client,
+  path: string,
+  edited: {
+    start: { dateTime: string };
+    end: { dateTime: string };
+    isAllDay?: boolean;
+    originalStartTimeZone?: string;
+  },
+  put: { start?: Date; end?: Date; allDay?: boolean }
+) {
+  if (put.allDay !== undefined && put.allDay !== !!edited.isAllDay) {
+    throw new EventChangeRefusal(
+      "Switch a repeating event to or from all day in your calendar app."
+    );
+  }
+  const head = await client.api(path).get();
+  const request = client.api(path);
+  const zone = head.originalStartTimeZone;
+  const master = zone
+    ? await request.header("Prefer", `outlook.timezone="${zone}"`).get()
+    : head;
+  // Graph answers in UTC unless asked otherwise, so these are instants.
+  const moved = shiftSeries(
+    { start: graphWall(master.start), end: graphWall(master.end) },
+    { start: graphWall(edited.start), end: graphWall(edited.end) },
+    { start: put.start, end: put.end },
+    false
+  );
+  if (!moved) return { start: undefined, end: undefined };
+  const value = (at: Date) => ({
+    dateTime: at.toISOString().slice(0, 19),
+    timeZone: master.start.timeZone,
+  });
+  return { start: value(moved.start), end: value(moved.end) };
+}
+
 export async function updateOutlookEvent(
   accountId: string,
   userId: string,
@@ -584,6 +652,23 @@ export async function updateOutlookEvent(
       event.mode === "series" && existingEvent.seriesMasterId
         ? existingEvent.seriesMasterId
         : eventId;
+    // The tapped occurrence's id changes only itself; the series' id would
+    // change every occurrence.
+    if (event.mode === "single" && existingEvent.type === "seriesMaster") {
+      throw new EventChangeRefusal(
+        "Open one occurrence to change only that one."
+      );
+    }
+    // "All events": the series moves by what this occurrence moved by.
+    const seriesTimes =
+      targetEventId === eventId
+        ? null
+        : await outlookSeriesTimes(
+            client,
+            `/me/calendars/${calendarId}/events/${targetEventId}`,
+            existingEvent,
+            event
+          );
 
     // Convert RRule to Outlook recurrence pattern if present
     let recurrence;
@@ -635,18 +720,22 @@ export async function updateOutlookEvent(
               content: event.description,
             }
           : undefined,
-        start: startDate
-          ? {
-              dateTime: startDate.toISOString(),
-              timeZone,
-            }
-          : undefined,
-        end: endDate
-          ? {
-              dateTime: endDate.toISOString(),
-              timeZone,
-            }
-          : undefined,
+        start: seriesTimes
+          ? seriesTimes.start
+          : startDate
+            ? {
+                dateTime: startDate.toISOString(),
+                timeZone,
+              }
+            : undefined,
+        end: seriesTimes
+          ? seriesTimes.end
+          : endDate
+            ? {
+                dateTime: endDate.toISOString(),
+                timeZone,
+              }
+            : undefined,
         location: event.location ? { displayName: event.location } : undefined,
         isAllDay: event.allDay,
         recurrence,
@@ -778,92 +867,4 @@ function convertRRuleToOutlookRecurrence(rrule: RRule) {
   }
 
   return { pattern, range };
-}
-
-export function convertOutlookRecurrenceToRRule(recurrence: {
-  pattern: {
-    type: string;
-    interval: number;
-    daysOfWeek?: string[];
-    dayOfMonth?: number;
-    month?: number;
-    firstDayOfWeek?: string;
-    index?: string;
-  };
-  range: {
-    type: string;
-    startDate: string;
-    endDate?: string;
-    numberOfOccurrences?: number;
-    recurrenceTimeZone?: string;
-  };
-}): string {
-  // Convert Outlook's relativemonthly to standard monthly with BYDAY
-  let freq = recurrence.pattern.type.toUpperCase();
-  if (freq === "RELATIVEMONTHLY") {
-    freq = "MONTHLY";
-  }
-
-  const interval = recurrence.pattern.interval;
-  const parts = [`FREQ=${freq}`, `INTERVAL=${interval}`];
-
-  // Add BYDAY for weekly recurrence or relativemonthly
-  if (
-    recurrence.pattern.daysOfWeek &&
-    recurrence.pattern.daysOfWeek.length > 0
-  ) {
-    // For relativemonthly, we need to add the week index (e.g., -1 for last, 1 for first)
-    if (
-      recurrence.pattern.type === "relativemonthly" &&
-      recurrence.pattern.index
-    ) {
-      const weekIndex =
-        {
-          first: 1,
-          second: 2,
-          third: 3,
-          fourth: 4,
-          last: -1,
-        }[recurrence.pattern.index.toLowerCase()] || 1;
-
-      const days = recurrence.pattern.daysOfWeek
-        .map((day) => `${weekIndex}${day.slice(0, 2).toUpperCase()}`)
-        .join(",");
-      parts.push(`BYDAY=${days}`);
-    } else {
-      // Regular weekly recurrence
-      const days = recurrence.pattern.daysOfWeek
-        .map((day) => day.slice(0, 2).toUpperCase())
-        .join(",");
-      parts.push(`BYDAY=${days}`);
-    }
-  }
-
-  // Add BYMONTHDAY for monthly recurrence
-  if (recurrence.pattern.dayOfMonth) {
-    parts.push(`BYMONTHDAY=${recurrence.pattern.dayOfMonth}`);
-  }
-
-  // Add BYMONTH for yearly recurrence
-  if (recurrence.pattern.month) {
-    parts.push(`BYMONTH=${recurrence.pattern.month}`);
-  }
-
-  // Add COUNT or UNTIL for end date
-  if (
-    recurrence.range.type === "numbered" &&
-    recurrence.range.numberOfOccurrences
-  ) {
-    parts.push(`COUNT=${recurrence.range.numberOfOccurrences}`);
-  } else if (recurrence.range.type === "endDate" && recurrence.range.endDate) {
-    // Convert the date to YYYYMMDD format without hyphens
-    const untilDate = recurrence.range.endDate.replace(/-/g, "");
-    parts.push(`UNTIL=${untilDate}T235959Z`);
-  }
-
-  // Add DTSTART
-  const dtstart = recurrence.range.startDate.replace(/-/g, "");
-  parts.push(`DTSTART=${dtstart}T000000Z`);
-
-  return `RRULE:${parts.join(";")}`;
 }

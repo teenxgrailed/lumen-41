@@ -1,5 +1,6 @@
 import { newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
+import { EDITING_MS } from "@/lib/queue/intervals";
 import {
   getAccountLifecycleQueue,
   getBugReportSyncQueue,
@@ -116,6 +117,49 @@ export async function enqueueReschedule(userId: string, runId?: string) {
   const queue = getRescheduleQueue();
   const jobId = runId ? `reschedule-run-${runId}` : `reschedule-${userId}`;
   return addOrTrail(queue, "reschedule-user", { userId, runId }, jobId);
+}
+
+/** The hourly replan of one person; a waiting one is not doubled. */
+export async function enqueueAutoPlan(userId: string) {
+  if (await skipWhenUnconfigured("reschedule")) return null;
+  const queue = getRescheduleQueue();
+  return addOrTrail(
+    queue,
+    "auto-plan",
+    { userId, automatic: true },
+    `auto-plan-${userId}`
+  );
+}
+
+/** Due just past the time `runAutoPlan` leaves an edited task alone. */
+const EDIT_REPLAN_DELAY_MS = EDITING_MS + 10_000;
+
+/**
+ * The replan after edits. One waits per person: a further edit replaces it,
+ * which pushes it back and keeps every edited task on it.
+ */
+export async function enqueueEditReplan(userId: string, taskIds: string[]) {
+  if (await skipWhenUnconfigured("reschedule")) return null;
+  const queue = getRescheduleQueue();
+  let jobId = `edit-replan-${userId}`;
+  let held = await queue.getJob(jobId);
+  // One is running: this edit gets the next one.
+  if (held && (await held.getState()) === "active") {
+    jobId = `${jobId}-next`;
+    held = await queue.getJob(jobId);
+  }
+  const edited = new Set([...(held?.data.edited ?? []), ...taskIds]);
+  if (held) await held.remove();
+  return queue.add(
+    "auto-plan",
+    { userId, automatic: true, edited: [...edited].slice(-500) },
+    {
+      jobId,
+      delay: EDIT_REPLAN_DELAY_MS,
+      removeOnComplete: true,
+      removeOnFail: true,
+    }
+  );
 }
 
 export async function enqueueWebhookRenew(options?: {
