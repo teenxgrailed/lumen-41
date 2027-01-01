@@ -13,12 +13,23 @@ Expired rows need no schedule: the worker removes them daily at 02:30 UTC
 (logs past their retention, expired idempotency records, scheduling runs older
 than 30 days). `POST /api/logs/cleanup` runs the same cleanup by hand. A log
 row's retention is set when it is written: error 30 days, warn 14, info 7,
-debug 3, unless the log settings say otherwise.
+debug 3, unless the log settings say otherwise. Before a log row goes it is
+counted in `LogSummary` (day, level, source, kind of message; nothing about a
+person), readable with `needt_admin_logs` kind `summary`. The kinds come from
+`node scripts/generate-log-kinds.mjs`; run it after adding log messages.
 
 The reschedule endpoint has a 45-second application budget, persists its
 pending batch before enqueueing work, processes at most 50 users, and resumes
 on the next invocation. Per-user `cronWindow:userId` deduplication makes an
 interrupted batch safe to replay.
+
+## Periodic jobs
+
+The worker's scheduled jobs are listed in `src/lib/queue/periodic.ts`. A job is
+late after two intervals without a good run (ten minutes at least), counted
+from its first registration until it has run once. Late jobs show on
+Admin → Operations and as `overdueJobs` in `needt_admin_overview`; they raise a
+warning (Sentry and the log, no mail). A new scheduled job goes into that list.
 
 ## Backups and restore drill
 

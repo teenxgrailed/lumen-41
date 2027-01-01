@@ -1,34 +1,11 @@
 import { reapSchedulingRuns } from "@/services/scheduling/runs";
 
-import { newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
-import { prisma } from "@/lib/prisma";
 import { reapExpiredIdempotencyRecords } from "@/lib/pwa/offline-mutation";
 
+import { deleteExpiredLogs } from "./log-expiry";
+
 const LOG_SOURCE = "DailyCleanup";
-
-/** Rows per delete, so a long backlog never becomes one huge statement. */
-export const LOG_DELETE_BATCH = 5_000;
-
-/** Every log row past its `expiresAt` (set from the retention when written). */
-export async function deleteExpiredLogs(): Promise<number> {
-  const before = newDate();
-  let total = 0;
-  for (;;) {
-    const rows = await prisma.log.findMany({
-      where: { expiresAt: { lt: before } },
-      select: { id: true },
-      take: LOG_DELETE_BATCH,
-    });
-    if (!rows.length) return total;
-    const { count } = await prisma.log.deleteMany({
-      where: { id: { in: rows.map((row) => row.id) } },
-    });
-    total += count;
-    // Nothing went (someone else is deleting them): stop rather than spin.
-    if (!count || rows.length < LOG_DELETE_BATCH) return total;
-  }
-}
 
 export interface CleanupSummary {
   logs: number;

@@ -4,7 +4,7 @@ import { getAdminDelivery } from "@/services/admin/delivery";
 import { listAdminFeatureFlags } from "@/services/admin/feature-flags";
 import { getAdminGrowth } from "@/services/admin/growth";
 import { getAdminHiddenCalendarEvents } from "@/services/admin/hidden-calendar-events";
-import { queryAdminLogs } from "@/services/admin/logs";
+import { queryAdminLogs, queryLogSummary } from "@/services/admin/logs";
 import { getAdminOperations } from "@/services/admin/operations";
 import {
   getAdminOverview,
@@ -14,6 +14,10 @@ import { getAdminSignInMethods } from "@/services/admin/sign-in-methods";
 import { getAdminUnplannedTasks } from "@/services/admin/unplanned-tasks";
 import { getAdminUserDetail, searchAdminUsers } from "@/services/admin/users";
 import { listBugReports } from "@/services/bug-reports/bug-report-service";
+import {
+  overdueJobs,
+  periodicStates,
+} from "@/services/operations/periodic-runs";
 import { createAnnouncement } from "@/services/popups/announcements";
 import { planTrialEndNotices } from "@/services/trials/trial-end-notice";
 import { z } from "zod";
@@ -158,7 +162,7 @@ export const ADMIN_TOOLS: McpTool[] = [
   defineAdminTool({
     name: "needt_admin_overview",
     description:
-      "Admin only, read only. The Admin Overview in numbers: total users, sign-ups today and in the last 7 days, confirmed vs unconfirmed email, paying plans (Pro, Lifetime), active trials, Free, waitlist size, whether sign-ups are open, every feature flag's state, and growth against the goal (weekly actives and paying people vs 300 and 100 by 05.05.2027, trials counted separately, 8-week trend). MRR is not computed (Pro monthly and yearly are not told apart) and comes back null. Needs needt.admin.read.",
+      "Admin only, read only. The Admin Overview in numbers: total users, sign-ups today and in the last 7 days, confirmed vs unconfirmed email, paying plans (Pro, Lifetime), active trials, Free, waitlist size, whether sign-ups are open, every feature flag's state, and growth against the goal (weekly actives and paying people vs 300 and 100 by 05.05.2027, trials counted separately, 8-week trend), and overdueJobs: the periodic background jobs that are late (id, last good run; an empty list means all ran). MRR is not computed (Pro monthly and yearly are not told apart) and comes back null. Needs needt.admin.read.",
     annotations: {
       title: "Admin overview",
       readOnlyHint: true,
@@ -169,7 +173,7 @@ export const ADMIN_TOOLS: McpTool[] = [
     input: z.object({}).strict(),
     invoke: (ctx) =>
       audited(ctx, "needt_admin_overview", {}, async () => {
-        const [overview, signups, flags, growth] = await Promise.all([
+        const [overview, signups, flags, growth, periodic] = await Promise.all([
           getAdminOverview(),
           getAdminSignupStats(),
           listAdminFeatureFlags(),
@@ -178,8 +182,23 @@ export const ADMIN_TOOLS: McpTool[] = [
             await logger.error("Admin growth failed", { error }, LOG_SOURCE);
             return null;
           }),
+          periodicStates().catch(async (error) => {
+            await logger.error(
+              "Periodic job state failed",
+              { error },
+              LOG_SOURCE
+            );
+            return null;
+          }),
         ]);
         return {
+          /* Null when it could not be read, which is not "nothing is late". */
+          overdueJobs:
+            periodic &&
+            overdueJobs(periodic).map((job) => ({
+              id: job.id,
+              lastSucceededAt: iso(job.lastSucceededAt),
+            })),
           users: {
             total: overview.users.total,
             newLast7Days: overview.users.newLast7Days,
@@ -454,7 +473,7 @@ export const ADMIN_TOOLS: McpTool[] = [
   defineAdminTool({
     name: "needt_admin_logs",
     description:
-      "Admin only, read only. kind app (default): the application log the admin log viewer shows, newest first, filter by level (ERROR, WARN, INFO, DEBUG), source, text and from/to (ISO time); secret-looking metadata keys are dropped. kind audit: the admin audit log (who changed which account, and MCP admin reads). kind jobs: what Operations shows — queue depth, cron state, last good run per source, recent failed scheduling runs, which services are configured. Paged, at most 50 rows. Needs needt.admin.read.",
+      "Admin only, read only. kind app (default): the application log the admin log viewer shows, newest first, filter by level (ERROR, WARN, INFO, DEBUG), source, text and from/to (ISO time); secret-looking metadata keys are dropped. kind audit: the admin audit log (who changed which account, and MCP admin reads). kind jobs: what Operations shows — queue depth, cron state, last good run per source, recent failed scheduling runs, which services are configured. kind summary: what the daily cleanup has removed from the application log, as counts by day, level, source and kind of message (no text about anyone), filter by level, source, from/to. Paged, at most 50 rows. Needs needt.admin.read.",
     annotations: {
       title: "Admin logs",
       readOnlyHint: true,
@@ -464,7 +483,7 @@ export const ADMIN_TOOLS: McpTool[] = [
     scopes: adminScopes,
     input: z
       .object({
-        kind: z.enum(["app", "audit", "jobs"]).optional(),
+        kind: z.enum(["app", "audit", "jobs", "summary"]).optional(),
         level: z.enum(["ERROR", "WARN", "INFO", "DEBUG"]).optional(),
         source: z.string().max(120).optional(),
         search: z.string().max(200).optional(),
@@ -482,6 +501,19 @@ export const ADMIN_TOOLS: McpTool[] = [
         "needt_admin_logs",
         { kind, level: args.level ?? null, page },
         async () => {
+          if (kind === "summary") {
+            return {
+              kind,
+              ...(await queryLogSummary({
+                level: args.level,
+                source: args.source,
+                from: args.from ? newDate(args.from) : undefined,
+                to: args.to ? newDate(args.to) : undefined,
+                page,
+                limit,
+              })),
+            };
+          }
           if (kind === "jobs") {
             const ops = await getAdminOperations();
             return {
@@ -499,7 +531,12 @@ export const ADMIN_TOOLS: McpTool[] = [
                 lastStartedAt: iso(cron.lastStartedAt),
                 lastSucceededAt: iso(cron.lastSucceededAt),
                 lastError: cap(cron.lastError, LOG_MESSAGE_CAP),
+                neverRan: cron.neverRan,
                 overdue: cron.overdue,
+              })),
+              overdue: ops.overdue.map((job) => ({
+                id: job.id,
+                lastSucceededAt: iso(job.lastSucceededAt),
               })),
               lastSuccessfulBySource: ops.lastSuccessfulBySource.map((run) => ({
                 source: run.source,
