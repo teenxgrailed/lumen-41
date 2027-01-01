@@ -421,6 +421,19 @@ describeIntegration.each([
     expect((await stands(task)).on).toBeNull();
   });
 
+  it("a change answers with the revision the next change has to start from", async () => {
+    let task = await typers[0][1]("Call Anna tomorrow");
+    await run();
+    for (const patch of [
+      { done: true },
+      { done: false },
+      { estimatedMinutes: 45 },
+    ]) {
+      task = await change(task, patch);
+      expect(task.updatedAt).toBe((await row(task)).updatedAt.toISOString());
+    }
+  });
+
   it("an event in the person's own calendar follows a task the run moved", async () => {
     const still = await typers[0][1]("Call Anna tomorrow");
     const moved = await typers[0][1]("Call Bob tomorrow");

@@ -676,10 +676,18 @@ export async function PUT(
       }
     }
 
-    await completeOfflineMutation(offlineRecordId, updatedTask.updatedAt);
+    // Closing a task and the like write the row once more. The next change
+    // starts from the revision sent here, so it has to be the last one.
+    const stored = await prisma.task.findUnique({
+      where: { id },
+      select: { updatedAt: true },
+    });
+    const updatedAt = stored?.updatedAt ?? updatedTask.updatedAt;
+    await completeOfflineMutation(offlineRecordId, updatedAt);
     rescheduleRemindersSoon({ taskId: id });
     return NextResponse.json({
       ...withOriginPageId(updatedTask),
+      updatedAt,
       ...(alreadyDone && { recurringAlreadyDone: alreadyDone }),
     });
   } catch (error) {
