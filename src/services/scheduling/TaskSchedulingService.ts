@@ -330,7 +330,7 @@ function buildPreferences(
     ),
     bufferMinutes: legacySettings.bufferMinutes,
     maxDeepWorkPerDay: 180,
-    minBreakMinutes: 15,
+    minBreakMinutes: Math.min(15, legacySettings.bufferMinutes),
     autoRescheduleOnMiss: true,
     enableBodyDoubling: false,
     enableTaskBatching: true,
