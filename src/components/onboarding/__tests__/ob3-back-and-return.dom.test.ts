@@ -22,6 +22,7 @@ jest.mock("@/styles/onboarding/ob3.css", () => ({}));
 jest.mock("@/styles/onboarding-entry.css", () => ({}));
 jest.mock("@/lib/needt3/fonts", () => ({ V3_FONT_CLASSES: "" }));
 jest.mock("next-auth/react", () => ({ signIn: jest.fn(async () => ({})) }));
+jest.mock("../WarmApp", () => ({ WarmApp: () => null }));
 jest.mock("../Ob3Sky", () => ({ Ob3Sky: () => null }));
 jest.mock("@/components/needt3/phone/auth/BarStyleStep", () => ({
   BarStyleStep: () => null,
