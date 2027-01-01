@@ -20,12 +20,16 @@
 .features main .ag-more-l { font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .features main .ag-glass::before { display: none; }
 .features main .ag-chip { box-shadow: inset 0 0 0 1px rgba(255,255,255,.9), 0 0 0 1px rgba(10,13,18,.07); }
+.features main .u-chips { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px; }
+.features main .u-chip b { display: block; margin-bottom: 4px; font: 600 15px/1.4 var(--sans); color: var(--ink); }
+.features main .u-chip > span:last-child { display: block; font: 400 15px/1.5 var(--sans); color: var(--ink-2); }
 .features main .ag-ci { box-shadow: 0 0 0 1px color-mix(in srgb, var(--g) 30%, transparent); }
 .features main .map-sec { height: auto; }   /* .night in styles.css would force 165vh and leave a black gap */
 .features main .map-sec::before { display: none; }
 .features main .am-frame { box-shadow: 0 0 0 1px rgba(255,255,255,.08); }
 
 @media (max-width: 860px) {
+  .features main .u-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 20px; }
   .features main .sec { padding: 136px 0; }
   .features main .ag-sec { padding-bottom: 88px; }
   .features main .h2 { margin-top: 16px; }

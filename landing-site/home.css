@@ -245,6 +245,8 @@
 
   .hs-mail .hs-obj { margin: 0; } .ml { border-radius: 22px; padding: 0 12px 250px; } .ml-two { display: block; } .ml-ac { display: none; } .ml-top { height: 66px; } .ml-top strong { margin-left: 6px; } .ml-top .seg span { display: none; } .ml-r:nth-of-type(n+4) { display: none; }
   .ml-msg { position: absolute; left: -8px; right: -8px; bottom: -30px; margin: 0; padding: 16px; border-radius: 22px; box-shadow: 0 0 0 1px rgba(0,0,0,.09), 0 34px 60px -14px rgba(26,28,30,.38); min-height: 262px; } .ml-msg h3, .ml-msg p, .ml-from { display: none; } .menu-pop { left: 10px; right: 10px; top: 62px; width: auto; box-shadow: none; padding: 6px; } .hs-mail.sec { padding-bottom: 118px; }
+  /* The menu closes on the message it was made from, as on the wide page. */
+  .is-done .ml-msg h3, .is-done .ml-msg p { display: block; } .is-done .ml-msg .ml-from { display: flex; }
 
   .mem-b { width: calc(100% - 32px); margin-top: 40px; padding: 14px 12px 0; } .mem-g { height: 520px; } .nt-dock span:nth-child(-n+3) { display: none; } .nt-dock > :nth-child(4) { padding-left: 22px; border-radius: 24px 0 0 24px; } .mem-b .nt-bar { overflow: hidden; } .mem-g { grid-template-columns: minmax(0, 1fr); align-content: start; } .mem-g > div:nth-child(2) { display: grid; } .mem.is-lift { margin: 0 -18px 4px; padding: 20px; } .is-lift p { font-size: 19px; line-height: 27px; } .mem { border-radius: 18px; }
 
