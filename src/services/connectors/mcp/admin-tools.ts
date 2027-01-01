@@ -336,7 +336,7 @@ export const ADMIN_TOOLS: McpTool[] = [
   defineAdminTool({
     name: "needt_admin_reschedule_preview",
     description:
-      "Admin only, read only. What planning everybody's tasks again now would change, before it is scheduled to happen: a dry run of the scheduler for each person with auto-schedule settings (our own accounts left out), as sums only. People, people with a change, tasks moved (within an hour, the same day, another day), tasks that would get a time for the first time and tasks that would lose theirs. No names or titles. Nothing is changed. A call plans for at most about 40 seconds: when nextCursor is not null, call again with it and add the sums. Needs needt.admin.read.",
+      "Admin only, read only. What planning everybody's tasks again now would change, before it is scheduled to happen: a dry run of the scheduler for each person with auto-schedule settings (our own accounts left out), as sums only. People, people with a change, tasks moved (within an hour, the same day, another day), tasks that would get a time for the first time and tasks that would lose theirs. Also split by people seen in the last 14 days or not and by whether the present start has passed; for tasks still ahead, how many go earlier, later and past their Deadline; why tasks lose their time; and, for active people, how many would move again if the plan were run a second time (same moment and an hour later). No names or titles. Nothing is changed. A call plans for at most about 40 seconds: when nextCursor is not null, call again with it and add the sums. Needs needt.admin.read.",
     annotations: {
       title: "Admin reschedule preview",
       readOnlyHint: true,
