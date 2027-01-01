@@ -19,7 +19,7 @@ import {
   placeAt,
   toDate,
 } from "./derive";
-import type { V3Priority, V3Task, V3TaskPatch } from "./map";
+import type { V3NewTask, V3Priority, V3Task, V3TaskPatch } from "./map";
 import { hourOn, isOverdue, taskDay } from "./task-day";
 
 export type DayPart = "Morning" | "Afternoon" | "Evening" | "Anytime";
@@ -262,17 +262,15 @@ export interface CreateFields {
  * The draft a new task is created from. It lands on today unless the fields
  * say otherwise; a time places it (and fixes it) on that day.
  */
-export function createDraft(
-  f: CreateFields,
-  today: string
-): V3TaskPatch & { title: string } {
+export function createDraft(f: CreateFields, today: string): V3NewTask {
   const title = f.title.trim();
   const day = toDate(f.date, today);
   const hour = hourOfWord(f.time);
-  const base: V3TaskPatch & { title: string } = {
+  const base: V3NewTask = {
     title,
     estimatedMinutes: minutesOfWord(f.duration) ?? 30,
     dueDate: day ?? today,
+    ...(day == null && hour == null ? { dayByDefault: true } : {}),
   };
   if (hour != null)
     Object.assign(base, placeAt(base, day ?? today, hour, today));

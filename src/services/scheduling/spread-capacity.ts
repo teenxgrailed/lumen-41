@@ -8,6 +8,7 @@ import {
   occupiedMinutes,
   workingWindowsForRange,
 } from "@/services/scheduling/capacity";
+import type { Prisma } from "@prisma/client";
 
 import type { WorkspaceAccess } from "@/lib/auth/workspace-auth";
 import { workspaceDataScopeWhere } from "@/lib/auth/workspace-auth";
@@ -55,12 +56,14 @@ export function freeWorkingMinutes(
  */
 export async function loadSpreadDays(input: {
   userId: string;
-  workspace: WorkspaceAccess;
+  workspace: WorkspaceAccess | undefined;
   timeZone: string;
   today: string;
   days: number;
   now: Date;
   exclude: ReadonlySet<string>;
+  /** Read the tasks in the caller's transaction. */
+  db?: Pick<Prisma.TransactionClient, "task">;
 }): Promise<SpreadDay[]> {
   const { userId, timeZone, today, days, now } = input;
   const rangeStart = fromZonedTime(`${today}T00:00:00`, timeZone);
@@ -95,7 +98,7 @@ export async function loadSpreadDays(input: {
     }),
     pushedBlockExternalIds(userId),
     personalBusyBlocks(userId, rangeStart, rangeEnd),
-    prisma.task.findMany({
+    (input.db ?? prisma).task.findMany({
       where: {
         ...workspaceDataScopeWhere(input.workspace, userId),
         ...openTaskWhere(),

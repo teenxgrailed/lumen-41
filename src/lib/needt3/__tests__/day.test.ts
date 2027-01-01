@@ -207,6 +207,7 @@ describe("create", () => {
       title: "Call Anna",
       estimatedMinutes: 30,
       dueDate: TODAY,
+      dayByDefault: true,
     });
   });
   it("tomorrow 3pm 45m #project !asap places and fixes it", () => {

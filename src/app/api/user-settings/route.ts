@@ -7,6 +7,7 @@ import {
   parseV3Fields,
   userSettingsV3FieldsSchema,
 } from "@/lib/needt3/api-fields";
+import { NEW_TASKS_PREF, isNewTasksMode } from "@/lib/needt3/new-tasks";
 import {
   PREFS_FORBIDDEN_KEYS,
   PREFS_MAX_BYTES,
@@ -91,6 +92,11 @@ export async function PATCH(request: NextRequest) {
         { error: "Invalid sheetStyle" },
         { status: 400 }
       );
+    const newTasks = (rawPrefs as Record<string, unknown> | undefined)?.[
+      NEW_TASKS_PREF
+    ];
+    if (newTasks != null && !isNewTasksMode(newTasks))
+      return NextResponse.json({ error: "Invalid newTasks" }, { status: 400 });
     // "Open Needt on" is one of four names; the last screen is a local app
     // path (it ends up in a redirect) and is stamped here with the server's
     // clock, so a device with a wrong clock cannot make it fresh or stale.

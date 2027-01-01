@@ -5,6 +5,7 @@ import {
 } from "@/services/ai/reschedule-preview";
 import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
 import { NOT_IN_SOMEDAY } from "@/services/scheduling/candidates";
+import { wantsNoHours } from "@/services/tasks/new-task-day";
 import { z } from "zod";
 
 import { recordActivation } from "@/lib/activation-events";
@@ -111,6 +112,9 @@ export const TAKE_DUE_LIMIT = 10;
  * roadmap, or owned by another app.
  */
 async function dueWithoutPlanning(ctx: OpContext) {
+  // "Just the day": the person said they want no hours, so none are handed
+  // out behind a button. A task they set to Auto is planned by the run itself.
+  if (await wantsNoHours(ctx.userId, ctx.tx)) return { ids: [], left: 0 };
   const timeZone = await userTimeZone(ctx.tx, ctx.userId);
   const today = formatInTimeZone(newDate(), timeZone, "yyyy-MM-dd");
   const where = {

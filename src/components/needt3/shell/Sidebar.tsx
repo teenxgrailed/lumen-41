@@ -33,7 +33,6 @@ import { budgetNavItem, isBudgetPath } from "@/lib/needt3/budget";
 import { clockOf } from "@/lib/needt3/focus";
 import { useAgentHubNav } from "@/lib/needt3/hooks/agent-hub";
 import { useBudgetNav } from "@/lib/needt3/hooks/budget";
-import { useRoadmapNav } from "@/lib/needt3/hooks/roadmap";
 import { useConnections } from "@/lib/needt3/hooks/connections";
 import { useCreateDoc, useDocs, useUpdateDoc } from "@/lib/needt3/hooks/docs";
 import { useEvents } from "@/lib/needt3/hooks/events";
@@ -48,9 +47,11 @@ import {
   useProjects,
   useUpdateProject,
 } from "@/lib/needt3/hooks/projects";
+import { useRoadmapNav } from "@/lib/needt3/hooks/roadmap";
 import { useSettings, useTimeZone } from "@/lib/needt3/hooks/settings";
 import { usePersonTasks } from "@/lib/needt3/hooks/tasks";
 import { isLearnPath, learnNavItem } from "@/lib/needt3/learn";
+import { newTasksMode } from "@/lib/needt3/new-tasks";
 import { isPro } from "@/lib/needt3/paywall";
 import { projectColor } from "@/lib/needt3/project-color";
 import { notify } from "@/lib/notifications";
@@ -665,7 +666,11 @@ export function Sidebar() {
 
   const taskList = useMemo(() => tasks.data ?? [], [tasks.data]);
   const progress = dayProgress(taskList, today);
-  const overdue = overdueCount(taskList, today);
+  const overdue = overdueCount(
+    taskList,
+    today,
+    newTasksMode(settings.data?.prefs) === "day"
+  );
   const unread = showMail ? unreadCount(mail.data ?? []) : 0;
   const cal = showCal ? nextEventBadge(events.data ?? [], now) : null;
   const down = (connections.data ?? []).filter((c) => c.state !== "connected");
@@ -1025,7 +1030,10 @@ export function Sidebar() {
 
           {/* Roadmap: a place of its own while the project_roadmap flag is on. */}
           {roadmapNav.enabled ? (
-            <div className="sb-tile shell-sidebar-sb-roadmap" data-sb-roadmap="">
+            <div
+              className="sb-tile shell-sidebar-sb-roadmap"
+              data-sb-roadmap=""
+            >
               <SbRow
                 href="/roadmap"
                 label="Roadmap"

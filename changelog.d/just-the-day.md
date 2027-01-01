@@ -1,0 +1,1 @@
+- Settings → Your day → New tasks: choose "Just the day" and new tasks get a day with room and no hour. A time you type still stays, and tasks you already have do not change. Such tasks do not count towards the auto-scheduled tasks of a plan.

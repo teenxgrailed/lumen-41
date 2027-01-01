@@ -3,6 +3,7 @@ import {
   updatePlanSettings,
 } from "@/services/day-plan/settings";
 import { userTimeZone } from "@/services/day-plan/settings";
+import { justTheDay } from "@/services/tasks/new-task-day";
 import { updateTaskFields } from "@/services/tasks/task-update";
 import { WorkspaceRole } from "@prisma/client";
 
@@ -294,8 +295,10 @@ export async function addTask(
   if (!title)
     return { message: message("reply", ADD_EMPTY_TEXT), created: false };
   const workspaceId = (await ensurePersonalWorkspaceRow(userId)).id;
+  const dayOnly = await justTheDay({ userId });
   await prisma.task.create({
     data: {
+      ...dayOnly,
       title,
       // //todo the Telegram card for a task shows no icon yet; the stored brand is what it will read.
       icon: iconOnCreate(title),

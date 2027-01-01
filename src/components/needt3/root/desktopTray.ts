@@ -128,13 +128,17 @@ export function trayState(input: {
   nowMs?: number;
   /** Settings -> Desktop -> Dock badge: off sends overdue 0 (no badge). */
   dockBadge?: boolean;
+  /** "Just the day": a past day alone does not light the Dock badge. */
+  justTheDay?: boolean;
 }): DesktopTrayState | null {
   if (!input.tasks) return null;
   const nowMs = input.nowMs ?? newDate().getTime();
   return {
     open: badgeCount(input.tasks, input.today),
     overdue:
-      input.dockBadge === false ? 0 : overdueCount(input.tasks, input.today),
+      input.dockBadge === false
+        ? 0
+        : overdueCount(input.tasks, input.today, input.justTheDay),
     next: nextTasks(input.tasks, input.today, input.nowHour),
     focus: focusLine(input.focus, nowMs),
     focusRun: focusRunOf(input.focus, nowMs, input.tasks),

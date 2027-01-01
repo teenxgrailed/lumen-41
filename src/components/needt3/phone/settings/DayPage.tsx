@@ -11,11 +11,17 @@ import {
   highEnergyColumns,
   useHasChronotype,
 } from "@/lib/needt3/hooks/energy-curve";
+import { useNewTasksMode } from "@/lib/needt3/hooks/new-tasks";
 import {
   useSetPref,
   useSettings,
   useUpdateSettings,
 } from "@/lib/needt3/hooks/settings";
+import {
+  NEW_TASKS_HINT,
+  NEW_TASKS_OPTIONS,
+  isNewTasksMode,
+} from "@/lib/needt3/new-tasks";
 import { type WeekHours, legacyColumns, weekIsValid } from "@/lib/work-week";
 
 import { zoneOptions } from "../../settings/DaySection";
@@ -52,6 +58,7 @@ export function DayPage() {
   const schedule = useSchedule();
   const setSchedule = useUpdateSchedule();
   const [open, setOpen] = useState(false);
+  const newTasks = useNewTasksMode();
   const s = settings.data;
   const sch = schedule.data;
   const energy = highEnergyChoice(sch, useHasChronotype());
@@ -109,6 +116,26 @@ export function DayPage() {
           options={zoneOptions(s?.timeZone ?? "UTC")}
           disabled={!s}
           onChange={(v) => save({ timeZone: v })}
+        />
+      </PsGroup>
+      <PsGroup hint={NEW_TASKS_HINT}>
+        <PsRow
+          title="New tasks"
+          control={
+            <PsSeg
+              label="New tasks"
+              value={newTasks.mode}
+              options={NEW_TASKS_OPTIONS}
+              disabled={!newTasks.loaded}
+              onChange={(v) => {
+                if (isNewTasksMode(v))
+                  void newTasks
+                    .set(v)
+                    .then((saved) => saved && mark())
+                    .catch(noop);
+              }}
+            />
+          }
         />
       </PsGroup>
       <PhonePersonalDefaults />

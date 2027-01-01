@@ -15,7 +15,7 @@ import {
 import { toLocalDateKey } from "@/lib/date-utils";
 import { createDraft } from "@/lib/needt3/day";
 import { toDate } from "@/lib/needt3/derive";
-import type { V3Project, V3TaskPatch } from "@/lib/needt3/map";
+import type { V3NewTask, V3Project } from "@/lib/needt3/map";
 import { projectColor } from "@/lib/needt3/project-color";
 import { MONTHS } from "@/lib/needt/fixture";
 
@@ -46,7 +46,7 @@ function dayOfFacet(facet: { text: string; on: Date }, today: string): string {
 }
 
 export interface ComposedTask {
-  draft: V3TaskPatch & { title: string };
+  draft: V3NewTask;
   /** Everything after a `/` in the line: parts of the task, one level. */
   parts: string[];
 }
@@ -77,7 +77,11 @@ export function composeFromParse(
     },
     today
   );
-  if (f.deadline) draft.deadline = dayOfFacet(f.deadline, today);
+  if (f.deadline) {
+    draft.deadline = dayOfFacet(f.deadline, today);
+    // A limit was named: "Just the day" must not pick a day past it.
+    delete draft.dayByDefault;
+  }
   return { draft, parts: [...p.parts] };
 }
 

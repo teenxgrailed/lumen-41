@@ -1,6 +1,7 @@
 import { openPlanWhere } from "@/services/day-plan/open-plan";
 import { queueEasyStart } from "@/services/easy-start/queue";
 import { IDEA_NO_DATES } from "@/services/ideas/rules";
+import { justTheDay } from "@/services/tasks/new-task-day";
 import type { Task } from "@prisma/client";
 
 import { newDate } from "@/lib/date-utils";
@@ -163,8 +164,17 @@ export async function convertTask(
       "ideaSnoozedUntil",
       "ideaCheckedAt",
       "isAutoScheduled",
+      "dueDate",
+      "availableFrom",
     ];
     const fields = pickRestorable(task, keys);
+    // "Just the day": a day with room, and no hour.
+    const dayOnly = await justTheDay({
+      userId: ctx.userId,
+      workspace: ctx.workspace,
+      minutes: task.estimatedMinutes,
+      db: ctx.tx,
+    });
     const updated = await ctx.tx.task.update({
       where: { id: task.id },
       data: {
@@ -174,6 +184,7 @@ export async function convertTask(
         ideaCheckedAt: now,
         // A new task, as any other: the scheduler may place it later.
         isAutoScheduled: true,
+        ...dayOnly,
         ...activity(ctx, "UPDATED", task.workspaceId),
       },
       include: taskInclude,

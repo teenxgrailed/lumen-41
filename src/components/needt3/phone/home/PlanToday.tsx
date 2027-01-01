@@ -118,6 +118,7 @@ export function PlanHello({
  */
 function PlanLate({
   count,
+  left,
   spreadFirst,
   canSpread,
   busy,
@@ -125,6 +126,7 @@ function PlanLate({
   onMove,
 }: {
   count: number;
+  left?: string | null;
   spreadFirst: boolean;
   canSpread: boolean;
   busy: boolean;
@@ -133,7 +135,7 @@ function PlanLate({
 }) {
   return (
     <div className="dp-late" data-day-late="">
-      <span className="dp-late-n">{`${count} overdue`}</span>
+      <span className="dp-late-n">{left ?? `${count} overdue`}</span>
       <span className="dp-late-acts">
         {canSpread ? (
           <button
@@ -194,6 +196,7 @@ export function PlanToday({
   /** Overdue actions; left out when nothing is overdue. */
   late?: {
     count: number;
+    left?: string | null;
     spreadFirst: boolean;
     canSpread: boolean;
     busy: boolean;

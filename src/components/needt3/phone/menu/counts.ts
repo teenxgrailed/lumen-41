@@ -104,6 +104,8 @@ export interface CountsInput {
    * (left today, and the Calendar's "free") wait rather than jump.
    */
   planPending?: boolean;
+  /** "Just the day": a past day alone is not overdue. */
+  justTheDay?: boolean;
 }
 
 export function buildMenuCounts(i: CountsInput): MenuCounts {
@@ -114,7 +116,7 @@ export function buildMenuCounts(i: CountsInput): MenuCounts {
   if (i.tasks) {
     const open = i.tasks.filter((t) => !t.done);
     sum = daySummary(i.tasks, today, i.planPicks);
-    c.overdue = overdueCount(i.tasks, today);
+    c.overdue = overdueCount(i.tasks, today, i.justTheDay);
     // left today = open tasks of today's set (due or scheduled today)
     if (!i.planPending) c.today = sum.open;
     c.open = open.length;

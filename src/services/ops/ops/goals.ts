@@ -3,6 +3,7 @@ import {
   checkInView,
   loadGoalViews,
 } from "@/services/goals/progress";
+import { justTheDay } from "@/services/tasks/new-task-day";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 
@@ -819,6 +820,12 @@ export const goalConvertFromTask = defineOp({
             goalId: goal.id,
             isAutoScheduled: !part.done,
             autoScheduled: false,
+            // "Just the day": a part waits its turn, like a step of a stage.
+            ...(await justTheDay({
+              userId: task.assigneeId ?? ctx.userId,
+              noDay: true,
+              db: ctx.tx,
+            })),
             activities: {
               create: { workspaceId, actorId: ctx.userId, action: "CREATED" },
             },

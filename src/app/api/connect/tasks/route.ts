@@ -7,6 +7,7 @@ import { queueEasyStart } from "@/services/easy-start/queue";
 import { getPage } from "@/services/pages/page-service";
 import { checkStageLink } from "@/services/roadmap/stage-link";
 import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
+import { justTheDay } from "@/services/tasks/new-task-day";
 import {
   checkBlocker,
   entrySchema,
@@ -325,6 +326,23 @@ export async function POST(request: NextRequest) {
   }
   const placed = placement?.data ?? {};
   const deadline = body.deadline ? new Date(body.deadline) : null;
+  // The day to do it on, apart from any limit; nothing is planned before it.
+  const day = body.dueDate ? new Date(body.dueDate) : null;
+  if (day && Number.isNaN(day.getTime())) {
+    return NextResponse.json(
+      { error: "dueDate must be an ISO 8601 date" },
+      { status: 400 }
+    );
+  }
+  const dayOnly = await justTheDay({
+    userId,
+    workspace,
+    decided: body.start != null || body.autoSchedule != null,
+    dueDate: day ?? undefined,
+    deadline,
+    minutes: estimatedMinutes,
+    noDay: milestone === true || typeof roadmapStageId === "string",
+  });
 
   const task = await prisma.task.create({
     data: {
@@ -345,7 +363,9 @@ export async function POST(request: NextRequest) {
       deadline,
       // A deadline is also the due date; a placed task without one is due
       // on its placed day.
-      dueDate: deadline ?? placed.dueDate ?? null,
+      ...(day && !body.start
+        ? { dueDate: day, availableFrom: day }
+        : { dueDate: deadline ?? placed.dueDate ?? day }),
       priorityLevel: isPriority(body.priorityLevel)
         ? body.priorityLevel
         : "MEDIUM",
@@ -380,6 +400,7 @@ export async function POST(request: NextRequest) {
       scheduleLocked: placed.scheduleLocked ?? false,
       scheduledStart: placed.scheduledStart,
       scheduledEnd: placed.scheduledEnd,
+      ...dayOnly,
       isFrozen: false,
       isRecurring: recurrenceRule !== null,
       recurrenceRule,

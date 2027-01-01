@@ -1,5 +1,6 @@
 import { runOp } from "@/services/ops";
 import { userTimeZone } from "@/services/ops/helpers";
+import { wantsNoHours } from "@/services/tasks/new-task-day";
 
 import type { WorkspaceAccess } from "@/lib/auth/workspace-auth";
 import { workspaceDataScopeWhere } from "@/lib/auth/workspace-auth";
@@ -64,6 +65,8 @@ export function summarizePlan(input: {
   left?: number;
   timeZone: string;
   now?: Date;
+  /** The person is on "Just the day". */
+  justTheDay?: boolean;
 }): PlanSummary {
   const now = input.now ?? newDate();
   const dayKey = (date: Date) =>
@@ -105,7 +108,9 @@ export function summarizePlan(input: {
   if (!headline) {
     headline = input.unplaced.length
       ? "Nothing new fit"
-      : "Nothing to place. Every task Needt plans has a time";
+      : input.justTheDay
+        ? "Your tasks have a day, not an hour. Pick Auto on a task to give it one"
+        : "Nothing to place. Every task Needt plans has a time";
   }
   if (input.unplaced.length) {
     headline += `. ${plural(input.unplaced.length, "task", "tasks")} did not fit`;
@@ -156,15 +161,17 @@ export async function planMyDay(input: {
     actor: input.actor,
     runId: input.runId ?? null,
   });
-  const [unplaced, timeZone] = await Promise.all([
+  const [unplaced, timeZone, justTheDay] = await Promise.all([
     unplacedTasks(input.userId, input.workspace),
     userTimeZone(prisma, input.userId),
+    wantsNoHours(input.userId),
   ]);
   const summary = summarizePlan({
     changes: run.result.changes,
     unplaced,
     left: run.result.leftWithoutPlanning,
     timeZone,
+    justTheDay,
   });
   // A task taken on that found no room is a change too: Undo lets go of it.
   const changedAnything =

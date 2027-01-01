@@ -15,11 +15,8 @@ import {
   weekday,
 } from "@/lib/needt3/derive";
 import type { V3Priority, V3Task, V3TaskPatch } from "@/lib/needt3/map";
-import {
-  NOT_PLANNED_HINT,
-  PLACEMENT_WORD,
-  placementOf,
-} from "@/lib/needt3/placement";
+import { JUST_THE_DAY_HINT, placementWord } from "@/lib/needt3/new-tasks";
+import { NOT_PLANNED_HINT, placementOf } from "@/lib/needt3/placement";
 
 export const TD_PRIO: readonly [V3Priority, string][] = [
   ["urgent", "Urgent"],
@@ -198,7 +195,8 @@ type Sched = Pick<
   | "hardDeadline"
   | "scheduleId"
   | "scheduledStart"
->;
+> &
+  Partial<Pick<V3Task, "dueDate">>;
 
 /** Placement: Fixed = scheduleLocked; Auto lets Needt move it. */
 export const fixedPatch = (fixed: boolean): V3TaskPatch =>
@@ -233,10 +231,15 @@ export function isSchedDefault(t: Sched) {
 }
 
 /** "Fixed 09:30 · min block 25 min · hard deadline 4 Sep · Personal". */
-export function schedSummary(t: Sched, hoursName?: string | null) {
+export function schedSummary(
+  t: Sched,
+  hoursName?: string | null,
+  /** Given for a person on "Just the day": their today. */
+  today: string | null = null
+) {
   const time = timeLabel(t);
   return [
-    PLACEMENT_WORD[placementOf(t)] + (time ? ` ${time}` : ""),
+    placementWord(t, today) + (time ? ` ${time}` : ""),
     !t.splitAllowed
       ? "don’t split"
       : t.chunk
@@ -253,11 +256,13 @@ export function schedSummary(t: Sched, hoursName?: string | null) {
 
 /** The hint beside Placement. */
 export function placementHint(
-  t: Pick<Sched, "isFixed" | "auto" | "scheduledStart">
+  t: Pick<Sched, "isFixed" | "auto" | "scheduledStart" | "dueDate">,
+  today: string | null = null
 ) {
   const time = timeLabel(t);
   const placement = placementOf(t);
-  if (placement === "off") return NOT_PLANNED_HINT;
+  if (placement === "off")
+    return today && t.dueDate ? JUST_THE_DAY_HINT : NOT_PLANNED_HINT;
   if (placement === "fixed")
     return time ? `Stays at ${time}` : "Stays where you put it";
   return time ? `Planned ${time} — Needt may move it` : "Needt finds the slot";

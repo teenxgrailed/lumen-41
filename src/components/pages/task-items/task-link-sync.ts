@@ -264,7 +264,7 @@ export function taskCreateBody(
     title: action.title,
     status: action.checked ? "completed" : "todo",
     ...(action.due ? dayFields(toIso(action.due)) : {}),
-    ...(auto ? { isAutoScheduled: true } : {}),
+    ...(auto ? { isAutoScheduled: true, autoByDefault: true } : {}),
   };
 }
 

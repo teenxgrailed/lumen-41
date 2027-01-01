@@ -461,6 +461,16 @@ export type V3TaskPatch = Partial<
   >
 >;
 
+/** What a new task is created from. */
+export type V3NewTask = V3TaskPatch & {
+  title: string;
+  /**
+   * The app put today there because nobody named a day, so "Just the day" may
+   * pick one with room instead.
+   */
+  dayByDefault?: boolean;
+};
+
 /**
  * A v3 patch → the body `PUT /api/tasks/[id]` (or `POST /api/tasks`) takes.
  * Only keys present in the patch are written; `null` clears.
