@@ -16,7 +16,7 @@
   const play = {
     top: (s) => s.classList.add("is-in"),
     claude: () => {},
-    planner: async (s) => { await wait(900); s.classList.add("is-done"); },
+    planner: async (s) => { await wait(1300); s.classList.remove("is-before"); s.classList.add("is-done"); },   /* the meeting moves, then the tasks it displaced */
     agents: press,
     mail: press,
     memory: async (s) => { await wait(350); s.classList.remove("is-wait0"); },
@@ -35,6 +35,7 @@
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) return; io.unobserve(e.target); const s = e.target.closest("[data-play]"); play[s.id](s); }), { rootMargin: "0px 0px -30% 0px" });
     $$("[data-play]").forEach((s) => {
       s.classList.add("js-play"); if (s.id === "memory" || s.id === "budget") s.classList.add("is-wait0");
+      if (s.id === "planner") s.classList.add("is-before");
       const o = $$(".he-stage, .wk, .hs-obj, .mem-b, .fo-stage", s).find((x) => x.offsetHeight) || s; io.observe(o);
     });
   }
