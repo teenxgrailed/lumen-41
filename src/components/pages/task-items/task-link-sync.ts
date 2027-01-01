@@ -280,6 +280,8 @@ export function taskWriteBody(
   }
   if (patch.due !== undefined) {
     Object.assign(body, dayFields(patch.due ? toIso(patch.due) : null));
+    // No day: nothing to plan any more (`withoutPlacement`).
+    if (!patch.due) body.isAutoScheduled = false;
   }
   return body;
 }

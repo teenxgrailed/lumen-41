@@ -5,7 +5,8 @@ import { getPage } from "@/services/pages/page-service";
 import { rescheduleRemindersSoon } from "@/services/reminders/reminders";
 import { checkStageLink, freeStageSteps } from "@/services/roadmap/stage-link";
 import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
-import { deadlineForPatch, floorForPatch } from "@/services/tasks/deadline";
+import { pairForPatch } from "@/services/scheduling/day-floor";
+import { deadlineForPatch } from "@/services/tasks/deadline";
 import { findTaskProjectMoveConflict } from "@/services/tasks/dependencies";
 import {
   type RecurringAlreadyDone,
@@ -217,8 +218,9 @@ export async function updateTaskFields(input: {
   if (patch.dueDate !== undefined) updates.dueDate = patch.dueDate;
   const nextDeadline = deadlineForPatch(task, patch);
   if (nextDeadline !== undefined) updates.deadline = nextDeadline;
-  const nextFloor = floorForPatch(task, patch);
-  if (nextFloor !== undefined) updates.availableFrom = nextFloor;
+  // Here a due date is a limit, also on a task typed in the app for a day.
+  const pair = pairForPatch(task, patch.dueDate, "limit");
+  if (pair !== undefined) updates.availableFrom = pair;
   if (patch.estimatedMinutes !== undefined) {
     updates.estimatedMinutes = patch.estimatedMinutes;
     updates.duration = patch.estimatedMinutes;

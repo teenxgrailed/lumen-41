@@ -31,6 +31,20 @@ export const NOT_PLANNED_HINT =
   "Needt won’t give it a time. Pick Auto to plan it";
 
 /**
+ * A day typed or picked in the app is the day to do the task on, so nothing is
+ * planned before it: the day goes out twice, as the due date and as "not
+ * before". A patch that says `notBefore` itself is right; one that leaves the
+ * day alone leaves both alone.
+ */
+export function withChosenDay<T extends V3TaskPatch>(
+  patch: T
+): T & Pick<V3TaskPatch, "notBefore"> {
+  return patch.dueDate === undefined || patch.notBefore !== undefined
+    ? patch
+    : { ...patch, notBefore: patch.dueDate };
+}
+
+/**
  * Whether Needt finds the time. A new task with a day and no clock is Needt's
  * to place: the card says "Auto", and Plan my day looks only at tasks that
  * carry the flag. Without it a task typed in the app never got a time.

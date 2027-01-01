@@ -4,6 +4,7 @@ import { PUT } from "@/app/api/tasks/[id]/route";
 import { POST } from "@/app/api/tasks/route";
 import { sendToSomeday } from "@/services/day-plan/someday";
 import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
+import { updateTaskFields } from "@/services/tasks/task-update";
 import { WorkspaceKind, WorkspaceRole } from "@prisma/client";
 
 import {
@@ -12,6 +13,7 @@ import {
 } from "@/components/needt3/composer/parse";
 import {
   datePatch,
+  duplicateDraft,
   timePatch,
 } from "@/components/needt3/dialogs/TaskDialogModel";
 import { leftoverPatch } from "@/components/needt3/home/finish";
@@ -33,7 +35,11 @@ import {
   taskFromApi,
   taskPatchToApi,
 } from "@/lib/needt3/map";
-import { withPlacement, withoutPlacement } from "@/lib/needt3/placement";
+import {
+  withChosenDay,
+  withPlacement,
+  withoutPlacement,
+} from "@/lib/needt3/placement";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -171,7 +177,7 @@ describeIntegration.each([
   const send = (draft: V3TaskPatch) =>
     call("POST", null, {
       priority: "none",
-      ...taskPatchToApi(withPlacement(draft), tz),
+      ...taskPatchToApi(withPlacement(withChosenDay(draft)), tz),
       defaultReminders: false,
     });
   const today = () => formatInTimeZone(new Date(), tz, "yyyy-MM-dd");
@@ -196,7 +202,11 @@ describeIntegration.each([
     ],
   ];
   const change = (task: V3Task, patch: V3TaskPatch) =>
-    call("PUT", task.id, taskPatchToApi(withoutPlacement(patch), tz));
+    call(
+      "PUT",
+      task.id,
+      taskPatchToApi(withoutPlacement(withChosenDay(patch)), tz)
+    );
   const run = () => scheduleAllTasksForUser(userId, {});
   const row = (task: { id: string }) =>
     prisma.task.findUniqueOrThrow({
@@ -267,29 +277,76 @@ describeIntegration.each([
     expect((await stands(task)).on).toBe(WEDNESDAY);
   });
 
-  it("a date from a connected AI or an older task is still a limit", async () => {
-    const make = (title: string, dueDate: Date) =>
-      prisma.task.create({
-        data: {
-          title,
-          status: "todo",
-          userId,
-          assigneeId: userId,
-          workspaceId: workspace.workspaceId,
-          estimatedMinutes: 30,
-          isAutoScheduled: true,
-          dueDate,
-        },
-      });
-    const utc = await make("By Friday", new Date(`${FRIDAY}T00:00:00.000Z`));
-    const local = await make(
-      "By Friday, the app's way",
-      fromZonedTime(`${FRIDAY}T00:00:00`, tz)
-    );
-    const now = await make("Today", fromZonedTime(`${MONDAY}T00:00:00`, tz));
+  /** As a connected AI stores it: a limit, at UTC midnight. */
+  const byFriday = () =>
+    prisma.task.create({
+      data: {
+        title: "By Friday",
+        status: "todo",
+        userId,
+        assigneeId: userId,
+        workspaceId: workspace.workspaceId,
+        estimatedMinutes: 30,
+        isAutoScheduled: true,
+        dueDate: new Date(`${FRIDAY}T00:00:00.000Z`),
+      },
+    });
+  const seen = async (task: { id: string }) =>
+    taskFromApi((await asApi(task)) as ApiTask, tz);
+
+  describe.each(typers)("a limit in the line, %s", (_, type) => {
+    it('"by friday" may be done before it', async () => {
+      const task = await type("Report by friday");
+      await run();
+      expect((await stands(task)).on).toBe(MONDAY);
+    });
+
+    it('"tomorrow by friday" is tomorrow', async () => {
+      const task = await type("Report tomorrow by friday");
+      await run();
+      expect(await stands(task)).toEqual({ on: TUESDAY, risk: false });
+    });
+  });
+
+  it("Undo after a move gives a connected AI's task its limit back", async () => {
+    const before = await seen(await byFriday());
+    await change(before, datePatch(before, WEDNESDAY, MONDAY));
     await run();
-    for (const task of [utc, local, now])
-      expect(await stands(task)).toEqual({ on: MONDAY, risk: false });
+    expect((await stands(before)).on).toBe(WEDNESDAY);
+
+    // What Undo sends: the old value of every field the move wrote.
+    const { dueDate, notBefore } = before;
+    await change(before, { dueDate, notBefore });
+    await run();
+    expect((await stands(before)).on).toBe(MONDAY);
+  });
+
+  it("a limit a connected AI sets on a typed task is not its day", async () => {
+    const task = await typers[0][1]("Call Anna tomorrow");
+    const result = await updateTaskFields({
+      userId,
+      workspace,
+      taskId: task.id,
+      patch: { dueDate: new Date(`${FRIDAY}T00:00:00.000Z`) },
+    } as Parameters<typeof updateTaskFields>[0]);
+    expect(result.ok).toBe(true);
+    await run();
+    expect((await stands(task)).on).toBe(MONDAY);
+  });
+
+  it("a copy means what the task meant", async () => {
+    const limit = await seen(await byFriday());
+    const day = await typers[0][1]("Call Anna friday");
+    const off = await typers[0][1]("Call Bob tomorrow");
+    await change(off, timePatch(off, null, MONDAY)!);
+    const copies = [];
+    for (const task of [limit, await seen(day), await seen(off)])
+      copies.push(await send(duplicateDraft(task)));
+    await run();
+    await run();
+    expect(
+      await Promise.all(copies.map(async (c) => (await stands(c)).on))
+    ).toEqual([MONDAY, FRIDAY, null]);
   });
 
   it.each<[string, (t: V3Task) => V3TaskPatch]>([

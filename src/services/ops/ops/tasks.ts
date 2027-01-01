@@ -2,6 +2,7 @@ import { sendConnectorWebhook } from "@/services/connectors/webhooks";
 import { movedToLaterDay } from "@/services/easy-start/moves";
 import { queueEasyStart } from "@/services/easy-start/queue";
 import { ideaPatchRefused } from "@/services/ideas/rules";
+import { pairForPatch } from "@/services/scheduling/day-floor";
 import {
   SPREAD_DEFAULT_DAYS,
   spreadAcrossDays,
@@ -16,7 +17,7 @@ import {
   addTaskAttachment,
   deleteTaskAttachment,
 } from "@/services/tasks/attachments";
-import { deadlineForPatch, floorForPatch } from "@/services/tasks/deadline";
+import { deadlineForPatch } from "@/services/tasks/deadline";
 import {
   planRecurringCompletion,
   upsertRecurringOccurrence,
@@ -465,9 +466,9 @@ export const taskUpdate = defineOp({
       if (due !== undefined) {
         data.dueDate = due;
         keys.push("dueDate");
-        const floor = floorForPatch(task, { dueDate: due });
-        if (floor !== undefined) {
-          data.availableFrom = floor;
+        const pair = pairForPatch(task, due, "limit");
+        if (pair !== undefined) {
+          data.availableFrom = pair;
           keys.push("availableFrom");
         }
       }
@@ -964,9 +965,7 @@ export const taskMoveToDay = defineOp({
       data.scheduledEnd = newDate(task.scheduledEnd.getTime() + shiftMs);
     } else {
       data.dueDate = startOfZonedDay(input.date, timeZone);
-      data.availableFrom = floorForPatch(task, {
-        dueDate: data.dueDate as Date,
-      });
+      data.availableFrom = pairForPatch(task, data.dueDate as Date, "day");
     }
     // Always easy start: a move to a later day counts.
     const later = movedToLaterDay(
@@ -1454,7 +1453,7 @@ export const taskSpread = defineOp({
       const data: Prisma.TaskUncheckedUpdateInput = {};
       if (!input.notBefore || task.dueDate) {
         data.dueDate = dueDate;
-        data.availableFrom = floorForPatch(task, { dueDate });
+        data.availableFrom = pairForPatch(task, dueDate, "day");
         const deadline = deadlineForPatch(task, { dueDate });
         if (deadline !== undefined) data.deadline = deadline;
       }

@@ -24,7 +24,11 @@ import {
   taskFromApi,
   taskPatchToApi,
 } from "@/lib/needt3/map";
-import { withPlacement, withoutPlacement } from "@/lib/needt3/placement";
+import {
+  withChosenDay,
+  withPlacement,
+  withoutPlacement,
+} from "@/lib/needt3/placement";
 import { type TaskFilter, qk } from "@/lib/needt3/query-keys";
 import { serialByKey } from "@/lib/needt3/serial";
 import { tickClosesTask } from "@/lib/needt3/steps";
@@ -200,14 +204,17 @@ export function useUpdateTask() {
         return saved;
       }),
   });
-  /* Here and not in `request`: Undo then knows planning was on, and its own
-     write goes out as it is. */
+  /* Here and not in `request`: Undo then knows what planning and the day were
+     before, and its own write goes out as it is. */
   const { mutateAsync } = write;
   return {
     ...write,
     mutateAsync: useCallback(
       (vars: UpdateVars) =>
-        mutateAsync({ ...vars, patch: withoutPlacement(vars.patch) }),
+        mutateAsync({
+          ...vars,
+          patch: withoutPlacement(withChosenDay(vars.patch)),
+        }),
       [mutateAsync]
     ),
   };
@@ -288,7 +295,7 @@ export function useCreateTask() {
           // the person (or the quick-add line) sets one. The API itself keeps
           // MEDIUM and the plan's default reminders for other clients.
           priority: "none",
-          ...taskPatchToApi(withPlacement(vars.draft), tz),
+          ...taskPatchToApi(withPlacement(withChosenDay(vars.draft)), tz),
           defaultReminders: false,
         }),
         tz

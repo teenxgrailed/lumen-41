@@ -7,7 +7,7 @@ import { IDEA_NO_DATES, ideaPatchRefused } from "@/services/ideas/rules";
 import { rescheduleRemindersSoon } from "@/services/reminders/reminders";
 import { checkStageLink, freeStageSteps } from "@/services/roadmap/stage-link";
 import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
-import { floorForPatch } from "@/services/tasks/deadline";
+import { pairForPatch } from "@/services/scheduling/day-floor";
 import { findTaskProjectMoveConflict } from "@/services/tasks/dependencies";
 import { hasForeignTagIds } from "@/services/tasks/labels";
 import { partsWaitsInclude } from "@/services/tasks/parts-waits";
@@ -440,13 +440,16 @@ export async function PUT(
     // one. Turning planning off has to clear both, or the next run takes it.
     if (updates.isAutoScheduled === false) updates.autoScheduled = false;
 
-    // The app sends the floor with the day; an older tab, and the next
-    // occurrence of a repeat, move only the day.
-    const floor = floorForPatch(task, {
-      dueDate: updates.dueDate as Date | null | undefined,
-      availableFrom: updates.availableFrom as Date | null | undefined,
-    });
-    if (floor !== undefined) updates.availableFrom = floor;
+    // The app sends the chosen day's pair itself; an older tab, and the next
+    // occurrence of a repeat, move only the due date.
+    if (!("availableFrom" in updates)) {
+      const pair = pairForPatch(
+        task,
+        updates.dueDate as Date | null | undefined,
+        "day"
+      );
+      if (pair !== undefined) updates.availableFrom = pair;
+    }
 
     // Find the project's task mapping if it exists
     let mappingId = null;

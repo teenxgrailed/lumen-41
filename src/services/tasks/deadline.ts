@@ -29,21 +29,3 @@ export function deadlineForPatch(
     ? patch.dueDate
     : undefined;
 }
-
-/**
- * The "not before" to write for a patch, or `undefined` to leave it alone. A
- * day picked in the app is stored in `dueDate` and `availableFrom` alike
- * (`scheduling/day-floor.ts`). The app sends both; whoever moves only the due
- * date drags the other along, or a task moved to Friday could still be planned
- * on the day it came from.
- */
-export function floorForPatch(
-  current: { dueDate: Date | null; availableFrom: Date | null },
-  patch: { dueDate?: Date | null; availableFrom?: Date | null }
-): Date | null | undefined {
-  if (patch.availableFrom !== undefined) return patch.availableFrom;
-  if (patch.dueDate === undefined || !current.availableFrom) return undefined;
-  return sameInstant(current.availableFrom, current.dueDate ?? null)
-    ? patch.dueDate
-    : undefined;
-}
