@@ -49,6 +49,13 @@ async function place(page: Page) {
   });
 }
 
+/** An address in the middle opens only once a task is there: walk to it. */
+async function toCats(page: Page) {
+  await place(page);
+  await next(page);
+  await screen(page, "cats");
+}
+
 for (const [name, viewport] of [
   ["desktop", DESKTOP],
   ["phone", PHONE],
@@ -159,15 +166,28 @@ test("a signed-out visitor cannot skip past the account screen", async ({
 test("the address of a screen that is gone still opens one", async ({
   page,
 }) => {
+  await place(page);
   await page.goto("/start?step=notify");
+  await expect(page.getByText("Workday hours")).toBeVisible();
+  await page.waitForTimeout(1000);
   await screen(page, "days");
+});
+
+test("an address in the middle with nothing said starts from the beginning", async ({
+  page,
+}) => {
+  await page.goto("/start?step=cats");
+  await expect(
+    page.getByLabel("One thing you have to do this week")
+  ).toBeVisible();
+  await screen(page, "tasks");
 });
 
 test.describe("onboarding v3 · desktop board", () => {
   test.use({ viewport: DESKTOP });
 
   test("areas are a 4-column board of at most 624 px", async ({ page }) => {
-    await page.goto("/start?step=cats");
+    await toCats(page);
     const cats = page.locator(".ob3-cats");
     await expect(cats).toBeVisible();
     const columns = await cats.evaluate(
@@ -191,7 +211,7 @@ test.describe("onboarding v3 · desktop board", () => {
         colorScheme: scheme,
       });
       const page = await ctx.newPage();
-      await page.goto("/start?step=cats");
+      await toCats(page);
       await expect(page.locator(".ob3")).toHaveClass(/is-light/);
       await shot(page, `desktop-cats-os-${scheme}`, testInfo);
       await ctx.close();
@@ -200,11 +220,11 @@ test.describe("onboarding v3 · desktop board", () => {
 });
 
 test.describe("onboarding v3 · API", () => {
-  test("the planner endpoint plans with the engine and refuses empty answers", async ({
+  test("the planner endpoint plans with the engine and refuses a week with no workdays", async ({
     request,
   }) => {
     const bad = await request.post("/api/onboarding/plan", {
-      data: { answers: {}, timeZone: "UTC" },
+      data: { answers: { workdays: [] }, timeZone: "UTC" },
     });
     expect(bad.status()).toBe(422);
     const ok = await request.post("/api/onboarding/plan", {
