@@ -6,7 +6,6 @@
 import { NextRequest } from "next/server";
 
 import { GET } from "@/app/api/schedule/auto-plan/route";
-
 import { undoAction } from "@/services/ops";
 import { runAutoPlan } from "@/services/scheduling/auto-plan";
 import { WorkspaceKind, WorkspaceRole } from "@prisma/client";
@@ -89,30 +88,50 @@ describeIntegration("the hourly replan on Postgres", () => {
     };
   };
 
+  /** As if the last change to the person's tasks were a while ago. */
+  const leftAlone = () =>
+    prisma.$executeRaw`UPDATE "Task" SET "updatedAt" = now() at time zone 'utc' - interval '10 minutes' WHERE "userId" = ${userId}`;
+
+  it("waits while a task is being edited", async () => {
+    // Just made: that is an edit.
+    await expect(runAutoPlan(userId)).resolves.toEqual({
+      ran: false,
+      reason: "editing",
+    });
+    expect(await start()).toBeNull();
+    expect(await actions()).toBe(0);
+    await leftAlone();
+  });
+
   it("plans, says so, is undone, and stays undone", async () => {
     const first = await runAutoPlan(userId);
     expect(first).toMatchObject({ ran: true, moved: 1 });
     expect(await start()).not.toBeNull();
     const shown = await latest();
     expect(shown.message).toBe("Needt moved 1 task");
-    expect(publishRealtimeEvent).toHaveBeenCalledWith(
-      userId,
-      "auto-planned",
-      { actionId: shown.actionId, message: shown.message }
-    );
+    expect(publishRealtimeEvent).toHaveBeenCalledWith(userId, "auto-planned", {
+      actionId: shown.actionId,
+      message: shown.message,
+    });
 
+    // Later, with nothing edited since: nothing would move, nothing is
+    // written. The rows' times are put back, so Undo sees what the run left.
     const count = await actions();
+    const left = await prisma.task.findUniqueOrThrow({ where: { id: taskId } });
+    await leftAlone();
     await expect(runAutoPlan(userId)).resolves.toEqual({
       ran: false,
       reason: "nothing-to-move",
     });
     expect(await actions()).toBe(count);
+    await prisma.$executeRaw`UPDATE "Task" SET "updatedAt" = ${left.updatedAt} WHERE id = ${taskId}`;
 
-    await expect(
-      undoAction(shown.actionId!, userId)
-    ).resolves.toMatchObject({ status: "undone" });
+    await expect(undoAction(shown.actionId!, userId)).resolves.toMatchObject({
+      status: "undone",
+    });
     expect(await start()).toBeNull();
     expect((await latest()).actionId).toBeNull();
+    await leftAlone();
 
     await expect(runAutoPlan(userId)).resolves.toEqual({
       ran: false,

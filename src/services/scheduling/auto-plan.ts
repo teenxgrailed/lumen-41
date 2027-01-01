@@ -8,6 +8,8 @@ import { prisma } from "@/lib/prisma";
 import { publishRealtimeEvent } from "@/lib/realtime/publish";
 import { repushDirtyBlocks } from "@/lib/task-block-push";
 
+/** A task changed this recently: the person may still be at it. */
+const EDITING_MS = 2 * 60 * 1_000;
 /** After a person undoes one of these runs, none for this long. */
 const UNDONE_PAUSE_MS = 24 * 60 * 60 * 1_000;
 
@@ -22,13 +24,14 @@ export const movedLine = (moved: number) =>
   `Needt moved ${moved} ${moved === 1 ? "task" : "tasks"}`;
 
 export type AutoPlanOutcome =
-  | { ran: false; reason: "undone" | "nothing-to-move" }
+  | { ran: false; reason: "undone" | "editing" | "nothing-to-move" }
   | { ran: true; moved: number; actionId: string | null };
 
 /**
  * One scheduled replan. It runs as the same operation as Plan my day, so it
- * has the same Undo. Nothing is written when no task would move, and an Undo
- * is respected: the next hour must not put back what the person took back.
+ * has the same Undo. Nothing is written when no task would move; an Undo is
+ * respected, because the next hour must not put back what the person took
+ * back; and while a task is being edited the run is left to the next hour.
  */
 export async function runAutoPlan(userId: string): Promise<AutoPlanOutcome> {
   const last = await prisma.agentAction.findFirst({
@@ -43,6 +46,16 @@ export async function runAutoPlan(userId: string): Promise<AutoPlanOutcome> {
     return { ran: false, reason: "undone" };
   }
 
+  const edited = await prisma.task.findFirst({
+    where: {
+      OR: [{ userId }, { assigneeId: userId }],
+      updatedAt: { gt: newDate(newDate().getTime() - EDITING_MS) },
+    },
+    select: { id: true },
+  });
+  if (edited) return { ran: false, reason: "editing" };
+
+  // The personal workspace only, in this version.
   const workspace = await resolveWorkspaceAccess({ userId });
   const plan = await planScheduleForUser(userId, {
     workspaceId:
