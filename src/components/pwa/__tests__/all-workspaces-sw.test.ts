@@ -38,11 +38,11 @@ it("counts it while offline", async () => {
   await expect(sw.sync()).resolves.toEqual({ ok: true, left: 1 });
 });
 
-it("does not hold one workspace back for a refusal in another", async () => {
+it("does not hold other tasks back for a refusal, in any workspace", async () => {
   const { sw, net } = worker();
   await sw.signIn("u1", "w1");
   await sw.request(sw.edit("/api/tasks/t1", { title: "Refused" }));
-  await sw.request(sw.edit("/api/tasks/t2", { title: "Behind it" }));
+  await sw.request(sw.edit("/api/tasks/t2", { title: "Another task" }));
   await sw.signIn("u1", "w2");
   await sw.request(sw.edit("/api/tasks/t3", { title: "In w2" }));
 
@@ -50,6 +50,10 @@ it("does not hold one workspace back for a refusal in another", async () => {
   net.refuse = "/api/tasks/t1";
   const answer = await sw.sync();
 
-  expect(net.sent).toEqual(["w1 /api/tasks/t1", "w2 /api/tasks/t3"]);
-  expect(answer).toEqual({ ok: true, left: 2 });
+  expect(net.sent).toEqual([
+    "w1 /api/tasks/t1",
+    "w1 /api/tasks/t2",
+    "w2 /api/tasks/t3",
+  ]);
+  expect(answer).toEqual({ ok: true, left: 1 });
 });

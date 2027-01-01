@@ -23,11 +23,10 @@ const STATIC_URLS = ["/manifest.webmanifest", "/icons/icon-192.png"];
 const SHARE_CACHE_NAME = `${PRIVATE_CACHE_PREFIX}share`;
 const SHARE_PATH = "/api/share-target";
 const SNAPSHOT_APIS = ["/api/tasks", "/api/connect/schedule"];
+const KEEP_HEADER = "x-needt-keep-offline";
+const TASK_PATH = /^\/api\/tasks\/[^/]+\/?$/;
 const OFFLINE_MUTATIONS = [
-  {
-    methods: new Set(["PUT", "PATCH", "DELETE"]),
-    pattern: /^\/api\/tasks\/[^/]+\/?$/,
-  },
+  { methods: new Set(["PUT", "PATCH", "DELETE"]), pattern: TASK_PATH },
   { methods: new Set(["PUT"]), pattern: /^\/api\/daily-agenda\/?$/ },
   {
     methods: new Set(["PUT"]),
@@ -90,7 +89,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (request.method !== "GET" && url.pathname.startsWith("/api/")) {
-    if (isOfflineSafeMutation(request.method, url.pathname)) {
+    if (isOfflineSafeMutation(request, url)) {
       event.respondWith(queueWhenOffline(request));
     }
     return;
@@ -128,7 +127,9 @@ self.addEventListener("message", (event) => {
         .then((left) => event.ports[0]?.postMessage({ ok: true, left }))
     );
   } else if (event.data?.type === "NEEDT_OFFLINE_STATE_REQUEST") {
-    event.waitUntil(broadcastQueueState());
+    event.waitUntil(restoreActiveScope().then(broadcastQueueState));
+  } else if (event.data?.type === "NEEDT_DROP_REFUSED") {
+    event.waitUntil(dropRefused());
   }
 });
 
@@ -306,7 +307,10 @@ function scopedKey(url) {
   return activeScope ? `${activeScope.key}|${url}` : null;
 }
 
-function isOfflineSafeMutation(method, pathname) {
+function isOfflineSafeMutation({ method, headers }, { pathname }) {
+  // A task's write without the revision it started from (a box in a document)
+  // goes straight to the server: stamped and checked, it would be refused.
+  if (TASK_PATH.test(pathname) && !headers.has("if-match")) return false;
   return OFFLINE_MUTATIONS.some(
     (rule) => rule.methods.has(method) && rule.pattern.test(pathname)
   );
@@ -334,6 +338,7 @@ function isHtml(response) {
 // for a network that is gone, or for a deploy swapping containers (5xx), so
 // it never wins over a working server.
 async function networkFirstPrivate(request) {
+  await restoreActiveScope().catch(() => undefined);
   const cacheName = privateCacheName("pages");
   const fallback = async () => {
     if (!cacheName) return undefined;
@@ -413,6 +418,7 @@ async function receiveShare(request) {
 }
 
 async function snapshotFirst(request) {
+  await restoreActiveScope().catch(() => undefined);
   const key = scopedKey(request.url);
   try {
     // today's tasks come from the server on every request; the snapshot is
@@ -456,35 +462,51 @@ async function snapshotFirst(request) {
 }
 
 async function queueWhenOffline(request) {
+  await restoreActiveScope().catch(() => undefined);
+  const scope = activeScope;
+  const isTask = TASK_PATH.test(new URL(request.url).pathname);
   const headers = new Headers(request.headers);
+  // The page says which changes to a task may wait, and what the task is
+  // called in case the server refuses one later.
+  const title = headers.get(KEEP_HEADER);
+  headers.delete(KEEP_HEADER);
   const idempotencyKey =
     headers.get("x-idempotency-key") || crypto.randomUUID();
   headers.set("x-idempotency-key", idempotencyKey);
-  if (activeScope) {
-    headers.set("x-needt-offline-scope", activeScope.key);
+  if (scope) {
+    headers.set("x-needt-offline-scope", scope.key);
     if (!headers.has("x-workspace-id")) {
-      headers.set("x-workspace-id", activeScope.workspaceId);
+      headers.set("x-workspace-id", scope.workspaceId);
     }
   }
+  // What was kept for this task goes first, so this one follows it.
+  if (
+    isTask &&
+    scope &&
+    (await isWaiting(scope, request.url).catch(() => false))
+  )
+    await flushQueue().catch(() => undefined);
   const scopedRequest = new Request(request, { headers });
   try {
     return await fetch(scopedRequest.clone());
-  } catch {
-    if (!activeScope) {
+  } catch (error) {
+    if (isTask && title === null) throw error;
+    const body = await scopedRequest.clone().text();
+    // Nobody to keep it for, or they signed out while it was failing.
+    if (!scope || activeScope?.key !== scope.key) {
       return offlineJson(
         { queued: false, offline: true },
         "OFFLINE_SCOPE_REQUIRED",
         503
       );
     }
-    const body = await scopedRequest.clone().text();
     const parsedBody = parseJson(body);
     await enqueue({
-      id: `${activeScope.key}:${idempotencyKey}`,
-      scopeKey: activeScope.key,
-      userId: activeScope.userId,
-      workspaceId: activeScope.workspaceId,
-      schemaVersion: activeScope.schemaVersion,
+      id: `${scope.key}:${idempotencyKey}`,
+      scopeKey: scope.key,
+      userId: scope.userId,
+      workspaceId: scope.workspaceId,
+      schemaVersion: scope.schemaVersion,
       idempotencyKey,
       baseRevision:
         headers.get("if-match") ||
@@ -495,6 +517,7 @@ async function queueWhenOffline(request) {
       method: scopedRequest.method,
       headers: Array.from(headers.entries()),
       body,
+      title,
       status: "pending",
       attempts: 0,
       createdAt: Date.now(),
@@ -546,24 +569,14 @@ async function sendQueue(signal) {
   if (!activeScope || signal.aborted) return;
   const { userId } = activeScope;
   const db = await openDb();
-  const allItems = await getAll(db, STORE_QUEUE);
-  // Every workspace of the person: each item names its own in its headers.
-  const items = allItems
-    .filter(
-      (item) =>
-        item.userId === userId &&
-        ["pending", "retry", "syncing", "sign_in_required"].includes(
-          item.status
-        )
-    )
-    .sort((a, b) => a.createdAt - b.createdAt);
-  // A refused change holds back the later ones of its own workspace only.
-  const held = new Set();
-  for (const item of items) {
-    if (signal.aborted) return;
-    if (held.has(item.scopeKey)) continue;
-    await updateQueueItem(db, item, { status: "syncing" });
+  // Read anew for every send: more may have been kept meanwhile. A refused
+  // write does not hold up the others, only later writes to the same address.
+  // Each round removes its item, sets its address aside or ends.
+  const aside = new Set();
+  let item;
+  while (!signal.aborted && (item = await claimNextItem(db, userId, aside))) {
     await broadcastQueueState();
+    if (signal.aborted) return;
     try {
       const response = await fetch(item.url, {
         method: item.method,
@@ -572,6 +585,7 @@ async function sendQueue(signal) {
         signal,
       });
       if (response.status >= 200 && response.status < 300) {
+        if (signal.aborted) return;
         await deleteItem(db, STORE_QUEUE, item.id);
         continue;
       }
@@ -597,7 +611,9 @@ async function sendQueue(signal) {
         lastHttpStatus: response.status,
         attempts: item.attempts + 1,
       });
-      held.add(item.scopeKey);
+      // Nobody is signed in: the rest would be refused the same way.
+      if (status === "sign_in_required") break;
+      aside.add(item.url);
     } catch {
       if (signal.aborted) return;
       await updateQueueItem(db, item, {
@@ -637,6 +653,34 @@ async function clearOfflineData() {
   });
 }
 
+/** A change to a task the server will not take: sending it again cannot help. */
+function isRefusedEdit(item) {
+  return (
+    ["conflict", "forbidden", "rejected"].includes(item.status) &&
+    TASK_PATH.test(new URL(item.url).pathname)
+  );
+}
+
+function decodeTitle(title) {
+  try {
+    return decodeURIComponent(title || "");
+  } catch {
+    return "";
+  }
+}
+
+/** The page has told the person about them. */
+async function dropRefused() {
+  await restoreActiveScope();
+  if (!activeScope) return;
+  const { userId } = activeScope;
+  const db = await openDb();
+  for (const item of await getAll(db, STORE_QUEUE))
+    if (item.userId === userId && isRefusedEdit(item))
+      await deleteItem(db, STORE_QUEUE, item.id);
+  await broadcastQueueState();
+}
+
 /** How many changes of the person who is signed in have not been sent. */
 async function waitingCount() {
   if (!activeScope) return 0;
@@ -648,9 +692,8 @@ async function waitingCount() {
 async function broadcastQueueState() {
   if (!activeScope) return;
   const db = await openDb();
-  const items = (await getAll(db, STORE_QUEUE)).filter(
-    (item) => item.scopeKey === activeScope.key
-  );
+  const all = await getAll(db, STORE_QUEUE);
+  const items = all.filter((item) => item.scopeKey === activeScope.key);
   const priority = [
     "conflict",
     "sign_in_required",
@@ -671,6 +714,11 @@ async function broadcastQueueState() {
     scopeKey: activeScope.key,
     state: state || "idle",
     count: items.length,
+    // Told whichever workspace is open: the person may not go back to that one.
+    refused: all
+      .filter((item) => item.userId === activeScope.userId)
+      .filter(isRefusedEdit)
+      .map((item) => decodeTitle(item.title)),
   });
 }
 
@@ -712,9 +760,51 @@ async function getSnapshot(key) {
   return getItem(db, STORE_SNAPSHOTS, key);
 }
 
+const SENDABLE = ["pending", "retry", "syncing", "sign_in_required"];
+
+/** The oldest item to send, marked as being sent in the same transaction. */
+function claimNextItem(db, userId, aside) {
+  return inQueue(db, (store, done) => {
+    const all = store.getAll();
+    all.onsuccess = () => {
+      const [next] = all.result
+        .filter(
+          (item) =>
+            item.userId === userId &&
+            SENDABLE.includes(item.status) &&
+            !aside.has(item.url)
+        )
+        .sort((a, b) => a.createdAt - b.createdAt);
+      if (!next) return done(null);
+      const claimed = { ...next, status: "syncing", updatedAt: Date.now() };
+      store.put(claimed).onsuccess = () => done(claimed);
+    };
+  });
+}
+
+async function isWaiting(scope, url) {
+  const items = await getAll(await openDb(), STORE_QUEUE);
+  return items.some(
+    (item) =>
+      item.scopeKey === scope.key &&
+      item.url === url &&
+      SENDABLE.includes(item.status)
+  );
+}
+
 async function enqueue(item) {
   const db = await openDb();
   return putItem(db, STORE_QUEUE, item);
+}
+
+/** Several steps on the queue in one transaction, so a send cannot slip between. */
+function inQueue(db, steps) {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_QUEUE, "readwrite");
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+    steps(transaction.objectStore(STORE_QUEUE), resolve);
+  });
 }
 
 function openDb() {

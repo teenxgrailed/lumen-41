@@ -10,9 +10,9 @@ describe("offline privacy and replay contract", () => {
     expect(serviceWorker).toContain(
       "`${OFFLINE_SCHEMA_VERSION}:${scope.userId}:${scope.workspaceId}`"
     );
-    expect(serviceWorker).toContain("scopeKey: activeScope.key");
+    expect(serviceWorker).toContain("scopeKey: scope.key");
     expect(serviceWorker).toContain(
-      'headers.set("x-workspace-id", activeScope.workspaceId)'
+      'headers.set("x-workspace-id", scope.workspaceId)'
     );
   });
 
@@ -73,7 +73,7 @@ describe("offline privacy and replay contract", () => {
     expect(serviceWorker).toContain('? "sign_in_required"');
     expect(serviceWorker).toContain(': "conflict"');
     expect(serviceWorker).toContain(
-      '["pending", "retry", "syncing", "sign_in_required"].includes'
+      'const SENDABLE = ["pending", "retry", "syncing", "sign_in_required"];'
     );
   });
 

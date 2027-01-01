@@ -7,6 +7,7 @@ import { WifiOff } from "lucide-react";
 import { useWorkspace } from "@/components/providers/WorkspaceProvider";
 import { useAppSession } from "@/components/providers/app-session-context";
 
+import { notify } from "@/lib/notifications";
 import {
   NEW_VERSION_EVENT,
   isDifferentBuild,
@@ -27,6 +28,8 @@ type QueueState =
   | "sign_in_required"
   | "forbidden"
   | "rejected";
+
+const RESEND_MS = 30_000;
 
 export function PWARegister() {
   const { data: session, status } = useAppSession();
@@ -127,14 +130,60 @@ export function PWARegister() {
       if (event.data?.type !== "NEEDT_OFFLINE_STATE") return;
       setQueueState(event.data.state || "idle");
       setQueueCount(Number(event.data.count) || 0);
+      // The server will not take these. Say so once, where it can be seen,
+      // then let go of them; a hidden tab asks again when it is shown.
+      const refused = (event.data.refused ?? []) as string[];
+      const seen =
+        document.visibilityState !== "hidden" &&
+        document.querySelector(".needt-v3");
+      if (!refused.length || !seen) return;
+      const names = [...new Set(refused)].filter(Boolean);
+      notify.warning(
+        names.length === 1
+          ? `Your offline change to “${names[0]}” was not saved`
+          : "Some changes made offline were not saved",
+        {
+          description:
+            names.length > 1
+              ? `Check ${names.map((name) => `“${name}”`).join(", ")}.`
+              : "Check the task, and make the change again if you still need it.",
+          dedupeKey: "offline-refused",
+          duration: 20_000,
+        }
+      );
+      navigator.serviceWorker.controller?.postMessage({
+        type: "NEEDT_DROP_REFUSED",
+      });
+    };
+    const ask = () => {
+      if (document.visibilityState === "hidden") return;
+      navigator.serviceWorker.controller?.postMessage({
+        type: "NEEDT_OFFLINE_STATE_REQUEST",
+      });
     };
     navigator.serviceWorker.addEventListener("message", handleWorkerMessage);
-    return () =>
+    document.addEventListener("visibilitychange", ask);
+    return () => {
       navigator.serviceWorker.removeEventListener(
         "message",
         handleWorkerMessage
       );
+      document.removeEventListener("visibilitychange", ask);
+    };
   }, []);
+
+  // A busy server, or Wi-Fi with no internet behind it, fires no "online"
+  // event afterwards: what is waiting is sent again while the page is open.
+  useEffect(() => {
+    if (isOffline || (queueState !== "retry" && queueState !== "pending"))
+      return;
+    const timer = window.setTimeout(() => {
+      navigator.serviceWorker?.controller?.postMessage({
+        type: "NEEDT_SYNC_NOW",
+      });
+    }, RESEND_MS);
+    return () => window.clearTimeout(timer);
+  }, [isOffline, queueState, queueCount]);
 
   useEffect(() => {
     const userId = session?.user?.id;
@@ -190,6 +239,9 @@ export function PWARegister() {
   }, [activeWorkspace?.workspace.id, session?.user?.id, status]);
 
   if (!isOffline && queueState === "idle") return null;
+  // Inside the app its own line says "offline" and counts what waits. This one
+  // would lie over the Undo of a change just made, and over the phone's bar.
+  if (isOffline && document.querySelector(".needt-v3")) return null;
 
   const message = isOffline
     ? queueCount > 0

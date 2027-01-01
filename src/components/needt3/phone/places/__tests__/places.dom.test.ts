@@ -45,6 +45,7 @@ jest.mock("next/navigation", () => ({
   usePathname: () => "/connections",
 }));
 jest.mock("@tanstack/react-query", () => ({
+  ...jest.requireActual("@tanstack/react-query"),
   useQueryClient: () => ({ invalidateQueries: jest.fn() }),
 }));
 jest.mock("@/store/needt3-ui", () => ({

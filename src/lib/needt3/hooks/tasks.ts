@@ -25,11 +25,18 @@ import {
   taskPatchToApi,
 } from "@/lib/needt3/map";
 import {
+  changeMade,
+  changeSettled,
+  changesWaiting,
+  seenWhenSent,
+} from "@/lib/needt3/own-changes";
+import {
   withChosenDay,
   withPlacement,
   withoutPlacement,
 } from "@/lib/needt3/placement";
 import { type TaskFilter, qk } from "@/lib/needt3/query-keys";
+import { type SeenBefore, seenBefore } from "@/lib/needt3/seen-before";
 import { serialByKey } from "@/lib/needt3/serial";
 import { tickClosesTask } from "@/lib/needt3/steps";
 import {
@@ -38,9 +45,11 @@ import {
 } from "@/lib/recurring-already-done";
 
 import {
+  SavedOffline,
   dropListItem,
   fetchJson,
   findListItem,
+  offlineWorkerRuns,
   patchListItem,
   previousFields,
   revisionHeader,
@@ -110,6 +119,8 @@ export function useTask(id: string | null | undefined) {
 interface UpdateVars {
   id: string;
   patch: V3TaskPatch;
+  /** Filled in by the hook: the fields of `patch` as they were on screen. */
+  seen?: SeenBefore;
 }
 
 /**
@@ -138,6 +149,12 @@ function applyLocal(t: V3Task, patch: V3TaskPatch): V3Task {
   return next;
 }
 
+/** Writes a change into every cached copy of the task. */
+function showPatch(qc: QueryClient, id: string, patch: V3TaskPatch) {
+  patchListItem<V3Task>(qc, TASKS, id, (t) => applyLocal(t, patch));
+  qc.setQueryData<V3Task>(qk.task(id), (t) => (t ? applyLocal(t, patch) : t));
+}
+
 /** Fields whose change can move the Roadmap (a stage, its steps, what it waits on). */
 const ROADMAP_FIELDS = [
   "done",
@@ -151,6 +168,33 @@ const ROADMAP_FIELDS = [
 const touchesRoadmap = (patch: V3TaskPatch) =>
   ROADMAP_FIELDS.some((k) => k in patch);
 
+/** A tick, another day, a time, a length: what may wait on the device. */
+const OFFLINE_FIELDS: ReadonlySet<string> = new Set<keyof V3TaskPatch>([
+  "done",
+  "dueDate",
+  "notBefore",
+  "scheduledStart",
+  "scheduledEnd",
+  "estimatedMinutes",
+  "isFixed",
+  "auto",
+  "noSlot",
+]);
+
+/**
+ * Not for a repeating task or a habit: its tick moves it to the next date on the server,
+ * which would overwrite a day chosen offline.
+ */
+function keepsOffline(qc: QueryClient, { id, patch }: UpdateVars) {
+  const task = cachedTask(qc, id);
+  return (
+    !!task?.updatedAt &&
+    !task.repeat &&
+    !task.fullTimeAuto &&
+    Object.keys(patch).every((key) => OFFLINE_FIELDS.has(key))
+  );
+}
+
 /** Patch a task. Resolves to `{ result, undo }`; undo writes the old fields back. */
 export function useUpdateTask() {
   const tz = useTimeZone();
@@ -159,20 +203,37 @@ export function useUpdateTask() {
     scope: [TASKS, [...qk.task("")].slice(0, 2)],
     label: "update the task",
     quiet: (error) => error instanceof RecurringAlreadyDoneError,
+    offline: {
+      keeps: keepsOffline,
+      result: (qc, { id }) => cachedTask(qc, id)!,
+    },
+    prepare: (qc, vars) => {
+      // The row read last: the other may be left from an earlier visit.
+      const [task] = [
+        findListItem<V3Task>(qc, TASKS, vars.id),
+        qc.getQueryData<V3Task>(qk.task(vars.id)),
+      ]
+        .filter((row) => row !== undefined)
+        .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+      if (!task) return vars;
+      const seen = seenBefore(task, vars.patch, tz);
+      changeMade(qc, vars.id, vars.patch, seen);
+      return { ...vars, seen };
+    },
+    following: (qc, { id }) => {
+      const waiting = changesWaiting(qc, id);
+      waiting.forEach((patch) => showPatch(qc, id, patch));
+      return waiting.length > 0;
+    },
     inverse: (qc, { id, patch }) => {
       const cur = findListItem<V3Task>(qc, TASKS, id);
       return cur ? { id, patch: previousFields(cur, patch) } : null;
     },
-    optimistic: (qc, { id, patch }) => {
-      patchListItem<V3Task>(qc, TASKS, id, (t) => applyLocal(t, patch));
-      qc.setQueryData<V3Task>(qk.task(id), (t) =>
-        t ? applyLocal(t, patch) : t
-      );
-    },
+    optimistic: (qc, { id, patch }) => showPatch(qc, id, patch),
     /* Writes to one task go one at a time, and each reads the revision
        only after the previous PUT has stored its own — two in flight would
        send the same If-Match and the second would 409. */
-    request: ({ id, patch }) =>
+    request: ({ id, patch, seen }) =>
       serialByKey(`task:${id}`, async () => {
         const held =
           findListItem<V3Task>(qc, TASKS, id) ??
@@ -180,9 +241,30 @@ export function useUpdateTask() {
         const raw = await sendJson<ApiTask & RecurringAlreadyDoneBody>(
           `/api/tasks/${id}`,
           "PUT",
-          taskPatchToApi(patch, tz),
-          revisionHeader(held?.updatedAt)
-        );
+          {
+            ...taskPatchToApi(patch, tz),
+            // Read only for writes the offline worker stamps.
+            ...(offlineWorkerRuns() && seen
+              ? { seen: seenWhenSent(qc, id, seen) }
+              : {}),
+          },
+          {
+            ...revisionHeader(held?.updatedAt),
+            ...(offlineWorkerRuns() && keepsOffline(qc, { id, patch })
+              ? {
+                  "x-needt-keep-offline": encodeURIComponent(held?.title ?? ""),
+                }
+              : {}),
+          }
+        ).catch((error: unknown) => {
+          // Kept on the device, it still goes out before the next one.
+          const kept = error instanceof SavedOffline && held;
+          if (seen)
+            changeSettled(qc, id, seen, kept ? applyLocal(held, patch) : null);
+          throw error;
+        });
+        const saved = taskFromApi(raw, tz);
+        if (seen) changeSettled(qc, id, seen, saved);
         if (noticeRecurringAlreadyDone(raw)) {
           // The failed write restores the list as it was before the tick;
           // refetch so it also gets the revision the server just stored.
@@ -193,10 +275,11 @@ export function useUpdateTask() {
           );
           throw new RecurringAlreadyDoneError();
         }
-        const saved = taskFromApi(raw, tz);
         // The server's row carries the new revision; the next edit sends it.
-        patchListItem<V3Task>(qc, TASKS, id, () => saved);
-        qc.setQueryData<V3Task>(qk.task(id), (t) => (t ? saved : t));
+        // What the person has changed since stays on screen over it.
+        const shown = changesWaiting(qc, id).reduce(applyLocal, saved);
+        patchListItem<V3Task>(qc, TASKS, id, () => shown);
+        qc.setQueryData<V3Task>(qk.task(id), (t) => (t ? shown : t));
         // A closed, moved or re-linked task can change which stage is current:
         // the Roadmap re-reads at once instead of waiting out its cache.
         if (touchesRoadmap(patch))
@@ -253,6 +336,7 @@ export function useDeleteTaskForever() {
   return useUndoableMutation<{ id: string }, unknown>({
     scope: TASKS,
     label: "delete the task",
+    neverLater: true,
     optimistic: (qc, { id }) => dropListItem<V3Task>(qc, TASKS, id),
     request: ({ id }) => sendJson(`/api/tasks/${id}?permanent=true`, "DELETE"),
   });

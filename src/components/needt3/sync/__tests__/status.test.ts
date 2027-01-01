@@ -45,8 +45,38 @@ describe("deriveSyncStatus", () => {
     expect(
       deriveSyncStatus({ ...base, online: false, queued: 0 }).waiting
     ).toBe(null);
-    expect(deriveSyncStatus({ ...base, online: false }).label).toBe(
-      "Offline — changes kept"
+    expect(
+      deriveSyncStatus({ ...base, online: false, source: { save: "offline" } })
+        .label
+    ).toBe("Offline — changes kept");
+  });
+
+  it("is not Saved while the offline queue still holds something", () => {
+    expect(deriveSyncStatus({ ...base, queued: 1 })).toMatchObject({
+      kind: "syncing",
+      waiting: "1 change waiting",
+    });
+  });
+
+  it("does not promise to keep what only the open tab holds", () => {
+    const held = deriveSyncStatus({
+      ...base,
+      online: false,
+      queued: 1,
+      held: 2,
+      source: { save: "saved" },
+    });
+    expect(held.label).toBe("Offline — keep this tab open");
+    expect(held.waiting).toBe("3 changes waiting");
+    expect(held.detail).toMatch(/Keep this tab open/);
+    // Nothing waiting and nothing that keeps a draft: no promise at all.
+    expect(
+      deriveSyncStatus({ ...base, online: false, source: { collab: "local" } })
+        .label
+    ).toBe("Offline");
+    expect(deriveSyncStatus({ ...base, online: false }).label).toBe("Offline");
+    expect(deriveSyncStatus({ ...base, online: false, source: {} }).label).toBe(
+      "Offline"
     );
   });
 

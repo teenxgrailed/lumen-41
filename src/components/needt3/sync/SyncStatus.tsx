@@ -7,7 +7,7 @@ import { newDate } from "@/lib/date-utils";
 import { useOfflineQueue } from "../states/useOfflineQueue";
 import { type SyncKind, deriveSyncStatus } from "./status";
 import { type SyncSource, useSyncSource } from "./sync-source";
-import { useMutationHealth } from "./useMutationHealth";
+import { useHeldInTab, useMutationHealth } from "./useMutationHealth";
 
 /** How long "Saved" stays up after a save before only the dot is left. */
 export const SAVED_WORD_MS = 2000;
@@ -55,16 +55,18 @@ function SyncStatusBody({
     failedMutations,
     retry: retryMutations,
   } = useMutationHealth();
+  const held = useHeldInTab();
   const view = useMemo(
     () =>
       deriveSyncStatus({
         online,
         queued,
         mutating,
+        held,
         failedMutations,
         source,
       }),
-    [online, queued, mutating, failedMutations, source]
+    [online, queued, mutating, held, failedMutations, source]
   );
 
   const [open, setOpen] = useState(false);

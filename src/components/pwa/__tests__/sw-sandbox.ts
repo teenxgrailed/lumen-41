@@ -46,13 +46,16 @@ export function bootWorker(
 ) {
   const handlers: Record<string, Handler> = {};
   const saved = new Map<string, Response>();
+  const told: Row[] = [];
   const scope: Row = {
     location: { origin: ORIGIN, href: `${ORIGIN}/sw.js` },
     addEventListener: (type: string, fn: Handler) => {
       handlers[type] = fn;
     },
     registration: {},
-    clients: { matchAll: async () => [] },
+    clients: {
+      matchAll: async () => [{ postMessage: (data: Row) => told.push(data) }],
+    },
   };
   const context = vm.createContext({
     ...scope,
@@ -118,6 +121,7 @@ export function bootWorker(
       }),
     sync: () => say({ type: "NEEDT_SYNC_NOW" }),
     clear: () => say({ type: "NEEDT_CLEAR_OFFLINE_DATA" }),
+    dropRefused: () => say({ type: "NEEDT_DROP_REFUSED" }),
     /** What the page gets for a request, or null when the worker lets it by. */
     request: async (request: Request): Promise<Response | null> => {
       let answer: Promise<Response> | null = null;
@@ -129,10 +133,16 @@ export function bootWorker(
       });
       return answer;
     },
-    edit: (path: string, patch: Row, revision = "r1") =>
+    ask: () => say({ type: "NEEDT_OFFLINE_STATE_REQUEST" }),
+    told,
+    edit: (path: string, patch: Row, revision = "r1", title = "Task") =>
       new Request(`${ORIGIN}${path}`, {
         method: "PUT",
-        headers: { "if-match": revision, "content-type": "application/json" },
+        headers: {
+          "if-match": revision,
+          "content-type": "application/json",
+          "x-needt-keep-offline": encodeURIComponent(title),
+        },
         body: JSON.stringify(patch),
       }),
   };

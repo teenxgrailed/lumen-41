@@ -28,6 +28,18 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Not a failure: there is no network, and the offline worker (`public/sw.js`)
+ * has kept the write to send it later. Only writes it knows are kept: a change
+ * to a task, or its removal.
+ */
+export class SavedOffline extends Error {
+  constructor() {
+    super("Saved on this device until the network is back");
+    this.name = "SavedOffline";
+  }
+}
+
 /** fetch → JSON, throwing `ApiError` with the server's message on non-2xx. */
 export async function fetchJson<T>(
   url: string,
@@ -61,8 +73,15 @@ export async function fetchJson<T>(
   }
   if (res.status === 204) return undefined as T;
   const text = await res.text();
-  return (text ? JSON.parse(text) : undefined) as T;
+  const body = text ? (JSON.parse(text) as unknown) : undefined;
+  if (res.status === 202 && isKeptOffline(body)) throw new SavedOffline();
+  return body as T;
 }
+
+const isKeptOffline = (body: unknown) => {
+  const b = body as { queued?: unknown; offline?: unknown } | null | undefined;
+  return b?.queued === true && b.offline === true;
+};
 
 export const sendJson = <T>(
   url: string,
@@ -111,14 +130,37 @@ export interface UndoableMutationOptions<V, R> {
   scope: QueryKey | readonly QueryKey[];
   /** What the change is called in an error message: "move the task". */
   label: string;
+  /** Adds to the variables what only the cache before the change knows. */
+  prepare?: (qc: QueryClient, vars: V) => V;
   /** Writes the expected result into the cache before the request. */
   optimistic?: (qc: QueryClient, vars: V) => void;
   request: (vars: V) => Promise<R>;
+  /**
+   * For writes the offline worker can keep: which of them, and what they
+   * resolve to until the server has answered. These go out without a network
+   * too. Any other write waits for the network in this tab.
+   */
+  offline?: {
+    keeps: (qc: QueryClient, vars: V) => boolean;
+    result: (qc: QueryClient, vars: V) => R;
+  };
+  /**
+   * For a write that cannot be taken back: without a network it fails at once
+   * and says so, instead of happening later when nobody expects it.
+   */
+  neverLater?: boolean;
   /**
    * The variables that undo `vars`, read from the cache BEFORE the
    * optimistic write (or from the result, for creates). `null` = no undo.
    */
   inverse?: (qc: QueryClient, vars: V, result?: R) => V | null;
+  /**
+   * For writes that can follow each other faster than they are answered: puts
+   * those still on their way back on screen, over the answer or the rollback of
+   * this one, and says whether there are any. The scope is read again after the
+   * last of them, also when it failed.
+   */
+  following?: (qc: QueryClient, vars: V) => boolean;
   /** Inverse computed only once the server has answered (e.g. a create). */
   inverseFromResult?: boolean;
   /**
@@ -188,25 +230,31 @@ export function useUndoableMutation<V, R>(opts: UndoableMutationOptions<V, R>) {
   const {
     scope,
     label,
+    prepare,
     optimistic,
     request,
     inverse,
+    following,
     inverseFromResult,
     quiet,
+    offline,
+    neverLater,
     rollback = "snapshot",
   } = opts;
 
   const run = useCallback(
-    async (vars: V): Promise<Undoable<R>> => {
+    async (given: V): Promise<Undoable<R>> => {
       const keys = scopes(scope);
       await Promise.all(keys.map((k) => qc.cancelQueries({ queryKey: k })));
       const snapshot = keys.flatMap((k) => qc.getQueriesData({ queryKey: k }));
+      const vars = prepare ? prepare(qc, given) : given;
       let back = inverse && !inverseFromResult ? inverse(qc, vars) : null;
       optimistic?.(qc, vars);
       try {
         const result = await request(vars);
         if (inverse && inverseFromResult) back = inverse(qc, vars, result);
-        keys.forEach((k) => void qc.invalidateQueries({ queryKey: k }));
+        if (!following?.(qc, vars))
+          keys.forEach((k) => void qc.invalidateQueries({ queryKey: k }));
         const inverseVars = back;
         return {
           result,
@@ -216,9 +264,21 @@ export function useUndoableMutation<V, R>(opts: UndoableMutationOptions<V, R>) {
           },
         };
       } catch (error) {
+        if (offline && error instanceof SavedOffline) {
+          // The change stays on screen; a refetch would only bring the old row.
+          const inverseVars = back;
+          return {
+            result: offline.result(qc, vars),
+            undo: async () => {
+              if (inverseVars != null) await run(inverseVars);
+            },
+          };
+        }
         if (rollback === "refetch")
           keys.forEach((k) => void qc.invalidateQueries({ queryKey: k }));
         else snapshot.forEach(([key, data]) => qc.setQueryData(key, data));
+        if (following && !following(qc, vars))
+          keys.forEach((k) => void qc.invalidateQueries({ queryKey: k }));
         if (!quiet?.(error))
           notify.error(`Could not ${label}. Your change was reverted.`);
         void logger.error(
@@ -233,11 +293,14 @@ export function useUndoableMutation<V, R>(opts: UndoableMutationOptions<V, R>) {
       qc,
       scope,
       label,
+      prepare,
       optimistic,
       request,
       inverse,
+      following,
       inverseFromResult,
       quiet,
+      offline,
       rollback,
     ]
   );
@@ -245,8 +308,42 @@ export function useUndoableMutation<V, R>(opts: UndoableMutationOptions<V, R>) {
   /* No retry: `run` has already reverted the cache and told the person when it
      fails, so the app-wide `mutations.retry` would replay the whole thing — a
      second write, a second revert, a second "Could not ..." card. */
-  return useMutation<Undoable<R>, Error, V>({ mutationFn: run, retry: false });
+  const write = useMutation<Undoable<R>, Error, V>({
+    mutationFn: run,
+    retry: false,
+    networkMode: neverLater ? "always" : "online",
+  });
+  /* By default a write waits while the browser is offline, so the worker that
+     would keep it never sees it. */
+  const kept = useMutation<Undoable<R>, Error, V>({
+    mutationFn: run,
+    retry: false,
+    networkMode: "always",
+  });
+  const { mutate, mutateAsync } = write;
+  const { mutate: keep, mutateAsync: keepAsync } = kept;
+  const keeps = offline?.keeps;
+  const isKept = useCallback(
+    (vars: V) => Boolean(keeps?.(qc, vars)) && offlineWorkerRuns(),
+    [keeps, qc]
+  );
+  const either: typeof write = {
+    ...write,
+    mutate: useCallback<typeof mutate>(
+      (vars, options) => (isKept(vars) ? keep : mutate)(vars, options),
+      [isKept, keep, mutate]
+    ),
+    mutateAsync: useCallback<typeof mutateAsync>(
+      (vars, options) =>
+        (isKept(vars) ? keepAsync : mutateAsync)(vars, options),
+      [isKept, keepAsync, mutateAsync]
+    ),
+  };
+  return offline ? either : write;
 }
+
+export const offlineWorkerRuns = () =>
+  typeof navigator !== "undefined" && !!navigator.serviceWorker?.controller;
 
 /** Patch every cached list under `prefix` whose items have an `id`. */
 export function patchListItem<T extends { id: string }>(

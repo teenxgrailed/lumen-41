@@ -131,7 +131,7 @@ describe("SyncStatus", () => {
   it("Offline without a count", () => {
     offline = { online: false, queued: null };
     render();
-    expect(word()).toBe("Offline — changes kept");
+    expect(word()).toBe("Offline");
   });
 
   it("Draft kept (a failed save) is an error, not Saved", () => {

@@ -24,18 +24,23 @@ function replayResponse(response: StoredResponse) {
   return NextResponse.json(response.body, { status: response.status });
 }
 
+export const isStampedByWorker = (request: NextRequest) =>
+  request.headers.has("x-needt-offline-scope");
+
+export const revisionConflictResponse = () =>
+  NextResponse.json(
+    { error: "OFFLINE_REVISION_CONFLICT", repairable: true },
+    { status: 409 }
+  );
+
 export function offlineRevisionConflict(
   request: NextRequest,
   updatedAt: Date | null
 ): NextResponse | null {
-  if (!request.headers.has("x-needt-offline-scope")) return null;
+  if (!isStampedByWorker(request)) return null;
   const candidate = request.headers.get("if-match")?.replace(/^"|"$/g, "");
   const expected = updatedAt?.toISOString() ?? "none";
-  if (candidate === expected) return null;
-  return NextResponse.json(
-    { error: "OFFLINE_REVISION_CONFLICT", repairable: true },
-    { status: 409 }
-  );
+  return candidate === expected ? null : revisionConflictResponse();
 }
 
 /**
@@ -140,6 +145,10 @@ export async function replayOfflineMutation(input: {
   );
 }
 
+/**
+ * Call it right after the write, before anything that may still fail: a device
+ * that asks again must hear that the change is saved.
+ */
 export async function completeOfflineMutation(recordId: string | null) {
   if (!recordId) return;
   await prisma.idempotencyRecord.update({

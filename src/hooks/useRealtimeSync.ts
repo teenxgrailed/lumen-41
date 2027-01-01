@@ -215,7 +215,19 @@ export function useRealtimeSync(): void {
       );
     }
 
+    // The offline worker has sent what it kept: read the saved rows, with the
+    // revisions the next edit needs.
+    let kept = 0;
+    const onWorkerMessage = (event: MessageEvent) => {
+      if (event.data?.type !== "NEEDT_OFFLINE_STATE") return;
+      const count = Number(event.data.count) || 0;
+      if (kept > 0 && count === 0) refreshTasks();
+      kept = count;
+    };
+    navigator.serviceWorker?.addEventListener("message", onWorkerMessage);
+
     return () => {
+      navigator.serviceWorker?.removeEventListener("message", onWorkerMessage);
       stopped = true;
       eventSource?.close();
       if (reconnectTimer) clearTimeout(reconnectTimer);

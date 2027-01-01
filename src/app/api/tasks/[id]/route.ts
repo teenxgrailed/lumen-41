@@ -51,6 +51,7 @@ import {
   offlineRevisionConflict,
   replayOfflineMutation,
 } from "@/lib/pwa/offline-mutation";
+import { offlineTaskConflict } from "@/lib/pwa/offline-task-conflict";
 import {
   deleteTaskBlockEvent,
   schedulePushTaskBlock,
@@ -165,16 +166,16 @@ export async function PUT(
       operation: offlineOperation,
     });
     if (replay) return replay;
-    const revisionConflict = offlineRevisionConflict(request, task.updatedAt);
-    if (revisionConflict) return revisionConflict;
+    const body = await request.json().catch(() => null);
+    if (!body || typeof body !== "object") {
+      return new NextResponse("Invalid JSON body", { status: 400 });
+    }
+    const { seen, ...json } = body;
+    const conflict = offlineTaskConflict(request, task, seen, json);
+    if (conflict) return conflict;
 
     if (task.project?.status === "archived") {
       return NextResponse.json({ error: "PROJECT_ARCHIVED" }, { status: 409 });
-    }
-
-    const json = await request.json().catch(() => null);
-    if (!json || typeof json !== "object") {
-      return new NextResponse("Invalid JSON body", { status: 400 });
     }
     logger.info(`Update payload for task ${id}`, { payload: json }, LOG_SOURCE);
 
@@ -564,6 +565,10 @@ export async function PUT(
     } else {
       updatedTask = await prisma.task.update(taskUpdate);
     }
+    // Saved. What follows may fail; the change must not be reported as lost.
+    const savedRecordId = offlineRecordId;
+    offlineRecordId = null;
+    await completeOfflineMutation(savedRecordId);
 
     if (stageLink.plan.freeSteps) await freeStageSteps(id);
 
@@ -682,10 +687,17 @@ export async function PUT(
       }
     }
 
-    await completeOfflineMutation(offlineRecordId);
+    // Closing a task and the like write the row once more. The next change
+    // starts from the revision sent here, so it has to be the last one.
+    const stored = await prisma.task.findUnique({
+      where: { id },
+      select: { updatedAt: true },
+    });
+    const updatedAt = stored?.updatedAt ?? updatedTask.updatedAt;
     rescheduleRemindersSoon({ taskId: id });
     return NextResponse.json({
       ...withOriginPageId(updatedTask),
+      updatedAt,
       ...(alreadyDone && { recurringAlreadyDone: alreadyDone }),
     });
   } catch (error) {
@@ -797,6 +809,9 @@ export async function DELETE(
           }),
         },
       });
+      const savedRecordId = offlineRecordId;
+      offlineRecordId = null;
+      await completeOfflineMutation(savedRecordId);
       await prisma.scheduledBlock.deleteMany({
         where: { taskId: id, userId: schedulingUserId },
       });
