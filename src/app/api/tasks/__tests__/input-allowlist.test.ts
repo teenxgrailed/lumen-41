@@ -14,6 +14,9 @@ import { prisma } from "@/lib/prisma";
  */
 
 jest.mock("@/lib/auth/api-auth");
+jest.mock("@/lib/queue/enqueue", () => ({
+  enqueueReschedule: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     task: {

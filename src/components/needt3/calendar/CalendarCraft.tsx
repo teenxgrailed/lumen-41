@@ -18,6 +18,7 @@ import {
   useEvents,
   useUpdateEvent,
 } from "@/lib/needt3/hooks/events";
+import { useLanded } from "@/lib/needt3/hooks/landed";
 import {
   useCreatePersonal,
   useMarkEventPersonal,
@@ -448,6 +449,17 @@ function CalendarScreen({ ctl }: { ctl: CalendarController }) {
     setAgendaFrom(null);
     weekHandle.current?.goTo(narrow ? today : thisWeek);
   };
+  /* A task typed for a day in view that got its time on a later one. */
+  useLanded(({ from, day }) => {
+    if (view === "days") {
+      const inView = agendaDays.some((d) => d.date === from);
+      if (inView && !agendaDays.some((d) => d.date === day)) setAgendaFrom(day);
+      return;
+    }
+    const inView = weekDays.some((d) => d.date === from);
+    if (inView && !weekDays.some((d) => d.date === day))
+      weekHandle.current?.goTo(narrow ? day : weekStart(day, weekStartDay));
+  });
   const settled = (date: string) =>
     narrow ? setNarrowFrom(date) : setWeekFrom(date);
 

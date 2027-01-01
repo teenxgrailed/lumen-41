@@ -9,6 +9,7 @@ import {
   resolveBusyFeedIds,
 } from "@/services/scheduling/busy-feeds";
 import { NOT_IN_SOMEDAY } from "@/services/scheduling/candidates";
+import { chosenDay } from "@/services/scheduling/day-floor";
 import { selectTasksWithinAutoScheduleLimit } from "@/services/scheduling/entitlement-selection";
 import { AutoScheduleSettingsMissingError } from "@/services/scheduling/errors";
 import {
@@ -59,6 +60,8 @@ const DEFAULT_WORK_HOURS: SchedulingPreferences["workHours"] = {
 };
 
 type DbTaskWithRelations = {
+  blockEventId?: string | null;
+  habitId: string | null;
   id: string;
   title: string;
   assigneeId: string | null;
@@ -197,7 +200,17 @@ function convertDbTaskToTaskWithRelations(
   };
 }
 
-function toSchedulableTask(task: DbTaskWithRelations): SchedulableTask {
+/** The limit a task has beside the day chosen for it; a repeat and a habit have none. */
+function limitBesideDay(task: DbTaskWithRelations): Date | null {
+  if (task.habitId || (task.isRecurring && task.recurrenceRule)) return null;
+  return task.deadline ?? (task.hardDeadline ? task.dueDate : null);
+}
+
+function toSchedulableTask(
+  task: DbTaskWithRelations,
+  timeZone: string
+): SchedulableTask {
+  const onDay = chosenDay(task, timeZone);
   const availabilityDates = [
     task.availableFrom,
     task.startDate,
@@ -220,11 +233,13 @@ function toSchedulableTask(task: DbTaskWithRelations): SchedulableTask {
     // A series row's date is its current occurrence: the deadline it was
     // created with is stale after the first completion and would flag it as
     // at risk for ever.
-    deadline:
-      task.isRecurring && task.recurrenceRule && task.dueDate
+    deadline: onDay
+      ? limitBesideDay(task)
+      : task.isRecurring && task.recurrenceRule && task.dueDate
         ? task.dueDate
         : (task.deadline ?? task.dueDate),
     hardDeadline: task.hardDeadline,
+    chosenDay: onDay,
     availableFrom:
       availabilityDates.length > 0
         ? availabilityDates.reduce((latest, value) =>
@@ -545,7 +560,7 @@ async function scheduleAllTasksForUserLocked(
         : await loadSchedulingChronotype(options.entitlementUserId || userId);
 
     const engineResult = scheduleTasks({
-      tasks: dbTasks.map(toSchedulableTask),
+      tasks: dbTasks.map((task) => toSchedulableTask(task, timeZone)),
       busyBlocks: [
         ...busyEvents.map(
           (event): CalendarBusyBlock => ({
@@ -614,15 +629,24 @@ async function scheduleAllTasksForUserLocked(
     // day (openspec finish-today-daily-planner, D4).
     const result = await guardActiveDayPlans(userId, timeZone, engineResult);
 
+    // What the person did while this run was thinking wins: a task they gave a
+    // time to, took out of planning, closed or threw away since it was read is
+    // not the run's to write any more.
+    const movableIds = dbTasks
+      .filter((task) => !task.scheduleLocked && !task.isFrozen)
+      .map((task) => task.id);
+    const stillOurs = {
+      assigneeId: userId,
+      scheduleLocked: false,
+      isFrozen: false,
+      OR: [{ isAutoScheduled: true }, { autoScheduled: true }],
+      ...NOT_IN_SOMEDAY,
+      status: { notIn: [TaskStatus.COMPLETED, TaskStatus.IN_PROGRESS] },
+      isArchived: false,
+      trashedAt: null,
+    };
     await prisma.task.updateMany({
-      where: {
-        id: {
-          in: dbTasks
-            .filter((task) => !task.scheduleLocked && !task.isFrozen)
-            .map((task) => task.id),
-        },
-        assigneeId: userId,
-      },
+      where: { id: { in: movableIds }, ...stillOurs },
       data: {
         scheduledStart: null,
         scheduledEnd: null,
@@ -631,14 +655,7 @@ async function scheduleAllTasksForUserLocked(
       },
     });
     await prisma.scheduledBlock.deleteMany({
-      where: {
-        userId,
-        taskId: {
-          in: dbTasks
-            .filter((task) => !task.scheduleLocked && !task.isFrozen)
-            .map((task) => task.id),
-        },
-      },
+      where: { userId, taskId: { in: movableIds }, task: stillOurs },
     });
 
     const firstBlockByTask = new Map<string, (typeof result.blocks)[number]>();
@@ -660,13 +677,13 @@ async function scheduleAllTasksForUserLocked(
         )
         .map((task) => [task.id, task.scheduledStart as Date])
     );
-    await Promise.all(
-      [...firstBlockByTask.values()].map((block) => {
+    const written = await Promise.all(
+      [...firstBlockByTask.values()].map(async (block) => {
         const before = previousStart.get(block.taskId);
         const movedDay =
           before !== undefined && placedLater(before, block.start, timeZone);
-        return prisma.task.update({
-          where: { id: block.taskId, assigneeId: userId },
+        const write = prisma.task.update({
+          where: { id: block.taskId, ...stillOurs },
           data: {
             scheduledStart: block.start,
             scheduledEnd: block.end,
@@ -678,11 +695,24 @@ async function scheduleAllTasksForUserLocked(
             ...(movedDay ? { rescheduleCount: { increment: 1 } } : {}),
           },
         });
+        try {
+          await write;
+          return block.taskId;
+        } catch (error) {
+          // Not found under `stillOurs`: the person has it now.
+          if ((error as { code?: string } | null)?.code === "P2025")
+            return null;
+          throw error;
+        }
       })
     );
-    if (result.blocks.length > 0) {
+    const writtenIds = new Set(written);
+    const keptBlocks = result.blocks.filter((block) =>
+      writtenIds.has(block.taskId)
+    );
+    if (keptBlocks.length > 0) {
       await prisma.scheduledBlock.createMany({
-        data: result.blocks.map((block) => ({
+        data: keptBlocks.map((block) => ({
           taskId: block.taskId,
           userId,
           start: block.start,
@@ -692,6 +722,25 @@ async function scheduleAllTasksForUserLocked(
           isFrozen: block.isFrozen,
         })),
         skipDuplicates: true,
+      });
+    }
+
+    // A task with an event in the person's own calendar that now stands
+    // somewhere else: the event has to follow (`repushDirtyBlocks`).
+    const movedEventIds = dbTasks
+      .filter((task) => {
+        if (!task.blockEventId || !movableIds.includes(task.id)) return false;
+        const block = firstBlockByTask.get(task.id);
+        return (
+          block?.start.getTime() !== task.scheduledStart?.getTime() ||
+          block?.end.getTime() !== task.scheduledEnd?.getTime()
+        );
+      })
+      .map((task) => task.id);
+    if (movedEventIds.length > 0) {
+      await prisma.task.updateMany({
+        where: { id: { in: movedEventIds }, ...stillOurs },
+        data: { blockDirty: true },
       });
     }
 

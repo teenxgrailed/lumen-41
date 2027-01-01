@@ -68,6 +68,7 @@ import {
 } from "@/lib/needt3/hooks/docs";
 import { useCalendars, useCreateEvent } from "@/lib/needt3/hooks/events";
 import { useCreateHabit } from "@/lib/needt3/hooks/habits";
+import { useTellWhereItLanded } from "@/lib/needt3/hooks/landed";
 import {
   useCreateFromBuiltin,
   useCreateFromTemplate,
@@ -587,6 +588,7 @@ export function Composer({ open, onClose }: ComposerProps) {
   const router = useRouter();
   const { data: projects = [] } = useProjects();
   const createTask = useCreateTask();
+  const tellWhere = useTellWhereItLanded();
   const parts = useTaskParts();
   const createDoc = useCreateDoc();
   const createHabit = useCreateHabit();
@@ -654,7 +656,9 @@ export function Composer({ open, onClose }: ComposerProps) {
     return () => window.clearTimeout(t);
   }, [flight]);
 
-  const refocus = () => window.setTimeout(() => input.current?.focus(), 20);
+  /* At once, never on a timer: keys typed right after a press would go to the
+     button that was pressed and be lost. */
+  const refocus = () => input.current?.focus();
 
   function edit(next: (t: string) => string) {
     setMenu(null);
@@ -678,8 +682,13 @@ export function Composer({ open, onClose }: ComposerProps) {
       said,
       as === "task" ? pickedDay : null
     );
-    const undoable = (msg: string, undo: () => Promise<void>) =>
+    const undoable = (
+      msg: string,
+      undo: () => Promise<void>,
+      dedupeKey?: string
+    ) =>
       notify.success(msg, {
+        dedupeKey,
         action: { label: "Undo", onClick: () => void undo() },
       });
     try {
@@ -729,8 +738,13 @@ export function Composer({ open, onClose }: ComposerProps) {
           !day || day === toLocalDateKey(newDate())
             ? "Added to today"
             : `Added — ${dayLabel(day)}`,
-          undo
+          undo,
+          result ? `added-${result.id}` : undefined
         );
+        if (result)
+          tellWhere(result, toLocalDateKey(newDate()), (label) =>
+            undoable(label, undo, `added-${result.id}`)
+          );
         if (result) {
           try {
             for (const [i, title] of draft.parts.entries())

@@ -44,6 +44,10 @@ jest.mock("@/lib/needt3/hooks/tasks", () => ({
   useCreateTask: () => ({ mutateAsync: createTask }),
   useTaskParts: () => ({ add: addPart }),
 }));
+const tellWhere = jest.fn();
+jest.mock("@/lib/needt3/hooks/landed", () => ({
+  useTellWhereItLanded: () => tellWhere,
+}));
 const createReminder = jest.fn();
 jest.mock("@/lib/needt3/hooks/reminders", () => ({
   ...jest.requireActual("@/lib/needt3/hooks/reminders"),
@@ -119,6 +123,10 @@ const tab = (name: string) =>
   Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(
     (b) => b.textContent === name
   )!;
+const footBtn = (name: RegExp) =>
+  Array.from(
+    document.querySelectorAll<HTMLButtonElement>(".cmp-foot .cmp-btn")
+  ).find((b) => name.test(b.textContent ?? ""))!;
 const footLabels = () =>
   Array.from(
     document.querySelectorAll<HTMLButtonElement>(".cmp-foot .cmp-btn")
@@ -233,6 +241,24 @@ describe("Composer: switching and keys", () => {
     expect(field().value).toBe("Quarterly review");
   });
 
+  it("is back in the line at once after a press, so fast typing is not lost", () => {
+    mount();
+    type("Pay the rent tomorrow 15:00");
+    const click = (el: HTMLElement) => {
+      el.focus();
+      act(() => el.click());
+    };
+    click(tab("Task"));
+    expect(document.activeElement).toBe(field());
+    click(footBtn(/Tomorrow/));
+    click(
+      Array.from(
+        document.querySelectorAll<HTMLButtonElement>(".tdc-cal-day")
+      ).find((b) => b.textContent === "20")!
+    );
+    expect(document.activeElement).toBe(field());
+  });
+
   it("⌘1 / ⌘2 / ⌘3 pick Task / Event / Doc", () => {
     mount();
     const sheet = q(".cmp-sheet")!;
@@ -295,11 +321,6 @@ describe("Composer: Enter makes the current type", () => {
     expect(createTask).not.toHaveBeenCalled();
     expect(createDoc).not.toHaveBeenCalled();
   });
-
-  const footBtn = (name: RegExp) =>
-    Array.from(
-      document.querySelectorAll<HTMLButtonElement>(".cmp-foot .cmp-btn")
-    ).find((b) => name.test(b.textContent ?? ""))!;
 
   it("Event: the Calendar picker lists writable Google calendars with their account", () => {
     mount();

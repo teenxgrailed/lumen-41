@@ -24,6 +24,11 @@ import {
   taskFromApi,
   taskPatchToApi,
 } from "@/lib/needt3/map";
+import {
+  withChosenDay,
+  withPlacement,
+  withoutPlacement,
+} from "@/lib/needt3/placement";
 import { type TaskFilter, qk } from "@/lib/needt3/query-keys";
 import { serialByKey } from "@/lib/needt3/serial";
 import { tickClosesTask } from "@/lib/needt3/steps";
@@ -150,7 +155,7 @@ const touchesRoadmap = (patch: V3TaskPatch) =>
 export function useUpdateTask() {
   const tz = useTimeZone();
   const qc = useQueryClient();
-  return useUndoableMutation<UpdateVars, V3Task>({
+  const write = useUndoableMutation<UpdateVars, V3Task>({
     scope: [TASKS, [...qk.task("")].slice(0, 2)],
     label: "update the task",
     quiet: (error) => error instanceof RecurringAlreadyDoneError,
@@ -199,6 +204,20 @@ export function useUpdateTask() {
         return saved;
       }),
   });
+  /* Here and not in `request`: Undo then knows what planning and the day were
+     before, and its own write goes out as it is. */
+  const { mutateAsync } = write;
+  return {
+    ...write,
+    mutateAsync: useCallback(
+      (vars: UpdateVars) =>
+        mutateAsync({
+          ...vars,
+          patch: withoutPlacement(withChosenDay(vars.patch)),
+        }),
+      [mutateAsync]
+    ),
+  };
 }
 
 /** Close or reopen a task. */
@@ -276,7 +295,7 @@ export function useCreateTask() {
           // the person (or the quick-add line) sets one. The API itself keeps
           // MEDIUM and the plan's default reminders for other clients.
           priority: "none",
-          ...taskPatchToApi(vars.draft, tz),
+          ...taskPatchToApi(withPlacement(withChosenDay(vars.draft)), tz),
           defaultReminders: false,
         }),
         tz

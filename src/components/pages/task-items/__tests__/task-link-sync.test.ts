@@ -7,6 +7,7 @@ import {
   collectTaskItems,
   reconcile,
   removedTaskIds,
+  taskCreateBody,
   taskItemIds,
   taskWriteBody,
 } from "../task-link-sync";
@@ -279,6 +280,39 @@ describe("reconcile: the task is gone", () => {
   });
 });
 
+describe("taskCreateBody", () => {
+  const iso = (d: string) => `${d}T00:00:00.000Z`;
+  const action = {
+    kind: "create" as const,
+    taskId: "t1",
+    title: "Pay the invoice",
+    checked: false,
+    due: null,
+  };
+
+  it("hands an item with a day to Needt to place", () => {
+    expect(taskCreateBody({ ...action, due: "2026-10-20" }, iso)).toEqual({
+      id: "t1",
+      title: "Pay the invoice",
+      status: "todo",
+      dueDate: "2026-10-20T00:00:00.000Z",
+      availableFrom: "2026-10-20T00:00:00.000Z",
+      isAutoScheduled: true,
+    });
+  });
+
+  it("leaves an item with no day, and one that is ticked already", () => {
+    expect(taskCreateBody(action, iso)).toEqual({
+      id: "t1",
+      title: "Pay the invoice",
+      status: "todo",
+    });
+    expect(
+      taskCreateBody({ ...action, checked: true, due: "2026-10-20" }, iso)
+    ).not.toHaveProperty("isAutoScheduled");
+  });
+});
+
 describe("taskWriteBody", () => {
   const iso = (d: string) => `${d}T00:00:00.000Z`;
   it("maps title, tick and day to the task fields", () => {
@@ -288,10 +322,13 @@ describe("taskWriteBody", () => {
       title: "T",
       status: "completed",
       dueDate: "2026-10-20T00:00:00.000Z",
+      availableFrom: "2026-10-20T00:00:00.000Z",
     });
     expect(taskWriteBody({ checked: false, due: null }, iso)).toEqual({
       status: "todo",
       dueDate: null,
+      availableFrom: null,
+      isAutoScheduled: false,
     });
     expect(taskWriteBody({}, iso)).toEqual({});
   });

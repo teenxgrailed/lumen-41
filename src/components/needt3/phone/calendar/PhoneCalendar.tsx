@@ -8,7 +8,6 @@ import { LuCheck, LuChevronDown } from "react-icons/lu";
 
 import { proFromPlan } from "@/components/needt3/home/derive";
 
-import { daySummary } from "@/lib/needt3/day-set";
 import { addDays, addMinutes, project, stamp } from "@/lib/needt3/derive";
 import { cvDur } from "@/lib/needt3/derive";
 import { usePlanPicks } from "@/lib/needt3/hooks/day-plan";
@@ -19,6 +18,7 @@ import {
   useToggleHabitToday,
 } from "@/lib/needt3/hooks/habits";
 import { useHomeBlocks } from "@/lib/needt3/hooks/home-blocks";
+import { useLanded } from "@/lib/needt3/hooks/landed";
 import { usePersonalPresetsVisible } from "@/lib/needt3/hooks/personal";
 import { usePlan } from "@/lib/needt3/hooks/plan";
 import { usePlanDay } from "@/lib/needt3/hooks/plan-day";
@@ -28,7 +28,6 @@ import { useTaskView } from "@/lib/needt3/hooks/task-view";
 import { usePersonTasks, useToggleTask } from "@/lib/needt3/hooks/tasks";
 import type { V3Event, V3Task } from "@/lib/needt3/map";
 import { projectColor } from "@/lib/needt3/project-color";
-import { overdueWithHour, scheduledDay } from "@/lib/needt3/task-day";
 import { showsTask } from "@/lib/needt3/task-view";
 import type { DayBand } from "@/lib/personal-time-days";
 
@@ -74,6 +73,7 @@ import {
   monthGrid,
   nowProgress,
   rangeLabel,
+  standingOn,
   stepMonth,
   visibleRange,
   weekOf,
@@ -210,25 +210,26 @@ export function PhoneCalendar({ ctl }: { ctl: CalendarController }) {
   // not said on a cold load either: no tasks yet is not "Nothing planned"
   const holdTasks =
     tasksQuery.data === undefined || (day === today && !picks.settled);
-  const daySum = useMemo(() => {
-    const all = tasksQuery.data ?? [];
-    // overdue ones drawn on this day are in its list, so its line counts them
-    const late = all.filter(
-      (t) => overdueWithHour(t, today) && scheduledDay(t) === day
-    );
-    return daySummary(
-      all,
-      day,
-      new Set([
-        ...(day === today ? (picks.ids ?? []) : []),
-        ...late.map((t) => t.id),
-      ])
-    );
-  }, [tasksQuery.data, day, today, picks.ids]);
+  // The line above the list counts what the list draws: a task stands on the
+  // day of its hour, also when it was due before (Home counts by the due day).
+  const daySum = useMemo(
+    () =>
+      standingOn(
+        tasksQuery.data ?? [],
+        day,
+        today,
+        day === today ? picks.ids : undefined
+      ),
+    [tasksQuery.data, day, today, picks.ids]
+  );
   const hiddenDone = doneHiddenByDay[day] ?? 0;
   const d = calDay(day);
   const week = weekOf(day, startDay);
   const grid = monthGrid(day, startDay);
+
+  useLanded((landed) => {
+    if (view === "schedule" && landed.from === day) setPicked(landed.day);
+  });
 
   const step = (k: -1 | 1) =>
     setPicked(view === "month" ? stepMonth(day, k) : addDays(day, 7 * k));

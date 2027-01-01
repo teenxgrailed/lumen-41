@@ -1,0 +1,3 @@
+- A task for tomorrow is planned for tomorrow, never earlier. "Today" no longer warns that it can't fit before the due date.
+- "No time", no day and Inbox now hold: Needt does not give the task a time again until you pick Auto.
+- A time you set while Needt is planning is no longer overwritten.
