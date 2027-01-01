@@ -61,6 +61,8 @@ export interface SchedulableTask {
   recurrenceRule?: string | null;
   /** The blocks the task has now. Read only with `keepPlaced`. */
   placed?: PlacedSpan[];
+  /** The estimate `placed` was given for; null on a place nobody recorded. */
+  placedEstimate?: number | null;
 }
 
 export interface PlacedSpan {
@@ -834,13 +836,24 @@ function stillFits(
   placedTaskEnds: Map<string, Date>
 ): boolean {
   const { prefs, now } = input;
-  const length = (spans: Array<{ start: Date; end: Date }>) =>
-    spans.reduce((sum, span) => sum + minutesBetween(span.start, span.end), 0);
-  const wanted = splitTaskIntoChunks(task, prefs).reduce(
-    (sum, chunk) => sum + chunk.minutes,
-    0
-  );
-  if (length(task.placed!) !== wanted) return false;
+  /* Only the person changing the estimate takes the place away. The learned
+     ratio moves by itself as tasks are finished, and must move nothing. */
+  const estimate =
+    task.estimatedMinutes ?? task.durationMinutes ?? DEFAULT_ESTIMATE_MINUTES;
+  if (task.placedEstimate != null) {
+    if (task.placedEstimate !== estimate) return false;
+  } else {
+    // A place with no record: as long as the estimate, plain or as scaled now.
+    const length = task.placed!.reduce(
+      (sum, span) => sum + minutesBetween(span.start, span.end),
+      0
+    );
+    const scaled = splitTaskIntoChunks(task, prefs).reduce(
+      (sum, chunk) => sum + chunk.minutes,
+      0
+    );
+    if (length !== estimate && length !== scaled) return false;
+  }
 
   const readyAt = findDependencyReadyAt(task, placedTaskEnds, new Set(), now);
   if (!readyAt) return false;
@@ -951,24 +964,46 @@ export function scheduleTasks(input: ScheduleInput): ScheduleResult {
         (a, b) => a.scheduledStart!.getTime() - b.scheduledStart!.getTime()
       );
 
+    if (!candidates.length || passes >= MAX_RELEASE_PASSES) continue;
+    // Late even with every one of them out of the way: nothing to look for.
+    // Left out rather than laid out again: they come after a dated task anyway,
+    // and placing them all would cost a whole run.
+    const out = new Set(candidates.map((task) => task.id));
+    passes += 1;
+    const free = scheduleOnce(
+      { ...input, tasks: input.tasks.filter((task) => !out.has(task.id)) },
+      released
+    );
+    if (lateIds(free).has(lateId)) continue;
+
+    // An answer saves this task and makes no other one late.
+    const already = lateIds(result);
+    const saves = (next: ScheduleResult) => {
+      const late = lateIds(next);
+      return !late.has(lateId) && [...late].every((id) => already.has(id));
+    };
+
     const tried: string[] = [];
     let solved: ScheduleResult | null = null;
     for (const candidate of candidates) {
       if (passes >= MAX_RELEASE_PASSES) break;
       tried.push(candidate.id);
       const next = pass(tried);
-      if (!lateIds(next).has(lateId)) {
+      if (saves(next)) {
         solved = next;
         break;
       }
+      // One that takes another task's room when moved stays where it is.
+      if ([...lateIds(next)].some((id) => !already.has(id))) tried.pop();
     }
     if (!solved) continue;
     // Put back every one the late task turns out not to need.
     let needed = [...tried];
     for (const id of [...tried].reverse()) {
+      if (passes >= MAX_RELEASE_PASSES) break;
       const without = needed.filter((other) => other !== id);
       const next = pass(without);
-      if (!lateIds(next).has(lateId)) {
+      if (saves(next)) {
         needed = without;
         solved = next;
       }

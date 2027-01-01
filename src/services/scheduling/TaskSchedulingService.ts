@@ -131,6 +131,7 @@ type DbTaskWithRelations = {
   scheduledEnd: Date | null;
   scheduleId: string | null;
   scheduleScore: number | null;
+  placedEstimate?: number | null;
   lastScheduled: Date | null;
   scheduleLocked: boolean;
   availableFrom: Date | null;
@@ -203,6 +204,11 @@ function convertDbTaskToTaskWithRelations(
         }
       : null,
   };
+}
+
+/** The person's estimate of a row, as the engine reads it. */
+function estimateOf(task: DbTaskWithRelations): number {
+  return task.estLikely ?? task.estimatedMinutes ?? task.duration ?? 30;
 }
 
 /** The blocks the row holds; the row's own times when the blocks disagree. */
@@ -441,6 +447,7 @@ function asWritten(
       ...task,
       scheduledStart: first?.start ?? null,
       scheduledEnd: first?.end ?? null,
+      placedEstimate: first ? estimateOf(task) : task.placedEstimate,
       lastScheduled: first ? run.at : task.lastScheduled,
       scheduledBlocks: blocks.map((block) => ({
         ...block,
@@ -703,7 +710,12 @@ async function computePlan(userId: string, options: PlanOptions) {
         timeZone
       ),
       wholeDayScheduleId: wholeDayOf(task),
-      ...(options.keepPlaced ? { placed: placedSpans(task) } : {}),
+      ...(options.keepPlaced
+        ? {
+            placed: placedSpans(task),
+            placedEstimate: task.placedEstimate,
+          }
+        : {}),
     })),
     keepPlaced: options.keepPlaced,
     busyBlocks: [
@@ -872,6 +884,9 @@ async function scheduleAllTasksForUserLocked(
         )
         .map((task) => [task.id, task.scheduledStart as Date])
     );
+    const estimates = new Map(
+      dbTasks.map((task) => [task.id, estimateOf(task)])
+    );
     const written = await Promise.all(
       [...firstBlockByTask.values()].map(async (block) => {
         const before = previousStart.get(block.taskId);
@@ -885,6 +900,7 @@ async function scheduleAllTasksForUserLocked(
             isAutoScheduled: true,
             autoScheduled: true,
             scheduleScore: 1,
+            placedEstimate: estimates.get(block.taskId),
             scheduleAtRisk: atRiskIds.has(block.taskId),
             lastScheduled: now,
             ...(movedDay ? { rescheduleCount: { increment: 1 } } : {}),

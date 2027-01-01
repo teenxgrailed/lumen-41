@@ -135,6 +135,21 @@ describeIntegration("keepPlaced with PostgreSQL", () => {
       const before = await rows();
       await scheduleAllTasksForUser(id, { keepPlaced: true });
       expect(await rows()).toEqual(before);
+
+      // An estimate the person changes moves that task alone.
+      const [edited] = await prisma.task.findMany({
+        where: { userId: id, scheduledStart: { gt: addDays(newDate(), 1) } },
+        take: 1,
+      });
+      if (edited) {
+        expect(edited.placedEstimate).toBe(60);
+        await prisma.task.update({
+          where: { id: edited.id },
+          data: { duration: 45 },
+        });
+        const plan = await planScheduleForUser(id, { keepPlaced: true });
+        expect([...starts(plan).keys()]).toEqual([edited.id]);
+      }
     }
   );
 });

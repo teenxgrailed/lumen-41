@@ -91,6 +91,7 @@ describe.each(["UTC", "Asia/Tokyo", "America/Los_Angeles", "Europe/Zurich"])(
         return {
           ...row,
           placed,
+          placedEstimate: row.durationMinutes,
           scheduledStart: placed[0]?.start ?? null,
           scheduledEnd: placed[0]?.end ?? null,
         };
@@ -226,6 +227,59 @@ describe.each(["UTC", "Asia/Tokyo", "America/Los_Angeles", "Europe/Zurich"])(
           row.scheduledEnd! > at("2027-01-04", "12:00");
         expect(stays).toBe(!today);
       }
+    });
+
+    it("a change of the learned ratio moves nothing", () => {
+      for (const learnedDurationRatio of [0.5, 1.2, 2]) {
+        const result = scheduleTasks({
+          tasks: first,
+          busyBlocks: [],
+          energyProfile: { windows: [] },
+          prefs: { ...prefs, learnedDurationRatio },
+          now,
+          keepPlaced: true,
+        });
+        expect(result.blocks).toEqual([]);
+      }
+    });
+
+    it("a changed estimate moves that task alone", () => {
+      const edited = first.map((row) =>
+        row.id === "t4" ? { ...row, durationMinutes: 45 } : row
+      );
+      const result = run(edited, now, true);
+      expect(result.blocks.map((block) => block.taskId)).toEqual(["t4"]);
+    });
+
+    it("looks no further for a task that nothing could save", () => {
+      const hopeless = task("t50", {
+        deadline: at("2027-01-04", "10:30"),
+        durationMinutes: 60,
+      });
+      const result = run([...first, hopeless], now, true);
+      expect(result.keptIds).toHaveLength(12);
+      expect(result.atRisk?.map((row) => row.taskId)).toEqual(["t50"]);
+    });
+
+    it("does not save one task by making another late", () => {
+      // t1 is gone, so there is one gap, at 11:15. t60 takes it, on time.
+      // t61 could have the place of t2 if t2, marked ASAP, moved: but it
+      // would move into that gap. t3 moves instead.
+      const rows = first
+        .filter((row) => row.id !== "t1")
+        .map((row) =>
+          row.id === "t2" ? { ...row, priority: "URGENT" as const } : row
+        );
+      const early = task("t60", {
+        deadline: at("2027-01-04", "12:30"),
+        hardDeadline: true,
+      });
+      const other = task("t61", { deadline: at("2027-01-04", "17:00") });
+      const result = run([...rows, early, other], now, true);
+      expect(result.atRisk).toEqual([]);
+      expect(result.unscheduled).toEqual([]);
+      expect(result.keptIds).toContain("t2");
+      expect(result.keptIds).not.toContain("t3");
     });
 
     it("lays everything out again when the person asks", () => {
