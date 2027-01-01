@@ -18,6 +18,7 @@ import {
   heldTasksWhere,
 } from "@/services/scheduling/held-busy";
 import { loadSchedulingChronotype } from "@/services/scheduling/load-chronotype";
+import { wholeDayOfHints } from "@/services/scheduling/part-of-day-hint";
 import { withUserScheduleLock } from "@/services/scheduling/user-schedule-lock";
 import { tasksInCycles } from "@/services/tasks/dependency-cycles";
 import { getCalibrationContext } from "@/services/time-tracking/calibration";
@@ -580,15 +581,17 @@ async function computePlan(userId: string, options: { workspaceId?: string }) {
     })
   );
 
+  const wholeDayOf = wholeDayOfHints(workSchedules);
   const engineResult = scheduleTasks({
     // A circle of waiting tasks would leave all of it unplaced: the links of
     // the circle are not followed.
-    tasks: dbTasks.map((task) =>
-      toSchedulableTask(
+    tasks: dbTasks.map((task) => ({
+      ...toSchedulableTask(
         circle.has(task.id) ? { ...task, dependsOnId: null } : task,
         timeZone
-      )
-    ),
+      ),
+      wholeDayScheduleId: wholeDayOf(task),
+    })),
     busyBlocks: [
       ...busyEvents.map(
         (event): CalendarBusyBlock => ({

@@ -5,6 +5,7 @@ import { GaxiosError } from "gaxios";
 import { authenticateRequest } from "@/lib/auth/api-auth";
 import { workspaceDataScopeWhere } from "@/lib/auth/workspace-auth";
 import { logger } from "@/lib/logger";
+import { microsoftUnavailableResponse } from "@/lib/microsoft-unavailable-response";
 import { getMsGraphClient } from "@/lib/outlook-utils";
 import { prisma } from "@/lib/prisma";
 import { CalDAVTaskProvider } from "@/lib/task-sync/providers/caldav-provider";
@@ -138,6 +139,8 @@ export async function GET(
 
     return NextResponse.json(enhancedLists);
   } catch (error) {
+    const unavailable = microsoftUnavailableResponse(error);
+    if (unavailable) return unavailable;
     logger.error(
       "Failed to get task lists",
       {

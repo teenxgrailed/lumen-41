@@ -116,7 +116,9 @@ export type AccountLifecycleJobData =
   | { kind: "cancel-billing"; creemSubscriptionId: string }
   | { kind: "sweep" }
   /** Nightly: wipe and reseed sandbox accounts (docs/sandbox-accounts.md). */
-  | { kind: "sandbox-reset" };
+  | { kind: "sandbox-reset" }
+  /** Daily: expired logs, idempotency records and old scheduling runs. */
+  | { kind: "cleanup" };
 
 /**
  * A run carries only its id: the source token is read from the run row,

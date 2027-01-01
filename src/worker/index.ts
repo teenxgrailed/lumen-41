@@ -42,6 +42,7 @@ import {
 import { deliverNudgePushes } from "@/services/nudges/nudge-push";
 import { generateProactiveNudges } from "@/services/nudges/proactive-assist";
 import { cleanupOAuth } from "@/services/oauth/cleanup";
+import { runDailyCleanup } from "@/services/operations/cleanup";
 import { collectOperationsHealth } from "@/services/operations/health";
 import {
   recordPeriodicFailure,
@@ -439,6 +440,15 @@ async function processAccountLifecycle(job: Job<AccountLifecycleJobData>) {
       },
       LOG_SOURCE
     );
+    return;
+  }
+  if (job.data.kind === "cleanup") {
+    const { failed } = await runDailyCleanup();
+    // Thrown after every kind has had its turn, so the run is recorded as
+    // failed and not as a good one.
+    if (failed.length) {
+      throw new Error(`Daily cleanup failed for: ${failed.join(", ")}`);
+    }
     return;
   }
   await expireAccountExports();

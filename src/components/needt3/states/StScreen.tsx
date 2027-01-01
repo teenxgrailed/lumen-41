@@ -19,9 +19,12 @@ const copy = strings["states.jsx"];
 export function StError({
   text = errorText(),
   onRetry,
+  children,
 }: {
   text?: string;
   onRetry: () => unknown;
+  /** A second way out, drawn after Retry. */
+  children?: React.ReactNode;
 }) {
   return (
     <div className="st-error" role="alert" data-st-error>
@@ -38,6 +41,7 @@ export function StError({
         <FiRefreshCw size={13} aria-hidden />
         {copy.StError.retry}
       </button>
+      {children}
     </div>
   );
 }

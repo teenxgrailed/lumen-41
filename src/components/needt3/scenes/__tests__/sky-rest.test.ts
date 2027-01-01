@@ -1,3 +1,6 @@
+/**
+ * @jest-environment jsdom
+ */
 import {
   FULL_FRAME_MS,
   HOVER_FULL_FRAME_MS,
@@ -10,6 +13,7 @@ import {
   easeDrift,
   framePeriod,
   mayAnimate,
+  styleHidden,
 } from "../sky-rest";
 
 const running = {
@@ -33,6 +37,26 @@ describe("when the sky may draw", () => {
     ["it is parked", { parked: true }],
   ])("stops when %s", (_name, patch) => {
     expect(mayAnimate({ ...running, ...patch })).toBe(false);
+  });
+});
+
+describe("a sky nobody can see", () => {
+  function sky(wrapper: string, own = "") {
+    document.body.innerHTML = `<div style="${wrapper}"><div><div id="sky" style="${own}"></div></div></div>`;
+    return document.getElementById("sky")!;
+  }
+
+  it.each([
+    ["a parent is at opacity 0", "opacity: 0", ""],
+    ["it is at opacity 0 itself", "", "opacity: 0"],
+    ["it is visibility hidden", "visibility: hidden", ""],
+  ])("is not drawn when %s", (_name, wrapper, own) => {
+    expect(styleHidden(sky(wrapper, own))).toBe(true);
+  });
+
+  it("is drawn when it shows at all, mid-fade included", () => {
+    expect(styleHidden(sky(""))).toBe(false);
+    expect(styleHidden(sky("opacity: 0.02"))).toBe(false);
   });
 });
 
