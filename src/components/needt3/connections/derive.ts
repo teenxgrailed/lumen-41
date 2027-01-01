@@ -324,15 +324,26 @@ export type ConnectPlan =
   | { kind: "unavailable"; reason: string };
 
 /**
+ * Offered once it works: the sign-in to Outlook succeeds, but no calendar
+ * comes of it. Whoever connected earlier keeps Reconnect and Disconnect.
+ */
+const COMING_SOON: ReadonlySet<string> = new Set(["outlook-calendar"]);
+
+export const comingSoon = (item: Pick<CnItem, "slug" | "state">) =>
+  item.state === "none" && COMING_SOON.has(item.slug);
+
+/**
  * What "Connect" / "Reconnect" does. Google and Outlook calendars and both
  * mailboxes start their own OAuth; Apple / iCloud takes a CalDAV login;
  * everything else is a Composio toolkit. `Needt API` opens the place that makes an access token.
  */
 export function connectPlan(
   item: Pick<CnItem, "slug" | "configured" | "native"> &
-    Partial<Pick<CnItem, "name" | "requires">>,
+    Partial<Pick<CnItem, "name" | "requires" | "state">>,
   admin = false
 ): ConnectPlan {
+  if (comingSoon({ slug: item.slug, state: item.state ?? "none" }))
+    return { kind: "unavailable", reason: "Coming soon." };
   if (!item.configured)
     return {
       kind: "unavailable",
@@ -380,12 +391,14 @@ export function canSyncNow(item: Pick<CnItem, "kind" | "state" | "accountId">) {
  * time, so they get no line (null).
  */
 export function syncLine(
-  item: Pick<CnItem, "kind" | "state" | "accountId" | "lastSync">,
+  item: Pick<CnItem, "kind" | "state" | "accountId" | "lastSync"> &
+    Partial<Pick<CnItem, "detail">>,
   syncing: boolean,
   now?: Date
 ): string | null {
   if (!canSyncNow(item)) return null;
   if (syncing) return "Syncing…";
+  if (item.detail) return item.detail;
   if (!item.lastSync) return "Waiting for the first sync";
   const at = new Date(item.lastSync);
   if (isNaN(at.getTime())) return null;

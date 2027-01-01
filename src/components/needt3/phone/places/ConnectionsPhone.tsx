@@ -20,6 +20,7 @@ import {
   type CnItem,
   canChooseLists,
   canSyncNow,
+  comingSoon,
   disconnectTitle,
   syncLine,
 } from "../../connections/derive";
@@ -143,7 +144,7 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
       >
         {busy ? "Connecting" : "Reconnect"}
       </PkButton>
-    ) : on ? null : (
+    ) : on || comingSoon(item) ? null : (
       <PkButton
         kind="chip"
         disabled={busy}
@@ -159,7 +160,7 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
           lead={<PplTile slug={item.slug} />}
           tone={m.tone}
           title={item.name}
-          meta={m.text}
+          meta={comingSoon(item) ? "Coming soon" : m.text}
           action={action}
           onOpen={() => setAcctKey(item.key)}
           openLabel={`${item.name}, details`}
@@ -425,7 +426,9 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
       ? (A.account ?? A.name)
       : A.state === "disconnected"
         ? (A.detail ?? "Lost access")
-        : (CATEGORY_LABEL[A.category] ?? A.category)
+        : comingSoon(A)
+          ? "Coming soon"
+          : (CATEGORY_LABEL[A.category] ?? A.category)
     : null;
 
   // The first-visit setup takes the whole screen, on the sky.
@@ -495,7 +498,7 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
                 Disconnect
               </PkButton>
             </>
-          ) : (
+          ) : comingSoon(A) ? null : (
             <PkButton
               kind="primary"
               disabled={aBusy}

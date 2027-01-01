@@ -47,13 +47,4 @@ export const CALS: ReadonlyArray<{
     href: "/connections",
     needs: null,
   },
-  {
-    id: "outlook",
-    provider: "outlook",
-    title: "Outlook",
-    sub: "Microsoft 365 or Outlook.com",
-    art: "mail",
-    href: "/api/calendar/outlook/auth",
-    needs: "outlook",
-  },
 ];

@@ -1,0 +1,1 @@
+- Outlook Calendar is marked "Coming soon": signing in worked, but no calendar arrived. It is no longer offered in the setup.
