@@ -8,6 +8,7 @@ import { LuCheck, LuChevronDown } from "react-icons/lu";
 
 import { proFromPlan } from "@/components/needt3/home/derive";
 
+import { writableFeeds } from "@/lib/needt3/calendars";
 import { addDays, addMinutes, project, stamp } from "@/lib/needt3/derive";
 import { cvDur } from "@/lib/needt3/derive";
 import { usePlanPicks } from "@/lib/needt3/hooks/day-plan";
@@ -172,6 +173,10 @@ export function PhoneCalendar({ ctl }: { ctl: CalendarController }) {
     () => new Set((calendars ?? []).map((c) => c.id)),
     [calendars]
   );
+  const writableCalendarIds = useMemo(
+    () => new Set(writableFeeds(calendars ?? []).map((c) => c.id)),
+    [calendars]
+  );
   const taskView = useTaskView();
   const tasks = useMemo(
     () => (tasksQuery.data ?? []).filter((t) => showsTask(t, taskView, today)),
@@ -185,10 +190,20 @@ export function PhoneCalendar({ ctl }: { ctl: CalendarController }) {
         projects,
         calendarNames,
         ownCalendarIds,
+        writableCalendarIds,
         today,
         hideDone,
       }),
-    [tasks, events, projects, calendarNames, ownCalendarIds, today, hideDone]
+    [
+      tasks,
+      events,
+      projects,
+      calendarNames,
+      ownCalendarIds,
+      writableCalendarIds,
+      today,
+      hideDone,
+    ]
   );
   // //todo: the week and month dots still count calendar items (events
   // included) per date; move them to the day set (`daySummary`, tasks only)

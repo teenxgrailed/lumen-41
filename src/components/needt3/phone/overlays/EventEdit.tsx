@@ -111,7 +111,7 @@ export function EventEditSheet({
                 </div>
               ))}
             </dl>
-            <p className="pov-opts">
+            <p className="pov-hint">
               This calendar is read-only. Change the event where it comes from.
             </p>
             {google}
