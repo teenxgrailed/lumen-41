@@ -1,0 +1,1 @@
+- "Connect your AI" is shown once the next time you open Needt if you closed the setup before it.

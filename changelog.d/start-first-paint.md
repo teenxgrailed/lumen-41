@@ -1,0 +1,1 @@
+- The setup opens about five seconds sooner on a phone with a slow connection, and "Get started" works as soon as you see it.

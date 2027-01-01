@@ -41,7 +41,7 @@ import { newDate } from "@/lib/date-utils";
 import type { MoodboardDetail, MoodboardSnapshot } from "./moodboard-types";
 
 const Excalidraw = dynamic(
-  () => import("@excalidraw/excalidraw").then((module) => module.Excalidraw),
+  () => import("./ExcalidrawCanvas").then((module) => module.Excalidraw),
   {
     ssr: false,
     loading: () => <div className="h-full bg-[var(--surface-canvas)]" />,

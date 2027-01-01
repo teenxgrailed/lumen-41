@@ -7,6 +7,11 @@
 export const CONNECT_AI_PREF = "connectAiOffer";
 /** A calendar was picked in onboarding: offer once that step is done. */
 export const CONNECT_AI_AFTER_CALENDAR = "after-calendar";
+/**
+ * The week is written and the offer is due. The end of onboarding shows it;
+ * somebody who closed the page before that gets it when they open Needt next.
+ */
+export const CONNECT_AI_NEXT_OPEN = "next-open";
 /** Offered (or no longer due): never again. */
 export const CONNECT_AI_SHOWN = "shown";
 

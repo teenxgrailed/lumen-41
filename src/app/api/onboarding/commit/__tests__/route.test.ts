@@ -72,6 +72,7 @@ describe("POST /api/onboarding/commit", () => {
     expect(planConnectAiOffer).toHaveBeenCalledWith("u1", {
       calendarChosen: true,
       firstWeek: true,
+      early: false,
     });
   });
 
