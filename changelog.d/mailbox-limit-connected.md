@@ -1,0 +1,1 @@
+- A disconnected mailbox no longer takes one of your plan's mail account places.
