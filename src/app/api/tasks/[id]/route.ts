@@ -245,10 +245,9 @@ export async function PUT(
     if (await hasForeignTagIds(userId, tagIds)) {
       return new NextResponse("Invalid label", { status: 400 });
     }
-    // A client echoing the task back sends its current link: only a new one
-    // needs to be a task of this workspace.
     // The same check every other way of setting the link goes through: a live
-    // task of this workspace, and no circle.
+    // task of this workspace, and no circle. A client echoing the task back
+    // sends its current link, so only a new one is checked.
     if (updates.dependsOnId && updates.dependsOnId !== task.dependsOnId) {
       const blocker = await checkBlocker(
         { userId, workspace: auth.workspace! },
