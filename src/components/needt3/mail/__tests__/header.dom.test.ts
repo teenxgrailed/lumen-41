@@ -257,7 +257,11 @@ describe("no account connected", () => {
   it("draws Gmail and Outlook as not connected, linking to Connections", () => {
     mount(fakeBox({ accounts: none, live: [] }));
     const chips = qa("[data-ml-acct]") as HTMLAnchorElement[];
-    expect(chips.map((c) => c.dataset.mlAcct)).toEqual(["GMAIL", "OUTLOOK"]);
+    expect(chips.map((c) => c.dataset.mlAcct)).toEqual([
+      "GMAIL",
+      "OUTLOOK",
+      "IMAP",
+    ]);
     for (const c of chips) {
       expect(c.dataset.mlAcctState).toBe("missing");
       expect(c.getAttribute("href")).toBe("/connections");
@@ -288,7 +292,7 @@ describe("no account connected", () => {
     expect(q("[data-ml-list]")!.dataset.mlEmpty).toBe("no-account");
     expect(text(q(".ml-empty-title"))).toBe("No mail account connected");
     expect(text(q(".ml-empty-line"))).toBe(
-      "Connect Gmail or Outlook and your mail shows up here."
+      "Connect Gmail, Outlook or Other mail and your mail shows up here."
     );
     const cta = q(".ml-empty-cta") as HTMLAnchorElement;
     expect(text(cta)).toBe("Open Connections");

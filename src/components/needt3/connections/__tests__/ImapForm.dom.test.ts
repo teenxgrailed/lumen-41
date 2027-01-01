@@ -7,7 +7,7 @@ import { type Root, createRoot } from "react-dom/client";
 
 import { ImapForm } from "../ImapForm";
 import { buildItems, connectPlan } from "../derive";
-import { imapGuess } from "../imap";
+import { imapGuess, mailboxRefusal } from "../imap";
 import { strings } from "../strings";
 
 (
@@ -137,6 +137,26 @@ describe("the IMAP form", () => {
     await submit();
     expect(note()).toBe(text);
     expect(onSuccess).not.toHaveBeenCalled();
+  });
+});
+
+describe("before the form opens", () => {
+  const answers = (body: unknown) =>
+    fetchMock.mockResolvedValue({ ok: true, json: async () => body });
+
+  it("refuses a plan without mail, or a full one, and passes the rest", async () => {
+    answers({ allowed: false, limit: 0 });
+    await expect(mailboxRefusal()).resolves.toBe(strings.imapPro);
+    expect(fetchMock).toHaveBeenCalledWith("/api/mail/accounts/entitlement");
+    answers({ allowed: false, limit: 3 });
+    await expect(mailboxRefusal()).resolves.toBe(strings.imapLimit(3));
+    answers({ allowed: true, limit: 3 });
+    await expect(mailboxRefusal()).resolves.toBeNull();
+  });
+
+  it("lets the form open when the question fails", async () => {
+    fetchMock.mockRejectedValue(new TypeError("offline"));
+    await expect(mailboxRefusal()).resolves.toBeNull();
   });
 });
 

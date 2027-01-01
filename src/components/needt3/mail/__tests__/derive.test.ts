@@ -211,6 +211,7 @@ describe("headerAccounts", () => {
       [
         ["Gmail", true, true],
         ["Outlook", true, true],
+        ["Other mail", true, true],
       ]
     );
   });

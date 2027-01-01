@@ -36,6 +36,7 @@ import {
   filterItems,
   visibleItems,
 } from "./derive";
+import { mailboxRefusal } from "./imap";
 import { AI_TOOL_IDS, type AiToolId } from "./mcp";
 import { useConnectionsSetup } from "./setup";
 import { strings } from "./strings";
@@ -203,7 +204,14 @@ export function useConnectionsController() {
     const how = connectPlan(item, isAdmin);
     if (how.kind === "unavailable") return void notify.info(how.reason);
     if (how.kind === "caldav") return setCaldav(true);
-    if (how.kind === "imap") return setImap(item);
+    if (how.kind === "imap") {
+      // A repair adds no mailbox, so only a new one is checked.
+      if (item.account) return setImap(item);
+      setBusy(item.key);
+      const refusal = await mailboxRefusal();
+      setBusy(null);
+      return refusal ? void notify.info(refusal) : setImap(item);
+    }
     if (how.kind === "api") return setApi(true);
     setBusy(item.key);
     const r =

@@ -142,7 +142,7 @@ export interface HeaderAccount {
 }
 
 /** The two providers the Mailbox can connect; the no-account chips. */
-const CONNECTABLE = ["GMAIL", "OUTLOOK"] as const;
+const CONNECTABLE = ["GMAIL", "OUTLOOK", "IMAP"] as const;
 
 /**
  * The header's account chips (MailScreen.jsx `ACCTS`). The prototype always
@@ -168,7 +168,8 @@ export function headerAccounts(
       key: provider,
       provider,
       address: "",
-      label: providerLabel(provider),
+      // A connected IMAP mailbox goes by its address; the way in has a name.
+      label: provider === "IMAP" ? "Other mail" : providerLabel(provider),
       down: true,
       missing: true,
     }));
