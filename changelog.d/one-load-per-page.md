@@ -1,0 +1,1 @@
+- Opening Needt sends about a third fewer requests: the first load no longer asks for everything twice.
