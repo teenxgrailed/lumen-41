@@ -18,7 +18,7 @@ import { V3DesktopHandoffRoute } from "../DesktopHandoffRoute";
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 jest.mock("@/lib/needt3/fonts", () => ({ V3_FONT_CLASSES: "" }));
-jest.mock("@/styles/v3-entry.css", () => ({}), { virtual: true });
+jest.mock("@/styles/auth-entry.css", () => ({}), { virtual: true });
 jest.mock(
   "lucide-react",
   () =>

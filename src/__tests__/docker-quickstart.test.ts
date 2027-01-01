@@ -348,7 +348,11 @@ describe("production root redirect", () => {
 
   it("leaves the auth-aware root redirect to the server page", () => {
     expect(homePage).toContain('redirect("/auth/signin")');
-    expect(homePage).toContain("redirect(await requestStartPath(");
+    expect(homePage).toContain("await requestStartPath(");
+    // The missed "Connect your AI" screen first, else the start screen.
+    expect(homePage).toMatch(
+      /redirect\(\(await missedConnectAiPath\(.+\?\? start\);/
+    );
     expect(middleware).toContain('if (pathname === "/")');
   });
 });

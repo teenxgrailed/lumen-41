@@ -68,7 +68,9 @@ export async function pushTaskBlock(userId: string, taskId: string) {
       settings.pushTasksFeedId &&
       task.scheduledStart &&
       task.scheduledEnd &&
-      task.status !== "completed";
+      task.status !== "completed" &&
+      // In Trash the event goes; restoring the task brings it back.
+      !task.trashedAt;
 
     // Load the target calendar feed (new feed if changing, or current feed if updating)
     let targetFeed = null;

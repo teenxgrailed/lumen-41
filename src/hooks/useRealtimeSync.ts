@@ -66,6 +66,8 @@ export function useRealtimeSync(): void {
       void queryClient.invalidateQueries({ queryKey: ["calendar-events"] });
       void queryClient.invalidateQueries({ queryKey: ["events"] });
       void queryClient.invalidateQueries({ queryKey: ["calendar-feeds"] });
+      // The v3 screens: every range of events, and the calendar list under it.
+      void queryClient.invalidateQueries({ queryKey: qk.events() });
       void useCalendarStore.getState().refreshEvents();
       void useCalendarStore.getState().refreshFeeds();
     };

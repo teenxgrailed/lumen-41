@@ -1,0 +1,1 @@
+- On the phone, "15 min" or "1h" in a new task now sets its length, as it does on a computer.

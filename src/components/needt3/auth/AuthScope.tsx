@@ -2,10 +2,16 @@
 
 import { type PropsWithChildren, useEffect, useState } from "react";
 
-// One entry, so the vendored CSS always loads before the port's overrides.
-import "@/styles/v3-entry.css";
-
 import { V3_FONT_CLASSES } from "@/lib/needt3/fonts";
+
+/* The server cannot know the device's theme and sends light. This runs as the
+   browser reads it, before the first paint, so a dark phone never shows the
+   light card while the scripts are still on their way. */
+const DARK_BOOT = `try{if(matchMedia("(prefers-color-scheme: dark)").matches)document.currentScript.parentElement.setAttribute("data-theme","dark")}catch(e){}`;
+
+/* No stylesheet here. The app's frame uses this scope too (EmailVerificationGate)
+   and has the whole v3-entry.css; a second copy there would load after it and
+   win over its overrides. Pages outside the frame import auth-entry.css. */
 
 /**
  * The `.needt-v3` scope for a screen that renders without the signed-in frame
@@ -32,6 +38,7 @@ export function AuthScope({ children }: PropsWithChildren) {
       }}
       suppressHydrationWarning
     >
+      <script dangerouslySetInnerHTML={{ __html: DARK_BOOT }} />
       {children}
     </div>
   );

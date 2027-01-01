@@ -18,7 +18,7 @@ import { V3SignInRoute } from "../SignInRoute";
 
 const signIn = jest.fn();
 jest.mock("@/lib/needt3/fonts", () => ({ V3_FONT_CLASSES: "" }));
-jest.mock("@/styles/v3-entry.css", () => ({}), { virtual: true });
+jest.mock("@/styles/auth-entry.css", () => ({}), { virtual: true });
 jest.mock("next-auth/react", () => ({
   getProviders: async () => ({}),
   signIn: (...a: unknown[]) => signIn(...a),
@@ -55,6 +55,7 @@ const location = {
 };
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   jest.clearAllMocks();
   narrowListeners = [];
   location.href = START;

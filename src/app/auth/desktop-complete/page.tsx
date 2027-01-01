@@ -1,3 +1,6 @@
+// The part of v3-entry.css these screens need; the app's frame has it all.
+import "@/styles/auth-entry.css";
+
 import { V3DesktopCompleteRoute } from "@/components/needt3/auth/DesktopCompleteRoute";
 
 import { requestPhoneUi } from "@/lib/needt3/request-phone-ui";

@@ -1,0 +1,1 @@
+- A meeting changed in Google, or added by your AI, now appears on a calendar that is already open.

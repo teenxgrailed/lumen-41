@@ -373,8 +373,13 @@ const RE_DAY_WORDS = `today|tonight|tomorrow|tom|this weekend|next week|in \\d+ 
 // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
 const RE_DEADLINE = new RegExp(`\\b(?:by|due) (${RE_DAY_WORDS})\\b`);
 const RE_DURATION = new RegExp(
-  "\\bfor (\\d+)\\s?(m|min|mins|minute|minutes|h|hr|hrs|hour|hours)\\b"
+  "\\bfor (\\d+(?:[.,]\\d{1,2})?)\\s?(m|min|mins|minute|minutes|h|hr|hrs|hour|hours)\\b"
 );
+/* The same without the "for": "Call the landlord 15 min". */
+const RE_BARE_DURATION =
+  /(?<![\d.,])(\d{1,4}(?:[.,]\d{1,2})?)\s?(m|min|mins|minute|minutes|h|hr|hrs|hour|hours)\b/;
+/** The longest "3h" that reads as a length when nothing says it is one. */
+const MAX_BARE_H = 4;
 // "on monday" is claimed whole, as "at 3pm" is, so no stray "on" stays in the title.
 // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
 const RE_DATE = new RegExp(`\\b(?:on )?(${RE_DAY_WORDS})\\b`);
@@ -459,22 +464,27 @@ export function coParse(
     }
   );
 
-  const duration = scan(
+  const readDuration = (
+    match: RegExpExecArray,
+    span: CoSpan
+  ): CoDurationFacet | null => {
+    const size = Number(match[1].replace(",", "."));
+    if (!size) return null;
+    const hours = /^h/i.test(match[2]);
+    return {
+      text: match[0],
+      label: hours ? `${size} h` : `${size} min`,
+      span,
+      minutes: Math.round(hours ? size * 60 : size),
+    };
+  };
+  const saidDuration = scan(
     body,
     taken,
     RE_DURATION,
     "duration",
     marks,
-    (match, span) => {
-      const size = Number(match[1]);
-      const hours = /^h/i.test(match[2]);
-      return {
-        text: match[0],
-        label: hours ? `${size} h` : `${size} min`,
-        span,
-        minutes: hours ? size * 60 : size,
-      };
-    }
+    readDuration
   );
 
   const date = scan(body, taken, RE_DATE, "date", marks, (match, span) => {
@@ -558,6 +568,17 @@ export function coParse(
       next = scan(body, taken, source, "label", marks, makeLabel);
     }
   }
+
+  /* Last, so it takes only what no day, clock or name has. */
+  const duration =
+    saidDuration ??
+    scan(body, taken, RE_BARE_DURATION, "duration", marks, (match, span) => {
+      // "Zahnarzt 15h", "Dentiste 9h": a clock in German and French.
+      const clock =
+        match[2].toLowerCase() === "h" &&
+        Number(match[1].replace(",", ".")) > MAX_BARE_H;
+      return clock ? null : readDuration(match, span);
+    });
 
   /* THE VERDICT. A recurring thing is a habit whatever else it says; a thing
      with a clock is an event; a thing that is written is a document. */

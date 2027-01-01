@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 
+import { prisma } from "@/lib/prisma";
 import { getRedisConnection } from "@/lib/queue/connection";
 import { hashRateLimitIdentifier } from "@/lib/security/rate-limit";
 
@@ -89,34 +90,57 @@ test("Sign-in wears the design and still signs you in", async ({ page }) => {
 /* The onboarding suite signs a new account up through this screen, and the
  * controls it reaches for only exist where public sign-up is allowed. The
  * names are asserted here so that suite fails on this file rather than on a
- * four-minute timeout. */
-test("Sign-up offers itself only where it is allowed", async ({ page }) => {
-  await page.route("**/api/auth/public-signup", (route) =>
-    route.fulfill({ json: { enabled: false } })
-  );
-  await page.goto("/auth/signin");
-  await expect(
-    page.getByRole("heading", { name: "Welcome to Needt" })
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Create one" })).toHaveCount(0);
-  // Closed registration points to the waitlist instead.
-  await expect(page.locator("[data-auth-waitlist]")).toBeVisible();
+ * four-minute timeout.
+ *
+ * The answer comes with the page, so it cannot be stubbed in the browser: the
+ * tests turn the real switch. The suite runs on one worker, and the seed's
+ * value is put back after each, so no other picture sees it. */
+test.describe("Sign-up", () => {
+  const allow = (publicSignup: boolean) =>
+    prisma.systemSettings.update({
+      where: { id: "default" },
+      data: { publicSignup },
+    });
+  let seeded: boolean;
+  test.beforeEach(async () => {
+    seeded = (
+      await prisma.systemSettings.findUniqueOrThrow({
+        where: { id: "default" },
+      })
+    ).publicSignup;
+  });
+  test.afterEach(async () => {
+    await allow(seeded);
+  });
 
-  await page.unroute("**/api/auth/public-signup");
-  await page.route("**/api/auth/public-signup", (route) =>
-    route.fulfill({ json: { enabled: true } })
-  );
-  await page.goto("/auth/signin");
-  await page.getByRole("button", { name: "Create one" }).click();
-  // Sign-up leads with the code too; the password form is behind the link.
-  await page.getByRole("button", { name: "Use password" }).click();
+  test("closed: points to the waitlist and offers no account", async ({
+    page,
+  }) => {
+    await allow(false);
+    await page.goto("/auth/signin");
+    await expect(
+      page.getByRole("heading", { name: "Welcome to Needt" })
+    ).toBeVisible();
+    await expect(page.locator("[data-auth-waitlist]")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Create one" })).toHaveCount(
+      0
+    );
+  });
 
-  await page.getByPlaceholder("Your email").fill("new@example.com");
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.getByPlaceholder("At least 8 characters")).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Create account", exact: true })
-  ).toBeVisible();
-  // The design drops both of these; the onboarding suite must not look for them.
-  await expect(page.getByLabel("Confirm password")).toHaveCount(0);
+  test("open: leads to the account form", async ({ page }) => {
+    await allow(true);
+    await page.goto("/auth/signin");
+    await page.getByRole("button", { name: "Create one" }).click();
+    // Sign-up leads with the code too; the password form is behind the link.
+    await page.getByRole("button", { name: "Use password" }).click();
+
+    await page.getByPlaceholder("Your email").fill("new@example.com");
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page.getByPlaceholder("At least 8 characters")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Create account", exact: true })
+    ).toBeVisible();
+    // The design drops this; the onboarding suite must not look for it.
+    await expect(page.getByLabel("Confirm password")).toHaveCount(0);
+  });
 });

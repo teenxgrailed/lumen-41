@@ -37,6 +37,7 @@ jest.mock("next-auth/react", () => ({ signIn: jest.fn(async () => ({})) }));
 jest.mock("@/lib/auth/post-auth-path", () => ({
   afterOnboardingPath: jest.fn(() => "#asked-for"),
 }));
+jest.mock("../WarmApp", () => ({ WarmApp: () => null }));
 jest.mock("../Ob3Sky", () => ({ Ob3Sky: () => null }));
 jest.mock("@/components/needt3/phone/auth/BarStyleStep", () => ({
   BarStyleStep: () => null,

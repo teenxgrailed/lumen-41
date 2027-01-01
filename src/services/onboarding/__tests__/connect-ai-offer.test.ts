@@ -1,4 +1,8 @@
-import { claimConnectAiOffer, planConnectAiOffer } from "../connect-ai-offer";
+import {
+  claimConnectAiOffer,
+  missedConnectAiPath,
+  planConnectAiOffer,
+} from "../connect-ai-offer";
 
 /**
  * Who gets "Connect your AI": flag on, a first week, no AI connected yet, and
@@ -42,9 +46,9 @@ beforeEach(() => {
 });
 
 describe("planConnectAiOffer (when onboarding ends)", () => {
-  it("offers right away without a calendar, and writes nothing yet", async () => {
+  it("offers right away without a calendar, and notes it until it is shown", async () => {
     expect(await planConnectAiOffer("u", person)).toBe(true);
-    expect(prefs).toEqual({});
+    expect(prefs).toEqual({ connectAiOffer: "next-open" });
     expect(mockEnabled).toHaveBeenCalledWith("connect_ai_offer", "u");
   });
 
@@ -98,5 +102,42 @@ describe("claimConnectAiOffer (when the screen opens)", () => {
     expect(await claimConnectAiOffer("u")).toBe(false);
     // Left pending, Connections would send them here again and again.
     expect(prefs).toEqual({ connectAiOffer: "shown" });
+  });
+});
+
+describe("the setup was closed before its last screen", () => {
+  const SCREEN = "/start/ai?next=%2Fcalendar";
+
+  it.each([
+    ["without a calendar", false],
+    ["with one picked", true],
+  ])("shows the offer once when Needt is opened next, %s", async (_n, c) => {
+    await planConnectAiOffer("u", {
+      ...person,
+      calendarChosen: c,
+      early: true,
+    });
+    expect(await missedConnectAiPath("u", "/calendar")).toBe(SCREEN);
+    // Opened, but the screen was not drawn: still due.
+    expect(await missedConnectAiPath("u", "/calendar")).toBe(SCREEN);
+    expect(await claimConnectAiOffer("u")).toBe(true);
+    expect(await missedConnectAiPath("u", "/calendar")).toBeNull();
+  });
+
+  it("the end of the setup takes over: a calendar waits for its step", async () => {
+    const picked = { ...person, calendarChosen: true };
+    await planConnectAiOffer("u", { ...picked, early: true });
+    expect(await planConnectAiOffer("u", picked)).toBe(false);
+    expect(prefs).toEqual({ connectAiOffer: "after-calendar" });
+    expect(await missedConnectAiPath("u", "/today")).toBeNull();
+  });
+
+  it("nothing for everybody else, for a connected AI, or when the read fails", async () => {
+    expect(await missedConnectAiPath("u", "/today")).toBeNull();
+    prefs = { connectAiOffer: "next-open" };
+    mockOAuth.mockResolvedValue({ id: "t" });
+    expect(await missedConnectAiPath("u", "/today")).toBeNull();
+    mockOAuth.mockRejectedValue(new Error("db down"));
+    expect(await missedConnectAiPath("u", "/today")).toBeNull();
   });
 });

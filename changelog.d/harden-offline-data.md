@@ -1,0 +1,1 @@
+- Signing out always clears what Needt kept on the device for offline use. A dropped connection or a maintenance page no longer does.
