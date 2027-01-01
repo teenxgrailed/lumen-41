@@ -544,19 +544,24 @@ function flushQueue() {
 async function sendQueue(signal) {
   await restoreActiveScope();
   if (!activeScope || signal.aborted) return;
+  const { userId } = activeScope;
   const db = await openDb();
   const allItems = await getAll(db, STORE_QUEUE);
+  // Every workspace of the person: each item names its own in its headers.
   const items = allItems
     .filter(
       (item) =>
-        item.scopeKey === activeScope.key &&
+        item.userId === userId &&
         ["pending", "retry", "syncing", "sign_in_required"].includes(
           item.status
         )
     )
     .sort((a, b) => a.createdAt - b.createdAt);
+  // A refused change holds back the later ones of its own workspace only.
+  const held = new Set();
   for (const item of items) {
     if (signal.aborted) return;
+    if (held.has(item.scopeKey)) continue;
     await updateQueueItem(db, item, { status: "syncing" });
     await broadcastQueueState();
     try {
@@ -592,7 +597,7 @@ async function sendQueue(signal) {
         lastHttpStatus: response.status,
         attempts: item.attempts + 1,
       });
-      break;
+      held.add(item.scopeKey);
     } catch {
       if (signal.aborted) return;
       await updateQueueItem(db, item, {
@@ -635,9 +640,9 @@ async function clearOfflineData() {
 /** How many changes of the person who is signed in have not been sent. */
 async function waitingCount() {
   if (!activeScope) return 0;
-  const { key } = activeScope;
+  const { userId } = activeScope;
   const items = await getAll(await openDb(), STORE_QUEUE).catch(() => []);
-  return items.filter((item) => item.scopeKey === key).length;
+  return items.filter((item) => item.userId === userId).length;
 }
 
 async function broadcastQueueState() {
