@@ -38,6 +38,17 @@ export function isOverdue(t: DayFields, today: string): boolean {
   );
 }
 
+/** Overdue, and planned for an hour of today or a later day. */
+export function overdueWithHour(t: DayFields, today: string): boolean {
+  const day = scheduledDay(t);
+  return (
+    isOverdue(t, today) &&
+    day != null &&
+    day >= today &&
+    hourOf(t.scheduledStart) != null
+  );
+}
+
 /**
  * The day a task is drawn on:
  * - due before today → its due day (overdue when still open);

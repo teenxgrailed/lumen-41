@@ -28,6 +28,7 @@ import { useTaskView } from "@/lib/needt3/hooks/task-view";
 import { usePersonTasks, useToggleTask } from "@/lib/needt3/hooks/tasks";
 import type { V3Event, V3Task } from "@/lib/needt3/map";
 import { projectColor } from "@/lib/needt3/project-color";
+import { overdueWithHour, scheduledDay } from "@/lib/needt3/task-day";
 import { showsTask } from "@/lib/needt3/task-view";
 import type { DayBand } from "@/lib/personal-time-days";
 
@@ -209,15 +210,21 @@ export function PhoneCalendar({ ctl }: { ctl: CalendarController }) {
   // not said on a cold load either: no tasks yet is not "Nothing planned"
   const holdTasks =
     tasksQuery.data === undefined || (day === today && !picks.settled);
-  const daySum = useMemo(
-    () =>
-      daySummary(
-        tasksQuery.data ?? [],
-        day,
-        day === today ? picks.ids : undefined
-      ),
-    [tasksQuery.data, day, today, picks.ids]
-  );
+  const daySum = useMemo(() => {
+    const all = tasksQuery.data ?? [];
+    // overdue ones drawn on this day are in its list, so its line counts them
+    const late = all.filter(
+      (t) => overdueWithHour(t, today) && scheduledDay(t) === day
+    );
+    return daySummary(
+      all,
+      day,
+      new Set([
+        ...(day === today ? (picks.ids ?? []) : []),
+        ...late.map((t) => t.id),
+      ])
+    );
+  }, [tasksQuery.data, day, today, picks.ids]);
   const hiddenDone = doneHiddenByDay[day] ?? 0;
   const d = calDay(day);
   const week = weekOf(day, startDay);
