@@ -43,6 +43,7 @@ describe("composeFromLine", () => {
       title: "Call Anna",
       estimatedMinutes: 30,
       dueDate: TODAY,
+      dayByDefault: true,
     });
     expect(c?.parts).toEqual([]);
   });
@@ -147,7 +148,12 @@ describe("vocabularyOf", () => {
     expect(v.labels).toEqual([]);
     expect(
       composeFromParse(coParse("money errand", NOW, v), TODAY)?.draft
-    ).toEqual({ title: "money errand", estimatedMinutes: 30, dueDate: TODAY });
+    ).toEqual({
+      title: "money errand",
+      estimatedMinutes: 30,
+      dueDate: TODAY,
+      dayByDefault: true,
+    });
   });
 });
 

@@ -77,7 +77,11 @@ export function composeFromParse(
     },
     today
   );
-  if (f.deadline) draft.deadline = dayOfFacet(f.deadline, today);
+  if (f.deadline) {
+    draft.deadline = dayOfFacet(f.deadline, today);
+    // A limit was named: "Just the day" must not pick a day past it.
+    delete draft.dayByDefault;
+  }
   return { draft, parts: [...p.parts] };
 }
 
