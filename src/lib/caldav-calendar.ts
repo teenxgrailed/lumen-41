@@ -1868,7 +1868,22 @@ export class CalDAVCalendarService {
 }
 
 /**
- * Refuses a CalDAV request URL that is not on the account's own origin or
+ * iCloud signs an account in at caldav.icloud.com and keeps its calendars on a
+ * numbered host of its own (`p12-caldav.icloud.com`), which sync already
+ * reads with the same password.
+ */
+function isICloudPartition(account: URL, target: URL): boolean {
+  return (
+    account.hostname === "caldav.icloud.com" &&
+    target.protocol === "https:" &&
+    target.port === "" &&
+    /^p\d{1,3}-caldav\.icloud\.com$/.test(target.hostname)
+  );
+}
+
+/**
+ * Refuses a CalDAV request URL that is not on the account's own origin (or,
+ * for iCloud, its numbered calendar host) or
  * whose host is not public at this moment. Throws `UnsafeFetchError`.
  * Returns the absolute URL to request (a relative href resolves against the
  * account's server).
@@ -1888,7 +1903,7 @@ export async function assertCalDAVRequestUrl(
   if (target.protocol !== "https:" && target.protocol !== "http:") {
     throw new UnsafeFetchError("Only http(s) CalDAV addresses are allowed.");
   }
-  if (target.origin !== account.origin) {
+  if (target.origin !== account.origin && !isICloudPartition(account, target)) {
     throw new UnsafeFetchError(
       "The CalDAV request points away from the account's server."
     );
