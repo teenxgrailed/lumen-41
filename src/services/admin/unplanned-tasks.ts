@@ -51,6 +51,8 @@ export interface AccountSums {
   shortGapIgnored: number;
   /** Task blocks go to their own calendar. */
   blocksPushed: number;
+  /** Open tasks that wait on each other round a circle, and whose they are. */
+  dependencyCycles: Reach;
   /**
    * Repeating meetings kept as one row with a rule, by kind of calendar, in
    * calendars that are switched on. Google sends each meeting on its own.

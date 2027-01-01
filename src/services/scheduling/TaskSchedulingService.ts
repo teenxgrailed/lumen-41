@@ -569,6 +569,7 @@ async function computePlan(userId: string, options: { workspaceId?: string }) {
   const circle = tasksInCycles(
     await prisma.task.findMany({
       where: {
+        ...openTaskWhere(),
         assigneeId: userId,
         dependsOnId: { not: null },
         status: { not: TaskStatus.COMPLETED },
