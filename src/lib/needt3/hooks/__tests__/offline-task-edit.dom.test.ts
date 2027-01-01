@@ -18,7 +18,7 @@ import type { V3Task } from "@/lib/needt3/map";
 import { qk } from "@/lib/needt3/query-keys";
 import { notify } from "@/lib/notifications";
 
-import { useUpdateTask } from "../tasks";
+import { useDeleteTaskForever, useUpdateTask } from "../tasks";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -31,6 +31,7 @@ jest.mock("@/lib/notifications", () => ({
 let client: QueryClient;
 let root: Root;
 let update: ReturnType<typeof useUpdateTask>;
+let remove: ReturnType<typeof useDeleteTaskForever>;
 const answer = jest.fn();
 
 function mount(worker: boolean) {
@@ -45,6 +46,7 @@ function mount(worker: boolean) {
   root = createRoot(document.createElement("div"));
   const Probe = () => {
     update = useUpdateTask();
+    remove = useDeleteTaskForever();
     return null;
   };
   act(() => root.render(h(QueryClientProvider, { client }, h(Probe))));
@@ -111,4 +113,19 @@ it("without the worker it waits for the network, as before", async () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
   });
   expect(global.fetch).not.toHaveBeenCalled();
+});
+
+it("says at once that deleting for good needs a network, and deletes nothing later", async () => {
+  mount(true);
+  global.fetch = jest.fn(async () => {
+    throw new TypeError("Failed to fetch");
+  }) as unknown as typeof fetch;
+  await act(async () => {
+    await expect(remove.mutateAsync({ id: "t1" })).rejects.toThrow();
+  });
+  expect(notify.error).toHaveBeenCalledTimes(1);
+  expect(row().title).toBe("Tick me");
+  const asked = jest.mocked(global.fetch).mock.calls.length;
+  await act(async () => onlineManager.setOnline(true));
+  expect(global.fetch).toHaveBeenCalledTimes(asked);
 });

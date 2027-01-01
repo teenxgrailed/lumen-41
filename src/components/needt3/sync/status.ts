@@ -93,6 +93,7 @@ export function deriveSyncStatus(input: SyncInput): SyncView {
     };
   }
   if (
+    queuedN > 0 ||
     mutating > 0 ||
     source?.save === "saving" ||
     source?.save === "offline" ||
@@ -102,7 +103,11 @@ export function deriveSyncStatus(input: SyncInput): SyncView {
       kind: "syncing",
       label: "Saving…",
       title: "Saving",
-      waiting: mutating > 0 ? `${changesLabel(mutating)} sending` : null,
+      waiting: mutating
+        ? `${changesLabel(mutating)} sending`
+        : queuedN
+          ? `${changesLabel(queuedN)} waiting`
+          : null,
       detail:
         source?.collab === "connecting"
           ? "Connecting to live sync."

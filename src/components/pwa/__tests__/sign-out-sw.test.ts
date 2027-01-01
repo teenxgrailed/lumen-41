@@ -39,6 +39,7 @@ it("does not save an answer that arrives after signing out", async () => {
   const sw = bootWorker(() => new Promise((resolve) => (answer = resolve)));
   await sw.signIn();
   const page = sw.request(new Request(`${ORIGIN}/api/tasks`));
+  await new Promise((resolve) => setTimeout(resolve, 10));
   await sw.clear();
   answer(json([{ title: "Private" }]));
   expect((await page)?.status).toBe(200);

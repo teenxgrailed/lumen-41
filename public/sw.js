@@ -23,11 +23,9 @@ const STATIC_URLS = ["/manifest.webmanifest", "/icons/icon-192.png"];
 const SHARE_CACHE_NAME = `${PRIVATE_CACHE_PREFIX}share`;
 const SHARE_PATH = "/api/share-target";
 const SNAPSHOT_APIS = ["/api/tasks", "/api/connect/schedule"];
+const TASK_PATH = /^\/api\/tasks\/[^/]+\/?$/;
 const OFFLINE_MUTATIONS = [
-  {
-    methods: new Set(["PUT", "PATCH", "DELETE"]),
-    pattern: /^\/api\/tasks\/[^/]+\/?$/,
-  },
+  { methods: new Set(["PUT", "PATCH", "DELETE"]), pattern: TASK_PATH },
   { methods: new Set(["PUT"]), pattern: /^\/api\/daily-agenda\/?$/ },
   {
     methods: new Set(["PUT"]),
@@ -90,7 +88,7 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (request.method !== "GET" && url.pathname.startsWith("/api/")) {
-    if (isOfflineSafeMutation(request.method, url.pathname)) {
+    if (isOfflineSafeMutation(request.method, url)) {
       event.respondWith(queueWhenOffline(request));
     }
     return;
@@ -128,6 +126,8 @@ self.addEventListener("message", (event) => {
     );
   } else if (event.data?.type === "NEEDT_OFFLINE_STATE_REQUEST") {
     event.waitUntil(broadcastQueueState());
+  } else if (event.data?.type === "NEEDT_DROP_REFUSED") {
+    event.waitUntil(dropRefused());
   }
 });
 
@@ -305,7 +305,9 @@ function scopedKey(url) {
   return activeScope ? `${activeScope.key}|${url}` : null;
 }
 
-function isOfflineSafeMutation(method, pathname) {
+function isOfflineSafeMutation(method, { pathname, searchParams }) {
+  // Deleting for good cannot be taken back, so it is never kept for later.
+  if (searchParams.has("permanent")) return false;
   return OFFLINE_MUTATIONS.some(
     (rule) => rule.methods.has(method) && rule.pattern.test(pathname)
   );
@@ -333,6 +335,7 @@ function isHtml(response) {
 // for a network that is gone, or for a deploy swapping containers (5xx), so
 // it never wins over a working server.
 async function networkFirstPrivate(request) {
+  await restoreActiveScope().catch(() => undefined);
   const cacheName = privateCacheName("pages");
   const fallback = async () => {
     if (!cacheName) return undefined;
@@ -412,6 +415,7 @@ async function receiveShare(request) {
 }
 
 async function snapshotFirst(request) {
+  await restoreActiveScope().catch(() => undefined);
   const key = scopedKey(request.url);
   try {
     // today's tasks come from the server on every request; the snapshot is
@@ -455,35 +459,38 @@ async function snapshotFirst(request) {
 }
 
 async function queueWhenOffline(request) {
+  await restoreActiveScope().catch(() => undefined);
+  const scope = activeScope;
   const headers = new Headers(request.headers);
   const idempotencyKey =
     headers.get("x-idempotency-key") || crypto.randomUUID();
   headers.set("x-idempotency-key", idempotencyKey);
-  if (activeScope) {
-    headers.set("x-needt-offline-scope", activeScope.key);
+  if (scope) {
+    headers.set("x-needt-offline-scope", scope.key);
     if (!headers.has("x-workspace-id")) {
-      headers.set("x-workspace-id", activeScope.workspaceId);
+      headers.set("x-workspace-id", scope.workspaceId);
     }
   }
   const scopedRequest = new Request(request, { headers });
   try {
     return await fetch(scopedRequest.clone());
   } catch {
-    if (!activeScope) {
+    const body = await scopedRequest.clone().text();
+    // Nobody to keep it for, or they signed out while it was failing.
+    if (!scope || activeScope?.key !== scope.key) {
       return offlineJson(
         { queued: false, offline: true },
         "OFFLINE_SCOPE_REQUIRED",
         503
       );
     }
-    const body = await scopedRequest.clone().text();
     const parsedBody = parseJson(body);
     await enqueue({
-      id: `${activeScope.key}:${idempotencyKey}`,
-      scopeKey: activeScope.key,
-      userId: activeScope.userId,
-      workspaceId: activeScope.workspaceId,
-      schemaVersion: activeScope.schemaVersion,
+      id: `${scope.key}:${idempotencyKey}`,
+      scopeKey: scope.key,
+      userId: scope.userId,
+      workspaceId: scope.workspaceId,
+      schemaVersion: scope.schemaVersion,
       idempotencyKey,
       baseRevision:
         headers.get("if-match") ||
@@ -544,20 +551,15 @@ async function sendQueue(signal) {
   await restoreActiveScope();
   if (!activeScope || signal.aborted) return;
   const db = await openDb();
-  const allItems = await getAll(db, STORE_QUEUE);
-  const items = allItems
-    .filter(
-      (item) =>
-        item.scopeKey === activeScope.key &&
-        ["pending", "retry", "syncing", "sign_in_required"].includes(
-          item.status
-        )
-    )
-    .sort((a, b) => a.createdAt - b.createdAt);
-  for (const item of items) {
-    if (signal.aborted) return;
-    await updateQueueItem(db, item, { status: "syncing" });
+  const { key } = activeScope;
+  // Read anew for every send: an edit made meanwhile may have joined a waiting
+  // one. A refused write does not hold up the others, only later writes to the
+  // same address. Each round removes its item, sets its address aside or ends.
+  const aside = new Set();
+  let item;
+  while (!signal.aborted && (item = await claimNextItem(db, key, aside))) {
     await broadcastQueueState();
+    if (signal.aborted) return;
     try {
       const response = await fetch(item.url, {
         method: item.method,
@@ -591,7 +593,9 @@ async function sendQueue(signal) {
         lastHttpStatus: response.status,
         attempts: item.attempts + 1,
       });
-      break;
+      // Nobody is signed in: the rest would be refused the same way.
+      if (status === "sign_in_required") break;
+      aside.add(item.url);
     } catch {
       if (signal.aborted) return;
       await updateQueueItem(db, item, {
@@ -631,6 +635,26 @@ async function clearOfflineData() {
   });
 }
 
+/** A change to a task the server will not take: sending it again cannot help. */
+function isRefusedEdit(item) {
+  return (
+    ["conflict", "forbidden", "rejected"].includes(item.status) &&
+    TASK_PATH.test(new URL(item.url).pathname)
+  );
+}
+
+/** The page has told the person about them. */
+async function dropRefused() {
+  await restoreActiveScope();
+  if (!activeScope) return;
+  const { key } = activeScope;
+  const db = await openDb();
+  for (const item of await getAll(db, STORE_QUEUE))
+    if (item.scopeKey === key && isRefusedEdit(item))
+      await deleteItem(db, STORE_QUEUE, item.id);
+  await broadcastQueueState();
+}
+
 async function broadcastQueueState() {
   if (!activeScope) return;
   const db = await openDb();
@@ -657,6 +681,7 @@ async function broadcastQueueState() {
     scopeKey: activeScope.key,
     state: state || "idle",
     count: items.length,
+    refused: items.filter(isRefusedEdit).length,
   });
 }
 
@@ -698,9 +723,83 @@ async function getSnapshot(key) {
   return getItem(db, STORE_SNAPSHOTS, key);
 }
 
+const SENDABLE = ["pending", "retry", "syncing", "sign_in_required"];
+
+/** The oldest item to send, marked as being sent in the same transaction. */
+function claimNextItem(db, scopeKey, aside) {
+  return inQueue(db, (store, done) => {
+    const all = store.getAll();
+    all.onsuccess = () => {
+      const [next] = all.result
+        .filter(
+          (item) =>
+            item.scopeKey === scopeKey &&
+            SENDABLE.includes(item.status) &&
+            !aside.has(item.url)
+        )
+        .sort((a, b) => a.createdAt - b.createdAt);
+      if (!next) return done(null);
+      const claimed = { ...next, status: "syncing", updatedAt: Date.now() };
+      store.put(claimed).onsuccess = () => done(claimed);
+    };
+  });
+}
+
+/**
+ * Two edits of one task made offline start from the same revision, so sent one
+ * after the other the second would be refused. The later edit joins the
+ * waiting one instead: its fields win, and the pair goes out as one write
+ * under the later edit's own key. An edit already being sent is left alone.
+ */
+function joinedEdit(waiting, item) {
+  if (
+    !waiting ||
+    waiting.method !== item.method ||
+    waiting.baseRevision !== item.baseRevision ||
+    waiting.status === "syncing" ||
+    !SENDABLE.includes(waiting.status) ||
+    !["PUT", "PATCH"].includes(item.method) ||
+    !TASK_PATH.test(new URL(item.url).pathname)
+  )
+    return null;
+  const before = parseJson(waiting.body);
+  const after = parseJson(item.body);
+  const isPatch = (value) =>
+    Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  if (!isPatch(before) || !isPatch(after)) return null;
+  return {
+    ...item,
+    body: JSON.stringify({ ...before, ...after }),
+    createdAt: waiting.createdAt,
+  };
+}
+
 async function enqueue(item) {
   const db = await openDb();
-  return putItem(db, STORE_QUEUE, item);
+  return inQueue(db, (store, done) => {
+    const all = store.getAll();
+    all.onsuccess = () => {
+      const waiting = all.result
+        .filter(
+          (other) => other.scopeKey === item.scopeKey && other.url === item.url
+        )
+        .sort((a, b) => a.createdAt - b.createdAt)
+        .pop();
+      const joined = joinedEdit(waiting, item);
+      if (joined) store.delete(waiting.id);
+      store.put(joined || item).onsuccess = () => done();
+    };
+  });
+}
+
+/** Several steps on the queue in one transaction, so a send cannot slip between. */
+function inQueue(db, steps) {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_QUEUE, "readwrite");
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+    steps(transaction.objectStore(STORE_QUEUE), resolve);
+  });
 }
 
 function openDb() {

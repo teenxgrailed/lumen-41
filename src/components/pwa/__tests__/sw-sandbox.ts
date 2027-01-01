@@ -116,6 +116,7 @@ export function bootWorker(
       }),
     sync: () => say({ type: "NEEDT_SYNC_NOW" }),
     clear: () => say({ type: "NEEDT_CLEAR_OFFLINE_DATA" }),
+    dropRefused: () => say({ type: "NEEDT_DROP_REFUSED" }),
     /** What the page gets for a request, or null when the worker lets it by. */
     request: async (request: Request): Promise<Response | null> => {
       let answer: Promise<Response> | null = null;

@@ -7,6 +7,7 @@ import { WifiOff } from "lucide-react";
 import { useWorkspace } from "@/components/providers/WorkspaceProvider";
 import { useAppSession } from "@/components/providers/app-session-context";
 
+import { notify } from "@/lib/notifications";
 import {
   NEW_VERSION_EVENT,
   isDifferentBuild,
@@ -27,6 +28,8 @@ type QueueState =
   | "sign_in_required"
   | "forbidden"
   | "rejected";
+
+const RESEND_MS = 30_000;
 
 export function PWARegister() {
   const { data: session, status } = useAppSession();
@@ -127,14 +130,53 @@ export function PWARegister() {
       if (event.data?.type !== "NEEDT_OFFLINE_STATE") return;
       setQueueState(event.data.state || "idle");
       setQueueCount(Number(event.data.count) || 0);
+      // The server will not take these. Say so once, where it can be seen,
+      // then let go of them; a hidden tab asks again when it is shown.
+      const refused = Number(event.data.refused) || 0;
+      if (!refused || document.visibilityState === "hidden") return;
+      notify.warning(
+        refused === 1
+          ? "A change made offline was not saved"
+          : `${refused} changes made offline were not saved`,
+        {
+          description:
+            "The task was changed or removed in the meantime. Make the change again if you still need it.",
+          dedupeKey: "offline-refused",
+        }
+      );
+      navigator.serviceWorker.controller?.postMessage({
+        type: "NEEDT_DROP_REFUSED",
+      });
+    };
+    const ask = () => {
+      if (document.visibilityState === "hidden") return;
+      navigator.serviceWorker.controller?.postMessage({
+        type: "NEEDT_OFFLINE_STATE_REQUEST",
+      });
     };
     navigator.serviceWorker.addEventListener("message", handleWorkerMessage);
-    return () =>
+    document.addEventListener("visibilitychange", ask);
+    return () => {
       navigator.serviceWorker.removeEventListener(
         "message",
         handleWorkerMessage
       );
+      document.removeEventListener("visibilitychange", ask);
+    };
   }, []);
+
+  // A busy server, or Wi-Fi with no internet behind it, fires no "online"
+  // event afterwards: what is waiting is sent again while the page is open.
+  useEffect(() => {
+    if (isOffline || (queueState !== "retry" && queueState !== "pending"))
+      return;
+    const timer = window.setTimeout(() => {
+      navigator.serviceWorker?.controller?.postMessage({
+        type: "NEEDT_SYNC_NOW",
+      });
+    }, RESEND_MS);
+    return () => window.clearTimeout(timer);
+  }, [isOffline, queueState, queueCount]);
 
   useEffect(() => {
     const userId = session?.user?.id;

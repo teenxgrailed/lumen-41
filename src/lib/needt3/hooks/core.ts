@@ -140,6 +140,11 @@ export interface UndoableMutationOptions<V, R> {
    */
   offline?: (qc: QueryClient, vars: V) => R;
   /**
+   * For a write that cannot be taken back: without a network it fails at once
+   * and says so, instead of happening later when nobody expects it.
+   */
+  neverLater?: boolean;
+  /**
    * The variables that undo `vars`, read from the cache BEFORE the
    * optimistic write (or from the result, for creates). `null` = no undo.
    */
@@ -219,6 +224,7 @@ export function useUndoableMutation<V, R>(opts: UndoableMutationOptions<V, R>) {
     inverseFromResult,
     quiet,
     offline,
+    neverLater,
     rollback = "snapshot",
   } = opts;
 
@@ -242,11 +248,11 @@ export function useUndoableMutation<V, R>(opts: UndoableMutationOptions<V, R>) {
           },
         };
       } catch (error) {
-        if (offline && error instanceof SavedOffline) {
+        if (error instanceof SavedOffline) {
           // The change stays on screen; a refetch would only bring the old row.
           const inverseVars = back;
           return {
-            result: offline(qc, vars),
+            result: offline ? offline(qc, vars) : (undefined as R),
             undo: async () => {
               if (inverseVars != null) await run(inverseVars);
             },
@@ -287,7 +293,8 @@ export function useUndoableMutation<V, R>(opts: UndoableMutationOptions<V, R>) {
     retry: false,
     /* By default a write waits while the browser is offline, so the worker
        that would keep it never sees it. */
-    networkMode: offline && offlineWorkerRuns() ? "always" : "online",
+    networkMode:
+      neverLater || (offline && offlineWorkerRuns()) ? "always" : "online",
   });
 }
 

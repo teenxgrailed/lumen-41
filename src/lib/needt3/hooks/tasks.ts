@@ -254,6 +254,7 @@ export function useDeleteTaskForever() {
   return useUndoableMutation<{ id: string }, unknown>({
     scope: TASKS,
     label: "delete the task",
+    neverLater: true,
     optimistic: (qc, { id }) => dropListItem<V3Task>(qc, TASKS, id),
     request: ({ id }) => sendJson(`/api/tasks/${id}?permanent=true`, "DELETE"),
   });

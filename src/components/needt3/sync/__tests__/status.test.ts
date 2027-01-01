@@ -51,6 +51,13 @@ describe("deriveSyncStatus", () => {
     ).toBe("Offline — changes kept");
   });
 
+  it("is not Saved while the offline queue still holds something", () => {
+    expect(deriveSyncStatus({ ...base, queued: 1 })).toMatchObject({
+      kind: "syncing",
+      waiting: "1 change waiting",
+    });
+  });
+
   it("does not promise to keep what only the open tab holds", () => {
     const held = deriveSyncStatus({
       ...base,
