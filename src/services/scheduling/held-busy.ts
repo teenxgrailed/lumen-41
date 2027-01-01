@@ -12,8 +12,8 @@ import type { CalendarBusyBlock } from "./engine";
  * Time a person's tasks hold that a scheduler run does not move: tasks pinned
  * by hand, and auto-scheduled tasks that are not part of the run (in progress,
  * cut by the plan's auto-schedule limit, or in another workspace). Their
- * slots are busy time, so nothing is placed on top of them. One read for both,
- * shared by the real run and the reschedule preview so the two place the same.
+ * slots are busy time, so nothing is placed on top of them. The read is part of the
+ * scheduler's plan, which the run and every preview of it share.
  */
 
 /**
@@ -95,22 +95,4 @@ export function heldBusyBlocks(
           })
         );
     });
-}
-
-/**
- * The same held time as events, for a staging user that owns none of the
- * tasks (the reschedule preview): the run reads them as busy tasks, the
- * preview as busy calendar events, and both leave the same time free.
- */
-export function heldBusyEvents(
-  rows: readonly HeldTaskRow[],
-  runTaskIds: ReadonlySet<string>,
-  now: Date,
-  horizon: Date
-): { start: Date; end: Date; description: null }[] {
-  return heldBusyBlocks(rows, runTaskIds, now, horizon).map((block) => ({
-    start: block.start,
-    end: block.end,
-    description: null,
-  }));
 }
