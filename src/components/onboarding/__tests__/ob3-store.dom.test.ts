@@ -19,7 +19,7 @@ import { checkoutState, startCheckout } from "../ob3-api";
 
 jest.mock("@/styles/onboarding/ob3-desk.css", () => ({}));
 jest.mock("@/styles/onboarding/ob3.css", () => ({}));
-jest.mock("@/styles/v3-entry.css", () => ({}));
+jest.mock("@/styles/onboarding-entry.css", () => ({}));
 jest.mock("@/lib/needt3/fonts", () => ({ V3_FONT_CLASSES: "" }));
 jest.mock("next-auth/react", () => ({ signIn: jest.fn() }));
 jest.mock("../Ob3Sky", () => ({ Ob3Sky: () => null }));

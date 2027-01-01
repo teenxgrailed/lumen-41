@@ -5,9 +5,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { signIn } from "next-auth/react";
 import Link from "next/link";
 
+import "@/styles/onboarding-entry.css";
 import "@/styles/onboarding/ob3-desk.css";
 import "@/styles/onboarding/ob3.css";
-import "@/styles/v3-entry.css";
 
 import { AgeConfirm } from "@/components/needt3/auth/AgeConfirm";
 import { BrandIcon } from "@/components/needt3/brand/BrandIcon";
@@ -67,6 +67,7 @@ import {
   startCheckout,
   startGift,
 } from "./ob3-api";
+import { takeEarlyTap } from "./ob3-early-tap";
 import {
   clearOwnedDraft,
   readOwnedDraft,
@@ -309,6 +310,9 @@ export function Ob3Flow({
       setAcct(d.acct);
       if (d.giftEnd) setGiftEnd(new Date(d.giftEnd));
     }
+    /* Only the welcome screen's button: it asks nothing. */
+    if (takeEarlyTap() && !left && STEPS3[k] === "welcome")
+      setK(STEPS3.indexOf("name"));
     const params = new URLSearchParams(window.location.search);
     const q = params.get("acct");
     if (q === "apple" || q === "google") setAcct(q);

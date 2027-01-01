@@ -12,6 +12,8 @@ import {
   useState,
 } from "react";
 
+import { usePathname } from "next/navigation";
+
 import { useQueryClient } from "@tanstack/react-query";
 
 import { useAppSession } from "@/components/providers/app-session-context";
@@ -43,12 +45,20 @@ export interface WorkspaceMembership {
 }
 
 interface WorkspaceContextValue {
+  /** The first load is over: requests carry the workspace from here on. */
+  ready: boolean;
   activeWorkspace: WorkspaceMembership | null;
   isLoading: boolean;
   selectWorkspace: (workspaceId: string) => Promise<void>;
   workspaces: WorkspaceMembership[];
   refreshWorkspaces: () => Promise<WorkspaceMembership[]>;
 }
+
+/* Pages for somebody with no account. They ask nothing in a workspace's name,
+   so they are in the server's HTML: waiting for the session kept them blank
+   until every script had loaded (6.5 s on a mid-range phone on slow 4G). A
+   part of such a page that does need the workspace sits in <WhenReady>. */
+const VISITOR_PATHS = ["/start"];
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
@@ -86,6 +96,8 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
      then would start them over and lose what was typed. */
   const [ready, setReady] = useState(false);
   if (!isLoading && !ready) setReady(true);
+  const pathname = usePathname();
+  const shown = ready || VISITOR_PATHS.includes(pathname ?? "");
   const activeWorkspaceIdRef = useRef<string | null>(null);
   const previousWorkspaceIdRef = useRef<string | null>(null);
 
@@ -223,18 +235,26 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
     ) ?? null;
   const value = useMemo(
     () => ({
+      ready,
       activeWorkspace,
       isLoading,
       selectWorkspace,
       workspaces,
       refreshWorkspaces,
     }),
-    [activeWorkspace, isLoading, refreshWorkspaces, selectWorkspace, workspaces]
+    [
+      ready,
+      activeWorkspace,
+      isLoading,
+      refreshWorkspaces,
+      selectWorkspace,
+      workspaces,
+    ]
   );
 
   return (
     <WorkspaceContext.Provider value={value}>
-      {ready ? children : null}
+      {shown ? children : null}
     </WorkspaceContext.Provider>
   );
 }
@@ -245,4 +265,9 @@ export function useWorkspace() {
     throw new Error("useWorkspace must be used within WorkspaceProvider.");
   }
   return context;
+}
+
+/** Waits for the workspace on a page that is shown before it is known. */
+export function WhenReady({ children }: PropsWithChildren) {
+  return useWorkspace().ready ? children : null;
 }
