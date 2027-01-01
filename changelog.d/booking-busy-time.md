@@ -1,0 +1,1 @@
+- Booking pages no longer offer time you already have taken: timed tasks, personal time, repeating events, blocked days and the gap after a booking. Events marked free or declined no longer close a slot.

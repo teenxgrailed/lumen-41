@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { authenticateRequest } from "@/lib/auth/api-auth";
-import { canCreateBookingPage } from "@/lib/entitlements";
+import { withBookingPageSlot } from "@/lib/entitlements";
+import { isValidTimeZone } from "@/lib/needt3/locale-defaults";
 import { prisma } from "@/lib/prisma";
 
 const LOG_SOURCE = "booking-pages-route";
@@ -54,7 +55,10 @@ export async function POST(request: NextRequest) {
   const title = typeof body.title === "string" ? body.title.trim() : "";
   const slug =
     typeof body.slug === "string"
-      ? body.slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, "-")
+      ? body.slug
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9-]/g, "-")
       : "";
   if (!title || !slug || slug.length < 3) {
     return NextResponse.json(
@@ -62,12 +66,8 @@ export async function POST(request: NextRequest) {
       { status: 400 }
     );
   }
-  const entitlement = await canCreateBookingPage(auth.userId);
-  if (!entitlement.allowed) {
-    return NextResponse.json(
-      { error: "UPGRADE_REQUIRED", entitlement },
-      { status: 403 }
-    );
+  if (typeof body.timeZone === "string" && !isValidTimeZone(body.timeZone)) {
+    return NextResponse.json({ error: "Unknown time zone" }, { status: 400 });
   }
 
   const workSchedule = await prisma.workSchedule.findFirst({
@@ -92,30 +92,40 @@ export async function POST(request: NextRequest) {
     "5": [{ start: "09:00", end: "17:00" }],
   };
   try {
-    const page = await prisma.bookingPage.create({
-      data: {
-        userId: auth.userId,
-        title,
-        slug,
-        description:
-          typeof body.description === "string"
-            ? body.description.trim() || null
-            : null,
-        durationMinutes:
-          typeof body.durationMinutes === "number" &&
-          Number.isInteger(body.durationMinutes) &&
-          body.durationMinutes >= 15 &&
-          body.durationMinutes <= 480
-            ? body.durationMinutes
-            : 30,
-        timeZone:
-          typeof body.timeZone === "string"
-            ? body.timeZone
-            : workSchedule?.timeZone ?? "UTC",
-        availability,
-      },
-    });
-    return NextResponse.json({ page }, { status: 201 });
+    const created = await withBookingPageSlot(auth.userId, (tx) =>
+      tx.bookingPage.create({
+        data: {
+          userId: auth.userId,
+          title,
+          slug,
+          description:
+            typeof body.description === "string"
+              ? body.description.trim() || null
+              : null,
+          durationMinutes:
+            typeof body.durationMinutes === "number" &&
+            Number.isInteger(body.durationMinutes) &&
+            body.durationMinutes >= 15 &&
+            body.durationMinutes <= 480
+              ? body.durationMinutes
+              : 30,
+          timeZone:
+            typeof body.timeZone === "string"
+              ? body.timeZone
+              : isValidTimeZone(workSchedule?.timeZone)
+                ? workSchedule!.timeZone
+                : "UTC",
+          availability,
+        },
+      })
+    );
+    if (!created.allowed) {
+      return NextResponse.json(
+        { error: "UPGRADE_REQUIRED", entitlement: created.entitlement },
+        { status: 403 }
+      );
+    }
+    return NextResponse.json({ page: created.value }, { status: 201 });
   } catch {
     return NextResponse.json(
       { error: "This booking URL is already taken" },
