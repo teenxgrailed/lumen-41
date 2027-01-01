@@ -9,6 +9,7 @@ import SignInPage from "@/app/auth/signin/page";
  * anyone with a session straight back to where they came from, which is the
  * link again: a loop. `reauth=1` shows the form instead.
  */
+jest.mock("@/styles/auth-entry.css", () => ({}));
 jest.mock("next-auth/next", () => ({ getServerSession: jest.fn() }));
 jest.mock("next/navigation", () => ({
   redirect: jest.fn((to: string) => {

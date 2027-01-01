@@ -87,3 +87,15 @@ describe.each(ENTRIES)("%s", (entry, files) => {
     ).toEqual([]);
   });
 });
+
+it("the app's frame never loads the sign-in part: it would win over the whole", () => {
+  const scope = readFileSync(
+    join(STYLES, "../components/needt3/auth/AuthScope.tsx"),
+    "utf8"
+  );
+  expect(scope).not.toMatch(/^import "@\/styles\//m);
+  for (const page of ["signin", "confirm-email", "desktop", "desktop-complete"])
+    expect(
+      readFileSync(join(STYLES, `../app/auth/${page}/page.tsx`), "utf8")
+    ).toContain('import "@/styles/auth-entry.css";');
+});

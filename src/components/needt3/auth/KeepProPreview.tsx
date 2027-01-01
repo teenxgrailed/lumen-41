@@ -2,6 +2,8 @@
 
 import * as React from "react";
 
+import "@/styles/auth-entry.css";
+
 import { KeepProCard } from "@/components/needt3/paywall/KeepProCard";
 
 import { addCalendarDays, newDate } from "@/lib/date-utils";

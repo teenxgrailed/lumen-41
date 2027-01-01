@@ -16,6 +16,7 @@ import {
   studentOfferFromSearch,
 } from "@/lib/students/offer";
 
+jest.mock("@/styles/auth-entry.css", () => ({}));
 jest.mock("next-auth/next", () => ({ getServerSession: jest.fn() }));
 jest.mock("next/navigation", () => ({ redirect: jest.fn() }));
 jest.mock("@/lib/auth/auth-options", () => ({
