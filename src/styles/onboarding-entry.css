@@ -1,0 +1,38 @@
+/* The part of v3-entry.css that /start needs, in the same order.
+ *
+ * /start is the first page a new person opens, mostly on a phone. The whole
+ * entry (228 KB compressed, every screen of the app) held its first paint
+ * back; these sheets carry the tokens, the themes and the few shared parts the
+ * flow shows: the sky, the age box, the checkout waiver and the bottom bar
+ * preview. A shared part new to the flow brings its sheet here
+ * (src/styles/__tests__/onboarding-entry.test.ts checks the classes).
+ *
+ * `?start` makes each sheet a module of its own for the bundler. Without it the
+ * sheets were shared with v3-entry.css, and the bundler split and reordered
+ * the whole app's styles around them: the paywall and lists changed shape.
+ */
+@import "./v3/ds-tokens.css?start";
+@import "./v3/exposure-wordmark.css?start";
+@import "./v3/themes.css?start";
+@import "./v3/app.css?start";
+@import "./v3/base.css?start";
+@import "./v3/mobile-onboarding.css?start";
+@import "./v3/nav-a.css?start";
+@import "./v3-overrides/motion.css?start";
+@import "./v3-overrides/type.css?start";
+@import "./v3-overrides/scenes.css?start";
+@import "./v3-overrides/paywall.css?start";
+@import "./v3-overrides/auth-sky.css?start";
+@import "./v3-overrides/auth-redo.css?start";
+@import "./v3-overrides/layout.css?start";
+@import "./v3-overrides/phone-ground.css?start";
+@import "./v3-overrides/touch-hover.css?start";
+@import "./v3-overrides/dvh.css?start";
+@import "./v3-overrides/raised.css?start";
+@import "./ds/tokens.css?start";
+@import "./ds/components.css?start";
+@import "./v3-overrides/bottom-bar-float.css?start";
+@import "./v3-overrides/menu-tiles.css?start";
+@import "./v3-overrides/idle-pause.css?start";
+@import "./v3-overrides/phone-text.css?start";
+@import "./v3-overrides/raised-members.css?start";

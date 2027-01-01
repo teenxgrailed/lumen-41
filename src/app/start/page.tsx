@@ -1,14 +1,18 @@
 import { getServerSession } from "next-auth/next";
 import { redirect } from "next/navigation";
 
-import { KeepProPreview } from "@/components/needt3/auth/KeepProPreview";
-import { OnboardingMap } from "@/components/needt3/auth/OnboardingMap";
 import { Ob3Flow } from "@/components/onboarding/Ob3Flow";
+import {
+  KeepProPreview,
+  OnboardingMap,
+} from "@/components/onboarding/StartPreviews";
+import { EARLY_TAP_SCRIPT } from "@/components/onboarding/ob3-early-tap";
 import {
   ACCOUNT_STEP_INDEX,
   STEPS3,
   isStep,
 } from "@/components/onboarding/ob3-steps";
+import { WhenReady } from "@/components/providers/WorkspaceProvider";
 
 import { APP_NAME } from "@/lib/app-config";
 import { getAuthOptions } from "@/lib/auth/auth-options";
@@ -58,18 +62,27 @@ export default async function StartPage({
      for: the app's own gate asks for one ("Add your email"), and Today brings
      the person back here once it is confirmed. */
   if (user && !user.email) redirect("/today");
+  if (!userId) {
+    return (
+      <>
+        {/* The page is readable before its script runs: a tap on the button
+            in between is kept, and the flow goes on from it. */}
+        <script dangerouslySetInnerHTML={{ __html: EARLY_TAP_SCRIPT }} />
+        <Ob3Flow session={null} startStep={step} />
+      </>
+    );
+  }
+  /* An account's screens write in its workspace, so they wait for it. */
   return (
-    <Ob3Flow
-      session={
-        userId
-          ? {
-              userId,
-              verified: Boolean(user?.emailVerified),
-              email: user?.email ?? null,
-            }
-          : null
-      }
-      startStep={step}
-    />
+    <WhenReady>
+      <Ob3Flow
+        session={{
+          userId,
+          verified: Boolean(user?.emailVerified),
+          email: user?.email ?? null,
+        }}
+        startStep={step}
+      />
+    </WhenReady>
   );
 }

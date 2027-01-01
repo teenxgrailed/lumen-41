@@ -1,7 +1,5 @@
 import Script from "next/script";
 
-import "@excalidraw/excalidraw/index.css";
-
 import { AttributionCapture } from "@/components/consent/AttributionCapture";
 import { CookieConsent } from "@/components/consent/CookieConsent";
 import "@/components/consent/cookie-consent.css";
