@@ -8,7 +8,6 @@
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const fine = matchMedia("(hover: hover) and (pointer: fine)").matches;
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-  const glide = (top) => scrollTo({ top, behavior: calm ? "auto" : "smooth" });
 
   /* Split headlines into words */
   $$("[data-split]").forEach((el) => {
@@ -39,36 +38,8 @@
     c.addEventListener("pointerleave", () => { c.style.transform = ""; });
   });
 
-  /* ── Tour ──────────────────────────────────────────── */
-  const tour = $("#tour"), items = $$(".rail-item"), shots = $$(".shot", $("#frame")), frame = $("#frame"), cap = $("#cap");
-  const CAPS = [
-    ["Home starts with one thing.", "Next up, what’s overdue, and the day as it really is."],
-    ["Calendar holds tasks and events.", "One week, one grid — drag anything to a new time."],
-    ["Docs sit next to the work.", "Plans and briefs that turn into tasks."],
-    ["Boards for the look of it.", "References, colours and notes on one moodboard — shared when you want."],
-    ["Ask about your day.", "What’s overdue, where the free time is — and what would move."]
-  ];
-  let cur = -1;
-  function setStage(i) {
-    if (i === cur) return; cur = i;
-    items.forEach((b, k) => b.classList.toggle("on", k === i));
-    shots.forEach((s, k) => s.classList.toggle("on", k === i));
-    frame.style.setProperty("--tone", items[i].style.getPropertyValue("--tone"));
-    cap.innerHTML = `<b>${CAPS[i][0]}</b> <span>${CAPS[i][1]}</span>`;
-  }
-  const onTour = () => { const r = tour.getBoundingClientRect(), p = clamp(-r.top / (r.height - innerHeight), 0, .999); setStage(Math.floor(p * items.length)); };
-  items.forEach((b, k) => b.addEventListener("click", () => {
-    const top = tour.getBoundingClientRect().top + scrollY + (tour.offsetHeight - innerHeight) * ((k + .5) / items.length);
-    glide(top);
-  }));
-  setStage(0);
-  addEventListener("scroll", onTour, { passive: true }); addEventListener("resize", onTour); onTour();
-  /* site.js scrolls in-page links to 96px below the top; the desktop tour is a
-     full-screen pin, so its links land on the section's own top, as on the home page.
-     Registered after site.js, so this scroll is the one that wins. */
-  $$('a[href="#tour"]').forEach((a) => a.addEventListener("click", () => {
-    if (matchMedia("(min-width: 861px)").matches) glide(tour.getBoundingClientRect().top + scrollY);
-  }));
+  /* The tour is gone; its old address opens the page itself. */
+  if (location.hash === "#tour") history.replaceState(null, "", location.pathname + location.search);
 
   /* ── Bento: drag with quarter-hour snap ─────────────── */
   const lane = $("#lane"), blk = $("#dblk"), tip = $("#dtip"), dtime = $("#dtime");
