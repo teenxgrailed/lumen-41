@@ -62,6 +62,8 @@ import {
 } from "@/services/reminders/reminder-delivery";
 import { resetSandboxAccounts } from "@/services/sandbox/sandbox-service";
 import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
+import { runAutoPlan } from "@/services/scheduling/auto-plan";
+import { sweepAutoReschedule } from "@/services/scheduling/auto-reschedule";
 import { executeSchedulingRun } from "@/services/scheduling/runs";
 import { processStudentRechecks } from "@/services/students/student-recheck";
 import { processTrialEndNotices } from "@/services/trials/trial-end-notice";
@@ -272,6 +274,10 @@ async function processCalendarSync(
 
 async function processReschedule(job: Job<RescheduleJobData>, token?: string) {
   await deferTrailingJob(job, token, getRescheduleQueue());
+  if (job.data.automatic) {
+    await runAutoPlan(job.data.userId);
+    return;
+  }
   if (job.data.runId) {
     await executeSchedulingRun(job.data.runId);
   } else {
@@ -337,6 +343,11 @@ async function processReminder(job: Job<ReminderJobData>) {
   if (job.data.kind === "easy-start-backfill") {
     // Existing open tasks with no entry, a small batch per person per run.
     await runEasyStartBackfill();
+    return;
+  }
+  if (job.data.kind === "auto-reschedule") {
+    // A no-op while `auto_reschedule` has no row.
+    await sweepAutoReschedule();
     return;
   }
   if (job.data.kind === "someday-sweep") {

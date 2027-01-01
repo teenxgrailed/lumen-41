@@ -1,7 +1,5 @@
-import {
-  type SchedulePlan,
-  planScheduleForUser,
-} from "@/services/scheduling/TaskSchedulingService";
+import { planScheduleForUser } from "@/services/scheduling/TaskSchedulingService";
+import { type PlannedMove, movesOf } from "@/services/scheduling/planned-moves";
 
 import { formatInTimeZone, newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
@@ -17,12 +15,6 @@ const LOG_SOURCE = "AdminReschedulePreview";
 const HOUR_MS = 60 * 60 * 1_000;
 /** A call stops taking people after this and says where to go on. */
 export const PREVIEW_BUDGET_MS = 40_000;
-
-/** What a run would do to one task: its first start now and then. */
-export interface PlannedMove {
-  before: Date | null;
-  after: Date | null;
-}
 
 export interface MoveSums {
   /** Tasks the scheduler may move. */
@@ -87,32 +79,6 @@ export function countMove(
   else if (day(before) === day(after)) sums.moved.sameDay += 1;
   else sums.moved.otherDay += 1;
   return true;
-}
-
-/** The plan's moves, against the times the tasks have now. */
-async function movesOf(plan: SchedulePlan): Promise<PlannedMove[]> {
-  const ids = [...plan.movableIds, ...plan.cutIds];
-  const rows = await prisma.task.findMany({
-    where: { id: { in: ids } },
-    select: {
-      id: true,
-      scheduledStart: true,
-      scheduledBlocks: {
-        orderBy: { start: "asc" },
-        take: 1,
-        select: { start: true },
-      },
-    },
-  });
-  const after = new Map<string, Date>();
-  for (const block of plan.result.blocks) {
-    const first = after.get(block.taskId);
-    if (!first || block.start < first) after.set(block.taskId, block.start);
-  }
-  return rows.map((row) => ({
-    before: row.scheduledStart ?? row.scheduledBlocks[0]?.start ?? null,
-    after: after.get(row.id) ?? null,
-  }));
 }
 
 /**

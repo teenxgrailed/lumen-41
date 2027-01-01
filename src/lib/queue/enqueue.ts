@@ -118,6 +118,18 @@ export async function enqueueReschedule(userId: string, runId?: string) {
   return addOrTrail(queue, "reschedule-user", { userId, runId }, jobId);
 }
 
+/** The hourly replan of one person; a waiting one is not doubled. */
+export async function enqueueAutoPlan(userId: string) {
+  if (await skipWhenUnconfigured("reschedule")) return null;
+  const queue = getRescheduleQueue();
+  return addOrTrail(
+    queue,
+    "auto-plan",
+    { userId, automatic: true },
+    `auto-plan-${userId}`
+  );
+}
+
 export async function enqueueWebhookRenew(options?: {
   provider?: CalendarWebhookProvider;
   feedId?: string;

@@ -177,6 +177,14 @@ export const PERIODIC_JOBS: readonly PeriodicJob[] = [
   job("oauth-cleanup-sweep", "oauthCleanup", every(HOUR), "sweep-oauth", {
     kind: "sweep",
   }),
+  // Hourly: plan everybody again. A no-op until the flag is on.
+  job(
+    "auto-reschedule-sweep",
+    "reminders",
+    every(HOUR),
+    "sweep-auto-reschedule",
+    { kind: "auto-reschedule" }
+  ),
   // 02:30 UTC: expired logs, idempotency records and old scheduling runs.
   job(
     "daily-cleanup",
