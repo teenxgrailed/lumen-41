@@ -76,7 +76,8 @@ export async function commitWeek(answers: OnboardingAnswers) {
     answers,
     timeZone: browserZone(),
   });
-  return json<CommitResult>(res);
+  /* offerAi: "Connect your AI" follows, before the calendar opens. */
+  return json<CommitResult & { offerAi?: boolean }>(res);
 }
 
 export async function startGift(): Promise<

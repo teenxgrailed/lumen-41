@@ -15,6 +15,7 @@ import { type Root, createRoot } from "react-dom/client";
 import { notify } from "@/lib/notifications";
 
 import { AuthScreen } from "../auth/AuthScreen";
+import { ConnectAiScreen } from "../auth/OnboardingMap";
 import { GoalsView, type GoalsViewProps } from "../goals/GoalsView";
 import { notifyHabitsBlocked } from "../habits/HabitsScreen";
 import { PlanButton, WeekLoad } from "../home/HomeParts";
@@ -32,6 +33,12 @@ import { StBannerStack } from "../states/StBanner";
 
 let planData: Record<string, unknown>;
 
+// The stylesheet entry is not something Jest reads.
+jest.mock("@/styles/v3-entry.css", () => ({}));
+jest.mock("@/lib/needt3/fonts", () => ({ V3_FONT_CLASSES: "" }));
+jest.mock("../auth/AuthSky", () => ({
+  AuthSky: ({ children }: { children: unknown }) => children,
+}));
 jest.mock("../connections/useTelegramChannel", () => ({
   useTelegramChannel: () => ({ data: null, refetch: jest.fn() }),
 }));
@@ -229,6 +236,12 @@ const SURFACES: Surface[] = [
     name: "StarterGameSlot, locked",
     el: () => h(StarterGameSlot, { screen: "home" }),
     browser: /Try with Pro/,
+  },
+  {
+    name: "Connect your AI, after onboarding",
+    el: () => h(ConnectAiScreen, { next: "/calendar" }),
+    // Sells nothing, so it is offered in store builds too.
+    browser: /Connect your AI/,
   },
   {
     name: "ConnectionsPhone, AI tools on Free",

@@ -5,16 +5,22 @@ import { prisma } from "@/lib/prisma";
 import { hideStarterGame, readStarterStatus } from "../state";
 
 jest.mock("@/lib/entitlements", () => ({ getPlan: jest.fn() }));
+const mockFlag = jest.fn();
+jest.mock("@/lib/feature-flags", () => ({
+  isFeatureEnabled: (...a: unknown[]) => mockFlag(...a),
+}));
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     starterGameState: { findUnique: jest.fn(), upsert: jest.fn() },
     task: { count: jest.fn() },
+    user: { findUnique: jest.fn() },
   },
 }));
 
 const db = prisma as unknown as {
   starterGameState: { findUnique: jest.Mock; upsert: jest.Mock };
   task: { count: jest.Mock };
+  user: { findUnique: jest.Mock };
 };
 const NOW = new Date("2026-10-19T09:00:00.000Z");
 
@@ -23,6 +29,39 @@ beforeEach(() => {
   (getPlan as jest.Mock).mockResolvedValue("PRO");
   db.starterGameState.findUnique.mockResolvedValue(null);
   db.task.count.mockResolvedValue(2);
+  mockFlag.mockResolvedValue(false);
+  db.user.findUnique.mockResolvedValue(null);
+});
+
+describe("right after onboarding (connect_ai_offer)", () => {
+  const eligible = async () =>
+    (
+      await readStarterStatus({
+        userId: "u1",
+        workspace: undefined,
+        now: NOW,
+      })
+    ).eligible;
+  const doneDaysAgo = (days: number) =>
+    db.user.findUnique.mockResolvedValue({
+      onboardingCompletedAt: addCalendarDays(NOW, -days),
+    });
+
+  it("keeps quiet for a week, then shows", async () => {
+    mockFlag.mockResolvedValue(true);
+    doneDaysAgo(0);
+    expect(await eligible()).toBe(false);
+    doneDaysAgo(8);
+    expect(await eligible()).toBe(true);
+    expect(mockFlag).toHaveBeenCalledWith("connect_ai_offer", "u1");
+  });
+
+  it("shows as before with the flag off or unreadable", async () => {
+    doneDaysAgo(0);
+    expect(await eligible()).toBe(true);
+    mockFlag.mockRejectedValue(new Error("db down"));
+    expect(await eligible()).toBe(true);
+  });
 });
 
 describe("readStarterStatus", () => {
