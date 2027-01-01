@@ -9,7 +9,7 @@ import { APPLE_LINKS } from "./terms";
 
 /** The Privacy Notice, as Markdown. Rendered by `src/app/privacy/page.tsx`. */
 export function privacyMarkdown(): string {
-  /* Last changed 1 January 2027: AI apps you connect to Needt (Sections 2, 3.5, 5, 7.3, 7.4, 8), what the setup and sign-in keep on your device, and Google's script on the sign-in page (Section 11). The Terms and
+  /* Last changed 1 January 2027: AI apps you connect to Needt (Sections 2, 3.5, 5, 7.3, 7.4, 8), what the setup and sign-in keep on your device (Section 11); Google's one-tap prompt removed, and the cookie banner shows only after a link with campaign tags (Sections 3 and 11). The Terms and
      the subprocessor list keep the shared LEGAL_EFFECTIVE_DATE. */
   const date = formatLegalDate("2027-01-01");
   return `# Needt Privacy Notice
@@ -129,7 +129,7 @@ If you send a bug report from inside Needt, we store what you wrote, any file yo
 
 Our analytics is cookieless and aggregate: self-hosted Umami, no cookies, no personal identifiers, and your IP address is not stored.
 
-The only analytics script is **Umami**, self-hosted on our own server at stats.needt.app. It sets no cookies, keeps no personal profile, and counts aggregate page views (page address, referrer, browser, operating system, device type and country, derived from the request). The page-view counter does not collect your name, email or account, does not follow you across sites, and honours your browser's Do Not Track setting; Do Not Track applies to this counter only, because the product events below are recorded on our server and are not affected by it. It runs on needt.app and can run in the app. Fonts are served from our own server.
+The only analytics script is **Umami**, self-hosted on our own server at stats.needt.app. It sets no cookies, keeps no personal profile, and counts aggregate page views (page address, referrer, browser, operating system, device type and country, derived from the request). The page-view counter does not collect your name, email or account, does not follow you across sites, and honours your browser's Do Not Track setting; Do Not Track applies to this counter only, because the product events below are recorded on our server and are not affected by it. It runs on needt.app and in the app without asking, because it stores nothing on your device. To switch it off on needt.app, choose No under "Cookie settings" at the bottom of any page; whoever chose Decline there before stays uncounted. Fonts are served from our own server.
 
 **Product events.** In the app we also record a few events about how your account uses Needt: account created, calendar connected, task created, a suggested replan shown, kept or undone, and a Fill it placement applied, with the time. They are stored in our database with your account and sent to our own Umami under a pseudonymous ID, never your name or email. We use them only to see whether Needt works for new people. Legal basis: legitimate interest (Art. 6(1)(f) GDPR). No cookies, nothing read from your device. The database copy is deleted with your account; the pseudonymous copy in our Umami carries no name or email and is not deleted automatically with your account.
 
@@ -309,7 +309,7 @@ No system is perfectly secure. If a personal-data breach is likely to put you at
 
 ## 11. Cookies and storage on your device
 
-We use only what is needed to run Needt: no advertising or cross-site tracking cookies, no cookies for analytics. A cookie banner appears only for the one optional cookie in the table below (campaign tags). Our self-hosted Umami counter (stats.needt.app, Section 2) sets no cookie and stores nothing on your device, and the product events (Section 3) are recorded on our server and set no cookie either.
+We use only what is needed to run Needt: no advertising or cross-site tracking cookies, no cookies for analytics. A cookie banner appears only if you arrive through a link with campaign tags (utm_source and similar), and asks only about those optional tags in the table below. Until you accept, they are not stored on your device. Our self-hosted Umami counter (stats.needt.app, Section 2) sets no cookie and stores nothing on your device, and the product events (Section 3) are recorded on our server and set no cookie either.
 
 | Name | Type | Purpose | Lifetime |
 | --- | --- | --- | --- |
@@ -317,18 +317,18 @@ We use only what is needed to run Needt: no advertising or cross-site tracking c
 | \`__Host-next-auth.csrf-token\` | Cookie, essential | Protects forms against cross-site request forgery | Browser session |
 | \`__Secure-next-auth.callback-url\` | Cookie, essential | Returns you to the right page after sign-in | Browser session |
 | \`__Secure-next-auth.state\`, \`__Secure-next-auth.pkce.code_verifier\`, \`__Secure-next-auth.nonce\` | Cookie, essential | Protects sign-in with Google, Apple and other providers while you are on their page | 15 minutes; the last one until you close the browser |
-| \`needt_age_ok\` | Cookie, essential | Remembers that you confirmed your age and accepted the terms while you sign up with a provider or Google's one-tap prompt | 30 minutes, or until you are signed in |
+| \`needt_age_ok\` | Cookie, essential | Remembers that you confirmed your age and accepted the terms while you sign up with a provider | 30 minutes, or until you are signed in |
 | \`needt-post-auth\` | Cookie, essential | Remembers the page to open once you have signed up | 1 hour, or until that page opens |
 | \`needt-calendar-oauth-state-google\`, \`needt-calendar-oauth-state-outlook\` | Cookie, essential | Protects the calendar connection flow | 10 minutes |
 | \`needt-mail-oauth-state-…\`, \`needt-mail-oauth-verifier-…\` | Cookie, essential | Protects the mailbox connection flow | 10 minutes |
 | \`needt-tasks-oauth-state-google\`, \`needt-tasks-oauth-verifier-google\` | Cookie, essential | Protects the Google Tasks connection flow | 10 minutes |
 | \`needt_pinterest_oauth\` | Cookie, essential | Protects the Pinterest connection flow | 10 minutes |
-| \`needt_onetap_nonce_…\` | Cookie, essential | Protects Google's one-tap prompt on the sign-in page against replay | 75 minutes |
-| \`g_state\` | Cookie, set by Google's script on the sign-in page | Remembers the state of Google's one-tap prompt, for example that you closed it | 180 days |
 | \`needt_import_oauth\` | Cookie, essential | Protects the connection flow when you import from another app | 10 minutes |
 | \`needt-account-reauth\` | Cookie, essential | Confirms it is you before account deletion and similar actions | 15 minutes |
 | \`needt_consent\` | Cookie, essential | Stores your choice in the cookie banner (accepted or declined), shared by needt.app and use.needt.app | 180 days |
 | \`needt_utm\` | Cookie, optional | Remembers the campaign tags (utm_source and similar) you arrived with, so we know which campaign led to your sign-up; set only after you accept the banner, and removed if you decline | 30 days |
+| \`needt_utm\` | Tab storage on needt.app, optional | Carries the same campaign tags from one page of needt.app to the next; written only after you accept the banner | Until you close the tab |
+| \`umami.disabled\` | Local storage on needt.app | Keeps the page-view counter off after you said No | Until you accept or clear site data |
 | \`needt-ui\` | Cookie, preference | Remembers whether you chose the phone or desktop layout, if you choose one | Until you change it or clear site data |
 | \`needt-look\` | Cookie, preference | Remembers your theme and accent, so pages open in the right colours | 365 days |
 | \`needt-ob-resumed\` | Cookie, essential | Remembers that Home already sent you back to an unfinished setup, so it happens once | 30 days |
@@ -339,8 +339,6 @@ We use only what is needed to run Needt: no advertising or cross-site tracking c
 | \`needt.push.wanted\` | Local storage, essential | Remembers that you allowed reminders during the setup, so this browser can start receiving them once you have an account | Until Needt first opens with your account, or you clear site data |
 | \`needt.dl.boost\` | Local storage, needt.app only | Keeps a decorative counter on the download page; it stays on your device | Until you clear site data |
 | \`task-data-storage\`, \`project-store\`, and the service worker's offline cache | Local storage, cache, IndexedDB | Lets Needt open quickly and work offline; holds copies of your tasks, projects and pages | Until you sign out or clear site data |
-
-The sign-in page loads Google's sign-in script from accounts.google.com when it opens, to offer Google's one-tap prompt. Google then receives your IP address and browser details, and may read its own cookies, also when you sign in another way.
 
 ---
 
