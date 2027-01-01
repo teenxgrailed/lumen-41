@@ -4,6 +4,7 @@ import {
 } from "@/services/scheduling/TaskSchedulingService";
 import { effectiveDeadline } from "@/services/scheduling/engine";
 import {
+  type PlannedMove,
   type TaskMove,
   movesOf,
   spans,
