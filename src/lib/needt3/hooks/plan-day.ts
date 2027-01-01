@@ -83,20 +83,22 @@ export function usePlanDay() {
         {}
       );
       refresh();
-      if (!result.items.length) {
-        notify.info(result.headline);
-        return;
-      }
-      notify.success(result.headline, {
-        description: planDetail(result.items),
-        ...(result.undoable && result.actionId
+      const back =
+        result.undoable && result.actionId
           ? {
               action: {
                 label: "Undo",
                 onClick: () => void undo(result.actionId as string),
               },
             }
-          : {}),
+          : {};
+      if (!result.items.length) {
+        notify.info(result.headline, back);
+        return;
+      }
+      notify.success(result.headline, {
+        description: planDetail(result.items),
+        ...back,
       });
     } catch (error) {
       notify.error(
