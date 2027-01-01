@@ -211,6 +211,13 @@ export const SOMEDAY_SWEEP = "someday_sweep";
 export const DAY_PLAN_TOUCHES = "day_plan_touches";
 
 /**
+ * Planning everybody again once an hour, in the worker, with Undo. Ships OFF
+ * with no row: it moves people's tasks. The job is registered and does nothing
+ * while this is off.
+ */
+export const AUTO_RESCHEDULE = "auto_reschedule";
+
+/**
  * Kill switch for hiding AI-created pages and memory (owner decision,
  * 19.12.26). Unlike the other flags it is OFF in normal operation: with no row,
  * AI-created pages are hidden from people's lists unless the person turned on
@@ -350,6 +357,7 @@ export const UNCACHED_FLAGS: ReadonlySet<string> = new Set([
   IDEA_CARDS,
   SOMEDAY_SWEEP,
   DAY_PLAN_TOUCHES,
+  AUTO_RESCHEDULE,
   AI_NOTES_VISIBLE,
   DAY_FOCUS,
   WHATS_NEW_V2,
@@ -398,6 +406,8 @@ export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
     "Idea cards kill switch: ideas offered between tasks and the sweep that moves optional tasks to Ideas (on for everyone).",
   [SOMEDAY_SWEEP]:
     "Nightly Someday sweep (off until the launch migration; per-user override for testing).",
+  [AUTO_RESCHEDULE]:
+    "Plans everybody's tasks again once an hour, with Undo (off; run the reschedule preview first; per-user override).",
   [DAY_PLAN_TOUCHES]:
     "Morning and evening day-plan pushes, and the morning digest skip (off until the day plan screen ships).",
   [DAY_FOCUS]:

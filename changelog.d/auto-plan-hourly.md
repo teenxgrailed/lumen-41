@@ -1,0 +1,1 @@
+- Needt can plan your tasks again once an hour and tells you what it moved, with Undo.

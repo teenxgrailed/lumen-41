@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 
 const LOG_SOURCE = "LastActive";
 const HOUR_MS = 60 * 60 * 1000;
+/** Not seen for this long: nothing plans for them until they come back. */
+export const AWAY_AFTER_MS = 14 * 24 * HOUR_MS;
 const MAX_REMEMBERED = 5000;
 
 /** Per process, so a busy session does not even reach the database. */
@@ -26,6 +28,25 @@ export async function touchLastActive(
   if (lastTouch.size >= MAX_REMEMBERED) lastTouch.clear();
   lastTouch.set(userId, at);
   try {
+    // Its own conditional write, so only one request of a return sees it.
+    const returned = await prisma.user.updateMany({
+      where: {
+        id: userId,
+        OR: [
+          { lastActiveAt: null },
+          { lastActiveAt: { lt: newDate(at - AWAY_AFTER_MS) } },
+        ],
+      },
+      data: { lastActiveAt: now },
+    });
+    if (returned.count > 0) {
+      // Loaded here: sign-in has no use for the queue otherwise.
+      const { replanOnReturn } = await import(
+        "@/services/scheduling/auto-reschedule"
+      );
+      await replanOnReturn(userId);
+      return;
+    }
     await prisma.user.updateMany({
       where: {
         id: userId,

@@ -121,6 +121,18 @@ export async function enqueueReschedule(userId: string, runId?: string) {
   return addOrTrail(queue, "reschedule-user", { userId, runId }, jobId);
 }
 
+/** The hourly replan of one person; a waiting one is not doubled. */
+export async function enqueueAutoPlan(userId: string) {
+  if (await skipWhenUnconfigured("reschedule")) return null;
+  const queue = getRescheduleQueue();
+  return addOrTrail(
+    queue,
+    "auto-plan",
+    { userId, automatic: true },
+    `auto-plan-${userId}`
+  );
+}
+
 /** One event delete at a provider, after its Undo window. */
 export async function enqueueProviderDelete(
   remove: NonNullable<CalendarSyncJobData["remove"]>,

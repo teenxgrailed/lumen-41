@@ -3,6 +3,12 @@ import {
   planScheduleForUser,
 } from "@/services/scheduling/TaskSchedulingService";
 import { effectiveDeadline } from "@/services/scheduling/engine";
+import {
+  type PlannedMove,
+  type TaskMove,
+  movesOf,
+  spans,
+} from "@/services/scheduling/planned-moves";
 
 import { addDays, formatInTimeZone, newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
@@ -14,26 +20,17 @@ import {
   isInternalAccount,
 } from "./internal-accounts";
 
+export type {
+  PlannedMove,
+  TaskMove,
+} from "@/services/scheduling/planned-moves";
+
 const LOG_SOURCE = "AdminReschedulePreview";
 const HOUR_MS = 60 * 60 * 1_000;
 /** A call stops taking people after this and says where to go on. */
 export const PREVIEW_BUDGET_MS = 40_000;
 /** Seen in the app this recently: "active". */
 const ACTIVE_DAYS = 14;
-
-/** What a run would do to one task: its first start now and then. */
-export interface PlannedMove {
-  before: Date | null;
-  after: Date | null;
-}
-
-export interface TaskMove extends PlannedMove {
-  id: string;
-  deadline: Date | null;
-  /** The end of the last block now and then. */
-  beforeEnd: Date | null;
-  afterEnd: Date | null;
-}
 
 export interface MoveSums {
   /** Tasks the scheduler may move. */
@@ -166,19 +163,6 @@ const emptyGroup = (): GroupSums => ({
   noTime: emptySums(),
 });
 
-/** First start and last end of every task the plan placed. */
-function spans(plan: SchedulePlan) {
-  const found = new Map<string, { start: Date; end: Date }>();
-  for (const { taskId, start, end } of plan.result.blocks) {
-    const span = found.get(taskId);
-    found.set(taskId, {
-      start: span && span.start < start ? span.start : start,
-      end: span && span.end > end ? span.end : end,
-    });
-  }
-  return found;
-}
-
 export function countAhead(
   sums: AheadSums,
   move: Omit<TaskMove, "id">,
@@ -216,33 +200,6 @@ export function countRerun(
       sums.movedAgain += 1;
     }
   }
-}
-
-/** The plan's moves, against the times the tasks have now. */
-async function movesOf(plan: SchedulePlan): Promise<TaskMove[]> {
-  const ids = [...plan.movableIds, ...plan.cutIds];
-  const rows = await prisma.task.findMany({
-    where: { id: { in: ids } },
-    select: {
-      id: true,
-      scheduledStart: true,
-      scheduledEnd: true,
-      deadline: true,
-      scheduledBlocks: {
-        orderBy: { start: "asc" },
-        select: { start: true, end: true },
-      },
-    },
-  });
-  const after = spans(plan);
-  return rows.map((row) => ({
-    id: row.id,
-    deadline: row.deadline,
-    before: row.scheduledStart ?? row.scheduledBlocks[0]?.start ?? null,
-    beforeEnd: row.scheduledBlocks.at(-1)?.end ?? row.scheduledEnd,
-    after: after.get(row.id)?.start ?? null,
-    afterEnd: after.get(row.id)?.end ?? null,
-  }));
 }
 
 /** Plans four times more, each time as if the first plan had been written. */
