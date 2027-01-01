@@ -8,20 +8,19 @@ import {
   useFirstReplanHints,
 } from "@/lib/needt3/hooks/first-replan";
 import { useFoundUs } from "@/lib/needt3/hooks/found-us";
-import { useSampleStatus } from "@/lib/needt3/hooks/sample";
 
 import { useStarterGameCard } from "../starter-game/StarterGameSlot";
 import { useOnboardingResumeHref } from "./OnboardingResumeBanner";
 
 /**
- * "Where did you find Needt?", the last and quietest thing on Home. It waits
- * while any first-day card is still there (setup banner, sample day, first
- * replan, starter game) or the screen says another ask is up (`blocked`). It
- * is shown once: the first time it is actually on screen is recorded.
+ * "Where did you find Needt?", one quiet row under the day's list. It waits
+ * only for what is asking something right now: the setup banner, the first
+ * replan, the starter game, and what the screen reports as `blocked` (the
+ * weekly review, ending the day). It stays for three days from the first time
+ * it was on screen, unless answered or skipped.
  */
 export function FoundUsRow({ blocked }: { blocked: boolean }) {
   const resume = useOnboardingResumeHref();
-  const sample = useSampleStatus();
   const demo = useFirstReplanDemo();
   const hint = useFirstReplanHints().current;
   const starter = useStarterGameCard();
@@ -29,9 +28,9 @@ export function FoundUsRow({ blocked }: { blocked: boolean }) {
   const busy =
     blocked ||
     resume !== null ||
-    sample.data?.present !== false ||
     demo.isPending ||
-    hint !== null ||
+    hint === "card" ||
+    hint === "replanned" ||
     starter.show ||
     starter.hold;
   if (!ask || busy) return null;
@@ -76,14 +75,6 @@ function Row({
       <span className="hd-sample-title hd-found-title">
         Where did you find Needt?
       </span>
-      <button
-        type="button"
-        className="nx-btn nx-btn-text nx-btn-sm"
-        data-found-skip=""
-        onClick={() => finish({ action: "skip" })}
-      >
-        Skip
-      </button>
       <span className="hd-found-choices">
         {FOUND_US_CHOICES.map((c) => (
           <button
@@ -102,6 +93,14 @@ function Row({
           </button>
         ))}
       </span>
+      <button
+        type="button"
+        className="nx-btn nx-btn-text nx-btn-sm hd-found-skip"
+        data-found-skip=""
+        onClick={() => finish({ action: "skip" })}
+      >
+        Skip
+      </button>
       {other ? (
         <form
           className="hd-found-other"

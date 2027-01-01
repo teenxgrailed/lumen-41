@@ -1076,6 +1076,7 @@ export function PhoneHome({
               </PkSection>
             </div>
           ) : null}
+          <FoundUsRow blocked={reviewShown || nudge.show || finish.open} />
           {v.doneToday.length ? (
             <PkSection
               title={copy.V2pHome.done_today}
@@ -1107,18 +1108,6 @@ export function PhoneHome({
             </>
           )}
         </div>
-      ) : null}
-      {ready ? (
-        <FoundUsRow
-          blocked={
-            reviewShown ||
-            nudge.show ||
-            haBrief.locked ||
-            finish.open ||
-            ideas.any ||
-            (v2 && missed.length > 0)
-          }
-        />
       ) : null}
       <HaEndDaySheet phone open={finish.open} {...finish.sheet} />
       <PlanCloseSheet {...closeFlow.sheet} />

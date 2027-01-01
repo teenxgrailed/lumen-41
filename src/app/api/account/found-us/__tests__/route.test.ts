@@ -58,7 +58,7 @@ const signIn = (userId: string) =>
   jest.mocked(authenticateRequest).mockResolvedValue({ userId });
 const url = "http://localhost/api/account/found-us";
 const ask = async () =>
-  (await (await GET(new NextRequest(url))).json()).ask as boolean;
+  (await (await GET(new NextRequest(url)))!.json()).ask as boolean;
 const send = (body: unknown) =>
   POST(
     new NextRequest(url, {
@@ -89,10 +89,23 @@ it.each([
   expect(await ask()).toBe(false);
 });
 
-it("is asked once: never again after it was on screen", async () => {
-  expect((await send({ action: "seen" })).status).toBe(200);
-  expect(rows.get("me")!.sourceShownAt).toBeInstanceOf(Date);
-  expect(await ask()).toBe(false);
+it("stays for three days from the first time on screen", async () => {
+  expect((await send({ action: "seen" }))!.status).toBe(200);
+  const first = rows.get("me")!.sourceShownAt as Date;
+  expect(first).toBeInstanceOf(Date);
+  expect(await ask()).toBe(true);
+  // a later look does not restart the clock
+  await send({ action: "seen" });
+  expect(rows.get("me")!.sourceShownAt).toBe(first);
+});
+
+it.each([
+  [71, true],
+  [72, false],
+])("%i hours after it was first shown, asks: %s", async (hours, expected) => {
+  const shown = new Date(Date.now() - hours * 60 * 60 * 1000);
+  rows.set("me", fresh("me", { sourceShownAt: shown }));
+  expect(await ask()).toBe(expected);
 });
 
 it("never asks again after Skip, and Skip cannot be overwritten", async () => {
@@ -123,7 +136,7 @@ it.each([
   ["somebody else's id", { action: "answer", choice: "x", userId: "them" }],
   ["a body that is not JSON", "nope"],
 ])("rejects %s and writes nothing", async (_name, body) => {
-  expect((await send(body)).status).toBe(400);
+  expect((await send(body))!.status).toBe(400);
   expect(rows.get("me")).toEqual(fresh("me"));
   expect(rows.get("them")).toEqual(fresh("them"));
 });

@@ -1517,3 +1517,25 @@ describe("two faces, one state (crossing 700 px)", () => {
     });
   });
 });
+
+it.each([
+  ["phone", PhoneHomeV2],
+  ["desktop", DesktopV2On],
+] as const)(
+  "asks where Needt was found above Done today (%s)",
+  async (ui, screen) => {
+    seedHomeEvents(EVENTS);
+    client.setQueryData(["found-us"], true);
+    client.setQueryData(qk.firstReplan(), null);
+    await mount(screen, ui);
+    await flush();
+    const row = q<HTMLElement>("[data-hd-found-us]");
+    const list = row.closest(ui === "phone" ? ".v2p-day" : ".hd-list")!;
+    expect(list).not.toBeNull();
+    expect(row.compareDocumentPosition(q("[data-hv2-list]"))).toBe(
+      Node.DOCUMENT_POSITION_PRECEDING
+    );
+    const after = row.nextElementSibling!;
+    expect(after.textContent).toContain("Done today");
+  }
+);

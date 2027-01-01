@@ -1281,6 +1281,10 @@ function DesktopHome({
                         </button>
                       ) : null}
 
+                      <FoundUsRow
+                        blocked={reviewShown || nudge.show || finish.open}
+                      />
+
                       {doneToday.length ? (
                         <Fold
                           title="Done today"
@@ -1338,16 +1342,6 @@ function DesktopHome({
               </aside>
             ) : null}
           </div>
-          <FoundUsRow
-            blocked={
-              tab !== "day" ||
-              reviewShown ||
-              nudge.show ||
-              haBrief.locked ||
-              finish.open ||
-              missed.length > 0
-            }
-          />
         </div>
       </StScreen>
       <HaEndDaySheet open={finish.open} {...finish.sheet} />

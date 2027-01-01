@@ -2,7 +2,7 @@
  * @jest-environment jsdom
  *
  * "Where did you find Needt?" on Home: gone after Skip or an answer, and never
- * on screen together with another first-day card.
+ * on screen while something else is asking.
  */
 import { act, createElement as h } from "react";
 
@@ -26,13 +26,9 @@ jest.mock("@/lib/needt3/hooks/core", () => ({
   },
 }));
 
-let sample: { present: boolean } | undefined;
 let demoPending = false;
 let hint: string | null = null;
 let starter = { show: false, hold: false };
-jest.mock("@/lib/needt3/hooks/sample", () => ({
-  useSampleStatus: () => ({ data: sample }),
-}));
 jest.mock("@/lib/needt3/hooks/first-replan", () => ({
   useFirstReplanDemo: () => ({ isPending: demoPending }),
   useFirstReplanHints: () => ({ current: hint }),
@@ -47,7 +43,6 @@ let client: QueryClient;
 beforeEach(() => {
   jest.clearAllMocks();
   serverAsk = true;
-  sample = { present: false };
   demoPending = false;
   hint = null;
   starter = { show: false, hold: false };
@@ -129,12 +124,11 @@ it("takes a short text with Other", async () => {
 });
 
 it.each([
-  ["another ask on the screen", () => undefined, true, null],
+  ["a review or end of day", () => undefined, true, null],
   ["the finish-setup banner", () => undefined, false, "/start"],
-  ["the sample-day note", () => (sample = { present: true }), false, null],
-  ["an unknown sample status", () => (sample = undefined), false, null],
   ["the first replan demo loading", () => (demoPending = true), false, null],
-  ["a first replan hint", () => (hint = "card"), false, null],
+  ["the first replan card", () => (hint = "card"), false, null],
+  ["the replanned card", () => (hint = "replanned"), false, null],
   [
     "the starter game",
     () => (starter = { show: true, hold: false }),
@@ -152,4 +146,10 @@ it.each([
   await mount(blocked, resume);
   expect(row()).toBeNull();
   expect(sent).not.toHaveBeenCalled();
+});
+
+it("does not wait for a hint that only tells, such as the sample-day note", async () => {
+  hint = "sample";
+  await mount();
+  expect(row()).not.toBeNull();
 });

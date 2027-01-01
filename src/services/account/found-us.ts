@@ -7,10 +7,13 @@ import { newDate } from "@/lib/date-utils";
 import type { FoundUsRequest } from "@/lib/found-us";
 import { prisma } from "@/lib/prisma";
 
+/** How long the row stays on Home after it was first on screen. */
+export const FOUND_US_SHOW_MS = 72 * 60 * 60 * 1000;
+
 /**
  * Whether Home may ask this person: signed up after the question shipped,
- * finished setup, never shown it, and not one of ours (demo, reviewer, admin,
- * test addresses).
+ * finished setup, no answer or Skip yet, first shown less than three days ago,
+ * and not one of ours (demo, reviewer, admin, test addresses).
  */
 export async function shouldAskFoundUs(userId: string): Promise<boolean> {
   const user = await prisma.user.findUnique({
@@ -27,7 +30,11 @@ export async function shouldAskFoundUs(userId: string): Promise<boolean> {
     },
   });
   if (!user?.sourceAsk || !user.onboardingCompletedAt) return false;
-  if (user.sourceShownAt || user.sourceAnsweredAt) return false;
+  if (user.sourceAnsweredAt) return false;
+  const shown = user.sourceShownAt;
+  if (shown && newDate().getTime() - shown.getTime() >= FOUND_US_SHOW_MS) {
+    return false;
+  }
   return !isInternalAccount(user, internalEmailsFromEnv());
 }
 
