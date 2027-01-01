@@ -22,7 +22,7 @@ import { addCalendarDays, formatInTimeZone, newDate } from "@/lib/date-utils";
 import { canCreateHabit } from "@/lib/entitlements";
 import { normalizeUserTimeZone } from "@/lib/habit-completion-date";
 import { logger } from "@/lib/logger";
-import { SETUP_TASK_SOURCE } from "@/lib/plan-limits";
+import { HABIT_TASK_SOURCE, SETUP_TASK_SOURCE } from "@/lib/plan-limits";
 import { prisma } from "@/lib/prisma";
 import { ensureDefaultWorkSchedule } from "@/lib/work-schedules";
 import { type WeekHours } from "@/lib/work-week";
@@ -110,7 +110,10 @@ export async function isFirstWeek(
       userId,
       isSample: false,
       /* What an earlier, unfinished run wrote is not theirs yet. */
-      OR: [{ source: null }, { source: { not: ONBOARDING_SOURCE } }],
+      OR: [
+        { source: null },
+        { source: { notIn: [ONBOARDING_SOURCE, HABIT_TASK_SOURCE] } },
+      ],
     },
     select: { id: true },
   });

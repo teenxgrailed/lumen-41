@@ -8,6 +8,12 @@ import { DAVDepth, DAVResponse } from "tsdav";
 
 import { APP_NAME } from "@/lib/app-config";
 import { newCalDAVClient } from "@/lib/caldav-client";
+import {
+  IcsChanges,
+  IcsRefusal,
+  excludeOccurrence,
+  patchEvent,
+} from "@/lib/caldav-ics-patch";
 import { insideSyncWindow } from "@/lib/calendar-sync-window";
 import { REMOVED_UPSTREAM, isTombstone } from "@/lib/calendar-tombstone";
 import { openConnectedAccountTokens } from "@/lib/connected-account-secrets";
@@ -26,11 +32,7 @@ import {
   ExtendedDAVClient,
   SyncResult,
 } from "./caldav-interfaces";
-import {
-  buildVTimezoneComponent,
-  isValidTimeZone,
-  zonedTime,
-} from "./caldav-vtimezone";
+import { buildVTimezoneComponent, zonedTime } from "./caldav-vtimezone";
 
 const LOG_SOURCE = "CalDAVCalendar";
 
@@ -39,64 +41,6 @@ export { isTombstone, REMOVED_UPSTREAM as CALDAV_REMOVED_UPSTREAM };
 type CalDAVEvent = CalendarEvent & {
   excludedInstanceStarts?: Date[];
 };
-
-/**
- * Build a RECURRENCE-ID / EXDATE property that points at a single instance of a
- * recurring master, using the SAME value type as the master's DTSTART so the
- * CalDAV server can pair the exception with the correct instance.
- *
- * - Timed master (DATE-TIME DTSTART): emit a UTC date-time (`...Z`) so the
- *   reference is an unambiguous absolute instant regardless of the client's
- *   timezone (GitHub issue #135).
- * - All-day master (`VALUE=DATE` DTSTART): emit a floating `VALUE=DATE` value so
- *   it matches the master's date-typed instances (GitHub issue #100). A UTC
- *   date-time here would not match an all-day instance and the single-instance
- *   update/delete would silently fail.
- *
- * @param name "recurrence-id" or "exdate"
- * @param masterVevent the parsed master VEVENT (used to read DTSTART's type)
- * @param instanceStart the instance's start instant
- */
-function buildInstanceReference(
-  name: "recurrence-id" | "exdate",
-  masterVevent: ICAL.Component,
-  instanceStart: Date
-): ICAL.Property {
-  const masterDtstart = masterVevent.getFirstProperty("dtstart");
-  const masterStartValue = masterDtstart?.getFirstValue() as
-    | ICAL.Time
-    | undefined;
-  const masterIsAllDay = masterStartValue?.isDate === true;
-  const masterTzid = masterDtstart?.getParameter("tzid") as string | undefined;
-
-  const property = new ICAL.Property(name);
-
-  // Let the ICAL.Time value's own type drive the VALUE parameter: a date-typed
-  // value serializes as `VALUE=DATE` automatically, and a date-time value omits
-  // VALUE (DATE-TIME is the default). Calling setParameter("value", ...) on top
-  // of a typed value emits an invalid duplicate `VALUE=date;VALUE=DATE` that
-  // strict servers reject (see GitHub issue #100), so we deliberately do not.
-  if (masterIsAllDay) {
-    // Match the master's floating DATE value (no time, no Z).
-    const dateString = instanceStart.toISOString().split("T")[0];
-    property.setValue(ICAL.Time.fromDateString(dateString));
-  } else if (masterTzid && isValidTimeZone(masterTzid)) {
-    // Master DTSTART is TZID-qualified with a resolvable IANA zone: emit the
-    // exception with the SAME TZID and the instance's wall-clock in that zone,
-    // so servers that key exceptions by the DTSTART value form pair it with the
-    // right instance (GitHub issue #135). A server-supplied custom/non-IANA
-    // TZID is not usable here, so we fall through to an unambiguous UTC value
-    // rather than throwing (which, in the delete path, would leave the master
-    // un-updated after the remote DELETE already fired).
-    property.setValue(zonedTime(instanceStart, masterTzid));
-    property.setParameter("tzid", masterTzid);
-  } else {
-    // Timed master without a TZID (UTC `Z` form): match with a UTC date-time.
-    property.setValue(ICAL.Time.fromJSDate(instanceStart, true));
-  }
-
-  return property;
-}
 
 function localInstanceExternalEventId(
   masterExternalEventId: string,
@@ -724,158 +668,62 @@ export class CalDAVCalendarService {
   }
 
   /**
-   * Updates an existing event in a CalDAV calendar
-   * @param calendarPath Path to the calendar
-   * @param externalEventId ID of the event to update
-   * @param event Updated event data
-   * @returns Updated calendar event
+   * Changes an event in place: the object is read from the server, only the
+   * lines of what the person changed are rewritten, and it is written back on
+   * condition that nobody changed it in between (`If-Match`).
    */
   async updateEvent(
     eventWithFeed: CalendarEventWithFeed,
     calendarPath: string,
     externalEventId: string,
-    event: CalendarEventInput,
+    changes: IcsChanges,
     mode: "single" | "series",
     userId: string
   ): Promise<CalendarEvent> {
     try {
-      if (mode === "single") {
-        if (!eventWithFeed.masterEventId) {
-          throw new Error(
-            "A recurring instance is required for a single update"
-          );
-        }
-        return await this.updateSingleOccurrence(
-          eventWithFeed,
-          calendarPath,
-          event,
-          userId
-        );
+      if (mode === "single" && !eventWithFeed.masterEventId) {
+        throw new Error("A recurring instance is required for a single update");
       }
+      // An occurrence is not a resource of its own: it lives in its series'.
+      const master = eventWithFeed.masterEventId
+        ? await this.findMaster(eventWithFeed)
+        : null;
+      const uid = master?.externalEventId ?? externalEventId;
+      const occurrence = master
+        ? occurrenceReferenceStart(
+            uid,
+            eventWithFeed.externalEventId,
+            eventWithFeed.start
+          )
+        : undefined;
+      const userTimeZone = await this.resolveUserTimeZone(userId);
 
-      // Get the CalDAV client
-      const client = await this.getClient();
+      await this.rewriteObject(calendarPath, uid, (ics) =>
+        patchEvent(ics, changes, {
+          now: newDate(),
+          userTimeZone,
+          ...(mode === "single"
+            ? { occurrence }
+            : { editedFrom: eventWithFeed.start }),
+        })
+      );
 
-      // For Fastmail compatibility, we'll use a PUT request to a specific URL
-      // Ensure the calendar path doesn't have a trailing slash
-      const normalizedCalendarPath = calendarPath.endsWith("/")
-        ? calendarPath.slice(0, -1)
-        : calendarPath;
-
-      // Create a URL for the event using the externalEventId
-      const eventUrl = `${normalizedCalendarPath}/${externalEventId}.ics`;
-
-      // Resolve the user's timezone so timed events serialize with a TZID
-      // (keeps wall-clock time across DST for recurring events; issue #135).
-      const timeZone =
-        event.timeZone ?? (await this.resolveUserTimeZone(userId));
-
-      // Generate the iCalendar data
-      const icalData = this.convertToICalendar({
-        ...event,
-        id: externalEventId,
-        timeZone,
-      });
-
-      let response;
-      try {
-        // Try using PUT method first (works better with some CalDAV servers like Fastmail)
-        response = await this.davFetch(eventUrl, {
-          method: "PUT",
-          headers: {
-            "Content-Type": "text/calendar; charset=utf-8",
-            Authorization:
-              "Basic " +
-              Buffer.from(
-                `${this.account.caldavUsername || this.account.email}:${
-                  this.account.accessToken
-                }`
-              ).toString("base64"),
-          },
-          body: icalData,
-        });
-
-        // Check if the response indicates success (2xx status code)
-        if (response.status < 200 || response.status >= 300) {
-          logger.error(
-            "Server returned error status when updating event with PUT",
-            {
-              status: response.status,
-              statusText: response.statusText,
-              calendarPath,
-              eventId: externalEventId,
-              eventUrl,
-              mode,
-            },
-            LOG_SOURCE
-          );
-
-          // If PUT fails, fall back to the updateObject method
-          response = await client.updateObject({
-            url: eventUrl,
-            data: icalData,
-            headers: {
-              "Content-Type": "text/calendar; charset=utf-8",
-            },
-          });
-
-          // Check if the fallback method also failed
-          if (response.status < 200 || response.status >= 300) {
-            logger.error(
-              "Server returned error status when updating event with fallback method",
-              {
-                status: response.status,
-                statusText: response.statusText,
-                calendarPath,
-                eventId: externalEventId,
-                mode,
-              },
-              LOG_SOURCE
-            );
-            throw new Error(
-              `Failed to update event on server: ${
-                response.statusText || response.status
-              }`
-            );
-          }
-        }
-      } catch (updateError) {
-        logger.error(
-          "Failed to update event on CalDAV server",
-          {
-            error:
-              updateError instanceof Error
-                ? updateError.message
-                : "Unknown error",
-            stack:
-              updateError instanceof Error && updateError.stack
-                ? updateError.stack
-                : null,
-            calendarPath,
-            eventUrl,
-            mode,
-          },
-          LOG_SOURCE
-        );
-        throw updateError;
-      }
-
-      // Sync the calendar to get the updated event
       const syncResult = await this.syncCalendar(
         eventWithFeed.feedId,
         calendarPath,
         userId
       );
-
-      // Find the updated event in the sync results
+      const wanted =
+        mode === "single"
+          ? (eventWithFeed.externalEventId ??
+            localInstanceExternalEventId(uid, occurrence!))
+          : uid;
       const updatedEvent = syncResult.added.find(
-        (e) => e.externalEventId === externalEventId
+        (candidate) => candidate.externalEventId === wanted
       );
-
       if (!updatedEvent) {
         throw new Error("Updated event not found in sync results");
       }
-
       return updatedEvent;
     } catch (error) {
       logger.error(
@@ -884,7 +732,6 @@ export class CalDAVCalendarService {
           error: error instanceof Error ? error.message : "Unknown error",
           calendarPath,
           eventId: externalEventId,
-          eventTitle: event.title,
           mode,
         },
         LOG_SOURCE
@@ -893,148 +740,152 @@ export class CalDAVCalendarService {
     }
   }
 
-  /**
-   * Updates one occurrence by adding or replacing a RECURRENCE-ID exception in
-   * the master resource. Locally expanded occurrences are projections of that
-   * master, not separately addressable CalDAV resources.
-   */
-  private async updateSingleOccurrence(
-    eventWithFeed: CalendarEventWithFeed,
-    calendarPath: string,
-    event: CalendarEventInput,
-    userId: string
-  ): Promise<CalendarEvent> {
-    const masterEvent = await prisma.calendarEvent.findFirst({
+  private async findMaster(event: CalendarEventWithFeed) {
+    const master = await prisma.calendarEvent.findFirst({
       where: {
-        id: eventWithFeed.masterEventId!,
-        feedId: eventWithFeed.feedId,
+        id: event.masterEventId!,
+        feedId: event.feedId,
         isMaster: true,
       },
     });
-
-    if (!masterEvent?.externalEventId) {
+    if (!master?.externalEventId) {
       throw new Error("Recurring master event not found");
     }
+    return master;
+  }
 
-    const normalizedCalendarPath = calendarPath.endsWith("/")
-      ? calendarPath.slice(0, -1)
-      : calendarPath;
-    const masterEventUrl = `${normalizedCalendarPath}/${masterEvent.externalEventId}.ics`;
-    const authorization =
+  private authorization(): string {
+    return (
       "Basic " +
       Buffer.from(
         `${this.account.caldavUsername || this.account.email}:${
           this.account.accessToken
         }`
-      ).toString("base64");
-    const masterResponse = await this.davFetch(masterEventUrl, {
-      headers: { Authorization: authorization },
+      ).toString("base64")
+    );
+  }
+
+  /** The object that holds this UID, as the server has it now. */
+  private async fetchObject(
+    calendarPath: string,
+    uid: string
+  ): Promise<{ url: string; etag: string | null; data: string }> {
+    const base = calendarPath.replace(/\/$/, "");
+    let url = `${base}/${uid}.ics`;
+    let response = await this.davFetch(url, {
+      headers: { Authorization: this.authorization() },
     });
-
-    if (!masterResponse.ok) {
-      throw new Error(
-        `Failed to retrieve recurring master event: ${
-          masterResponse.statusText || masterResponse.status
-        }`
-      );
-    }
-
-    const vcalendar = new ICAL.Component(
-      ICAL.parse(await masterResponse.text())
-    );
-    const masterVevent = vcalendar
-      .getAllSubcomponents("vevent")
-      .find((vevent) => !vevent.hasProperty("recurrence-id"));
-    if (!masterVevent) {
-      throw new Error("Recurring master VEVENT not found");
-    }
-
-    const occurrenceStart = occurrenceReferenceStart(
-      masterEvent.externalEventId ?? null,
-      eventWithFeed.externalEventId,
-      eventWithFeed.start
-    );
-    const instanceExternalEventId =
-      eventWithFeed.externalEventId ??
-      localInstanceExternalEventId(
-        masterEvent.externalEventId,
-        occurrenceStart
-      );
-
-    const timeZone = event.timeZone ?? (await this.resolveUserTimeZone(userId));
-    const exceptionCalendar = new ICAL.Component(
-      ICAL.parse(
-        this.convertToICalendar({
-          ...event,
-          id: masterEvent.externalEventId,
-          isRecurring: false,
-          recurrenceRule: undefined,
-          timeZone,
-        })
-      )
-    );
-    const exceptionVevent = exceptionCalendar.getFirstSubcomponent("vevent");
-    if (!exceptionVevent) {
-      throw new Error("Failed to create recurring event exception");
-    }
-
-    exceptionVevent.updatePropertyWithValue("uid", masterEvent.externalEventId);
-    exceptionVevent.removeAllProperties("rrule");
-    exceptionVevent.removeAllProperties("recurrence-id");
-    const recurrenceId = buildInstanceReference(
-      "recurrence-id",
-      masterVevent,
-      occurrenceStart
-    );
-    exceptionVevent.addProperty(recurrenceId);
-
-    const recurrenceIdValue = (
-      recurrenceId.getFirstValue() as ICAL.Time
-    ).toString();
-    const recurrenceIdTzid = recurrenceId.getParameter("tzid");
-    for (const existingException of vcalendar.getAllSubcomponents("vevent")) {
-      const existingRecurrenceId =
-        existingException.getFirstProperty("recurrence-id");
-      if (
-        existingRecurrenceId &&
-        (existingRecurrenceId.getFirstValue() as ICAL.Time).toString() ===
-          recurrenceIdValue &&
-        existingRecurrenceId.getParameter("tzid") === recurrenceIdTzid
-      ) {
-        vcalendar.removeSubcomponent(existingException);
+    if (response.status === 404) {
+      // The server names its files otherwise: ask it for this UID.
+      const found = await this.findObjectUrl(calendarPath, uid);
+      if (found) {
+        url = found;
+        response = await this.davFetch(url, {
+          headers: { Authorization: this.authorization() },
+        });
       }
     }
-    vcalendar.addSubcomponent(exceptionVevent);
-
-    const updateResponse = await this.davFetch(masterEventUrl, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "text/calendar; charset=utf-8",
-        Authorization: authorization,
-      },
-      body: vcalendar.toString(),
-    });
-    if (!updateResponse.ok) {
+    if (!response.ok) {
       throw new Error(
-        `Failed to update recurring instance: ${
-          updateResponse.statusText || updateResponse.status
+        `Failed to read the event from the server: ${
+          response.statusText || response.status
         }`
       );
     }
+    return {
+      url,
+      etag: response.headers?.get("etag") ?? null,
+      data: await response.text(),
+    };
+  }
 
-    const syncResult = await this.syncCalendar(
-      eventWithFeed.feedId,
-      calendarPath,
-      userId
+  /** The address of the object holding this UID, or null. */
+  private async findObjectUrl(
+    calendarPath: string,
+    uid: string
+  ): Promise<string | null> {
+    const client = await this.getClient();
+    const answer = await client.calendarQuery({
+      url: calendarPath,
+      props: { getetag: {}, "calendar-data": {} },
+      filters: {
+        "comp-filter": {
+          _attributes: { name: "VCALENDAR" },
+          "comp-filter": {
+            _attributes: { name: "VEVENT" },
+            "prop-filter": {
+              _attributes: { name: "UID" },
+              "text-match": {
+                _attributes: { collation: "i;octet" },
+                _text: uid,
+              },
+            },
+          },
+        },
+      },
+      depth: "1" as DAVDepth,
+    });
+    await this.assertCalendarAnswered(client, calendarPath, answer);
+    // A server may ignore the filter, and a text match takes a part of a
+    // value: the UID line itself is compared.
+    const held = this.extractCalendarData(answer).find((object) =>
+      this.extractICalData(object)
+        .replace(/\r?\n[ \t]/g, "")
+        .split(/\r?\n/)
+        .includes(`UID:${uid}`)
     );
-    const updatedEvent = syncResult.added.find(
-      (candidate) => candidate.externalEventId === instanceExternalEventId
-    );
-    if (!updatedEvent) {
-      throw new Error("Updated recurring instance not found after sync");
+    if (!held?.url) return null;
+    // The address comes from the server and gets the password: same
+    // protocol and host as the calendar, or nothing is sent.
+    const calendar = new URL(calendarPath, this.account.caldavUrl ?? undefined);
+    const object = new URL(held.url, calendar);
+    if (
+      object.protocol !== calendar.protocol ||
+      object.host !== calendar.host
+    ) {
+      throw new UnsafeFetchError(
+        "The calendar server pointed this event at another host."
+      );
     }
+    return object.toString();
+  }
 
-    return updatedEvent;
+  /**
+   * Reads, changes and writes one object. When it changed on the server in
+   * between (412) it is read and changed once more, then the write gives up.
+   */
+  private async rewriteObject(
+    calendarPath: string,
+    uid: string,
+    change: (ics: string) => string | null
+  ): Promise<void> {
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const object = await this.fetchObject(calendarPath, uid);
+      const next = change(object.data);
+      if (next === null) return;
+      // A weak ETag never matches If-Match.
+      const etag = object.etag?.startsWith("W/") ? null : object.etag;
+      const response = await this.davFetch(object.url, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "text/calendar; charset=utf-8",
+          Authorization: this.authorization(),
+          ...(etag ? { "If-Match": etag } : {}),
+        },
+        body: next,
+      });
+      if (response.ok) return;
+      if (response.status !== 412) {
+        throw new Error(
+          `Failed to update event on server: ${
+            response.statusText || response.status
+          }`
+        );
+      }
+    }
+    throw new IcsRefusal(
+      "The event changed in your calendar while saving. Try again."
+    );
   }
 
   /**
@@ -1177,98 +1028,16 @@ export class CalDAVCalendarService {
     calendarPath: string,
     userId: string
   ): Promise<void> {
-    const masterEvent = await prisma.calendarEvent.findFirst({
-      where: {
-        id: event.masterEventId!,
-        feedId: event.feedId,
-        isMaster: true,
-      },
-    });
-    if (!masterEvent?.externalEventId) {
-      throw new Error("Recurring master event not found");
-    }
-
-    const normalizedCalendarPath = calendarPath.endsWith("/")
-      ? calendarPath.slice(0, -1)
-      : calendarPath;
-    const masterEventUrl = `${normalizedCalendarPath}/${masterEvent.externalEventId}.ics`;
-    const authorization =
-      "Basic " +
-      Buffer.from(
-        `${this.account.caldavUsername || this.account.email}:${
-          this.account.accessToken
-        }`
-      ).toString("base64");
-    const masterResponse = await this.davFetch(masterEventUrl, {
-      headers: { Authorization: authorization },
-    });
-    if (!masterResponse.ok) {
-      throw new Error(
-        `Failed to retrieve recurring master event: ${
-          masterResponse.statusText || masterResponse.status
-        }`
-      );
-    }
-
-    const vcalendar = new ICAL.Component(
-      ICAL.parse(await masterResponse.text())
-    );
-    const masterVevent = vcalendar
-      .getAllSubcomponents("vevent")
-      .find((vevent) => !vevent.hasProperty("recurrence-id"));
-    if (!masterVevent) {
-      throw new Error("Recurring master VEVENT not found");
-    }
-
-    const occurrenceStart = occurrenceReferenceStart(
-      masterEvent.externalEventId ?? null,
+    const master = await this.findMaster(event);
+    const occurrence = occurrenceReferenceStart(
+      master.externalEventId!,
       event.externalEventId,
       event.start
     );
-    const exdate = buildInstanceReference(
-      "exdate",
-      masterVevent,
-      occurrenceStart
+    const userTimeZone = await this.resolveUserTimeZone(userId);
+    await this.rewriteObject(calendarPath, master.externalEventId!, (ics) =>
+      excludeOccurrence(ics, occurrence, { now: newDate(), userTimeZone })
     );
-    masterVevent.addProperty(exdate);
-    const recurrenceId = buildInstanceReference(
-      "recurrence-id",
-      masterVevent,
-      occurrenceStart
-    );
-    const recurrenceIdValue = (
-      recurrenceId.getFirstValue() as ICAL.Time
-    ).toString();
-    const recurrenceIdTzid = recurrenceId.getParameter("tzid");
-    for (const existingException of vcalendar.getAllSubcomponents("vevent")) {
-      const existingRecurrenceId =
-        existingException.getFirstProperty("recurrence-id");
-      if (
-        existingRecurrenceId &&
-        (existingRecurrenceId.getFirstValue() as ICAL.Time).toString() ===
-          recurrenceIdValue &&
-        existingRecurrenceId.getParameter("tzid") === recurrenceIdTzid
-      ) {
-        vcalendar.removeSubcomponent(existingException);
-      }
-    }
-
-    const updateResponse = await this.davFetch(masterEventUrl, {
-      method: "PUT",
-      headers: {
-        "Content-Type": "text/calendar; charset=utf-8",
-        Authorization: authorization,
-      },
-      body: vcalendar.toString(),
-    });
-    if (!updateResponse.ok) {
-      throw new Error(
-        `Failed to delete recurring instance: ${
-          updateResponse.statusText || updateResponse.status
-        }`
-      );
-    }
-
     await this.syncCalendar(event.feedId, calendarPath, userId);
   }
 

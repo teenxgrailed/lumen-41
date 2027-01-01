@@ -27,7 +27,7 @@ import { addCalendarDays, formatInTimeZone } from "@/lib/date-utils";
 import { canAutoScheduleMore } from "@/lib/entitlements";
 import { normalizeUserTimeZone } from "@/lib/habit-completion-date";
 import { logger } from "@/lib/logger";
-import { SETUP_TASK_SOURCE } from "@/lib/plan-limits";
+import { HABIT_TASK_SOURCE, SETUP_TASK_SOURCE } from "@/lib/plan-limits";
 import { prisma } from "@/lib/prisma";
 import { activeProjectTaskWhere } from "@/lib/projects/archive";
 import { deriveProjectBlockerDependencies } from "@/lib/projects/blockers";
@@ -130,6 +130,7 @@ type DbTaskWithRelations = {
   scheduledStart: Date | null;
   scheduledEnd: Date | null;
   scheduleId: string | null;
+  noSlot?: boolean;
   scheduleScore: number | null;
   lastScheduled: Date | null;
   scheduleLocked: boolean;
@@ -433,6 +434,7 @@ function usedBy(tasks: DbTaskWithRelations[], run: AssumedRun): number {
     (task) =>
       placed.has(task.id) &&
       task.source !== SETUP_TASK_SOURCE &&
+      task.source !== HABIT_TASK_SOURCE &&
       !task.isSample &&
       task.lastScheduled?.toISOString().slice(0, 7) !== month
   ).length;
@@ -588,12 +590,14 @@ async function computePlan(userId: string, options: PlanOptions) {
     dbTasks = asWritten(dbTasks, options.assume);
   }
   const allAutoTasks = dbTasks;
-  // What the setup made is planned beside the limit, as it is counted.
-  const fromSetup = dbTasks.filter((t) => t.source === SETUP_TASK_SOURCE);
+  // What the setup made and the days habits hold are planned beside the limit,
+  // as they are counted.
+  const besideLimit = (t: DbTaskWithRelations) =>
+    t.source === SETUP_TASK_SOURCE || t.source === HABIT_TASK_SOURCE;
   dbTasks = [
-    ...fromSetup,
+    ...dbTasks.filter(besideLimit),
     ...selectTasksWithinAutoScheduleLimit(
-      dbTasks.filter((t) => t.source !== SETUP_TASK_SOURCE),
+      dbTasks.filter((t) => !besideLimit(t)),
       entitlement,
       (task) =>
         task.scheduledStart !== null || Boolean(task.scheduledBlocks?.length)
@@ -738,7 +742,25 @@ async function computePlan(userId: string, options: PlanOptions) {
   });
   // Reschedule-on-miss never carries a task of an open day plan to a later
   // day (openspec finish-today-daily-planner, D4).
-  const result = await guardActiveDayPlans(userId, timeZone, engineResult, now);
+  const guarded = await guardActiveDayPlans(
+    userId,
+    timeZone,
+    engineResult,
+    now
+  );
+  // A habit with no room on its day is a day without it, not work that did not
+  // fit: nobody is told.
+  const habitDays = new Set(
+    dbTasks.filter((t) => t.source === HABIT_TASK_SOURCE).map((t) => t.id)
+  );
+  const result = habitDays.size
+    ? {
+        ...guarded,
+        unscheduled: guarded.unscheduled.filter(
+          (t) => !habitDays.has(t.taskId)
+        ),
+      }
+    : guarded;
 
   const movableIds = dbTasks
     .filter((task) => !task.scheduleLocked && !task.isFrozen)
@@ -815,6 +837,25 @@ async function scheduleAllTasksForUserLocked(
       if (!existing || block.start < existing.start) {
         firstBlockByTask.set(block.taskId, block);
       }
+    }
+
+    // A habit's day is in the lists while it has an hour, and only then.
+    for (const noSlot of [true, false]) {
+      const ids = dbTasks
+        .filter(
+          (task) =>
+            task.source === HABIT_TASK_SOURCE &&
+            !task.scheduleLocked &&
+            !task.isFrozen &&
+            task.noSlot !== noSlot &&
+            firstBlockByTask.has(task.id) !== noSlot
+        )
+        .map((task) => task.id);
+      if (ids.length > 0)
+        await prisma.task.updateMany({
+          where: { id: { in: ids }, ...stillOurs },
+          data: { noSlot },
+        });
     }
 
     const atRiskIds = new Set((result.atRisk ?? []).map((t) => t.taskId));

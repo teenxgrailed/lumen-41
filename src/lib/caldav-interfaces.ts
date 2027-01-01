@@ -64,6 +64,13 @@ export interface CalendarQueryParams {
             end: string;
           };
         };
+        "prop-filter"?: {
+          _attributes: { name: string };
+          "text-match": {
+            _attributes: { collation: string };
+            _text: string;
+          };
+        };
       };
     };
   };
