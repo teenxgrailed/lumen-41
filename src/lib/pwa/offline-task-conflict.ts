@@ -38,7 +38,8 @@ const isPlanners = (task: V3Task, key: string, source: string | null) =>
  * not be lost to them. A field that already has the new value is no clash.
  *
  * A caller that does not say what it saw (`seen` in the body) keeps the strict
- * rule by revision, apart from a plain tick of a task that does not repeat.
+ * rule by revision, apart from a plain tick, or its Undo, of a task that does
+ * not repeat.
  */
 export function offlineTaskConflict(
   request: NextRequest,
@@ -50,7 +51,8 @@ export function offlineTaskConflict(
   const seen = seenSchema.safeParse(seenInBody);
   if (!seen.success) {
     const onlyTicks =
-      body.status === "completed" && Object.keys(body).length === 1;
+      ["completed", "todo"].includes(String(body.status)) &&
+      Object.keys(body).length === 1;
     return onlyTicks && !task.isRecurring
       ? null
       : offlineRevisionConflict(request, task.updatedAt);

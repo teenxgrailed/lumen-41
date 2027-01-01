@@ -154,6 +154,13 @@ export interface UndoableMutationOptions<V, R> {
    * optimistic write (or from the result, for creates). `null` = no undo.
    */
   inverse?: (qc: QueryClient, vars: V, result?: R) => V | null;
+  /**
+   * For writes that can follow each other faster than they are answered: puts
+   * those still on their way back on screen, over the answer or the rollback of
+   * this one, and says whether there are any. The scope is read again after the
+   * last of them, also when it failed.
+   */
+  following?: (qc: QueryClient, vars: V) => boolean;
   /** Inverse computed only once the server has answered (e.g. a create). */
   inverseFromResult?: boolean;
   /**
@@ -227,6 +234,7 @@ export function useUndoableMutation<V, R>(opts: UndoableMutationOptions<V, R>) {
     optimistic,
     request,
     inverse,
+    following,
     inverseFromResult,
     quiet,
     offline,
@@ -245,7 +253,8 @@ export function useUndoableMutation<V, R>(opts: UndoableMutationOptions<V, R>) {
       try {
         const result = await request(vars);
         if (inverse && inverseFromResult) back = inverse(qc, vars, result);
-        keys.forEach((k) => void qc.invalidateQueries({ queryKey: k }));
+        if (!following?.(qc, vars))
+          keys.forEach((k) => void qc.invalidateQueries({ queryKey: k }));
         const inverseVars = back;
         return {
           result,
@@ -268,6 +277,8 @@ export function useUndoableMutation<V, R>(opts: UndoableMutationOptions<V, R>) {
         if (rollback === "refetch")
           keys.forEach((k) => void qc.invalidateQueries({ queryKey: k }));
         else snapshot.forEach(([key, data]) => qc.setQueryData(key, data));
+        if (following && !following(qc, vars))
+          keys.forEach((k) => void qc.invalidateQueries({ queryKey: k }));
         if (!quiet?.(error))
           notify.error(`Could not ${label}. Your change was reverted.`);
         void logger.error(
@@ -286,6 +297,7 @@ export function useUndoableMutation<V, R>(opts: UndoableMutationOptions<V, R>) {
       optimistic,
       request,
       inverse,
+      following,
       inverseFromResult,
       quiet,
       offline,

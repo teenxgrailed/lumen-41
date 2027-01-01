@@ -118,8 +118,9 @@ describe("a caller that does not say what it saw", () => {
       body as Record<string, unknown>
     )?.status ?? 200;
 
-  it("still gets its plain tick through", () => {
+  it("still gets its plain tick, and its Undo, through", () => {
     expect(ask({ status: "completed" })).toBe(200);
+    expect(ask({ status: "todo" })).toBe(200);
   });
   it("keeps the rule by revision for the rest", () => {
     expect(ask({ status: "completed" }, { isRecurring: true })).toBe(409);
