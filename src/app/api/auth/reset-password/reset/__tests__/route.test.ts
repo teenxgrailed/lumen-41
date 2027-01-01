@@ -20,6 +20,8 @@ jest.mock("@/lib/prisma", () => ({
     oAuthAuthorizationCode: { updateMany: jest.fn() },
     oAuthToken: { updateMany: jest.fn() },
     hubAgentToken: { updateMany: jest.fn() },
+    pushSubscription: { deleteMany: jest.fn() },
+    nativePushToken: { deleteMany: jest.fn() },
     passwordReset: { findFirst: jest.fn(), update: jest.fn() },
     user: { update: jest.fn() },
   },
