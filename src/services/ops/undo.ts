@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 
 import { OpError } from "./errors";
 import { toJson } from "./helpers";
+import { planMarks } from "./plan-mark";
 import { applyInverse, runAfterCommit } from "./registry";
 import {
   type OpActor,
@@ -129,9 +130,25 @@ async function findConflicts(
       return restored?.updatedAt === current;
     });
 
+  // A planning run may come after this one at any moment. It moves the same
+  // tasks and makes their blocks anew, which is not the person changing them.
+  const marked = targets.filter((row) => row.model === "task" && row.planMark);
+  const marks = await planMarks(
+    tx,
+    marked.map((row) => row.id)
+  );
+  const onlyReplanned = new Set(
+    marked
+      .filter((row) => marks.get(row.id) === row.planMark)
+      .map((row) => row.id)
+  );
+
   const conflicts: UndoConflict[] = [];
   for (const target of targets) {
+    if (onlyReplanned.has(target.id)) continue;
     const current = await currentVersion(tx, target.model, target.id);
+    // A run replaces blocks; one that is still there was edited by hand.
+    if (current === null && onlyReplanned.has(target.blockOf ?? "")) continue;
     if (current === null) {
       conflicts.push({
         model: target.model,

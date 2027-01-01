@@ -41,6 +41,13 @@ export interface TouchedRow {
   id: string;
   updatedAt: string;
   beforeUpdatedAt: string | null;
+  /**
+   * On a task a planning run moved (`plan-mark.ts`): while the mark holds, a
+   * newer version is another run's doing and does not stop an undo.
+   */
+  planMark?: string;
+  /** On a block of such a task: the task's id. */
+  blockOf?: string;
 }
 
 export const TOUCHED_MODELS = [

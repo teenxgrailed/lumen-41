@@ -20,6 +20,7 @@ import {
   startOfZonedDay,
   userTimeZone,
 } from "../helpers";
+import { planMarks } from "../plan-mark";
 import { defineOp } from "../types";
 import type { OpContext, TouchedRow } from "../types";
 
@@ -89,7 +90,7 @@ async function blockVersions(
   if (!taskIds.length) return [];
   const blocks = await ctx.tx.scheduledBlock.findMany({
     where: { taskId: { in: taskIds } },
-    select: { id: true, updatedAt: true },
+    select: { id: true, updatedAt: true, taskId: true },
     orderBy: { id: "asc" },
   });
   // The scheduler recreates blocks, so there is no earlier version to keep.
@@ -98,6 +99,7 @@ async function blockVersions(
     id: block.id,
     updatedAt: block.updatedAt.toISOString(),
     beforeUpdatedAt: null,
+    blockOf: block.taskId,
   }));
 }
 
@@ -204,6 +206,7 @@ export const scheduleAuto = defineOp({
     // The scheduler bumps every unlocked task it clears, so its own block
     // changes always move Task.updatedAt. Block rows are versioned too, so a
     // later block-only edit by someone else still counts as a conflict.
+    const marks = await planMarks(ctx.tx, [...changed]);
     const touchedRows: TouchedRow[] = [
       ...after.tasks
         .filter((task) => changed.has(task.id))
@@ -212,6 +215,7 @@ export const scheduleAuto = defineOp({
           id: task.id,
           updatedAt: task.updatedAt,
           beforeUpdatedAt: beforeVersions.get(task.id) ?? null,
+          planMark: marks.get(task.id),
         })),
       ...(await blockVersions(ctx, [...changed])),
     ];

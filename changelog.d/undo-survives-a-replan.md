@@ -1,0 +1,1 @@
+- Undo of Plan my day no longer refuses because Needt planned again by itself in the meantime. It still refuses when you changed one of the tasks.
