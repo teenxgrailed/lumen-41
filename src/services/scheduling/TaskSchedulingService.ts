@@ -20,6 +20,7 @@ import {
 import { loadSchedulingChronotype } from "@/services/scheduling/load-chronotype";
 import { wholeDayOfHints } from "@/services/scheduling/part-of-day-hint";
 import { withUserScheduleLock } from "@/services/scheduling/user-schedule-lock";
+import { tasksInCycles } from "@/services/tasks/dependency-cycles";
 import { getCalibrationContext } from "@/services/time-tracking/calibration";
 
 import { addCalendarDays, formatInTimeZone } from "@/lib/date-utils";
@@ -566,10 +567,29 @@ async function computePlan(userId: string, options: { workspaceId?: string }) {
       ? null
       : await loadSchedulingChronotype(userId);
 
+  const circle = tasksInCycles(
+    await prisma.task.findMany({
+      where: {
+        ...openTaskWhere(),
+        assigneeId: userId,
+        dependsOnId: { not: null },
+        status: { not: TaskStatus.COMPLETED },
+        isArchived: false,
+        trashedAt: null,
+      },
+      select: { id: true, dependsOnId: true },
+    })
+  );
+
   const wholeDayOf = wholeDayOfHints(workSchedules);
   const engineResult = scheduleTasks({
+    // A circle of waiting tasks would leave all of it unplaced: the links of
+    // the circle are not followed.
     tasks: dbTasks.map((task) => ({
-      ...toSchedulableTask(task, timeZone),
+      ...toSchedulableTask(
+        circle.has(task.id) ? { ...task, dependsOnId: null } : task,
+        timeZone
+      ),
       wholeDayScheduleId: wholeDayOf(task),
     })),
     busyBlocks: [
