@@ -192,6 +192,20 @@ describe("what the server already knows", () => {
   });
 });
 
+it("closed sign-up points to the waitlist, and never offers an account", async () => {
+  await act(async () => {
+    root.render(
+      h(V3SignInRoute, {
+        callbackUrl: "/calendar",
+        providerIds: [],
+        signupOpen: false,
+      })
+    );
+  });
+  expect(host.querySelector("[data-auth-waitlist]")).not.toBeNull();
+  expect(host.textContent).not.toContain("Create one");
+});
+
 describe("configuredSignInProviders", () => {
   it("keeps our order and drops ids we do not know", () => {
     expect(

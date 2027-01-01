@@ -87,25 +87,12 @@ test("Sign-in wears the design and still signs you in", async ({ page }) => {
 });
 
 /* The onboarding suite signs a new account up through this screen, and the
- * controls it reaches for only exist where public sign-up is allowed. The
- * names are asserted here so that suite fails on this file rather than on a
- * four-minute timeout. */
-test("Sign-up offers itself only where it is allowed", async ({ page }) => {
-  await page.route("**/api/auth/public-signup", (route) =>
-    route.fulfill({ json: { enabled: false } })
-  );
-  await page.goto("/auth/signin");
-  await expect(
-    page.getByRole("heading", { name: "Welcome to Needt" })
-  ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Create one" })).toHaveCount(0);
-  // Closed registration points to the waitlist instead.
-  await expect(page.locator("[data-auth-waitlist]")).toBeVisible();
-
-  await page.unroute("**/api/auth/public-signup");
-  await page.route("**/api/auth/public-signup", (route) =>
-    route.fulfill({ json: { enabled: true } })
-  );
+ * controls it reaches for only exist where public sign-up is allowed (the CI
+ * seed opens it). The names are asserted here so that suite fails on this file
+ * rather than on a four-minute timeout. The closed side, with the waitlist
+ * line, is in signin-providers.dom.test.ts: the answer comes with the page
+ * now, so a spec cannot stub it. */
+test("Sign-up offers itself where it is allowed", async ({ page }) => {
   await page.goto("/auth/signin");
   await page.getByRole("button", { name: "Create one" }).click();
   // Sign-up leads with the code too; the password form is behind the link.

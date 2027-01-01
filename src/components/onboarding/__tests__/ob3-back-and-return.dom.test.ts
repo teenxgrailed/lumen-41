@@ -11,7 +11,7 @@ import { type Root, createRoot } from "react-dom/client";
 import { openingAnswers } from "@/lib/onboarding/answers";
 
 import { Ob3Flow } from "../Ob3Flow";
-import { registerEmail } from "../ob3-api";
+import { commitWeek, registerEmail } from "../ob3-api";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -182,4 +182,65 @@ it("Back does not leave while the week is being written", async () => {
   await browserBack();
   expect(step()).toBe("opening");
   expect(window.location.search).toBe("?step=bar");
+});
+
+describe("once the week is written", () => {
+  const session = { userId: "u1", verified: true, email: "a@example.com" };
+  const answers = { ...openingAnswers(), name: "Anna" };
+  const mountSignedIn = async (startStep?: string) => {
+    host = document.createElement("div");
+    document.body.appendChild(host);
+    root = createRoot(host);
+    await act(async () => {
+      root.render(h(Ob3Flow, { session, startStep }));
+    });
+  };
+  const write = async () => {
+    window.sessionStorage.setItem(
+      "ob3-draft",
+      JSON.stringify({ a: answers, billing: "year", planSel: "none" })
+    );
+    jest
+      .mocked(commitWeek)
+      .mockResolvedValueOnce({ tasks: 1, nextWeek: false } as never);
+    await mountSignedIn("bar");
+    await forward();
+    expect(step()).toBe("opening");
+  };
+  const copies = () => [
+    window.sessionStorage.getItem("ob3-draft"),
+    window.localStorage.getItem("ob3-draft-owned"),
+    window.localStorage.getItem("ob3-draft-visitor"),
+  ];
+
+  it("Back from the next page brings no draft to life and writes nothing", async () => {
+    await write();
+    expect(copies()).toEqual([null, null, null]);
+    const writes = jest.mocked(commitWeek).mock.calls.length;
+    unmount();
+    // The entry left behind is the last choice, loaded again.
+    await mountSignedIn("bar");
+    expect(step()).toBe("bar");
+    expect(copies()).toEqual([null, null, null]);
+    expect(commitWeek).toHaveBeenCalledTimes(writes);
+  });
+
+  it("the page restored as it was left shows the last choice, not the end", async () => {
+    await write();
+    const event = new Event("pageshow");
+    Object.defineProperty(event, "persisted", { value: true });
+    await act(async () => {
+      window.dispatchEvent(event);
+    });
+    expect(step()).toBe("bar");
+  });
+
+  it("the bare address starts anew and keeps answers again", async () => {
+    await write();
+    unmount();
+    await mountSignedIn();
+    await forward();
+    await type(host.querySelector("input")!, "Bea");
+    expect(copies()[0]).toContain("Bea");
+  });
 });

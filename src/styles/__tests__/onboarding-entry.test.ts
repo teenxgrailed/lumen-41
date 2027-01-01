@@ -11,6 +11,13 @@ const read = (f: string) => readFileSync(join(STYLES, f), "utf8");
 const imports = (f: string) =>
   [...read(f).matchAll(/^@import "\.\/(.+?)";/gm)].map((m) => m[1]);
 
+/* The query keeps a part's sheets apart from the app's own (see the entry). */
+const partOf = (f: string) =>
+  imports(f).map((x) => {
+    expect(x).toMatch(/\.css\?[a-z]+$/);
+    return x.replace(/\?.*$/, "");
+  });
+
 const whole = imports("v3-entry.css").flatMap((f) =>
   f === "v3/index.css" ? imports(f).map((x) => `v3/${x}`) : [f]
 );
@@ -55,7 +62,7 @@ const ENTRIES: [string, string[]][] = [
 ];
 
 describe.each(ENTRIES)("%s", (entry, files) => {
-  const part = imports(entry);
+  const part = partOf(entry);
 
   it("is a part of v3-entry.css in the same order", () => {
     expect(part.length).toBeGreaterThan(10);

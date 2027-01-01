@@ -100,6 +100,7 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
   const shown = ready || VISITOR_PATHS.includes(pathname ?? "");
   const activeWorkspaceIdRef = useRef<string | null>(null);
   const previousWorkspaceIdRef = useRef<string | null>(null);
+  const screensWereUp = useRef(false);
 
   const refreshWorkspaces = useCallback(async (): Promise<
     WorkspaceMembership[]
@@ -161,7 +162,9 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
       // workspace was known must refetch in its scope. clear() would orphan
       // their observers (they stay pending forever — v3 screens sat on the
       // skeleton); resetQueries() drops the data and refetches what is mounted.
-      void queryClient.resetQueries();
+      // Screens that appeared together with the workspace asked in its scope
+      // already: resetting them sent every request of a page load twice.
+      if (screensWereUp.current) void queryClient.resetQueries();
     } else {
       queryClient.clear();
     }
@@ -187,6 +190,11 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
         void reportWorkspaceBootstrapFailure(error);
       });
   }, [activeWorkspaceId, queryClient]);
+
+  // After the effect above, which has to see the answer before this commit.
+  useEffect(() => {
+    screensWereUp.current = shown;
+  }, [shown]);
 
   useLayoutEffect(() => {
     const originalFetch = window.fetch;

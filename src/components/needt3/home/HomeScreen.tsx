@@ -107,6 +107,7 @@ import { WeekByProject } from "./WeekByProject";
 import { briefFactsOf, doneTodayCount } from "./brief";
 import { firstEvent } from "./day-line-model";
 import {
+  EVENING_HOUR,
   capacityFrom,
   chronological,
   dayState,
@@ -120,6 +121,7 @@ import {
   sectionsOf,
   skipNext,
   splitHome,
+  tomorrowFirst,
   weekAhead,
   weekTotals,
 } from "./derive";
@@ -173,11 +175,14 @@ function DesktopHome({
   ctl,
   v2,
   dayFocus,
+  evening,
 }: {
   ctl: HomeController;
   v2: boolean;
   /** Flag `day_focus`: "Week by project" may be drawn. */
   dayFocus: boolean;
+  /** Flag `home_evening_tomorrow`. */
+  evening: boolean;
 }) {
   const router = useRouter();
   const tz = useTimeZone();
@@ -310,6 +315,13 @@ function DesktopHome({
   const cap = capacityFrom(settings.data?.prefs);
   const week = weekAhead(allTasks, events.data ?? [], today, cap);
   const totals = weekTotals(week);
+  const ahead =
+    evening && !dayOpen.length && nowHour >= EVENING_HOUR
+      ? tomorrowFirst(
+          allTasks.filter((t) => showsTask(t, taskView, today)),
+          today
+        )
+      : null;
   const weekOpen = week.reduce(
     (s, w) => s + w.tasks.filter((t) => !t.done).length,
     0
@@ -721,7 +733,7 @@ function DesktopHome({
     ? missedToday(dayOpen, today, nowHour).filter((t) => t.id !== nowTask?.id)
     : [];
   const nowNode = !nowPick ? (
-    <NextUpNone closed={closedDay} />
+    <NextUpNone closed={closedDay} tomorrow={ahead} />
   ) : nowPick.event ? (
     <HaScope>
       <HaHighlight
@@ -1135,7 +1147,7 @@ function DesktopHome({
                       />
                     </HaScope>
                   ) : (
-                    <NextUpNone closed={closedDay} />
+                    <NextUpNone closed={closedDay} tomorrow={ahead} />
                   )}
                 </div>
               ) : null}
@@ -1192,7 +1204,11 @@ function DesktopHome({
                     <>
                       <StarterGameSlot screen="home" />
                       {state === "empty" && !starter.show && !starter.hold ? (
-                        <EmptyDay onNew={newTask} plan={planButton()} />
+                        <EmptyDay
+                          onNew={newTask}
+                          plan={planButton()}
+                          tomorrowAt={ahead?.at}
+                        />
                       ) : null}
 
                       {taskView.overdueFirst && !v2 ? lateFold : null}
@@ -1353,16 +1369,22 @@ const EventIcon = () => <FiCalendar size={13} aria-hidden />;
 export function HomeScreen({
   v2 = false,
   dayFocus = false,
+  evening = false,
 }: {
   v2?: boolean;
   /** Flag `day_focus` (read on the server): "Week by project". */
   dayFocus?: boolean;
+  /** Flag `home_evening_tomorrow`: tomorrow on an empty evening. */
+  evening?: boolean;
 }) {
   return (
     <HomeFaces
       v2={v2}
       dayFocus={dayFocus}
-      desktop={(ctl) => <DesktopHome ctl={ctl} v2={v2} dayFocus={dayFocus} />}
+      evening={evening}
+      desktop={(ctl) => (
+        <DesktopHome ctl={ctl} v2={v2} dayFocus={dayFocus} evening={evening} />
+      )}
     />
   );
 }

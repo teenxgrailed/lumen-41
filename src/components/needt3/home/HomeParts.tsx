@@ -223,18 +223,26 @@ export function Ring({
   );
 }
 
-export function NextUpNone({ closed }: { closed: boolean }) {
+export function NextUpNone({
+  closed,
+  tomorrow,
+}: {
+  closed: boolean;
+  /** Flag `home_evening_tomorrow`: shown where "Nothing open" stands. */
+  tomorrow?: { title: string; when: string } | null;
+}) {
   return (
     <Card hue="var(--text-primary)" className="hd-card-next" label="Next up">
       <CardLabel text="Next up" />
       <div className="hd-next-none">
         <span className="hd-next-none-title">
-          {closed ? "Nothing left today" : "Nothing open"}
+          {tomorrow?.title ?? (closed ? "Nothing left today" : "Nothing open")}
         </span>
         <span className="hd-meta-t">
-          {closed
-            ? "Tomorrow is a tab away — Week ahead."
-            : "Add a task, or let Needt plan the day."}
+          {tomorrow?.when ??
+            (closed
+              ? "Tomorrow is a tab away — Week ahead."
+              : "Add a task, or let Needt plan the day.")}
         </span>
       </div>
     </Card>
@@ -382,16 +390,21 @@ export function PlanButton({
 export function EmptyDay({
   onNew,
   plan,
+  tomorrowAt,
 }: {
   onNew: () => void;
   plan: ReactNode;
+  /** Flag `home_evening_tomorrow`: the hour of tomorrow's first task. */
+  tomorrowAt?: string | null;
 }) {
   return (
     <div data-hd-empty="1" className="nx-swap hd-empty">
       <Art name="event" size={56} />
       <h2 className="hd-empty-title">Nothing planned for today</h2>
       <p className="hd-empty-line">
-        A clear day. Add what matters, or let Needt fill the free hours.
+        {tomorrowAt
+          ? `Today is clear. Tomorrow starts at ${tomorrowAt}.`
+          : "A clear day. Add what matters, or let Needt fill the free hours."}
       </p>
       <div className="hd-empty-acts">
         <button type="button" className="nx-btn nx-btn-primary" onClick={onNew}>

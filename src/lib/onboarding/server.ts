@@ -296,6 +296,23 @@ interface CommitInput {
 }
 
 /**
+ * The answer to "What should we call you?" becomes the account's name when the
+ * account has none of its own: sign-up by email fills in the part before the
+ * "@". A name from Google or Apple, or one typed in Settings, stays.
+ */
+async function keepGivenName(userId: string, given: string): Promise<void> {
+  const name = given.trim();
+  if (!name) return;
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { name: true, email: true },
+  });
+  const current = user?.name?.trim();
+  if (!user || (current && current !== user.email?.split("@")[0])) return;
+  await prisma.user.update({ where: { id: userId }, data: { name } });
+}
+
+/**
  * Writes the first week for real: settings, work schedules, projects, habits
  * and tasks, then runs the account's own scheduler over them. Safe to run
  * again: the same answers within a day write nothing and report what the first
@@ -650,6 +667,7 @@ async function writeWeek(input: CommitInput): Promise<CommitResult> {
     where: { id: userId },
     data: { onboardingUses: a.areas, onboardingCompletedAt: now },
   });
+  await keepGivenName(userId, a.name);
   /* Once, after the commit has written: the week's tasks are the account's
      first. Not per task, and not before the write succeeded. */
   if (tasks > 0) {

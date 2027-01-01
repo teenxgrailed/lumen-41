@@ -1,5 +1,5 @@
 import { recordAdminAudit } from "@/services/admin/audit";
-import { getAdminCohort } from "@/services/admin/cohort";
+import { getAdminCohort, getAdminUserStart } from "@/services/admin/cohort";
 import { listAdminFeatureFlags } from "@/services/admin/feature-flags";
 import { getAdminGrowth } from "@/services/admin/growth";
 import { getAdminHiddenCalendarEvents } from "@/services/admin/hidden-calendar-events";
@@ -285,7 +285,7 @@ export const ADMIN_TOOLS: McpTool[] = [
   defineAdminTool({
     name: "needt_admin_users",
     description:
-      "Admin only, read only. Find accounts by part of an email (empty lists the newest), paged: id, email, name, role, plan, created, email confirmed, last sign-in. With userId, one account in full: plan and subscription state, trial end, sign-in/calendar/mail provider names, scheduled deletion, and the admin audit trail for it. Never returns password hashes, tokens, provider or payment ids. Needs needt.admin.read.",
+      "Admin only, read only. Find accounts by part of an email (empty lists the newest), paged: id, email, name, role, plan, created, email confirmed, last sign-in. With userId, one account in full: plan and subscription state, trial end, sign-in/calendar/mail provider names, scheduled deletion, start (two yes/no answers by the same rules as needt_admin_cohort: hasOwnTask, aiConnected) and the admin audit trail for it. Never returns password hashes, tokens, provider or payment ids. Needs needt.admin.read.",
     annotations: {
       title: "Admin users",
       readOnlyHint: true,
@@ -313,6 +313,7 @@ export const ADMIN_TOOLS: McpTool[] = [
           if (args.userId) {
             const user = await getAdminUserDetail(args.userId);
             if (!user) return { user: null };
+            const start = await getAdminUserStart(args.userId);
             const audit = await prisma.adminAuditLog.findMany({
               where: { targetUserId: args.userId },
               orderBy: { createdAt: "desc" },
@@ -345,6 +346,7 @@ export const ADMIN_TOOLS: McpTool[] = [
                   mail: user.providers.mail,
                 },
                 deletionScheduledFor: user.deletionScheduledFor,
+                start,
               },
               audit: audit.map((row) => ({
                 action: row.action,
