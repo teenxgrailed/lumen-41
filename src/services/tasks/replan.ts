@@ -52,7 +52,11 @@ export function changesPlan(before: Row, after: Row): boolean {
  * that asked for it never waits.
  */
 export function replanAfter(userId: string, taskId: string) {
-  void enqueueEditReplan(userId, [taskId]).catch((error: unknown) =>
+  const ask = async () => {
+    await enqueueEditReplan(userId, [taskId]);
+  };
+  // Async, so that even a failure to start the call cannot fail the write.
+  void ask().catch((error: unknown) =>
     logger.warn(
       "Could not start planning after a change",
       { error: error instanceof Error ? error.message : String(error) },
