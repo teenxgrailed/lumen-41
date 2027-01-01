@@ -8,6 +8,8 @@ import { act, createElement as h } from "react";
 
 import { type Root, createRoot } from "react-dom/client";
 
+import { askForReminders } from "@/lib/needt3/hooks/push";
+
 import { Ob3Flow } from "../Ob3Flow";
 
 (
@@ -19,6 +21,7 @@ jest.mock("@/styles/onboarding/ob3.css", () => ({}));
 jest.mock("@/styles/v3-entry.css", () => ({}));
 jest.mock("@/lib/needt3/fonts", () => ({ V3_FONT_CLASSES: "" }));
 jest.mock("next-auth/react", () => ({ signIn: jest.fn() }));
+jest.mock("@/lib/needt3/hooks/push", () => ({ askForReminders: jest.fn() }));
 jest.mock("../Ob3Sky", () => ({ Ob3Sky: () => null }));
 jest.mock("@/components/needt3/phone/auth/BarStyleStep", () => ({
   BarStyleStep: () => null,
@@ -104,4 +107,14 @@ it("Enter with no button focused still goes on", async () => {
 it('"Turn on reminders" keeps them on', async () => {
   await press("Turn on reminders");
   expect(saved()).toBe("5");
+});
+
+it("only the yes to task reminders asks for the permission", async () => {
+  await press("Not now");
+  expect(askForReminders).not.toHaveBeenCalled();
+});
+
+it('"Turn on reminders" asks for it in the same tap', async () => {
+  await act(async () => find("Turn on reminders")!.click());
+  expect(askForReminders).toHaveBeenCalledTimes(1);
 });

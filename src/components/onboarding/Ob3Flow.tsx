@@ -26,6 +26,7 @@ import {
   renewalFor,
 } from "@/lib/needt3/charge-words";
 import { V3_FONT_CLASSES } from "@/lib/needt3/fonts";
+import { askForReminders } from "@/lib/needt3/hooks/push";
 import { priceStrings } from "@/lib/needt3/pricing";
 import { usePageRestore } from "@/lib/needt3/use-page-restore";
 import {
@@ -2197,7 +2198,12 @@ export function Ob3Flow({
   function onCta() {
     /* Text still in the box when the person goes on is a task they meant. */
     if (step === "tasks") addOwn();
-    if (step === "notify" && a.reminders === "off") set({ reminders: "5" });
+    if (step === "notify") {
+      if (a.reminders === "off") set({ reminders: "5" });
+      /* From the tap itself, and not waited for: a prompt the browser shows
+         quietly, or nobody answers, must not hold the setup up. */
+      if (a.reminders !== "brief") void askForReminders();
+    }
     if (store && step === "gift") {
       goTo("bar");
       return;

@@ -9,6 +9,7 @@ import { isIosApp, onNativePushTap } from "@/lib/native";
 import {
   resumeWebPush,
   retryPendingNativeRelease,
+  startWantedPush,
   syncNativePushToken,
 } from "@/lib/needt3/hooks/push";
 
@@ -17,7 +18,8 @@ import {
  * opens the path it carries, and at start a release left over from a failed
  * sign-out is retried, then the device token is saved again (Apple can change
  * it, and the server forgets tokens not refreshed in 30 days). In a browser
- * that already gets pushes, its subscription is saved again. Renders nothing.
+ * that already gets pushes, its subscription is saved again; one that was told
+ * yes in the setup gets its first one. Renders nothing.
  */
 export function NativePushHost() {
   const router = useRouter();
@@ -28,7 +30,10 @@ export function NativePushHost() {
     void retryPendingNativeRelease()
       .then(() => syncNativePushToken())
       .catch(() => undefined);
-    if (!isIosApp() && !isDesktopApp()) void resumeWebPush();
+    if (!isIosApp() && !isDesktopApp())
+      void startWantedPush().then((started) => {
+        if (!started) void resumeWebPush();
+      });
   }, []);
 
   return null;
