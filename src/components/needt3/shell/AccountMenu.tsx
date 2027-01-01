@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 
-import { signOut, useSession } from "next-auth/react";
+import { useSession } from "next-auth/react";
 
 import { createPortal } from "react-dom";
 import {
@@ -23,9 +23,9 @@ import {
   LuUsers,
 } from "react-icons/lu";
 
+import { signOutOfNeedt } from "@/lib/auth/client-sign-out";
 import { openHelp } from "@/lib/needt3/help";
 import { type V3PlanKind, usePlan } from "@/lib/needt3/hooks/plan";
-import { releaseNativePushToken } from "@/lib/needt3/hooks/push";
 import { useWhatsNewUnseen } from "@/lib/needt3/hooks/whats-new";
 import { useShortcutHint } from "@/lib/needt3/shortcut-hint";
 import { THEMES, type ThemeChoice } from "@/lib/needt3/theme";
@@ -428,12 +428,7 @@ export function AccountMenu() {
               <AcctRow
                 icon={<LuLogOut size={16} />}
                 label="Sign out"
-                onClick={run(
-                  () =>
-                    void releaseNativePushToken().then(() =>
-                      signOut({ callbackUrl: "/auth/signin" })
-                    )
-                )}
+                onClick={run(() => void signOutOfNeedt())}
               />
             </div>,
             container

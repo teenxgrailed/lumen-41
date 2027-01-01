@@ -47,6 +47,7 @@ import {
   claimOfflineMutation,
   completeOfflineMutation,
   failOfflineMutation,
+  offlineOwnerMismatch,
   offlineRevisionConflict,
   replayOfflineMutation,
 } from "@/lib/pwa/offline-mutation";
@@ -713,6 +714,8 @@ export async function DELETE(
 
     // `?permanent=true` deletes a task that is already in Trash for good.
     if (request.nextUrl.searchParams.get("permanent") === "true") {
+      const foreign = offlineOwnerMismatch(request, userId);
+      if (foreign) return foreign;
       const outcome = await deleteTaskForever(id, {
         ...workspaceDataScopeWhere(auth.workspace, userId),
         ...personalIdeasOnly(userId),

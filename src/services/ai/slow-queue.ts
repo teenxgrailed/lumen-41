@@ -18,9 +18,9 @@ return delay
 `;
 
 export const HOSTED_AI_BUSY_MESSAGE =
-  "AI is busy, so replies may take a little longer. Add your own key for full speed.";
+  "AI is busy, so replies may take a little longer.";
 export const HOSTED_AI_RESTING_MESSAGE =
-  "AI is resting until the 1st. Add your own key to keep going.";
+  "AI is resting until the 1st. You can connect your own AI in Connections.";
 
 export class HostedAiQueueError extends Error {
   constructor() {
