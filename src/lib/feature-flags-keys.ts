@@ -282,6 +282,13 @@ export const PERSONAL_PRESETS_VISIBLE = "personal_presets_visible";
 export const CONNECT_AI_OFFER = "connect_ai_offer";
 
 /**
+ * The plans screen of onboarding draws "Continue without a subscription" as a
+ * button the size of the main one instead of a small link. Off until the owner
+ * turns it on.
+ */
+export const ONBOARDING_FREE_EXIT = "onboarding_free_exit";
+
+/**
  * Flags whose reads may be served from the 30 s in-process cache
  * (`isFeatureEnabled`): plain rollout flags where a lag of 30 s is harmless.
  * It is an allowlist: a flag that is not listed here is read from the database
@@ -335,6 +342,7 @@ export const UNCACHED_FLAGS: ReadonlySet<string> = new Set([
   PERSONAL_PRESETS_VISIBLE,
   PROJECT_ROADMAP,
   CONNECT_AI_OFFER,
+  ONBOARDING_FREE_EXIT,
 ]);
 
 export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
@@ -383,6 +391,8 @@ export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
     "Mails each person once, 3 days before their trial ends: the date, then Free, nothing charged (on for everybody; kill switch).",
   [CONNECT_AI_OFFER]:
     "Offer to connect your AI once after onboarding, and no starter-game card for the first week (off until the owner turns it on).",
+  [ONBOARDING_FREE_EXIT]:
+    "Onboarding plans screen: the way on without a subscription is a full button (off until the owner turns it on).",
   [WHATS_NEW_V2]:
     "What's new pop-ups v2: feature pop-ups, notification card, Remind me menu and the What's new settings block (off until the owner turns it on).",
   [PERSONAL_PRESETS_VISIBLE]:
