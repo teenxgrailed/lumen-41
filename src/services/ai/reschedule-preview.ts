@@ -187,6 +187,7 @@ async function computeStagedSnapshot(
           status: true,
           dueDate: true,
           startDate: true,
+          availableFrom: true,
           duration: true,
           priority: true,
           energyLevel: true,

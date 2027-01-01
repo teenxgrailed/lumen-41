@@ -110,6 +110,18 @@ describe("deliverTaskReminder", () => {
     expect(EmailService.sendEmail).not.toHaveBeenCalled();
   });
 
+  it("cancels the reminder of a task in Trash", async () => {
+    db.taskReminder.findUnique.mockResolvedValue(
+      reminder({ task: { ...reminder().task, trashedAt: now } })
+    );
+    await deliverTaskReminder("r1", now);
+    expect(db.taskReminder.update).toHaveBeenCalledWith({
+      where: { id: "r1" },
+      data: { canceledAt: now },
+    });
+    expect(EmailService.sendEmail).not.toHaveBeenCalled();
+  });
+
   it("never reminds about an idea: the reminder is closed, nothing is sent", async () => {
     db.taskReminder.findUnique.mockResolvedValue(
       reminder({ task: { ...reminder().task, kind: "IDEA" } })

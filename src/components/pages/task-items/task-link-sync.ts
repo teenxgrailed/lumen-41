@@ -20,6 +20,8 @@
  */
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 
+import { withPlacement } from "@/lib/needt3/placement";
+
 /** The node attributes a linked item carries (see `task-item-extension`). */
 export const TASK_ATTRS = ["task", "taskId", "taskDue"] as const;
 
@@ -241,6 +243,31 @@ export function reconcile(input: {
   return actions;
 }
 
+/** A day on an item is the day to do it on, as in the app (`taskPatchToApi`). */
+const dayFields = (day: string | null) => ({
+  dueDate: day,
+  availableFrom: day,
+});
+
+/**
+ * The body that makes the task for an item (`POST /api/tasks`), without the
+ * page and project the caller adds. An item with a day gets its time from
+ * Needt, like any task typed in the app.
+ */
+export function taskCreateBody(
+  action: Extract<SyncAction, { kind: "create" }>,
+  toIso: (day: string) => string | null
+): Record<string, unknown> {
+  const { auto } = withPlacement({ dueDate: action.due, done: action.checked });
+  return {
+    id: action.taskId,
+    title: action.title,
+    status: action.checked ? "completed" : "todo",
+    ...(action.due ? dayFields(toIso(action.due)) : {}),
+    ...(auto ? { isAutoScheduled: true } : {}),
+  };
+}
+
 /** The body of a write to the task for an item patch (`PUT /api/tasks/:id`). */
 export function taskWriteBody(
   patch: ItemPatch,
@@ -252,7 +279,9 @@ export function taskWriteBody(
     body.status = patch.checked ? "completed" : "todo";
   }
   if (patch.due !== undefined) {
-    body.dueDate = patch.due ? toIso(patch.due) : null;
+    Object.assign(body, dayFields(patch.due ? toIso(patch.due) : null));
+    // No day: nothing to plan any more (`withoutPlacement`).
+    if (!patch.due) body.isAutoScheduled = false;
   }
   return body;
 }

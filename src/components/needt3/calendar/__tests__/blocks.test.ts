@@ -136,6 +136,26 @@ describe("calendarItems", () => {
     expect(hidden.doneHidden).toBe(1);
   });
 
+  it("draws an overdue task at the hour Needt gave it, from today on", () => {
+    const late = (id: string, scheduledStart: string) =>
+      task({ id, dueDate: "2026-08-30", scheduledStart });
+    const { timed, loose } = calendarItems({
+      tasks: [
+        late("today", `${today}T09:15`),
+        late("later", "2026-09-04T10:00"),
+        late("missed", "2026-08-30T09:00"),
+      ],
+      events: [],
+      today,
+      hideDone: false,
+    });
+    expect(timed.map((b) => [b.id, b.date, b.at])).toEqual([
+      ["today", today, 9.25],
+      ["later", "2026-09-04", 10],
+    ]);
+    expect(loose).toHaveLength(0);
+  });
+
   it("Hide done reports what it removed, by the day each would be drawn on", () => {
     const tasks = [
       // drawn by its block on the 2nd although due earlier

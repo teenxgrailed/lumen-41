@@ -34,8 +34,26 @@ export interface AdminUnplannedTasks {
   };
   /** Open tasks the scheduler takes, whoever made them: what a new rule moves. */
   planned: PlannedSums;
+  accounts: AccountSums;
   notes: string[];
   generatedAt: string;
+}
+
+/** People whose settings no longer have a screen, or do less than they say. */
+export interface AccountSums {
+  /** Connected Outlook for the calendar. */
+  outlook: number;
+  /** Of those, with no Outlook calendar in Needt. */
+  outlookWithoutCalendar: number;
+  /** No `SchedulingPreferences` row and a gap under 15 minutes. */
+  shortGapIgnored: number;
+  /** Task blocks go to their own calendar. */
+  blocksPushed: number;
+  /**
+   * Repeating meetings kept as one row with a rule, by kind of calendar, in
+   * calendars that are switched on. Google sends each meeting on its own.
+   */
+  repeatRules: { calendar: string; events: number; people: number }[];
 }
 
 /** A count of tasks and of the people they belong to. */
@@ -140,6 +158,23 @@ export function computeUnplannedTasks(
   };
 }
 
+export function countRepeats(
+  feeds: readonly { type: string; userId: string | null }[]
+): AccountSums["repeatRules"] {
+  const kinds = new Map<string, { events: number; people: Set<string> }>();
+  for (const { type, userId } of feeds) {
+    const kind = kinds.get(type) ?? { events: 0, people: new Set<string>() };
+    kind.events++;
+    kind.people.add(userId ?? "");
+    kinds.set(type, kind);
+  }
+  return [...kinds].map(([calendar, { events, people }]) => ({
+    calendar,
+    events,
+    people: people.size,
+  }));
+}
+
 /** Sums only: no title, person or date of a task leaves this function. */
 export async function getAdminUnplannedTasks(
   from: string,
@@ -199,10 +234,57 @@ export async function getAdminUnplannedTasks(
       habitId: true,
     },
   });
+  const theirs = { id: { in: ids } };
+  const outlook = { some: { provider: "OUTLOOK" } };
+  const [
+    outlookPeople,
+    withoutCalendar,
+    shortGapIgnored,
+    blocksPushed,
+    repeats,
+  ] = await Promise.all([
+    prisma.user.count({ where: { ...theirs, connectedAccounts: outlook } }),
+    prisma.user.count({
+      where: {
+        ...theirs,
+        connectedAccounts: outlook,
+        calendars: { none: { type: "OUTLOOK" } },
+      },
+    }),
+    prisma.user.count({
+      where: {
+        ...theirs,
+        schedulingPreferences: null,
+        autoScheduleSettings: { bufferMinutes: { lt: 15 } },
+      },
+    }),
+    prisma.user.count({
+      where: {
+        ...theirs,
+        autoScheduleSettings: { pushTasksToCalendar: true },
+      },
+    }),
+    prisma.calendarEvent.findMany({
+      where: {
+        archivedAt: null,
+        allDay: false,
+        recurrenceRule: { not: null },
+        feed: { enabled: true, userId: { in: ids } },
+      },
+      select: { feed: { select: { type: true, userId: true } } },
+    }),
+  ]);
   return {
     from,
     ...computeUnplannedTasks(rows),
     planned: computePlanned(planned),
+    accounts: {
+      outlook: outlookPeople,
+      outlookWithoutCalendar: withoutCalendar,
+      shortGapIgnored,
+      blocksPushed,
+      repeatRules: countRepeats(repeats.map((row) => row.feed)),
+    },
     notes: [
       "The flags are read as they are now: a task switched to or from Auto later counts as it stands today.",
       "Left out: our own accounts, tasks the setup wrote, samples, repeats and tasks that came in by sync. A task deleted for good is not seen.",
