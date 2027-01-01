@@ -14,7 +14,10 @@ import {
   sweepPendingDeliveries,
 } from "@/services/agent-hub/webhooks";
 import { syncBugReportToGithub } from "@/services/bug-reports/bug-report-service";
-import { runProviderDelete } from "@/services/calendar/deferred-delete";
+import {
+  releaseStuckDeletes,
+  runProviderDelete,
+} from "@/services/calendar/deferred-delete";
 import { sweepDailyAgentHealth } from "@/services/daily-agent/alerts";
 import { sweepSomeday } from "@/services/day-plan/someday";
 import { runDayPlanTouchSweep } from "@/services/day-plan/touches";
@@ -225,6 +228,14 @@ async function processCalendarSync(
       return;
     }
     if (job.data.kind === "stale-sweep") {
+      const released = await releaseStuckDeletes();
+      if (released > 0) {
+        await logger.warn(
+          "Gave up on unfinished event deletes",
+          { released },
+          LOG_SOURCE
+        );
+      }
       const repaired = await connectOutlookAccountsWithoutCalendars();
       if (repaired > 0) {
         await logger.info(

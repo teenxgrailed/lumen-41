@@ -26,6 +26,42 @@ export const DELETE_DONE = "DELETED";
 
 export type DeleteMode = "single" | "series";
 
+/** A delete still unfinished after this long is given up: the event returns. */
+const STUCK_AFTER_MS = 30 * 60_000;
+
+/**
+ * The provider says there is nothing to delete: an earlier try got through and
+ * only its answer was lost.
+ */
+function isGone(error: unknown): boolean {
+  const { code, status, statusCode, response, message } = (error ?? {}) as {
+    code?: unknown;
+    status?: unknown;
+    statusCode?: unknown;
+    response?: { status?: unknown };
+    message?: string;
+  };
+  return (
+    [code, status, statusCode, response?.status].some(
+      (value) => Number(value) === 404 || Number(value) === 410
+    ) ||
+    // CalDAV errors carry the status only at the end of the message.
+    /: (Not Found|Gone|404|410)$/.test(message ?? "")
+  );
+}
+
+/** Brings back events whose delete never finished. Returns how many. */
+export async function releaseStuckDeletes(): Promise<number> {
+  const { count } = await prisma.calendarEvent.updateMany({
+    where: {
+      syncStatus: { in: [DELETE_WAITING, DELETE_RUNNING] },
+      archivedAt: { lt: newDate(newDate().getTime() - STUCK_AFTER_MS) },
+    },
+    data: { archivedAt: null, syncStatus: null },
+  });
+  return count;
+}
+
 /** The rows that stand and fall with this one. */
 async function rowsOf(
   event: { id: string; masterEventId: string | null },
@@ -49,12 +85,15 @@ export async function holdProviderDelete(
     select: { id: true, masterEventId: true },
   });
   const rows = await rowsOf(event, mode);
+  // The job names this hold: one left over from an undone delete of the same
+  // event must not run the new one early.
+  const heldAt = newDate();
   await prisma.calendarEvent.updateMany({
     where: { ...rows, archivedAt: null },
-    data: { archivedAt: newDate(), syncStatus: DELETE_WAITING },
+    data: { archivedAt: heldAt, syncStatus: DELETE_WAITING },
   });
   const queued = await enqueueProviderDelete(
-    { eventId: event.id, mode },
+    { eventId: event.id, mode, heldAt: heldAt.toISOString() },
     DELETE_UNDO_WINDOW_MS
   ).catch(() => null);
   if (!queued) {
@@ -101,11 +140,16 @@ export async function releaseProviderDelete(event: {
  * refusing (`lastAttempt`) the event comes back, so the app tells the truth.
  */
 export async function runProviderDelete(
-  input: { eventId: string; mode: DeleteMode },
+  input: { eventId: string; mode: DeleteMode; heldAt: string },
   lastAttempt: boolean
 ): Promise<void> {
+  // RUNNING too: a worker restarted in the middle runs its job again.
   const claimed = await prisma.calendarEvent.updateMany({
-    where: { id: input.eventId, syncStatus: DELETE_WAITING },
+    where: {
+      id: input.eventId,
+      syncStatus: { in: [DELETE_WAITING, DELETE_RUNNING] },
+      archivedAt: newDate(input.heldAt),
+    },
     data: { syncStatus: DELETE_RUNNING },
   });
   if (claimed.count === 0) return;
@@ -151,25 +195,27 @@ export async function runProviderDelete(
       throw new Error("The calendar cannot be written to");
     }
   } catch (error) {
-    logger.error(
-      "A waiting event delete failed",
-      {
-        eventId: input.eventId,
-        error: error instanceof Error ? error.message : String(error),
-        lastAttempt,
-      },
-      LOG_SOURCE
-    );
-    await prisma.calendarEvent.updateMany({
-      where: {
-        ...rows,
-        syncStatus: { in: [DELETE_WAITING, DELETE_RUNNING] },
-      },
-      data: lastAttempt
-        ? { archivedAt: null, syncStatus: null }
-        : { syncStatus: DELETE_WAITING },
-    });
-    throw error;
+    if (!isGone(error)) {
+      logger.error(
+        "A waiting event delete failed",
+        {
+          eventId: input.eventId,
+          error: error instanceof Error ? error.message : String(error),
+          lastAttempt,
+        },
+        LOG_SOURCE
+      );
+      await prisma.calendarEvent.updateMany({
+        where: {
+          ...rows,
+          syncStatus: { in: [DELETE_WAITING, DELETE_RUNNING] },
+        },
+        data: lastAttempt
+          ? { archivedAt: null, syncStatus: null }
+          : { syncStatus: DELETE_WAITING },
+      });
+      throw error;
+    }
   }
   await prisma.calendarEvent.updateMany({
     where: { ...rows, syncStatus: { in: [DELETE_WAITING, DELETE_RUNNING] } },

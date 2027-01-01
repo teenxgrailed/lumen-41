@@ -8,8 +8,10 @@ import { NextRequest } from "next/server";
 import { PATCH } from "@/app/api/events/[id]/route";
 import {
   DELETE_DONE,
+  DELETE_RUNNING,
   DELETE_WAITING,
   holdProviderDelete,
+  releaseStuckDeletes,
   runProviderDelete,
 } from "@/services/calendar/deferred-delete";
 
@@ -73,7 +75,10 @@ describeIntegration("a delete that waits for Undo, on Postgres", () => {
     await prisma.$disconnect();
   });
 
-  beforeEach(() => jest.clearAllMocks());
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.mocked(deleteGoogleEvent).mockReset();
+  });
 
   const event = () =>
     prisma.calendarEvent.create({
@@ -87,6 +92,8 @@ describeIntegration("a delete that waits for Undo, on Postgres", () => {
     });
   const row = (id: string) =>
     prisma.calendarEvent.findUniqueOrThrow({ where: { id } });
+  /** What the queued job of the latest hold carries. */
+  const queued = () => jest.mocked(enqueueProviderDelete).mock.calls.at(-1)![0];
   const undo = async (id: string) =>
     (
       await PATCH(
@@ -105,11 +112,11 @@ describeIntegration("a delete that waits for Undo, on Postgres", () => {
     expect((await row(made.id)).archivedAt).not.toBeNull();
     expect(deleteGoogleEvent).not.toHaveBeenCalled();
     expect(enqueueProviderDelete).toHaveBeenCalledWith(
-      { eventId: made.id, mode: "single" },
+      expect.objectContaining({ eventId: made.id, mode: "single" }),
       10_000
     );
 
-    await runProviderDelete({ eventId: made.id, mode: "single" }, false);
+    await runProviderDelete(queued(), false);
     expect(deleteGoogleEvent).toHaveBeenCalledTimes(1);
     expect(await row(made.id)).toMatchObject({ syncStatus: DELETE_DONE });
     // Undo after that says so instead of showing a ghost.
@@ -120,7 +127,7 @@ describeIntegration("a delete that waits for Undo, on Postgres", () => {
     const made = await event();
     await holdProviderDelete(made, "single");
     expect(await undo(made.id)).toBe(200);
-    await runProviderDelete({ eventId: made.id, mode: "single" }, false);
+    await runProviderDelete(queued(), false);
     expect(deleteGoogleEvent).not.toHaveBeenCalled();
     expect(await row(made.id)).toMatchObject({
       archivedAt: null,
@@ -132,7 +139,7 @@ describeIntegration("a delete that waits for Undo, on Postgres", () => {
     const made = await event();
     await holdProviderDelete(made, "single");
     jest.mocked(deleteGoogleEvent).mockRejectedValue(new Error("down"));
-    const job = { eventId: made.id, mode: "single" as const };
+    const job = queued();
 
     await expect(runProviderDelete(job, false)).rejects.toThrow("down");
     expect(await row(made.id)).toMatchObject({ syncStatus: DELETE_WAITING });
@@ -141,6 +148,55 @@ describeIntegration("a delete that waits for Undo, on Postgres", () => {
       archivedAt: null,
       syncStatus: null,
     });
+  });
+
+  it("is finished by the job run again after a restart", async () => {
+    const made = await event();
+    await holdProviderDelete(made, "single");
+    await prisma.calendarEvent.update({
+      where: { id: made.id },
+      data: { syncStatus: DELETE_RUNNING },
+    });
+    await runProviderDelete(queued(), false);
+    expect(deleteGoogleEvent).toHaveBeenCalledTimes(1);
+    expect(await row(made.id)).toMatchObject({ syncStatus: DELETE_DONE });
+  });
+
+  it.each([404, 410])(
+    "counts %s from the provider as deleted",
+    async (code) => {
+      const made = await event();
+      await holdProviderDelete(made, "single");
+      jest
+        .mocked(deleteGoogleEvent)
+        .mockRejectedValueOnce(Object.assign(new Error("gone"), { code }));
+      await runProviderDelete(queued(), false);
+      expect(await row(made.id)).toMatchObject({ syncStatus: DELETE_DONE });
+    }
+  );
+
+  it("does not run a newer hold early with an undone delete's job", async () => {
+    const made = await event();
+    await holdProviderDelete(made, "single");
+    const old = queued();
+    await undo(made.id);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await holdProviderDelete(made, "single");
+    await runProviderDelete(old, false);
+    expect(deleteGoogleEvent).not.toHaveBeenCalled();
+    expect(await row(made.id)).toMatchObject({ syncStatus: DELETE_WAITING });
+  });
+
+  it("brings back a delete nothing finished for half an hour", async () => {
+    const made = await event();
+    await holdProviderDelete(made, "single");
+    expect(await releaseStuckDeletes()).toBe(0);
+    await prisma.calendarEvent.update({
+      where: { id: made.id },
+      data: { archivedAt: newDate(newDate().getTime() - 31 * 60_000) },
+    });
+    expect(await releaseStuckDeletes()).toBe(1);
+    expect((await row(made.id)).archivedAt).toBeNull();
   });
 
   it("deletes at once when there is no queue", async () => {
