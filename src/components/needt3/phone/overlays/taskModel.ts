@@ -15,6 +15,7 @@ import {
   placeAt,
 } from "@/lib/needt3/derive";
 import type { V3Task, V3TaskPatch } from "@/lib/needt3/map";
+import { PLACEMENT_WORD, placementOf } from "@/lib/needt3/placement";
 import type { TaskIconKey } from "@/lib/needt3/task-icon";
 
 type T = Pick<
@@ -95,7 +96,7 @@ export function scheduleSummary(
   const at = timeWords(t);
   const deadline = t.deadline ? dueWords(t.deadline, today) : null;
   return [
-    (t.isFixed ? "Fixed" : "Auto") + (at ? ` ${at}` : ""),
+    PLACEMENT_WORD[placementOf(t)] + (at ? ` ${at}` : ""),
     !t.splitAllowed ? "no split" : t.chunk ? `min block ${t.chunk} min` : null,
     deadline
       ? `${t.hardDeadline ? "hard deadline" : "deadline"} ${deadline}`

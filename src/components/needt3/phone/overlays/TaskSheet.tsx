@@ -54,6 +54,7 @@ import {
   useUpdateTask,
 } from "@/lib/needt3/hooks/tasks";
 import type { V3Task, V3TaskPatch } from "@/lib/needt3/map";
+import { PLACEMENT_WORD, placementOf } from "@/lib/needt3/placement";
 import { projectColor } from "@/lib/needt3/project-color";
 import { REPEAT_CHOICES, repeatKey, repeatLabel } from "@/lib/needt3/repeat";
 import {
@@ -307,7 +308,7 @@ function TaskSheetBody({
       body: (
         <>
           <PovPickRow
-            on={!t.isFixed}
+            on={placementOf(t) === "auto"}
             onClick={() => choose(placementPatch(false))}
             hint={
               at
@@ -319,7 +320,7 @@ function TaskSheetBody({
             {pickCopy.auto}
           </PovPickRow>
           <PovPickRow
-            on={t.isFixed}
+            on={placementOf(t) === "fixed"}
             onClick={() => choose(placementPatch(true))}
             hint={
               at
@@ -833,7 +834,7 @@ function TaskSheetBody({
               {schedRow(
                 "placement",
                 copy.placement,
-                t.isFixed ? copy.fixed : copy.auto
+                PLACEMENT_WORD[placementOf(t)]
               )}
               {schedRow(
                 "chunk",
