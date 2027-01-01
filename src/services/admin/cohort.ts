@@ -164,7 +164,7 @@ export function computeCohort(
 }
 
 /** Tasks these people wrote themselves: no samples, demos, imports or repeats. */
-function ownTaskWhere(ids: string[]): Prisma.TaskWhereInput {
+export function ownTaskWhere(ids: string[]): Prisma.TaskWhereInput {
   return {
     userId: { in: ids },
     isSample: false,

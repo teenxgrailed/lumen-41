@@ -705,7 +705,11 @@ export function Ob3Flow({
     if (gifted.current) return;
     /* After the gift: Free holds fewer habits than a week may have. */
     void startAccount()
-      .then(() => (untouched(a) || weekWritten() ? undefined : commitWeek(a)))
+      .then(() =>
+        untouched(a) || weekWritten()
+          ? undefined
+          : commitWeek(a, { early: true })
+      )
       .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, restored]);

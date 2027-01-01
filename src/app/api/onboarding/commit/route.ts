@@ -22,6 +22,8 @@ const bodySchema = z.object({
   /** Omit to use the saved answers. */
   answers: onboardingAnswersSchema.optional(),
   timeZone: z.string().max(64).default("UTC"),
+  /** Written before the last screens of the setup, which may not be reached. */
+  early: z.boolean().default(false),
 });
 
 /**
@@ -77,6 +79,7 @@ export async function POST(request: NextRequest) {
     const offerAi = await planConnectAiOffer(auth.userId, {
       calendarChosen: answers.calendars.length > 0,
       firstWeek: result.firstWeek,
+      early: parsed.data.early,
     });
     return NextResponse.json({ ...result, offerAi });
   } catch (error) {
