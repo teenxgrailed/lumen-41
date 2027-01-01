@@ -316,7 +316,13 @@ We use only what is needed to run Needt: no advertising or cross-site tracking c
 | \`__Secure-next-auth.session-token\` | Cookie, essential | Keeps you signed in | 30 days from your last use, or until you sign out |
 | \`__Host-next-auth.csrf-token\` | Cookie, essential | Protects forms against cross-site request forgery | Browser session |
 | \`__Secure-next-auth.callback-url\` | Cookie, essential | Returns you to the right page after sign-in | Browser session |
+| \`__Secure-next-auth.state\`, \`__Secure-next-auth.pkce.code_verifier\`, \`__Secure-next-auth.nonce\` | Cookie, essential | Protects sign-in with Google, Apple and other providers while you are on their page | 15 minutes; the last one until you close the browser |
+| \`needt_age_ok\` | Cookie, essential | Remembers that you confirmed your age and accepted the terms while you sign up with a provider or Google's one-tap prompt | 30 minutes, or until you are signed in |
+| \`needt-post-auth\` | Cookie, essential | Remembers the page to open once you have signed up | 1 hour, or until that page opens |
 | \`needt-calendar-oauth-state-google\`, \`needt-calendar-oauth-state-outlook\` | Cookie, essential | Protects the calendar connection flow | 10 minutes |
+| \`needt-mail-oauth-state-…\`, \`needt-mail-oauth-verifier-…\` | Cookie, essential | Protects the mailbox connection flow | 10 minutes |
+| \`needt-tasks-oauth-state-google\`, \`needt-tasks-oauth-verifier-google\` | Cookie, essential | Protects the Google Tasks connection flow | 10 minutes |
+| \`needt_pinterest_oauth\` | Cookie, essential | Protects the Pinterest connection flow | 10 minutes |
 | \`needt_onetap_nonce_…\` | Cookie, essential | Protects Google's one-tap prompt on the sign-in page against replay | 75 minutes |
 | \`g_state\` | Cookie, set by Google's script on the sign-in page | Remembers the state of Google's one-tap prompt, for example that you closed it | 180 days |
 | \`needt_import_oauth\` | Cookie, essential | Protects the connection flow when you import from another app | 10 minutes |
@@ -324,6 +330,9 @@ We use only what is needed to run Needt: no advertising or cross-site tracking c
 | \`needt_consent\` | Cookie, essential | Stores your choice in the cookie banner (accepted or declined), shared by needt.app and use.needt.app | 180 days |
 | \`needt_utm\` | Cookie, optional | Remembers the campaign tags (utm_source and similar) you arrived with, so we know which campaign led to your sign-up; set only after you accept the banner, and removed if you decline | 30 days |
 | \`needt-ui\` | Cookie, preference | Remembers whether you chose the phone or desktop layout, if you choose one | Until you change it or clear site data |
+| \`needt-look\` | Cookie, preference | Remembers your theme and accent, so pages open in the right colours | 365 days |
+| \`needt-ob-resumed\` | Cookie, essential | Remembers that Home already sent you back to an unfinished setup, so it happens once | 30 days |
+| \`needt-ob-banner-dismissed\` | Cookie, preference | Remembers that you closed the "finish your setup" banner | 30 days |
 | \`theme\` and interface settings (calendar, task list, focus timer and similar) | Local storage | Remembers your interface preferences | Until you sign out or clear site data |
 | Setup answers (names that start with \`ob3-\`) | Session storage, local storage, essential | Keeps the answers you give while setting up Needt (such as your first name, tasks and work hours), and your email address once you create an account, so a reload or a closed tab does not lose them | Used for at most 24 hours; deleted when the setup is finished, or the next time you open Needt after that. The session copy is deleted when you close the tab |
 | \`needt-code-sent\` | Session storage, essential | Remembers the email address we sent a sign-in code to, so you can still enter the code if the page reloads; the code itself is not stored | 10 minutes, or until you close the tab |
