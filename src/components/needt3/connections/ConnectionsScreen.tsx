@@ -31,6 +31,7 @@ import { ApiAccess } from "./ApiAccess";
 import { CalDavForm } from "./CalDavForm";
 import { ConnectionsSetup } from "./ConnectionsSetup";
 import { GoogleTasksLists } from "./GoogleTasksLists";
+import { ImapForm } from "./ImapForm";
 import { MoreMenu, type MoreMenuItem, refocus } from "./MoreMenu";
 import { TelegramCard } from "./TelegramCard";
 import {
@@ -356,6 +357,9 @@ export function ConnectionsScreen({ c: ctl }: { c: ConnectionsController }) {
     openTasksLists,
     closeTasksLists,
     caldavDone,
+    imap,
+    setImap,
+    imapDone,
   } = ctl;
 
   const apps = tab === "apps";
@@ -858,6 +862,26 @@ export function ConnectionsScreen({ c: ctl }: { c: ConnectionsController }) {
       >
         <span className="cn-sheet-title">{strings.caldavTitle}</span>
         <CalDavForm onSuccess={caldavDone} onCancel={() => setCaldav(false)} />
+      </Sheet>
+      <Sheet
+        open={!!imap}
+        onClose={() => setImap(null)}
+        title={imap?.account ? strings.imapFixTitle : strings.imapTitle}
+        scrimClassName="nx-scrim cn-sheet-grid"
+        className="nx-sheet cn-sheet-col"
+        style={{ width: 400 }}
+      >
+        <span className="cn-sheet-title">
+          {imap?.account ? strings.imapFixTitle : strings.imapTitle}
+        </span>
+        {imap ? (
+          <ImapForm
+            address={imap.account}
+            settings={imap.imap}
+            onSuccess={imapDone}
+            onCancel={() => setImap(null)}
+          />
+        ) : null}
       </Sheet>
     </>
   );

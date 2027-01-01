@@ -74,7 +74,8 @@ const ONBOARDING_SLUG = {
   outlook: "outlook-calendar",
 } as const;
 /** Not a source a person connects on the first day. */
-const NOT_A_SOURCE = new Set(["needt-api"]);
+// An IMAP login is a form, not a one-tap sign-in: it is on the screen itself.
+const NOT_A_SOURCE = new Set(["needt-api", "imap-mail"]);
 export const MAX_TILES = 12;
 
 /** One tile per source (several accounts of one provider are one tile). */

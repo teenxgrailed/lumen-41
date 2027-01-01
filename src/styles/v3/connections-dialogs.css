@@ -30,6 +30,16 @@
 .needt-v3 .cn-caldav-note.is-bad > svg {
   color: currentColor;
 }
+/* IMAP: the port is short, its TLS switch shares the row. */
+.needt-v3 .nt-row-control > .nt-input.cn-imap-port {
+  flex: 0 0 72px;
+  width: 72px;
+}
+.needt-v3 .cn-imap-tls {
+  margin-left: auto;
+  font: var(--type-meta);
+  color: var(--text-tertiary);
+}
 .needt-v3 .cn-caldav-foot {
   display: flex;
   align-items: center;

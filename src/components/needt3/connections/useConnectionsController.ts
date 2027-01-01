@@ -93,6 +93,8 @@ export function useConnectionsController() {
   const [syncing, setSyncing] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<CnItem | null>(null);
   const [caldav, setCaldav] = useState(false);
+  /** The "Other mail" card whose IMAP form is open. */
+  const [imap, setImap] = useState<CnItem | null>(null);
   const [api, setApi] = useState(false);
   const [setup, setSetup] = useState<AiToolId | null>(null);
   // Google Tasks: the lists sheet (by card key), and what Google sent us back with.
@@ -201,6 +203,7 @@ export function useConnectionsController() {
     const how = connectPlan(item, isAdmin);
     if (how.kind === "unavailable") return void notify.info(how.reason);
     if (how.kind === "caldav") return setCaldav(true);
+    if (how.kind === "imap") return setImap(item);
     if (how.kind === "api") return setApi(true);
     setBusy(item.key);
     const r =
@@ -286,6 +289,13 @@ export function useConnectionsController() {
     void refresh();
   };
 
+  const imapDone = () => {
+    setImap(null);
+    notify.success(strings.imapConnected);
+    void refresh();
+    void qc.invalidateQueries({ queryKey: qk.mail() });
+  };
+
   return {
     plan,
     accounts,
@@ -317,6 +327,9 @@ export function useConnectionsController() {
     openTasksLists: (item: CnItem) => setListsKey(item.key),
     closeTasksLists: () => setListsKey(null),
     caldavDone,
+    imap,
+    setImap,
+    imapDone,
     mcp,
     setup,
     setSetup,

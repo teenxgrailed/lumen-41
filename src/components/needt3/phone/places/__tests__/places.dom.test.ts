@@ -474,7 +474,7 @@ describe("Connections", () => {
     expect(rowTitles()).toEqual([]);
     expect(text($(".pk-empty"))).toContain("Nothing matches “zzz”.");
     click($("[data-ppl-clear]"));
-    expect(rowTitles().length).toBe(5);
+    expect(rowTitles().length).toBe(6);
   });
 
   it("a search ignores the pressed chip and also finds AI tools; a chip tap ends it", () => {
@@ -512,7 +512,7 @@ describe("Connections", () => {
       "true"
     );
     click($('[data-ppl-chip="all"]'));
-    expect(rowTitles().length).toBe(5);
+    expect(rowTitles().length).toBe(6);
   });
 
   it("the AI tools tab is open on Free: the tools, no lock, no paywall", () => {

@@ -11,6 +11,7 @@ import type {
 } from "@/lib/needt3/hooks/catalog";
 import type { V3Connection } from "@/lib/needt3/hooks/connections";
 
+import type { ImapSettings } from "./imap";
 import { strings } from "./strings";
 
 export type CardState = "connected" | "disconnected" | "none";
@@ -29,6 +30,8 @@ export interface CnItem extends CatalogEntry {
   accountId: string | null;
   /** When Needt last read it (ISO); null when never or not tracked. */
   lastSync: string | null;
+  /** An IMAP mailbox's server settings, to fill the repair form. */
+  imap?: ImapSettings | null;
 }
 
 export const CATEGORY_LABEL: Record<string, string> = {
@@ -130,6 +133,14 @@ export const MAIL_ENTRIES: readonly CatalogEntry[] = [
     native: true,
     configured: true,
   },
+  {
+    slug: "imap-mail",
+    name: "Other mail",
+    description: "Fastmail, iCloud or your own domain, over IMAP. Read only.",
+    category: "communication",
+    native: true,
+    configured: true,
+  },
 ];
 
 const CAL_PROVIDER: Record<string, string> = {
@@ -141,6 +152,7 @@ const CAL_PROVIDER: Record<string, string> = {
 const MAIL_PROVIDER: Record<string, readonly string[]> = {
   gmail: ["gmail", "google"],
   "outlook-mail": ["outlook"],
+  "imap-mail": ["imap"],
 };
 
 /** The calendar entry whose OAuth client a mailbox shares. */
@@ -222,6 +234,7 @@ export function buildItems(
         detail: hit.detail,
         accountId: hit.accountId,
         lastSync: hit.lastSync ?? null,
+        imap: hit.imap ?? null,
       }));
     }
     const rows = integrations.filter(
@@ -320,6 +333,7 @@ export type ConnectPlan =
   | { kind: "navigate"; href: string }
   | { kind: "toolkit"; toolkit: string }
   | { kind: "caldav" }
+  | { kind: "imap" }
   | { kind: "api" }
   | { kind: "unavailable"; reason: string };
 
@@ -351,6 +365,8 @@ export function connectPlan(
       return { kind: "navigate", href: "/api/task-sync/google/auth" };
     case "icloud-calendar":
       return { kind: "caldav" };
+    case "imap-mail":
+      return { kind: "imap" };
     case "pinterest":
       return { kind: "navigate", href: "/api/pinterest/authorize" };
     case "needt-api":

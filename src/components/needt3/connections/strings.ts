@@ -86,6 +86,26 @@ export const strings = {
   caldavErrNetwork:
     "Could not reach iCloud. Check your connection and try again.",
 
+  // A mailbox of one's own (IMAP)
+  imapTitle: "Connect your mailbox",
+  imapFixTitle: "Reconnect mailbox",
+  imapLead:
+    "Needt only reads your inbox: it never sends or changes mail. Use an app password if your provider offers one.",
+  imapAddress: "Email",
+  imapServer: "Server",
+  imapPort: "Port",
+  imapTls: "SSL/TLS",
+  imapUser: "User name",
+  imapPassword: "Password",
+  imapMissing: "Fill in every field; the port is a number.",
+  imapRefused:
+    "Could not sign in. Check the server, user name and app password.",
+  imapFailed: "Could not connect. Try again.",
+  imapPro: "Mail is part of Pro and Lifetime.",
+  imapLimit: (limit: number) =>
+    `Your plan has ${limit} mail accounts and all are used.`,
+  imapConnected: "Mailbox connected. Importing your mail…",
+
   // Step-by-step guide inside the dialog
   guideTitle: "How to get an app-specific password",
   guideOpen: "Open account.apple.com",

@@ -1,0 +1,1 @@
+- Connect your own mailbox (Fastmail, iCloud, your own domain) over IMAP in Connections, and repair its password there. Mail stays read-only.

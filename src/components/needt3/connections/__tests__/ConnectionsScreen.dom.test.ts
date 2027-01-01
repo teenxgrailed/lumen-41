@@ -127,7 +127,7 @@ const CATALOG = [
 ];
 
 // The two mailboxes the screen adds beside the server catalogue.
-const ALL = CATALOG.length + 2;
+const ALL = CATALOG.length + 3; // and the three mail entries
 
 const syncAccountNow = jest.fn();
 const idle = { status: "success", fetchStatus: "idle", error: null };
@@ -416,7 +416,7 @@ describe("the toolbar", () => {
   it("a chip narrows the grid; pressing All categories brings it back", () => {
     render();
     click($("[data-cn-chip='mail']"));
-    expect(cards()).toEqual(["gmail", "outlook-mail"]);
+    expect(cards()).toEqual(["gmail", "outlook-mail", "imap-mail"]);
     click($("[data-cn-chip='cal']"));
     expect(cards()).toEqual(["google-calendar", "icloud-calendar"]);
     click($("[data-cn-chip='work']"));
