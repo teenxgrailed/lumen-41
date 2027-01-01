@@ -1,19 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import {
-  DELETE,
-  GET,
-  MCP_IP_LIMIT_PER_MINUTE,
-  MCP_USER_LIMIT_PER_MINUTE,
-  MCP_WRITE_LIMIT_PER_MINUTE,
-  POST,
-} from "@/app/api/mcp/route";
+import { DELETE, GET, POST } from "@/app/api/mcp/route";
 import {
   type BearerAuth,
   authenticateBearer,
 } from "@/services/connectors/bearer";
 import { CONNECTOR_CONTROL_ACTIONS } from "@/services/connectors/control-actions";
 import { isAdminTool } from "@/services/connectors/mcp/admin-tools";
+import {
+  MCP_IP_LIMIT_PER_MINUTE,
+  MCP_USER_LIMIT_PER_MINUTE,
+  MCP_WRITE_LIMIT_PER_MINUTE,
+} from "@/services/connectors/mcp/endpoint";
 import { isHubTool } from "@/services/connectors/mcp/hub-tools";
 import {
   MCP_TOOLS,

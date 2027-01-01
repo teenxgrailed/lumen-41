@@ -1,5 +1,5 @@
 import { listPages } from "@/services/pages/page-service";
-import { WorkspaceKind } from "@prisma/client";
+import { HabitKind, WorkspaceKind } from "@prisma/client";
 
 import {
   type WorkspaceAccess,
@@ -41,6 +41,8 @@ export async function searchWorkspace(input: {
    * out; the in-app command palette leaves this unset.
    */
   ai?: boolean;
+  /** Leave out QUIT habits: what a person is stopping can say a lot. */
+  withoutQuitHabits?: boolean;
 }): Promise<SearchHit[]> {
   const q = input.query.trim();
   if (!q) return [];
@@ -96,6 +98,7 @@ export async function searchWorkspace(input: {
             ...scope,
             userId: input.userId,
             archivedAt: null,
+            ...(input.withoutQuitHabits ? { kind: HabitKind.BUILD } : {}),
             OR: [{ title: contains }, { description: contains }],
           },
           take,

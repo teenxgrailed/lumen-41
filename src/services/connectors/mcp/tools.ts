@@ -165,7 +165,13 @@ import {
   taskIconField,
   taskUpdateFields,
 } from "@/services/tasks/task-update-input";
-import { PageAuthor, WorkspaceKind, WorkspaceRole } from "@prisma/client";
+import {
+  HabitKind,
+  PageAuthor,
+  type Prisma,
+  WorkspaceKind,
+  WorkspaceRole,
+} from "@prisma/client";
 import { z } from "zod";
 
 import {
@@ -233,6 +239,13 @@ export interface McpToolContext {
    * cannot send the X-Workspace-Id header, so every tool takes it.
    */
   workspaceId?: string;
+  /** This address shows no QUIT habits (see `McpSurface`). */
+  withoutQuitHabits?: boolean;
+}
+
+/** Which habits this connection is shown. */
+function habitsShown(ctx: McpToolContext): Prisma.HabitWhereInput {
+  return ctx.withoutQuitHabits ? { kind: HabitKind.BUILD } : {};
 }
 
 export interface McpToolResult {
@@ -679,6 +692,7 @@ async function listRows(
           where: {
             ...scope,
             userId,
+            ...habitsShown(ctx),
             ...(args.includeArchived ? {} : { archivedAt: null }),
           },
           orderBy: order,
@@ -749,7 +763,9 @@ async function getRow(
     case "page":
       return getPage(mcpPageActor(ctx, workspace), id);
     case "habit":
-      return prisma.habit.findFirst({ where: { id, ...scope, userId } });
+      return prisma.habit.findFirst({
+        where: { id, ...scope, userId, ...habitsShown(ctx) },
+      });
     case "goal":
       try {
         const read = await runOp(
@@ -972,6 +988,7 @@ export const MCP_TOOLS: McpTool[] = [
         take: args.limit,
         types,
         ai: true,
+        withoutQuitHabits: ctx.withoutQuitHabits,
       });
       return toolResult({ results: args.verbose ? results : compact(results) });
     },
@@ -3831,7 +3848,7 @@ MCP_TOOLS.unshift(
         },
         limits: {
           writesPerMinute: 30,
-          note: "A needt_bulk call or an array of ids counts as one write. On a rate limit the answer says how many seconds to wait.",
+          note: "A call that takes several ids or items counts as one write. On a rate limit the answer says how many seconds to wait.",
         },
         token: {
           kind: ctx.auth.kind,
@@ -3884,7 +3901,29 @@ function inputWithWorkspace(tool: McpTool): z.ZodTypeAny {
 
 export function findMcpTool(name: unknown): McpTool | undefined {
   const tool = MCP_TOOLS.find((candidate) => candidate.name === name);
-  return tool ? { ...tool, input: inputWithWorkspace(tool) } : undefined;
+  return tool && callable(tool);
+}
+
+/** The tool as it is called: its own arguments plus workspaceId. */
+export function callable(tool: McpTool): McpTool {
+  return { ...tool, input: inputWithWorkspace(tool) };
+}
+
+/** One entry of `tools/list`. */
+export interface ListedTool {
+  name: string;
+  description: string;
+  inputSchema: JsonSchema;
+  annotations?: McpToolAnnotations;
+}
+
+export function listed(tool: McpTool): ListedTool {
+  return {
+    name: tool.name,
+    description: tool.description,
+    inputSchema: zodToJsonSchema(inputWithWorkspace(tool)),
+    annotations: tool.annotations,
+  };
 }
 
 /**
@@ -3930,12 +3969,7 @@ export function listMcpTools(
     dayFocus?: boolean;
     blocking?: boolean;
   } = {}
-): {
-  name: string;
-  description: string;
-  inputSchema: JsonSchema;
-  annotations?: McpToolAnnotations;
-}[] {
+): ListedTool[] {
   const admin = scopes.includes(ADMIN_READ_SCOPE);
   return MCP_TOOLS.filter(
     (tool) =>
@@ -3949,10 +3983,5 @@ export function listMcpTools(
       // Only an explicit false hides them: the public server card lists all.
       (options.dayPlan !== false || !isDayPlanTool(tool)) &&
       (options.dayFocus !== false || !isDayFocusTool(tool))
-  ).map((tool) => ({
-    name: tool.name,
-    description: tool.description,
-    inputSchema: zodToJsonSchema(inputWithWorkspace(tool)),
-    annotations: tool.annotations,
-  }));
+  ).map(listed);
 }

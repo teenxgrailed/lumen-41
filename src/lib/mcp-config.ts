@@ -58,15 +58,26 @@ export function mcpResource(): string {
 }
 
 /**
+ * The same server with a short list of tools, for people who add Needt from the
+ * Claude directory: `https://mcp.needt.app/claude`. A protected resource of its
+ * own, because a client compares `resource` with the address it was given.
+ */
+export function mcpShortResource(): string {
+  return `${new URL(mcpResource()).origin}/claude`;
+}
+
+/**
  * Every URL that names the one protected resource: the canonical identifier
  * plus the older `<NEXTAUTH_URL origin>/api/mcp` that people already added as
- * a connector. Tokens issued for either work at both endpoints. Metadata and
- * challenges only ever advertise the canonical one.
+ * a connector, and the short-list address. Tokens issued for any work at all of
+ * them. Metadata and challenges name the address that was asked.
  */
 export function mcpResourceAliases(): string[] {
   const appOrigin = new URL(cleanUrl(process.env.NEXTAUTH_URL, DEFAULT_ISSUER))
     .origin;
-  return Array.from(new Set([mcpResource(), `${appOrigin}/api/mcp`]));
+  return Array.from(
+    new Set([mcpResource(), `${appOrigin}/api/mcp`, mcpShortResource()])
+  );
 }
 
 /** Whether `resource` is the canonical resource or an alias of it, exactly. */
@@ -93,18 +104,21 @@ export function oauthIssuer(): string {
  * RFC 9728 metadata URL for the canonical resource: the well-known prefix is
  * inserted before the resource's path (`/mcp`).
  */
-export function mcpResourceMetadataUrl(): string {
-  const resource = new URL(mcpResource());
+export function mcpResourceMetadataUrl(of: string = mcpResource()): string {
+  const resource = new URL(of);
   const path = resource.pathname === "/" ? "" : resource.pathname;
   return `${resource.origin}/.well-known/oauth-protected-resource${path}`;
 }
 
 /** The body of the protected resource metadata document. */
-export function mcpResourceMetadata() {
+export function mcpResourceMetadata(resource: string = mcpResource()) {
   return {
-    resource: mcpResource(),
+    resource,
     authorization_servers: [oauthIssuer()],
-    scopes_supported: [...PUBLIC_MCP_SCOPES],
+    // The short list has no admin tools, so its address does not name the scope.
+    scopes_supported: PUBLIC_MCP_SCOPES.filter(
+      (scope) => resource !== mcpShortResource() || scope !== ADMIN_READ_SCOPE
+    ),
     bearer_methods_supported: ["header"],
     resource_name: "Needt",
     resource_documentation: MCP_DOCUMENTATION_URL,
@@ -121,8 +135,8 @@ export function challengeScope(required: readonly string[] = []): string {
 }
 
 /** `WWW-Authenticate` for a request without a usable token. */
-export function bearerChallenge(): string {
-  return `Bearer resource_metadata="${mcpResourceMetadataUrl()}", scope="${challengeScope()}"`;
+export function bearerChallenge(resource?: string): string {
+  return `Bearer resource_metadata="${mcpResourceMetadataUrl(resource)}", scope="${challengeScope()}"`;
 }
 
 /**
@@ -130,7 +144,8 @@ export function bearerChallenge(): string {
  * is only asked for when the call is about mail.
  */
 export function insufficientScopeChallenge(
-  required: readonly string[]
+  required: readonly string[],
+  resource?: string
 ): string {
-  return `Bearer error="insufficient_scope", scope="${challengeScope(required)}", resource_metadata="${mcpResourceMetadataUrl()}"`;
+  return `Bearer error="insufficient_scope", scope="${challengeScope(required)}", resource_metadata="${mcpResourceMetadataUrl(resource)}"`;
 }

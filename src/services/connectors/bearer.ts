@@ -134,7 +134,10 @@ export function hasScopes(auth: BearerAuth, required: readonly McpScope[]) {
 }
 
 /** 403 for a valid token that lacks a scope, naming every scope there is. */
-export function insufficientScopeResponse(required: readonly McpScope[]) {
+export function insufficientScopeResponse(
+  required: readonly McpScope[],
+  resource?: string
+) {
   return NextResponse.json(
     {
       error: "insufficient_scope",
@@ -143,7 +146,9 @@ export function insufficientScopeResponse(required: readonly McpScope[]) {
     },
     {
       status: 403,
-      headers: { "WWW-Authenticate": insufficientScopeChallenge(required) },
+      headers: {
+        "WWW-Authenticate": insufficientScopeChallenge(required, resource),
+      },
     }
   );
 }

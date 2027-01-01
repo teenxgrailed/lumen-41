@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { mcpResource, mcpResourceMetadata } from "@/lib/mcp-config";
+import {
+  mcpResource,
+  mcpResourceMetadata,
+  mcpShortResource,
+} from "@/lib/mcp-config";
 
 type RouteContext = { params: Promise<{ path?: string[] }> };
 
@@ -9,19 +13,20 @@ type RouteContext = { params: Promise<{ path?: string[] }> };
  *
  * Served at `/.well-known/oauth-protected-resource` and at the path-suffixed
  * form for the canonical resource (`…/oauth-protected-resource/mcp`), on the
- * MCP host and on the app host. Only the canonical resource is described:
- * OAuth tokens are minted for `https://mcp.needt.app/mcp`, so OAuth clients
- * connect there. The app host's `/api/mcp` runs the same handler and accepts
+ * MCP host and on the app host; `…/claude` describes the short-list address.
+ * OAuth clients connect to one of the two. The app host's `/api/mcp` runs the same handler and accepts
  * the same tokens (and personal ones); it simply has no metadata of its own.
  */
 export async function GET(_request: NextRequest, { params }: RouteContext) {
   const { path = [] } = await params;
   const suffix = path.join("/");
-  const resourcePath = new URL(mcpResource()).pathname.replace(/^\//, "");
-  if (suffix && suffix !== resourcePath) {
+  const resource = [mcpResource(), mcpShortResource()].find(
+    (url) => !suffix || new URL(url).pathname === `/${suffix}`
+  );
+  if (!resource) {
     return NextResponse.json({ error: "not_found" }, { status: 404 });
   }
-  return NextResponse.json(mcpResourceMetadata(), {
+  return NextResponse.json(mcpResourceMetadata(resource), {
     headers: {
       "Cache-Control": "public, max-age=3600",
       "Access-Control-Allow-Origin": "*",
