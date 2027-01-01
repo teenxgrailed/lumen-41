@@ -2,12 +2,19 @@
  * The reschedule dry run against PostgreSQL: it counts what the real run then
  * does, and writes nothing. Runs with SCHEDULING_INTEGRATION=1.
  */
-import { planScheduleForUser } from "@/services/scheduling/TaskSchedulingService";
+import {
+  planScheduleForUser,
+  scheduleAllTasksForUser,
+} from "@/services/scheduling/TaskSchedulingService";
 
 import { addDays, newDate } from "@/lib/date-utils";
 import { prisma } from "@/lib/prisma";
 
-import { getAdminReschedulePreview } from "../reschedule-preview";
+import {
+  type Rerun,
+  countRerun,
+  getAdminReschedulePreview,
+} from "../reschedule-preview";
 
 jest.mock("@/lib/logger", () => ({
   logger: {
@@ -137,5 +144,107 @@ describeIntegration("reschedule preview with PostgreSQL", () => {
     recording = false;
     expect(plan.cutIds.length).toBeGreaterThan(0);
     expect(written).toEqual([]);
+  });
+
+  it("predicts the run after a written one, and shows what an hour moves", async () => {
+    const other = `${PREFIX}again-${Date.now()}`;
+    await prisma.user.create({
+      data: {
+        id: other,
+        email: `${other}@people.dev`,
+        userSettings: { create: { timeZone: "UTC" } },
+        autoScheduleSettings: {
+          create: {
+            workDays: "[0,1,2,3,4,5,6]",
+            workHourStart: 9,
+            workHourEnd: 17,
+          },
+        },
+      },
+    });
+    const workspace = await prisma.workspace.create({
+      data: { name: "p", kind: "PERSONAL", personalOwnerId: other },
+    });
+    // More than Free plans in a month, so the limit is part of both plans.
+    await prisma.task.createMany({
+      data: Array.from({ length: 15 }, (_, i) => ({
+        title: `task ${i}`,
+        status: "todo",
+        userId: other,
+        assigneeId: other,
+        workspaceId: workspace.id,
+        isAutoScheduled: true,
+        duration: 60,
+        createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)),
+      })),
+    });
+    // Meetings: timed blocks pinned by hand hold their time.
+    const tomorrow = addDays(newDate(), 1).toISOString().slice(0, 10);
+    for (const hour of ["10", "13", "15"]) {
+      const start = new Date(`${tomorrow}T${hour}:00:00.000Z`);
+      await prisma.task.create({
+        data: {
+          title: `meeting ${hour}`,
+          status: "todo",
+          userId: other,
+          assigneeId: other,
+          workspaceId: workspace.id,
+          scheduledStart: start,
+          scheduledEnd: new Date(start.getTime() + 3_600_000),
+        },
+      });
+    }
+
+    // Moments well ahead of the clock, in and out of work hours.
+    const day = addDays(newDate(), 2).toISOString().slice(0, 10);
+    const morning = new Date(`${day}T10:00:00.000Z`);
+    const hourOn = new Date(morning.getTime() + 3_600_000);
+    const first = await planScheduleForUser(other);
+    const assume = {
+      movableIds: first.movableIds,
+      cutIds: first.cutIds,
+      blocks: first.result.blocks,
+      at: first.now,
+    };
+    const predicted = await planScheduleForUser(other, {
+      now: morning,
+      assume,
+    });
+    await scheduleAllTasksForUser(other);
+    const real = await planScheduleForUser(other, { now: morning });
+    const times = (plan: typeof real) =>
+      plan.result.blocks
+        .map((block) => `${block.taskId} ${block.start.toISOString()}`)
+        .sort();
+    expect(times(predicted)).toEqual(times(real));
+    expect([...predicted.cutIds].sort()).toEqual([...real.cutIds].sort());
+
+    // The same moment twice moves nothing.
+    const written = {
+      movableIds: real.movableIds,
+      cutIds: real.cutIds,
+      blocks: real.result.blocks,
+      at: real.now,
+    };
+    const same: Rerun = { checked: 0, movedAgain: 0 };
+    countRerun(
+      same,
+      real,
+      await planScheduleForUser(other, { now: morning, assume: written })
+    );
+    expect(same.checked).toBeGreaterThan(0);
+    expect(same.movedAgain).toBe(0);
+
+    // An hour later the engine packs everything again from the new moment, so
+    // tasks whose time has not come move too. This states what it does today.
+    const ahead: Rerun = { checked: 0, movedAgain: 0 };
+    countRerun(
+      ahead,
+      real,
+      await planScheduleForUser(other, { now: hourOn, assume: written }),
+      hourOn
+    );
+    expect(ahead.checked).toBeGreaterThan(0);
+    expect(ahead.movedAgain).toBeGreaterThan(0);
   });
 });

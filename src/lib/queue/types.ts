@@ -62,6 +62,8 @@ export type ReminderJobData =
   | { kind: "habits" }
   /** The 20:00 "habits left today" push (flag `habit_evening_push`). */
   | { kind: "habit-evening" }
+  /** The next seven days of every habit (flag `habit_slots`). */
+  | { kind: "habit-slots" }
   /** The nightly Someday sweep (flags `day_plan` and `someday_sweep`). */
   | { kind: "someday-sweep" }
   | { kind: "channel-update-cleanup" }

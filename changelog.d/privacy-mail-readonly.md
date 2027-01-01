@@ -1,0 +1,1 @@
+- Privacy Notice: mail is read-only at every provider, and disconnecting a mailbox deletes its password or tokens.

@@ -1,5 +1,6 @@
 import {
   BillingProvider,
+  MailAccountStatus,
   type MailProvider,
   Prisma,
   SubscriptionPlan,
@@ -7,7 +8,11 @@ import {
 } from "@prisma/client";
 
 import { endOfMonth, newDate, startOfMonth } from "@/lib/date-utils";
-import { PLAN_LIMITS, SETUP_TASK_SOURCE } from "@/lib/plan-limits";
+import {
+  HABIT_TASK_SOURCE,
+  PLAN_LIMITS,
+  SETUP_TASK_SOURCE,
+} from "@/lib/plan-limits";
 import { prisma } from "@/lib/prisma";
 import { openTaskWhere } from "@/lib/tasks/open-task";
 
@@ -176,10 +181,14 @@ export async function withHabitSlot<T>(
 
 /**
  * The setup's own tasks do not use up the month's planned tasks: they are the
- * example of what planning does, and on Free they alone could fill it.
+ * example of what planning does, and on Free they alone could fill it. Nor do
+ * the days a habit holds, which are made by Needt, not typed.
  */
-const NOT_FROM_SETUP = {
-  OR: [{ source: null }, { source: { not: SETUP_TASK_SOURCE } }],
+const COUNTED_SOURCE = {
+  OR: [
+    { source: null },
+    { source: { notIn: [SETUP_TASK_SOURCE, HABIT_TASK_SOURCE] } },
+  ],
 };
 
 export async function canAutoScheduleMore(
@@ -193,7 +202,7 @@ export async function canAutoScheduleMore(
         userId,
         ...openTaskWhere(),
         isSample: false,
-        AND: [NOT_FROM_SETUP],
+        AND: [COUNTED_SOURCE],
         lastScheduled: {
           gte: startOfMonth(now),
           lte: endOfMonth(now),
@@ -205,13 +214,21 @@ export async function canAutoScheduleMore(
   return limitStatus(plan, PLAN_LIMITS[plan].autoScheduledTasks, used);
 }
 
+/**
+ * Whether another mailbox fits the plan. Only connected ones count: a
+ * disconnected row is kept for its messages. `existingIdentity` is the mailbox
+ * being (re)authorised; repairing a counted one is not an addition, bringing a
+ * disconnected one back is.
+ */
 export async function canAddMailbox(
   userId: string,
   existingIdentity?: { provider: MailProvider; address: string }
 ): Promise<LimitStatus> {
   const [plan, used, existing] = await Promise.all([
     getPlan(userId),
-    prisma.mailAccount.count({ where: { userId } }),
+    prisma.mailAccount.count({
+      where: { userId, status: { not: MailAccountStatus.DISCONNECTED } },
+    }),
     existingIdentity
       ? prisma.mailAccount.findUnique({
           where: {
@@ -221,12 +238,12 @@ export async function canAddMailbox(
               address: existingIdentity.address,
             },
           },
-          select: { id: true },
+          select: { status: true },
         })
       : null,
   ]);
   const status = limitStatus(plan, PLAN_LIMITS[plan].mailboxes, used);
-  return existing
+  return existing && existing.status !== MailAccountStatus.DISCONNECTED
     ? { ...status, allowed: true, upgradeRequired: false }
     : status;
 }
