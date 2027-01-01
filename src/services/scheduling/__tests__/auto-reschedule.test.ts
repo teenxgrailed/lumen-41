@@ -1,4 +1,4 @@
-import { sweepAutoReschedule } from "../auto-reschedule";
+import { replanOnReturn, sweepAutoReschedule } from "../auto-reschedule";
 
 const findFlag = jest.fn();
 const findUsers = jest.fn();
@@ -8,7 +8,7 @@ const enqueue = jest.fn();
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     featureFlag: { findUnique: () => findFlag() },
-    user: { findMany: () => findUsers() },
+    user: { findMany: (args: unknown) => findUsers(args) },
   },
 }));
 jest.mock("@/lib/feature-flags", () => ({
@@ -37,5 +37,25 @@ describe("the scheduled replan", () => {
     enabled.mockImplementation(async (_key: string, id: string) => id === "b");
     await expect(sweepAutoReschedule()).resolves.toEqual({ queued: 1 });
     expect(enqueue.mock.calls).toEqual([["b"]]);
+  });
+
+  it("only asks for people seen in the last 14 days", async () => {
+    findFlag.mockResolvedValue({ key: "auto_reschedule" });
+    enabled.mockResolvedValue(false);
+    const before = Date.now();
+    await sweepAutoReschedule();
+    const since = findUsers.mock.calls[0][0].where.lastActiveAt.gte as Date;
+    expect(before - since.getTime()).toBeLessThanOrEqual(14 * 86_400_000);
+    expect(before - since.getTime()).toBeGreaterThan(13.9 * 86_400_000);
+  });
+
+  it("plans a returning person at once, only with the flag", async () => {
+    findFlag.mockResolvedValue(null);
+    await replanOnReturn("a");
+    expect(enqueue).not.toHaveBeenCalled();
+    findFlag.mockResolvedValue({ key: "auto_reschedule" });
+    enabled.mockResolvedValue(true);
+    await replanOnReturn("a");
+    expect(enqueue.mock.calls).toEqual([["a"]]);
   });
 });
