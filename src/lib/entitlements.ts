@@ -95,7 +95,10 @@ export function effectiveSubscriptionPlan(
   return SubscriptionPlan.FREE;
 }
 
-type EntitlementDb = Pick<Prisma.TransactionClient, "user" | "habit">;
+type EntitlementDb = Pick<
+  Prisma.TransactionClient,
+  "user" | "habit" | "bookingPage"
+>;
 
 export async function getPlan(
   userId: string,
@@ -315,13 +318,31 @@ export async function canAddTaskReminder(
 }
 
 export async function canCreateBookingPage(
-  userId: string
+  userId: string,
+  db: EntitlementDb = prisma
 ): Promise<LimitStatus> {
   const [plan, used] = await Promise.all([
-    getPlan(userId),
-    prisma.bookingPage.count({ where: { userId, isActive: true } }),
+    getPlan(userId, db),
+    db.bookingPage.count({ where: { userId, isActive: true } }),
   ]);
   return limitStatus(plan, PLAN_LIMITS[plan].bookingPages, used);
+}
+
+/** The booking page allowance and the write in one step, as `withHabitSlot`. */
+export async function withBookingPageSlot<T>(
+  userId: string,
+  write: (tx: Prisma.TransactionClient) => Promise<T>
+): Promise<
+  { allowed: true; value: T } | { allowed: false; entitlement: LimitStatus }
+> {
+  return prisma.$transaction(async (tx) => {
+    await tx.$executeRaw(
+      Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${`needt-booking-page-limit:${userId}`}, 0))`
+    );
+    const entitlement = await canCreateBookingPage(userId, tx);
+    if (!entitlement.allowed) return { allowed: false, entitlement } as const;
+    return { allowed: true, value: await write(tx) } as const;
+  });
 }
 
 export async function canUseAdvancedNudges(userId: string) {

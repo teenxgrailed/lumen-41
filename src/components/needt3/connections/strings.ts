@@ -15,6 +15,24 @@ export const strings = {
     "Read and write your Needt data from scripts and other tools with a personal access token.",
   apiMcpUrl: "MCP server URL",
   apiDocs: "Connector API docs",
+  webhookLabel: "Webhook",
+  webhookSave: "Save",
+  webhookClear: "Clear",
+  webhookSaved: "Webhook saved",
+  webhookCleared: "Webhook cleared",
+  webhookBad: "Enter a full address, like https://example.com/hook.",
+  webhookSaveFailed: "Couldn't save the address. Try again.",
+  webhookLoadFailed: "Couldn't load the webhook.",
+  webhookNote: (on: {
+    webhookSchedule: boolean;
+    webhookTaskComplete: boolean;
+  }) => {
+    const when = [
+      on.webhookTaskComplete ? "you complete a task" : null,
+      on.webhookSchedule ? "the schedule changes" : null,
+    ].filter(Boolean);
+    return `Needt posts to this address when ${when.join(" or ")}.`;
+  },
 
   // Google Tasks: the lists to import
   tasksTitle: "Google Tasks lists",
