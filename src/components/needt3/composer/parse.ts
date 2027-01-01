@@ -27,7 +27,7 @@ import {
 
 import { toLocalDateKey } from "@/lib/date-utils";
 import { addDays, addMinutes, hhmm, weekday } from "@/lib/needt3/derive";
-import type { V3Priority, V3Project, V3TaskPatch } from "@/lib/needt3/map";
+import type { V3NewTask, V3Priority, V3Project } from "@/lib/needt3/map";
 import { projectColor } from "@/lib/needt3/project-color";
 
 export type { CoFacetKind, CoKind, CoMark };
@@ -543,7 +543,7 @@ const EVENT_DEFAULT_LENGTH = 60;
 export type ComposerDraft =
   | {
       kind: "task";
-      task: V3TaskPatch & { title: string };
+      task: V3NewTask;
       parts: string[];
     }
   | {
@@ -628,7 +628,7 @@ export function composerDraft(
       },
     };
   }
-  const task: V3TaskPatch & { title: string } = {
+  const task: V3NewTask = {
     title: p.title,
     projectId,
     estimatedMinutes: est,

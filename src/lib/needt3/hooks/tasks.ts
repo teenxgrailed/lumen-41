@@ -18,6 +18,7 @@ import {
   type ApiTask,
   type ApiTaskPart,
   type ApiTaskWait,
+  type V3NewTask,
   type V3Task,
   type V3TaskPart,
   type V3TaskPatch,
@@ -259,7 +260,7 @@ export function useDeleteTaskForever() {
 }
 
 interface CreateVars {
-  draft: V3TaskPatch & { title: string };
+  draft: V3NewTask;
 }
 
 /** Create a task. Undo removes the task it created. */

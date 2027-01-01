@@ -189,14 +189,14 @@ type Sched = Pick<
   V3Task,
   | "isFixed"
   | "auto"
-  | "dueDate"
   | "chunk"
   | "splitAllowed"
   | "deadline"
   | "hardDeadline"
   | "scheduleId"
   | "scheduledStart"
->;
+> &
+  Partial<Pick<V3Task, "dueDate">>;
 
 /** Placement: Fixed = scheduleLocked; Auto lets Needt move it. */
 export const fixedPatch = (fixed: boolean): V3TaskPatch =>

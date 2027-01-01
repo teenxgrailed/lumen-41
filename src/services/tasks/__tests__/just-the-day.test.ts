@@ -87,7 +87,9 @@ jest.mock("@/lib/logger", () => ({
   },
 }));
 
-type Mocks = Record<string, Record<string, jest.Mock>>;
+type Mocks = Record<string, Record<string, jest.Mock>> & {
+  $transaction: jest.Mock;
+};
 const db = prisma as unknown as Mocks;
 const workspace = {
   enabled: true,
@@ -133,7 +135,7 @@ async function fromApp(body: Record<string, unknown>) {
       ...body,
     })
   );
-  expect(res.status).toBe(200);
+  expect(res!.status).toBe(200);
   return rows().at(-1);
 }
 
@@ -271,7 +273,7 @@ describe("Just the day: the app and documents", () => {
 
 describe("Just the day: the setting", () => {
   it("is saved without touching any task", async () => {
-    db.$transaction.mockImplementation(async (run) =>
+    db.$transaction.mockImplementation(async (run: (tx: unknown) => unknown) =>
       run({
         userSettings: db.userSettings,
         $executeRaw: jest.fn().mockResolvedValue(1),
@@ -280,7 +282,7 @@ describe("Just the day: the setting", () => {
     const res = await patchSettings(
       request("/api/user-settings", "PATCH", { prefs: { newTasks: "day" } })
     );
-    expect(res.status).toBe(200);
+    expect(res!.status).toBe(200);
     expect(db.task.update).not.toHaveBeenCalled();
     expect(db.task.updateMany).not.toHaveBeenCalled();
   });
@@ -289,7 +291,7 @@ describe("Just the day: the setting", () => {
     const res = await patchSettings(
       request("/api/user-settings", "PATCH", { prefs: { newTasks: "no" } })
     );
-    expect(res.status).toBe(400);
+    expect(res!.status).toBe(400);
     expect(db.$transaction).not.toHaveBeenCalled();
   });
 });

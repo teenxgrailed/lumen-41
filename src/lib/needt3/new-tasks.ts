@@ -49,7 +49,8 @@ export function dayWord(day: string, today: string): string {
  * `today` is given only for a person on "Just the day".
  */
 export function placementWord(
-  t: Pick<V3Task, "isFixed" | "auto" | "scheduledStart" | "dueDate">,
+  t: Pick<V3Task, "isFixed" | "auto" | "scheduledStart"> &
+    Partial<Pick<V3Task, "dueDate">>,
   today: string | null
 ): string {
   const placement = placementOf(t);

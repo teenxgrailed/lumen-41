@@ -459,10 +459,14 @@ export type V3TaskPatch = Partial<
     | "fullTimeOn"
     | "fullTimeAuto"
   >
-> & {
+>;
+
+/** What a new task is created from. */
+export type V3NewTask = V3TaskPatch & {
+  title: string;
   /**
-   * On a new task: the app put today there because nobody named a day, so
-   * "Just the day" may pick one with room instead.
+   * The app put today there because nobody named a day, so "Just the day" may
+   * pick one with room instead.
    */
   dayByDefault?: boolean;
 };
