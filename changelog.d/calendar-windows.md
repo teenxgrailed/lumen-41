@@ -1,0 +1,1 @@
+- Outlook and CalDAV: the calendar keeps looking ahead as months pass, a server error no longer empties a CalDAV calendar, and an event that comes back is shown again.

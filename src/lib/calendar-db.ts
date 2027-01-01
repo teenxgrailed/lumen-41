@@ -3,13 +3,13 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 
 import { calendarProviderNeedsReconnect } from "@/lib/calendar-connection-status";
+import {
+  type CalendarSyncWindow,
+  insideSyncWindow,
+} from "@/lib/calendar-sync-window";
 import { REMOVED_UPSTREAM } from "@/lib/calendar-tombstone";
 import { newDate } from "@/lib/date-utils";
-import {
-  type GoogleSyncWindow,
-  insideGoogleWindow,
-  staysArchived,
-} from "@/lib/google-sync-window";
+import { staysArchived } from "@/lib/google-sync-window";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { nextSyncAttemptAfterFailure } from "@/lib/sync-backoff";
@@ -219,7 +219,7 @@ export async function persistGoogleCalendarEvents(options: {
   events: CalendarEventSyncInput[];
   deletedExternalIds?: string[];
   /** `events` is everything Google has in this window: archive the rest of it. */
-  replaceWindow?: GoogleSyncWindow;
+  replaceWindow?: CalendarSyncWindow;
 }): Promise<void> {
   const { feedId, deletedExternalIds = [], replaceWindow } = options;
   // Google can list an event twice when the calendar changes between two
@@ -243,7 +243,7 @@ export async function persistGoogleCalendarEvents(options: {
               receivedExternalIds.length > 0
                 ? { notIn: receivedExternalIds }
                 : { not: null },
-            ...insideGoogleWindow(replaceWindow),
+            ...insideSyncWindow(replaceWindow),
           },
           data: archived,
         });

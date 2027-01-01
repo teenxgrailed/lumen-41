@@ -6,13 +6,10 @@ import {
   recordCalendarFeedSyncFailure,
   updateCalendarFeedSyncState,
 } from "@/lib/calendar-db";
+import { currentSyncToken, packSyncToken } from "@/lib/calendar-sync-window";
 import { createAllDayDate, newDate } from "@/lib/date-utils";
 import { getGoogleCalendarClient } from "@/lib/google-calendar";
-import {
-  currentSyncToken,
-  getGoogleSyncWindow,
-  packSyncToken,
-} from "@/lib/google-sync-window";
+import { getGoogleSyncWindow } from "@/lib/google-sync-window";
 import { logger } from "@/lib/logger";
 
 const LOG_SOURCE = "GoogleSync";

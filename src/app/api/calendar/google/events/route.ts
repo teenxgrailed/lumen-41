@@ -10,6 +10,7 @@ import {
   getEvent,
   validateEvent,
 } from "@/lib/calendar-db";
+import { insideSyncWindow } from "@/lib/calendar-sync-window";
 import { REMOVED_UPSTREAM } from "@/lib/calendar-tombstone";
 import { createAllDayDate, newDate } from "@/lib/date-utils";
 import getGoogleEvent, {
@@ -17,11 +18,7 @@ import getGoogleEvent, {
   deleteGoogleEvent,
   updateGoogleEvent,
 } from "@/lib/google-calendar";
-import {
-  getGoogleSyncWindow,
-  insideGoogleWindow,
-  staysArchived,
-} from "@/lib/google-sync-window";
+import { getGoogleSyncWindow, staysArchived } from "@/lib/google-sync-window";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 
@@ -113,7 +110,7 @@ async function writeEventToDatabase(
           ? { externalEventId: { notIn: instanceIds } }
           : {}),
         // Instances are only fetched for this window.
-        ...insideGoogleWindow(getGoogleSyncWindow()),
+        ...insideSyncWindow(getGoogleSyncWindow()),
       },
       data: { archivedAt: newDate(), syncStatus: REMOVED_UPSTREAM },
     });
