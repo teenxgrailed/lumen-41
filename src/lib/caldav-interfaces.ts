@@ -23,6 +23,9 @@ export interface ICalRRule {
 export interface ExtendedDAVClient {
   fetchPrincipalUrl: () => Promise<string>;
   fetchCalendars: () => Promise<DAVCalendar[]>;
+  fetchCalendarObjects: (params: {
+    calendar: { url: string };
+  }) => Promise<Array<{ url: string; data?: unknown }>>;
   calendarQuery: (params: CalendarQueryParams) => Promise<DAVResponse[]>;
   propfind: (params: {
     url: string;
