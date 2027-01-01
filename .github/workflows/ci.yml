@@ -206,6 +206,7 @@ jobs:
           CLEANUP_INTEGRATION: "1"
           SCHEDULING_INTEGRATION: "1"
           BOOKING_INTEGRATION: "1"
+          OUTLOOK_INTEGRATION: "1"
       - run: npm run build:collaboration
       - run: npm run check:collaboration-runtime
 

@@ -35,11 +35,14 @@ const RESEND_SECONDS = 60;
 export function AddEmailScreen({
   linksFor,
   onSignOut,
+  signOutNote,
   initialUi = "desktop",
   uiForced = false,
 }: {
   linksFor: (email: string) => { label: string; href: string }[];
   onSignOut: () => void;
+  /** Why the last "Sign out" did nothing. */
+  signOutNote?: string | null;
   initialUi?: PhoneUi;
   uiForced?: boolean;
 }) {
@@ -163,6 +166,11 @@ export function AddEmailScreen({
         ) : failure ? (
           <LinkNote face={face} tone="attention">
             {ADD_EMAIL_NOTES[failure]}
+          </LinkNote>
+        ) : null}
+        {signOutNote ? (
+          <LinkNote face={face} tone="attention">
+            {signOutNote}
           </LinkNote>
         ) : null}
         {failure === "recent" ? (

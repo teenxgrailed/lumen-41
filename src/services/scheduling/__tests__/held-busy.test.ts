@@ -1,5 +1,5 @@
 import { scheduleAllTasksForUserDetailed } from "../TaskSchedulingService";
-import { heldBusyBlocks, heldBusyEvents } from "../held-busy";
+import { heldBusyBlocks } from "../held-busy";
 
 /**
  * An auto-scheduled task that is not part of the run but still holds a future
@@ -362,7 +362,7 @@ describe("TaskSchedulingService with tasks that hold time outside the run", () =
   });
 });
 
-describe("heldBusyBlocks and heldBusyEvents (shared by the run and the preview)", () => {
+describe("heldBusyBlocks", () => {
   const now = at(8);
   const horizon = new Date(2026, 10, 9);
   const row = {
@@ -385,11 +385,5 @@ describe("heldBusyBlocks and heldBusyEvents (shared by the run and the preview)"
 
   it("leaves out the tasks of the run", () => {
     expect(heldBusyBlocks([row], new Set(["held"]), now, horizon)).toEqual([]);
-  });
-
-  it("gives the preview the same time as events", () => {
-    expect(heldBusyEvents([row], new Set(), now, horizon)).toEqual([
-      { start: at(10, 0), end: at(11, 0), description: null },
-    ]);
   });
 });

@@ -1,3 +1,5 @@
+import { pageCollaborationDraftKey } from "@/services/pages/page-collaboration-protocol";
+
 export const OFFLINE_SCHEMA_VERSION = 2;
 
 export interface NeedtOfflineScope {
@@ -137,12 +139,37 @@ export async function canReachNeedt(): Promise<boolean> {
 }
 
 /**
- * Gives changes saved offline one short chance to reach the server. Says
- * whether something is still on this device only: signing out would lose it.
+ * A page edit stays in localStorage until the server has confirmed it
+ * (PageWorkspace). The `:held` copy, set aside after a change made elsewhere,
+ * is offered only once and never read again, so it does not count.
+ */
+function hasUnsavedPageDraft(): boolean {
+  const prefix = pageCollaborationDraftKey("");
+  try {
+    const storage = window.localStorage;
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index);
+      if (key?.startsWith(prefix) && !key.endsWith(":held")) return true;
+    }
+  } catch {
+    // Blocked storage holds no drafts.
+  }
+  return false;
+}
+
+/**
+ * Gives changes saved offline one short chance to reach the server. False when
+ * something is still on this device only: signing out would lose it.
  */
 export async function sendSavedChanges(
   timeoutMs = SIGN_OUT_SYNC_TIMEOUT_MS
 ): Promise<boolean> {
+  const sent = await sendQueuedChanges(timeoutMs);
+  // Read after the send: an open page may have saved its draft meanwhile.
+  return sent && !hasUnsavedPageDraft();
+}
+
+async function sendQueuedChanges(timeoutMs: number): Promise<boolean> {
   try {
     const worker = await activeWorker();
     if (!worker) return true;

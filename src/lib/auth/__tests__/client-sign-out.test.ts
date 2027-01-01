@@ -57,3 +57,11 @@ it("asks before it loses changes that could not be sent", async () => {
   expect(prepareNeedtSignOut).toHaveBeenCalledTimes(1);
   expect(signOut).toHaveBeenCalledWith({ callbackUrl: "/start" });
 });
+
+it("says whether it went on to sign out", async () => {
+  await expect(signOutOfNeedt()).resolves.toBe(true);
+  jest.mocked(sendSavedChanges).mockResolvedValue(false);
+  await expect(signOutOfNeedt()).resolves.toBe(false);
+  jest.mocked(canReachNeedt).mockResolvedValue(false);
+  await expect(signOutOfNeedt()).resolves.toBe(false);
+});

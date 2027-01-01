@@ -46,7 +46,10 @@ export async function GET(request: NextRequest) {
       redirect_uri: redirectUrl,
       scope: MICROSOFT_GRAPH_SCOPES.join(" "),
       response_mode: "query",
-      prompt: "consent",
+      /* Not "consent": a tenant that does not let people approve apps then
+         refuses them even after an administrator approved Needt. Microsoft
+         still asks for consent when there is none yet. */
+      prompt: "select_account",
       state,
     });
 
