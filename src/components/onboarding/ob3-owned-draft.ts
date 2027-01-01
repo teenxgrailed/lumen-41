@@ -10,9 +10,10 @@ import {
   type OnboardingAnswers,
   onboardingAnswersSchema,
 } from "@/lib/onboarding/answers";
-
-export const OWNED_DRAFT_KEY = "ob3-draft-owned";
-const TTL_MS = 24 * 60 * 60 * 1000;
+import {
+  OWNED_DRAFT_KEY,
+  SETUP_DRAFT_TTL_MS,
+} from "@/lib/onboarding/setup-drafts";
 
 const same = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -24,7 +25,11 @@ export function writeOwnedDraft<T extends { a: OnboardingAnswers }>(
   try {
     localStorage.setItem(
       OWNED_DRAFT_KEY,
-      JSON.stringify({ ...draft, email, expires: newDate().getTime() + TTL_MS })
+      JSON.stringify({
+        ...draft,
+        email,
+        expires: newDate().getTime() + SETUP_DRAFT_TTL_MS,
+      })
     );
   } catch {
     /* blocked storage: a new tab asks again */

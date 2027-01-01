@@ -40,6 +40,7 @@ let root: Root;
 beforeEach(async () => {
   jest.mocked(askForReminders).mockClear();
   window.sessionStorage.clear();
+  window.localStorage.clear();
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);

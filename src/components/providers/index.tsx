@@ -7,6 +7,7 @@ import { CustomizationRuntime } from "./CustomizationRuntime";
 import { MotionRuntime } from "./MotionRuntime";
 import { RealtimeSyncProvider } from "./RealtimeSyncProvider";
 import { SessionProvider } from "./SessionProvider";
+import { SetupDraftSweep } from "./SetupDraftSweep";
 import { TanstackQueryProvider } from "./TanstackQueryProvider";
 import { ThemeProvider } from "./ThemeProvider";
 import { WorkspaceProvider } from "./WorkspaceProvider";
@@ -18,6 +19,7 @@ export function Providers({ children }: PropsWithChildren) {
         <CustomizationRuntime>
           <MotionRuntime>
             <SessionProvider>
+              <SetupDraftSweep />
               <WorkspaceProvider>
                 <RealtimeSyncProvider>
                   {children}
