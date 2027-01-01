@@ -1,0 +1,1 @@
+- Connecting an AI before opening Needt: tasks are planned in your own time zone, not UTC.

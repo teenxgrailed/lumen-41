@@ -1,7 +1,8 @@
-import { verifyPageCollaborationToken } from "@/services/pages/page-collaboration-token";
 import { pageIdFromCollaborationDocument } from "@/services/pages/page-collaboration-protocol";
+import { verifyPageCollaborationToken } from "@/services/pages/page-collaboration-token";
 import { PageAccessRole } from "@prisma/client";
 
+import { assertSessionStillLive } from "@/lib/auth/live-session";
 import { type PageAccessActor, resolvePageAccess } from "@/lib/auth/page-auth";
 import { resolveWorkspaceAccess } from "@/lib/auth/workspace-auth";
 
@@ -10,6 +11,7 @@ export type PageCollaborationContext = {
   actor: PageAccessActor;
   pageId: string;
   role: PageAccessRole;
+  sessionVersion: number | null;
 };
 
 export { pageIdFromCollaborationDocument };
@@ -18,7 +20,9 @@ async function resolveCurrentPageCollaborationAccess(input: {
   userId: string;
   workspaceId: string;
   pageId: string;
+  sessionVersion: number | null;
 }) {
+  await assertSessionStillLive(input.userId, input.sessionVersion);
   const workspace = await resolveWorkspaceAccess({
     userId: input.userId,
     requestedWorkspaceId: input.workspaceId,
@@ -31,6 +35,7 @@ async function resolveCurrentPageCollaborationAccess(input: {
     actor,
     pageId: input.pageId,
     role: access.role,
+    sessionVersion: input.sessionVersion,
   };
 }
 
@@ -47,6 +52,7 @@ export async function authenticatePageCollaboration(
     userId: claims.sub,
     workspaceId: claims.workspaceId,
     pageId,
+    sessionVersion: claims.sessionVersion ?? null,
   });
 }
 
@@ -63,5 +69,6 @@ export async function reauthorizePageCollaboration(
     userId: context.actor.userId,
     workspaceId,
     pageId,
+    sessionVersion: context.sessionVersion,
   });
 }

@@ -1,0 +1,1 @@
+- Google Calendar: events of the previous and the next year stay visible when the year changes, and events hidden by the old behaviour come back.

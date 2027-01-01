@@ -19,7 +19,7 @@ const HOUR = 3_600_000;
 const PAGES = [
   { id: "1", title: "Photo shoot checklist", ago: 1, pinned: true },
   { id: "2", title: "German B1 vocabulary", ago: 5, pinned: false },
-  { id: "3", title: "Demesures drop plan", ago: 26, pinned: false },
+  { id: "3", title: "Driftwood drop plan", ago: 26, pinned: false },
   { id: "4", title: "Resale price notes", ago: 50, pinned: false },
 ] as const;
 

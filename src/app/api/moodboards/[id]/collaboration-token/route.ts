@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { issueMoodboardCollaborationToken } from "@/services/moodboards/moodboard-collaboration-token";
 
 import { authenticateRequest } from "@/lib/auth/api-auth";
+import { requestSessionVersion } from "@/lib/auth/live-session";
 import { prisma } from "@/lib/prisma";
 
 const LOG_SOURCE = "MoodboardCollaborationTokenAPI";
@@ -23,7 +24,11 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   const auth = await authenticateRequest(request, LOG_SOURCE);
   if ("response" in auth) return auth.response;
   const { id } = await params;
-  const issued = await issueMoodboardCollaborationToken(auth, id);
+  const issued = await issueMoodboardCollaborationToken(
+    auth,
+    id,
+    await requestSessionVersion(request)
+  );
   if (!issued) {
     return NextResponse.json(
       { error: "Moodboard access denied" },

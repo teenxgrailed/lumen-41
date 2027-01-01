@@ -26,7 +26,7 @@ const DEV_PASSWORD = "Needt-dev-Password1";
 /** Categories carry the colour: the calendar reads a task's first tag. */
 const CATEGORIES = [
   { name: "Resale", color: "#f5c451" },
-  { name: "DEMESURES", color: "#f0565b" },
+  { name: "DRIFTWOOD", color: "#f0565b" },
   { name: "Deutsch", color: "#2dd4bf" },
   { name: "Photo", color: "#82cffa" },
   { name: "Needt", color: "#3cc487" },
@@ -95,14 +95,14 @@ const SEPTEMBER: SeedTask[] = [
   {
     day: 4,
     title: "Правки в tech pack",
-    category: "DEMESURES",
+    category: "DRIFTWOOD",
     hour: 13,
     minutes: 60,
   },
   {
     day: 4,
     title: "Созвон с фабрикой",
-    category: "DEMESURES",
+    category: "DRIFTWOOD",
     hour: 15,
     minutes: 45,
   },
@@ -177,14 +177,14 @@ const SEPTEMBER: SeedTask[] = [
   {
     day: 8,
     title: "Правки лекал",
-    category: "DEMESURES",
+    category: "DRIFTWOOD",
     hour: 17,
     minutes: 60,
   },
   {
     day: 8,
     title: "Счёт от фабрики проверить",
-    category: "DEMESURES",
+    category: "DRIFTWOOD",
     hour: 18,
     minutes: 30,
   },
@@ -242,7 +242,7 @@ const SEPTEMBER: SeedTask[] = [
   },
   {
     day: 14,
-    title: "Съёмка для DEMESURES",
+    title: "Съёмка для DRIFTWOOD",
     category: "Photo",
     hour: 16,
     minutes: 120,
@@ -273,14 +273,14 @@ const SEPTEMBER: SeedTask[] = [
   {
     day: 17,
     title: "Sample от фабрики принять",
-    category: "DEMESURES",
+    category: "DRIFTWOOD",
     hour: 9,
     minutes: 60,
   },
   {
     day: 17,
     title: "Замеры sample",
-    category: "DEMESURES",
+    category: "DRIFTWOOD",
     hour: 10,
     minutes: 45,
   },
@@ -288,7 +288,7 @@ const SEPTEMBER: SeedTask[] = [
   {
     day: 17,
     title: "Написать фабрике правки",
-    category: "DEMESURES",
+    category: "DRIFTWOOD",
     hour: 14,
     minutes: 45,
   },
@@ -362,7 +362,7 @@ const SEPTEMBER: SeedTask[] = [
   {
     day: 23,
     title: "Созвон по ткани",
-    category: "DEMESURES",
+    category: "DRIFTWOOD",
     hour: 18,
     minutes: 30,
   },

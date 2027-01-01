@@ -21,6 +21,8 @@ export type MoodboardCollaborationClaims = {
   moodboardId: string;
   workspaceId: string;
   role: MoodboardAccessRole;
+  /** See `assertSessionStillLive`. Missing in a token issued before this field. */
+  sessionVersion?: number | null;
   exp: number;
   jti: string;
 };
@@ -60,6 +62,8 @@ export function verifyMoodboardCollaborationToken(token: string) {
       !Object.values(MoodboardAccessRole).includes(
         claims.role as MoodboardAccessRole
       ) ||
+      (claims.sessionVersion != null &&
+        typeof claims.sessionVersion !== "number") ||
       typeof claims.exp !== "number" ||
       claims.exp <= now ||
       typeof claims.jti !== "string"
@@ -108,7 +112,8 @@ async function initialState(moodboardId: string) {
 
 export async function issueMoodboardCollaborationToken(
   actor: MoodboardAccessActor,
-  moodboardId: string
+  moodboardId: string,
+  sessionVersion: number | null
 ) {
   const access = await resolveMoodboardAccess(actor, moodboardId);
   if (!access || !actor.workspace) return null;
@@ -120,6 +125,7 @@ export async function issueMoodboardCollaborationToken(
     moodboardId,
     workspaceId: actor.workspace.workspaceId,
     role: access.role,
+    sessionVersion,
     exp: Math.floor(newDate().getTime() / 1_000) + TOKEN_TTL_SECONDS,
     jti: randomBytes(12).toString("hex"),
   };

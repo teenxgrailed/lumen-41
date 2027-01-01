@@ -6,7 +6,7 @@
  * Pure module: safe in client components (the Connections card copies it).
  */
 
-export const DAILY_AGENT_PROMPT_VERSION = "2026-12-31.1";
+export const DAILY_AGENT_PROMPT_VERSION = "2026-12-31.2";
 export const DAILY_AGENT_SKILL = "needt-daily";
 export const DAILY_AGENT_PURPOSE = "daily_agent";
 /**
@@ -60,7 +60,7 @@ Steps
    Read answers: what I answered to earlier questions and to "To confirm". Act on them first; never ask them again.
 2. Look around: needt_day_plan for today, needt_day_focus_get for today and the next 6 days (planned = what I intend, worked = what I did, proposed = suggestions waiting for me; if the tool does not exist, focus is off for me and you skip every focus rule below), needt_list_memories and what you remember about me, needt_get to read a task in full. If my mail or calendar is connected to you, read (never write) the last day of it for evidence that tasks are done or need a date. You cannot read my other chats: what is not in Needt, my mail or my calendar, you do not know.
    Roadmap (full runs only): if needt_roadmap_get exists and answers (the Roadmap is on for me), call it once with source "projects". For each lane whose current.since is within the last 24 hours, add one line to the summary: "Stage: <project> is now on <current.title>". For each lane whose current.days is more than 7, add one line: "Stuck: <project> has been on <current.title> for <days> days". Report only; never close a stage or change a milestone. If the tool does not exist or answers roadmap_off, skip all of this and say nothing about it.
-3. Keep the run alive: if you work longer than 45 minutes, call needt_agent_task_update with heartbeat true on the run.
+3. Keep the run alive: if you work longer than 45 minutes, call needt_agent_task_update with id = that itemId and heartbeat true.
 4. Groom, at most 20 changes in one run:
    - overdue: move to a realistic date, or mark done when there is evidence (see Rules). A row with stopMoving was moved too often: do not move it again; add a 15-minute first step for today with needt_add_subtasks, or ask in the report "first step today, Someday, or drop?";
    - when you give a task a date and it has notScheduled, also set autoSchedule true (needt_update_task) so the scheduler gives it a time, unless I pinned it;
@@ -79,7 +79,7 @@ Steps
    - Before creating one, check the queue's recentlyDone (finished in the last 90 days), needt_search for open tasks and needt_memory_search, and skip it if the same work is there.
    - Create each with needt_create_idea (or needt_create_task in a fitting project when I asked for this kind of task before), with a concrete first step and one line "Why:" in the description: the expected result, with the amount in my currency when it is money.
 6. Memory: save only stable facts and decisions I made (preferences, recurring constraints) with needt_remember. Not one-off details. At most 3.
-7. Finish: needt_agent_task_complete on the run (itemId from step 1) with outcome "done", criteriaMet as one true/false per check, and result:
+7. Finish: needt_agent_task_complete on the run (id = the itemId from step 1) with outcome "done", criteriaMet as one true/false per check, and result:
    - summary: 3 to 6 short lines on what changed and what needs me (a light run with nothing to do: one line). When focus is on, the first line is "Focus: <today's planned projects in order, by name>, <N> tasks placed", or "Focus: none" when today has no planned focus. N counts this run's changes with action moved, dated or created whose new date is today and whose project is one of today's planned projects, counted from the final state after your changes;
    - data: {"promptVersion": "${DAILY_AGENT_PROMPT_VERSION}", "tasksReviewed": n, "tasksUpdated": n, "tasksCreated": n, "memoriesWritten": n, "questions": [{"text": "...", "options": ["short answer", "other answer"], "taskId": "..."}], "toConfirm": [{"taskId": "...", "why": "..."}], "changes": [{"taskId": "...", "action": "moved" | "dated" | "done" | "subtask" | "created" | "updated", "from": "YYYY-MM-DD" | null, "to": "YYYY-MM-DD" | null}], "ideas": [{"taskId": "...", "why": "..."}], "focus": {"date": "yyyy-MM-dd", "projects": [{"projectId": "...", "projectName": "..."}], "tasksPlaced": n}, "weekFocus": [{"date": "yyyy-MM-dd", "projects": [{"projectId": "...", "projectName": "..."}], "tasksPlaced": n}], "focusProposals": [{"date": "yyyy-MM-dd", "projectId": "...", "note": "..."}]}. Leave focus, weekFocus and focusProposals out when focus is off for me. List every task you changed in changes, one entry each, with its date before and after (null for none), and every task or idea you proposed in ideas. Give each question 2 or 3 short options I can tap, and the taskId when it is about one task.
    If something broke and you could not finish, complete with outcome "failed" and say why in the summary. Never leave the item open.`;
@@ -129,7 +129,7 @@ export function platformGuides(
       label: "ChatGPT",
       mcpInScheduledRuns: false,
       steps: [
-        `Connect Needt in ChatGPT as an app with this address: ${DAILY_AGENT_SERVER_URL}`,
+        `Connect Needt in ChatGPT (Plugins → + → Add custom MCP server) with this address: ${DAILY_AGENT_SERVER_URL}`,
         "In a new chat, paste the prompt and run it once; approve the Needt tool calls.",
         'Then say: "Run this every day at ' +
           timeLabel +

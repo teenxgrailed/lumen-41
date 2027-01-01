@@ -1,17 +1,20 @@
-import { CalendarEvent, ConnectedAccount, Prisma } from "@prisma/client";
-import ICAL from "ical.js";
-import { DAVDepth, DAVResponse, createDAVClient } from "tsdav";
-
-import { APP_NAME } from "@/lib/app-config";
-import { openConnectedAccountTokens } from "@/lib/connected-account-secrets";
-import { newDate, newDateFromYMD } from "@/lib/date-utils";
-import { logger } from "@/lib/logger";
-import { prisma } from "@/lib/prisma";
-
 import {
   UnsafeFetchError,
   assertPublicHost,
 } from "@/services/oauth/safe-fetch";
+import { CalendarEvent, ConnectedAccount, Prisma } from "@prisma/client";
+import ICAL from "ical.js";
+import { DAVDepth, DAVResponse } from "tsdav";
+
+import { APP_NAME } from "@/lib/app-config";
+import { newCalDAVClient } from "@/lib/caldav-client";
+import { insideSyncWindow } from "@/lib/calendar-sync-window";
+import { REMOVED_UPSTREAM, isTombstone } from "@/lib/calendar-tombstone";
+import { openConnectedAccountTokens } from "@/lib/connected-account-secrets";
+import { newDate, newDateFromYMD } from "@/lib/date-utils";
+import { logger } from "@/lib/logger";
+import { prisma } from "@/lib/prisma";
+import { PUBLIC_ONLY } from "@/lib/public-dispatcher";
 
 import { CalendarEventWithFeed } from "@/types/calendar";
 
@@ -31,21 +34,7 @@ import {
 
 const LOG_SOURCE = "CalDAVCalendar";
 
-/**
- * `syncStatus` of an event the sync archived because the server no longer
- * returned it. Unlike an event the person deleted (archived with any other
- * status), it is restored when a later sync finds it again.
- */
-export const CALDAV_REMOVED_UPSTREAM = "REMOVED_UPSTREAM";
-
-/** A local deletion the sync must not undo. */
-export function isTombstone(
-  existing: { archivedAt: Date | null; syncStatus?: string | null } | null
-): boolean {
-  return (
-    !!existing?.archivedAt && existing.syncStatus !== CALDAV_REMOVED_UPSTREAM
-  );
-}
+export { isTombstone, REMOVED_UPSTREAM as CALDAV_REMOVED_UPSTREAM };
 
 type CalDAVEvent = CalendarEvent & {
   excludedInstanceStarts?: Date[];
@@ -151,14 +140,15 @@ export class CalDAVCalendarService {
    * later resolve somewhere internal, and event hrefs come from the server's
    * own answers. So each request is limited to the account's own origin (the
    * only place the Basic credentials may go), the host is re-checked as public
-   * right now, and redirects are not followed.
+   * right now and once more as the connection is made, and redirects are not
+   * followed.
    */
   private async davFetch(
     url: string,
     init: RequestInit = {}
   ): Promise<Response> {
     const target = await assertCalDAVRequestUrl(url, this.account.caldavUrl);
-    return fetch(target, { ...init, redirect: "manual" });
+    return fetch(target, { ...PUBLIC_ONLY, ...init, redirect: "manual" });
   }
 
   /**
@@ -176,15 +166,13 @@ export class CalDAVCalendarService {
 
     try {
       // Use type assertion to tell TypeScript this is our extended client type
-      this.client = (await createDAVClient({
-        serverUrl: this.account.caldavUrl,
-        credentials: {
-          username: this.account.caldavUsername || this.account.email,
-          password: this.account.accessToken,
-        },
-        authMethod: "Basic",
-        defaultAccountType: "caldav",
-      })) as unknown as ExtendedDAVClient;
+      const client = newCalDAVClient(
+        this.account.caldavUrl,
+        this.account.caldavUsername || this.account.email,
+        this.account.accessToken
+      );
+      await client.login();
+      this.client = client as unknown as ExtendedDAVClient;
 
       return this.client;
     } catch (error) {
@@ -386,9 +374,37 @@ export class CalDAVCalendarService {
 
     // Fetch calendar objects
     const calendarObjects = await client.calendarQuery(queryParams);
+    await this.assertCalendarAnswered(client, calendarPath, calendarObjects);
 
     // Process the calendar objects to extract master events
     return await this.processCalendarObjects(calendarObjects);
+  }
+
+  /**
+   * tsdav does not throw when the server refuses a query: a failure comes back
+   * as one entry with the unparsed body, and one without a body as an empty
+   * list. Either would read as "this calendar has no events".
+   */
+  private async assertCalendarAnswered(
+    client: ExtendedDAVClient,
+    calendarPath: string,
+    answer: DAVResponse[]
+  ): Promise<void> {
+    const refused = answer.find((entry) => typeof entry.raw === "string");
+    if (refused) {
+      throw new Error(`CalDAV query failed with status ${refused.status}`);
+    }
+    if (answer.length > 0) return;
+    const [calendar] = await client.propfind({
+      url: calendarPath,
+      props: { "d:resourcetype": {} },
+      depth: "0" as DAVDepth,
+    });
+    if (!calendar?.ok || typeof calendar.raw === "string") {
+      throw new Error(
+        `CalDAV calendar did not answer, status ${calendar?.status ?? "none"}`
+      );
+    }
   }
 
   /**
@@ -665,10 +681,18 @@ export class CalDAVCalendarService {
             externalEventIds.length > 0
               ? { notIn: externalEventIds }
               : { not: null },
+          // A series' own row keeps the date it began on, however long ago.
+          OR: [
+            { isMaster: true },
+            insideSyncWindow({
+              timeMin: timeRange.start,
+              timeMax: timeRange.end,
+            }),
+          ],
         },
         // Marked as gone upstream (not deleted by the person), so it comes
         // back if a later sync finds it again.
-        data: { archivedAt: newDate(), syncStatus: CALDAV_REMOVED_UPSTREAM },
+        data: { archivedAt: newDate(), syncStatus: REMOVED_UPSTREAM },
       });
 
       // Process events and update database

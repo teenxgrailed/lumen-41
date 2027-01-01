@@ -47,8 +47,8 @@ The block SHALL render a strip of the seven days of the current week, starting o
 Today and future days SHALL show their planned projects. Past days SHALL show their worked projects. A past day with no worked projects but with planned ones SHALL show the planned marks in a visibly "not confirmed" state, never as if they had been worked. Today SHALL show planned marks, and worked marks as well once any exist. The day panel SHALL name each row "Planned" and "Worked on".
 
 #### Scenario: Past day, worked marked
-- **WHEN** yesterday was planned ["Needt"] and marked worked ["Demesures"]
-- **THEN** yesterday's cell shows Demesures and the panel shows both rows
+- **WHEN** yesterday was planned ["Needt"] and marked worked ["Driftwood"]
+- **THEN** yesterday's cell shows Driftwood and the panel shows both rows
 
 #### Scenario: Past day, not confirmed
 - **WHEN** a past day has planned ["Needt"] and no worked marks
@@ -127,8 +127,8 @@ For the selected day the panel SHALL let the person set the planned list (and, f
 - **THEN** the rotation maps Tuesday to ["Resale"] and future Tuesdays without stored planned focus show it
 
 #### Scenario: Mark worked
-- **WHEN** the person marks "Demesures" as worked for yesterday
-- **THEN** yesterday's cell shows Demesures as worked
+- **WHEN** the person marks "Driftwood" as worked for yesterday
+- **THEN** yesterday's cell shows Driftwood as worked
 
 #### Scenario: Fourth project
 - **WHEN** the person tries to add a fourth project
@@ -143,12 +143,12 @@ For the selected day the panel SHALL let the person set the planned list (and, f
 A day with an open proposal SHALL show a distinct "proposed" state on its cell. The day panel SHALL show each proposal with the project, the agent's note and who proposed it, and "Accept" and "Dismiss". Accepting SHALL add the project to the day's planned list; dismissing SHALL remove the proposal. A proposal SHALL NOT change what the scheduler does until accepted.
 
 #### Scenario: Proposal on a day
-- **WHEN** the daily agent proposed "Demesures" for Friday
+- **WHEN** the daily agent proposed "Driftwood" for Friday
 - **THEN** Friday's cell shows the proposed state and the panel offers Accept and Dismiss with the agent's note
 
 #### Scenario: Accept
 - **WHEN** the person accepts
-- **THEN** Friday's planned list contains Demesures and the proposed state is gone
+- **THEN** Friday's planned list contains Driftwood and the proposed state is gone
 
 #### Scenario: Dismiss
 - **WHEN** the person dismisses

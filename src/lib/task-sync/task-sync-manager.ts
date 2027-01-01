@@ -11,6 +11,7 @@
 import {
   TaskProvider as DbTaskProvider,
   Prisma,
+  Task,
   TaskListMapping,
 } from "@prisma/client";
 
@@ -43,6 +44,53 @@ const LOG_SOURCE = "TaskSyncManager";
 
 function externalTaskSyncKey(externalListId: string, externalTaskId: string) {
   return `${externalListId}\u0000${externalTaskId}`;
+}
+
+type MappedList = TaskListMapping & { provider: DbTaskProvider };
+
+/**
+ * The tasks of the mapped project, and those imported from this list that the
+ * person has since moved to another one: looked for only in the project, a moved
+ * task was imported a second time.
+ */
+function importedOrInProject(mapping: MappedList): Prisma.TaskWhereInput {
+  return {
+    OR: [
+      { projectId: mapping.projectId },
+      {
+        userId: mapping.provider.userId,
+        source: mapping.provider.type,
+        externalListId: mapping.externalListId,
+      },
+    ],
+  };
+}
+
+/** Where a task was imported twice, the lookup keeps the mapped project's. */
+function mappedProjectLast(
+  mapping: MappedList,
+  tasks: TaskWithSync[]
+): TaskWithSync[] {
+  const rank = (task: TaskWithSync) =>
+    Number(task.projectId === mapping.projectId);
+  return tasks.sort((a, b) => rank(a) - rank(b));
+}
+
+/**
+ * What an import writes: the fields the merge took from the provider. The rest
+ * of the row was read before the provider was asked, so writing it back would
+ * undo what the person changed meanwhile. The project is theirs to choose.
+ */
+function incomingFields(
+  merged: Partial<Task>,
+  incoming: Partial<Task>
+): Prisma.TaskUncheckedUpdateInput {
+  return Object.fromEntries(
+    Object.entries(incoming).filter(
+      ([key, value]) =>
+        key !== "projectId" && merged[key as keyof Task] === value
+    )
+  );
 }
 
 /**
@@ -402,10 +450,13 @@ export class TaskSyncManager {
     // Local tasks already linked to this exact provider list. External task IDs
     // are not globally unique across lists: CalDAV collections can contain the
     // same VTODO UID, and other providers can reuse IDs per list.
-    const localTasks = (await prisma.task.findMany({
-      where: { projectId: mapping.projectId },
-      include: { tags: true, project: true },
-    })) as unknown as TaskWithSync[];
+    const localTasks = mappedProjectLast(
+      mapping,
+      (await prisma.task.findMany({
+        where: importedOrInProject(mapping),
+        include: { tags: true, project: true },
+      })) as unknown as TaskWithSync[]
+    );
 
     const localTaskByExternalId = new Map(
       localTasks
@@ -447,13 +498,10 @@ export class TaskSyncManager {
             localTask,
             mappedExternalTask
           );
-          // eslint-disable-next-line @typescript-eslint/no-unused-vars
-          const { tags, project, scheduledBlocks, ...updateData } = mergedData;
-
           await prisma.task.update({
             where: { id: localTask.id },
             data: {
-              ...(updateData as Prisma.TaskUncheckedUpdateInput),
+              ...incomingFields(mergedData, mappedExternalTask),
               externalUpdatedAt: externalTask.lastModified
                 ? newDate(externalTask.lastModified)
                 : externalTask.lastModifiedDateTime
@@ -475,8 +523,9 @@ export class TaskSyncManager {
           // DB-level unique constraint on external task identity.)
           const existing = await prisma.task.findFirst({
             where: {
-              projectId: mapping.projectId,
+              userId: mapping.provider.userId,
               source: mapping.provider.type,
+              externalListId: mapping.externalListId,
               externalTaskId: externalTask.id,
             },
             select: { id: true },
@@ -580,9 +629,7 @@ export class TaskSyncManager {
       // Step 1: Fetch tasks from both sources
       const localTasks = (
         await prisma.task.findMany({
-          where: {
-            projectId: mapping.projectId,
-          },
+          where: importedOrInProject(mapping),
           include: {
             tags: true,
             project: true,
@@ -596,6 +643,7 @@ export class TaskSyncManager {
         isAutoScheduled: task.isAutoScheduled || false,
         scheduleLocked: task.scheduleLocked || false,
       })) as unknown as TaskWithSync[];
+      mappedProjectLast(mapping, localTasks);
 
       // Create lookup maps for tasks
       // We'll use localTaskByExternalId to find local tasks by their external ID
@@ -620,6 +668,7 @@ export class TaskSyncManager {
       let localUnlinkedTasks = localTasks.filter(
         (task) =>
           !task.isArchived &&
+          task.projectId === mapping.projectId &&
           (!task.externalTaskId || task.source !== mapping.provider.type)
       );
 
@@ -891,6 +940,9 @@ export class TaskSyncManager {
       for (const key of deletedTaskKeys) {
         const localTask = localTaskByExternalId.get(key);
         if (!localTask) continue;
+        // Moved to a project of the person's own: theirs to keep, whatever
+        // happens to it at the provider.
+        if (localTask.projectId !== mapping.projectId) continue;
 
         try {
           // Check if this task was recently modified locally
@@ -1069,10 +1121,12 @@ export class TaskSyncManager {
       scheduleLocked: task.scheduleLocked || false,
     } as unknown as TaskWithSync;
 
-    // Skip tasks that don't have an external ID for this provider
+    // Skip tasks that don't have an external ID in this list: one moved here
+    // from another list belongs to that one
     if (
       !taskWithSync.externalTaskId ||
-      taskWithSync.source !== mapping.provider.type
+      taskWithSync.source !== mapping.provider.type ||
+      taskWithSync.externalListId !== mapping.externalListId
     ) {
       return;
     }
@@ -1222,23 +1276,22 @@ export class TaskSyncManager {
         mappedExternalTask
       );
 
-      // Extract and remove nested objects that can't be used directly in the update
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      const { tags, project, scheduledBlocks, ...updateData } = mergedData;
-
       // Update local task with the merged data
       await prisma.task.update({
         where: { id: localTask.id },
         data: {
-          // Use type assertion to handle the TaskUpdateInput type
-          ...(updateData as Prisma.TaskUncheckedUpdateInput),
+          ...incomingFields(mergedData, mappedExternalTask),
           externalUpdatedAt: externalUpdatedAt,
           lastSyncedAt: newDate(),
           syncStatus: "SYNCED",
           syncHash: new TaskChangeTracker().generateTaskHash(localTask),
         },
       });
-    } else if (localUpdatedAt > (localTask.externalUpdatedAt || new Date(0))) {
+    } else if (
+      // A task moved out of the mapped project takes updates, but sends none.
+      localTask.projectId === mapping.projectId &&
+      localUpdatedAt > (localTask.externalUpdatedAt || new Date(0))
+    ) {
       // Local is newer - update external with local data
       logger.debug(
         `Local task ${localTask.id} is newer, updating external task`,

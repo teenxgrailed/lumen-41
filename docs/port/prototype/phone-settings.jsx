@@ -59,7 +59,7 @@ function psShell(props, kind, arg) {
 const psResolve = (v) => (typeof v2pResolveTheme === "function" ? v2pResolveTheme(v) : v === "dark" ? "dark" : "light");
 
 /* ── the person (the desktop's mock, SettingsScreen.jsx ME) ─────────── */
-const PS_ME = { name: "Maksym K.", email: "maksym@needt.app", initials: "MK" };
+const PS_ME = { name: "Marlon K.", email: "marlon@needt.app", initials: "MK" };
 
 /* ── pieces ──────────────────────────────────────────────────────────── */
 /* The coloured glyph tile: a place's own drawing (PkGlyph) or a setting's
@@ -254,7 +254,7 @@ function PsAccount({ ctx }) {
       </PsGroup>
       <PsGroup title="Sign-in methods">
         <PsRow title="Password" desc="Last changed in August." control={<PkButton kind="chip" onClick={note("Change password")}>Change</PkButton>} />
-        <PsRow glyph={<PsGlyph icon="chrome" hue={PS_HUE.blue} />} title="Google" desc="maksym.k@gmail.com" control={<PkButton kind="chip" onClick={note("Disconnect Google")}>Disconnect</PkButton>} />
+        <PsRow glyph={<PsGlyph icon="chrome" hue={PS_HUE.blue} />} title="Google" desc="marlon.k@gmail.com" control={<PkButton kind="chip" onClick={note("Disconnect Google")}>Disconnect</PkButton>} />
         <PsRow glyph={<PsGlyph icon="apple" hue={PS_HUE.ink} />} title="Apple" desc="Not set up" control={<PkButton kind="chip" onClick={note("Connect Apple")}>Connect</PkButton>} />
       </PsGroup>
       <PsGroup title="Devices">

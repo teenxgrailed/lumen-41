@@ -468,11 +468,19 @@ export function AgentsSetup({
           </div>
           <div className="ag-stp">
             <i>1</i>
-            <span>{`Open ${first[1]} and go to its connectors`}</span>
+            <span>
+              {first[0] === "claude"
+                ? "Open Claude → Customize → Connectors"
+                : `Open ${first[1]} and go to its connectors`}
+            </span>
           </div>
           <div className="ag-stp">
             <i>2</i>
-            <span>Add a custom connector and paste this address</span>
+            <span>
+              {first[0] === "claude"
+                ? "Click + Add → Add custom connector and paste this address"
+                : "Add a custom connector and paste this address"}
+            </span>
           </div>
           <div className="ag-url">
             <code data-ag-setup-url="">{CONNECTOR_URL}</code>

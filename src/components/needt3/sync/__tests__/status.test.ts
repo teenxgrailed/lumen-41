@@ -82,7 +82,7 @@ describe("deriveSyncStatus", () => {
 });
 
 describe("otherPeers", () => {
-  const me = { name: "Maks", color: "#111" };
+  const me = { name: "Mark", color: "#111" };
   it("never lists this tab's own state", () => {
     const states = [
       { clientId: 1, user: me },

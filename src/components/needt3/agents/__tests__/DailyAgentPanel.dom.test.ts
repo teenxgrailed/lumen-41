@@ -54,7 +54,7 @@ function view(over: Partial<DailyAgentState> = {}): DailyAgentState {
           taskId: "t1",
           title: "Edit lookbook",
           action: "moved",
-          project: { id: "p1", name: "Demesures" },
+          project: { id: "p1", name: "Driftwood" },
           from: "2026-12-19",
           to: "2026-12-22",
         },
@@ -193,7 +193,7 @@ describe("DailyAgentPanel", () => {
     expect(text()).toContain("Latest report");
     expect(text()).toContain("Moved 2 tasks.");
     expect(text()).toContain("Edit lookbook");
-    expect(text()).toContain("Demesures");
+    expect(text()).toContain("Driftwood");
     expect(text()).toContain("Sat 19 Dec");
     expect(text()).toContain("Tue 22 Dec");
     expect(text()).toContain("reviewed");

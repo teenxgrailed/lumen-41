@@ -61,7 +61,7 @@ const P = (id: string, name: string, color = "#8b6cf0"): FocusProject => ({
   coverUrl: null,
 });
 const NEEDT = P("p1", "Needt");
-const DMS = P("p2", "Demesures", "#d1622a");
+const DMS = P("p2", "Driftwood", "#d1622a");
 const RESALE = P("p3", "Resale", "#1f9a8a");
 const GERMAN = P("p4", "German B1", "#b8780f");
 
@@ -173,7 +173,7 @@ describe("WeekByProject", () => {
     expect(cell(5).getAttribute("aria-pressed")).toBe("true");
     expect(cell(5).getAttribute("aria-label")).toContain("today");
     expect(cell(3).getAttribute("aria-label")).toBe(
-      "Thursday 17 December: worked on Demesures, Needt"
+      "Thursday 17 December: worked on Driftwood, Needt"
     );
     expect(cell(6).getAttribute("aria-label")).toContain("suggested Resale");
   });
@@ -185,7 +185,7 @@ describe("WeekByProject", () => {
     expect(summary()).toContain("Thu 17");
     const text = host.querySelector(".wp-panel")?.textContent ?? "";
     expect(text).toContain("Worked on");
-    expect(text).toContain("Demesures");
+    expect(text).toContain("Driftwood");
     expect(text).toContain("Planned");
     expect(text).toContain("Resale");
   });
@@ -252,7 +252,7 @@ describe("WeekByProject", () => {
 
   it("the picker takes at most three projects and commits once, on Done", () => {
     mount();
-    press(cell(2)); // Wed: worked Demesures
+    press(cell(2)); // Wed: worked Driftwood
     press(byText("Edit", host));
     const boxes = () =>
       Array.from(

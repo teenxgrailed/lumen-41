@@ -1,4 +1,5 @@
 import {
+  MCP_DOCUMENTATION_URL,
   PUBLIC_MCP_SCOPES,
   mcpResource,
   mcpResourceMetadataUrl,
@@ -22,7 +23,7 @@ export function mcpServerCard() {
       "Needt is an intelligent planner. Read and change tasks, projects, calendar events, pages, habits, goals and memories in your Needt workspace, and let Needt schedule your work.",
     version: MCP_SERVER_INFO.version,
     homepage: oauthIssuer(),
-    documentation: `${oauthIssuer()}/docs/connector-api`,
+    documentation: MCP_DOCUMENTATION_URL,
     endpoint: mcpResource(),
     transport: { type: "streamable-http", url: mcpResource() },
     authentication: {

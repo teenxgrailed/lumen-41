@@ -36,6 +36,7 @@ import { browserLocale } from "@/lib/needt3/locale-defaults";
 import type { PhoneUi } from "@/lib/needt3/phone-ui";
 import {
   ONBOARDING_RESUME_PATH,
+  isConsentPath,
   isOnboardingEntry,
 } from "@/lib/onboarding/paths";
 import { useStoreDistribution } from "@/lib/use-store-distribution";
@@ -198,7 +199,8 @@ export function V3SignInRoute({
     leaving.current = true;
     // A returning person is going where the link went; only a new account
     // still has setup and confirmation ahead of it.
-    if (!newAccount.current) takePostAuthPath();
+    // An app's permission page is opened now, so nothing opens it again later.
+    if (!newAccount.current || isConsentPath(dest.current)) takePostAuthPath();
     window.location.href = dest.current;
   }, []);
 
@@ -408,9 +410,10 @@ export function V3SignInRoute({
              page's own mode proves nothing. */
           const session = await getSession().catch(() => null);
           newAccount.current = session?.newAccount === true;
-          dest.current = newAccount.current
-            ? ONBOARDING_RESUME_PATH
-            : safeCallbackUrl;
+          dest.current =
+            newAccount.current && !isConsentPath(safeCallbackUrl)
+              ? ONBOARDING_RESUME_PATH
+              : safeCallbackUrl;
           leave();
           return;
         }
@@ -483,9 +486,10 @@ export function V3SignInRoute({
           /* The server says whether this sign-in made the account. */
           const session = await getSession().catch(() => null);
           newAccount.current = session?.newAccount === true;
-          dest.current = newAccount.current
-            ? ONBOARDING_RESUME_PATH
-            : safeCallbackUrl;
+          dest.current =
+            newAccount.current && !isConsentPath(safeCallbackUrl)
+              ? ONBOARDING_RESUME_PATH
+              : safeCallbackUrl;
           /* Leave from here, as One Tap does: the code form's own `onDone`
              is skipped when its screen was swapped (phone/desktop face) or
              unmounted while the request was in flight, which left a fresh

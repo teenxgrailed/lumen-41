@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { getAuthOptions } from "@/lib/auth/auth-options";
 import { safeCallbackPath } from "@/lib/auth/callback-url";
+import { POST_AUTH_COOKIE } from "@/lib/auth/post-auth-path";
 import { logger } from "@/lib/logger";
 import {
   RESUMED_COOKIE,
@@ -10,6 +11,7 @@ import {
   onboardingEntryPath,
   resolveOnboardingTarget,
 } from "@/lib/onboarding/entry";
+import { isConsentPath } from "@/lib/onboarding/paths";
 import { publicAppUrl } from "@/lib/public-url";
 
 const LOG_SOURCE = "OnboardingResumeAPI";
@@ -48,6 +50,10 @@ export async function GET(request: NextRequest) {
     callback ? safeCallbackPath(callback) : null
   );
   const response = NextResponse.redirect(publicAppUrl(target, request));
+  if (isConsentPath(target)) {
+    // Opened now: the end of onboarding must not open it a second time.
+    response.cookies.set(POST_AUTH_COOKIE, "", { path: "/", maxAge: 0 });
+  }
   if (params.get("from") === "today") {
     response.cookies.set(RESUMED_COOKIE, "1", {
       path: "/",

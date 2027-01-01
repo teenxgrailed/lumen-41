@@ -147,11 +147,13 @@ test.describe("collaboration authorization boundary", () => {
     };
     const issuedOwner = await issuePageCollaborationToken(
       { userId: ownerId, workspace: ownerAccess },
-      pageId
+      pageId,
+      null
     );
     const issuedMember = await issuePageCollaborationToken(
       { userId: memberId, workspace: memberAccess },
-      pageId
+      pageId,
+      null
     );
     expect(issuedOwner).not.toBeNull();
     expect(issuedMember).not.toBeNull();

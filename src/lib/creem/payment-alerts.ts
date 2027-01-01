@@ -98,6 +98,16 @@ export function reportProOnLifetime(paid: Payment) {
   );
 }
 
+/** A paid Pro was granted by the worker's own check, not by Creem's webhook. */
+export async function reportWebhookMissed() {
+  await raiseOperationsAlert(
+    "creem-webhook-missed",
+    "critical",
+    "A paid checkout was granted by the worker: Creem's webhook had not got through after 10 minutes. Check the webhook deliveries in Creem.",
+    { fallbackTo: FALLBACK_RECIPIENT, payment: "webhook-failed" }
+  ).catch(() => undefined);
+}
+
 /**
  * While Creem cannot report a saved checkout the account is sold nothing, so a
  * person has to hear of it. One key for all: an outage is one alert, not one
@@ -113,4 +123,20 @@ export async function reportCheckoutUnchecked(checkout: {
     `Creem cannot report a checkout, so no new one is sold. Account ${checkout.accountId}, Creem checkout ${checkout.checkoutId}.`,
     { fallbackTo: FALLBACK_RECIPIENT, payment: "checkout-unchecked" }
   );
+}
+
+/**
+ * A deleted account's subscription that Creem has not cancelled: it goes on
+ * charging, and nothing here names it any more. A person cancels it at Creem.
+ */
+export async function reportCancelNotDone(creemSubscriptionId: string) {
+  const message = `A deleted account's subscription is not cancelled and still renews. Cancel it at Creem: ${creemSubscriptionId}.`;
+  // As above: this line also goes to the container output.
+  console.error(message);
+  await raiseOperationsAlert(
+    `cancel-not-done:${creemSubscriptionId}`,
+    "critical",
+    message,
+    { fallbackTo: FALLBACK_RECIPIENT, payment: "cancel-not-done" }
+  ).catch(() => undefined);
 }

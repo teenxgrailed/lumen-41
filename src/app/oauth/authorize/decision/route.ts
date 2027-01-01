@@ -22,6 +22,7 @@ import {
 import { isAdminUserId } from "@/lib/auth/admin-role";
 import { getAuthOptions } from "@/lib/auth/auth-options";
 import { getEmailVerificationStatus } from "@/lib/auth/email-verification-access";
+import { applyFirstRunLocale } from "@/lib/first-run-locale-server";
 import { publicAppUrl } from "@/lib/public-url";
 import { requestIp } from "@/lib/security/rate-limit";
 
@@ -127,6 +128,12 @@ export async function POST(request: NextRequest) {
   const workspaces = await consentWorkspaces(userId);
   const chosen = workspaces.find((w) => w.workspace.id === workspaceId);
   if (!chosen) return page(400, "Pick one of your workspaces.");
+
+  // The app may create tasks before the person ever opens Needt.
+  await applyFirstRunLocale(userId, {
+    timeZone: form.get("timeZone"),
+    locale: form.get("locale"),
+  });
 
   const code = await createAuthorizationCode({
     clientDbId: authz.client.id,

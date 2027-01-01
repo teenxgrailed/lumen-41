@@ -146,6 +146,7 @@ describe("Page collaboration security", () => {
           },
           pageId: "page-a",
           role: PageAccessRole.EDITOR,
+          sessionVersion: null,
         },
         "page:v2:page-a"
       )
@@ -173,6 +174,7 @@ describe("Page collaboration security", () => {
           },
           pageId: "page-a",
           role: PageAccessRole.EDITOR,
+          sessionVersion: null,
         },
         "page:v2:page-a"
       )

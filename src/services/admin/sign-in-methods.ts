@@ -37,6 +37,11 @@ export interface AdminSignInMethods {
   resetDateUnknown: MethodSum;
   /** Added to a password account before its address was confirmed. */
   beforeConfirmation: MethodSum;
+  /**
+   * Held now by accounts with an address that is not confirmed yet. Confirming
+   * it from another browser, or a password reset, starts these over.
+   */
+  onUnconfirmed: MethodSum;
   notes: string[];
   generatedAt: string;
 }
@@ -44,6 +49,7 @@ export interface AdminSignInMethods {
 export interface MethodUser {
   id: string;
   createdAt: Date | null;
+  hasEmail: boolean;
   emailVerified: Date | null;
   sessionVersion: number;
   ours: boolean;
@@ -83,6 +89,7 @@ export function computeSignInMethods(
   const afterReset = sum();
   const resetDateUnknown = sum();
   const beforeConfirmation = sum();
+  const onUnconfirmed = sum();
   const add = (to: MethodSum, user: MethodUser, methods: number) => {
     if (!methods) return;
     to.methods += methods;
@@ -97,6 +104,10 @@ export function computeSignInMethods(
     total += linked.length;
     const dates = linked.flatMap(({ id }) => cuidDate(id, now) ?? []);
     withoutDate += linked.length - dates.length;
+
+    if (user.hasEmail && !user.emailVerified) {
+      add(onUnconfirmed, user, linked.length);
+    }
 
     const known = byUser.get(user.id) ?? [];
     const follows = (added: Date) =>
@@ -133,8 +144,9 @@ export function computeSignInMethods(
     afterReset,
     resetDateUnknown,
     beforeConfirmation,
+    onUnconfirmed,
     notes: [
-      "Every sum is an upper bound: methods people added themselves are in it.",
+      "afterReset, resetDateUnknown and beforeConfirmation are upper bounds: methods people added themselves are in them. onUnconfirmed is exact.",
       "Methods removed since and deleted accounts are not in any number.",
       ...(withoutDate > 0
         ? ["Methods without a date are only in total and withoutDate."]
@@ -177,6 +189,7 @@ export async function getAdminSignInMethods(
     rows.map((row) => ({
       id: row.id,
       createdAt: row.createdAt,
+      hasEmail: Boolean(row.email),
       emailVerified: row.emailVerified,
       sessionVersion: row.sessionVersion,
       ours: isInternalAccount(row, ownerEmails),

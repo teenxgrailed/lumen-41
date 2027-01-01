@@ -1,6 +1,6 @@
 import { CalendarEvent } from "@prisma/client";
 import ICAL from "ical.js";
-import { DAVResponse } from "tsdav";
+import { DAVDepth, DAVResponse } from "tsdav";
 import { DAVCalendar } from "tsdav";
 
 // Define a type for iCalendar recurrence rules
@@ -24,6 +24,11 @@ export interface ExtendedDAVClient {
   fetchPrincipalUrl: () => Promise<string>;
   fetchCalendars: () => Promise<DAVCalendar[]>;
   calendarQuery: (params: CalendarQueryParams) => Promise<DAVResponse[]>;
+  propfind: (params: {
+    url: string;
+    props: Record<string, unknown>;
+    depth: DAVDepth;
+  }) => Promise<DAVResponse[]>;
   createObject: (params: {
     url: string;
     data: string;

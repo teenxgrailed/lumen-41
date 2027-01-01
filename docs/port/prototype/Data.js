@@ -408,11 +408,11 @@ const NEEDT = (function () {
   const T0 = iso(today), T1 = iso(addDays(today, -1));
   const mail = [
     { id: 1, accountId: "gmail", from: "Jonas Weber", fromEmail: "jonas@weber-vintage.de", receivedAt: T0 + "T09:12", isRead: false, needsReply: true,
-      subject: "Berlin pickup — Thursday or Friday?", preview: "Hi Maksym, the two pairs are still on hold for me, right? I can come by Thursday after six or Friday morning…",
-      body: ["Hi Maksym,", "the two pairs are still on hold for me, right? I can come by Thursday after six or Friday morning, whichever suits you.", "If it helps I can pay the CHF 560 in cash on pickup, or TWINT the day before.", "Best, Jonas"],
+      subject: "Berlin pickup — Thursday or Friday?", preview: "Hi Marlon, the two pairs are still on hold for me, right? I can come by Thursday after six or Friday morning…",
+      body: ["Hi Marlon,", "the two pairs are still on hold for me, right? I can come by Thursday after six or Friday morning, whichever suits you.", "If it helps I can pay the CHF 560 in cash on pickup, or TWINT the day before.", "Best, Jonas"],
       suggestedTask: "Reply to the Berlin buyer" },
     { id: 2, accountId: "gmail", from: "Print Atelier Zürich", fromEmail: "orders@printatelier.ch", receivedAt: T0 + "T08:40", isRead: false, needsReply: true,
-      subject: "Proof ready — Demesures tank, front print", preview: "Your proof is attached. Please confirm the colour and the placement before 14:00 so we can run it today.",
+      subject: "Proof ready — Driftwood tank, front print", preview: "Your proof is attached. Please confirm the colour and the placement before 14:00 so we can run it today.",
       body: ["Hello,", "your proof is attached. Please confirm the colour and the placement before 14:00 so we can run it today.", "Placement: 7 cm under the collar, centred. Ink: off-white on black.", "Kind regards, Print Atelier"],
       suggestedTask: "Check the print proof", attachment: "proof-tank-front.pdf · 2.4 MB" },
     { id: 3, accountId: "outlook", from: "Lena Fischer", fromEmail: "lena@needt.app", receivedAt: T0 + "T07:55", isRead: true, needsReply: true,
@@ -466,8 +466,8 @@ const NEEDT = (function () {
       out.push(mailThread({ id: 1000 + i, accountId: i % 3 ? "gmail" : "outlook", from: who[i % who.length], fromEmail: "sender" + i + "@example.ch",
         receivedAt: day + "T" + pad2(23 - (i % 15)) + ":" + pad2((i * 7) % 60), isRead: i % 4 !== 0, needsReply: i % 3 === 0,
         subject: s + (i > 7 ? " #" + (i + 1) : ""),
-        preview: "Hi Maksym, " + s.toLowerCase() + " — this preview runs long on purpose so the row has to cut it off cleanly at the edge.",
-        body: ["Hi Maksym,", s, "This is thread " + (i + 1) + " of 200, made for checking the list at volume.", "Best"],
+        preview: "Hi Marlon, " + s.toLowerCase() + " — this preview runs long on purpose so the row has to cut it off cleanly at the edge.",
+        body: ["Hi Marlon,", s, "This is thread " + (i + 1) + " of 200, made for checking the list at volume.", "Best"],
         suggestedTask: i % 3 === 0 ? s : null }));
     }
     return out;
@@ -527,7 +527,7 @@ const NEEDT = (function () {
         pinterestSyncedAt: "pinterestSyncedAt" in b ? b.pinterestSyncedAt : (p ? isoMs(p.synced) : null),
         createdAt: isoMs(b.createdAt || b.created || Date.now()), trashedAt: b.trashedAt || null });
       its.forEach((it, i) => items.push(boardItemFrom(it, b.id, i)));
-      const ms = Array.isArray(b.members) && b.members.length ? b.members : [{ name: "Maksym", email: "maksym@needt.app", role: "owner" }];
+      const ms = Array.isArray(b.members) && b.members.length ? b.members : [{ name: "Marlon", email: "marlon@needt.app", role: "owner" }];
       ms.forEach((m) => members.push({ boardId: b.id, email: m.email, role: m.role, name: m.name }));
     });
     return { boards: boards, items: items, members: members };

@@ -9,6 +9,7 @@ import {
   resolveOnboardingTarget,
   todayOnboardingGuard,
 } from "@/lib/onboarding/entry";
+import { isConsentPath } from "@/lib/onboarding/paths";
 import { prisma } from "@/lib/prisma";
 
 jest.mock("@/lib/feature-flags", () => ({ isFeatureEnabled: jest.fn() }));
@@ -56,6 +57,25 @@ describe("resolveOnboardingTarget", () => {
       resolveOnboardingTarget("/setup", "/start?step=verify&acct=google")
     ).toBe("/start?step=verify&acct=google");
     expect(resolveOnboardingTarget("/setup", "/starting")).toBe("/setup");
+  });
+});
+
+describe("a sign-up in the middle of connecting an app", () => {
+  const CONSENT = "/oauth/authorize?client_id=c&state=s&code_challenge=x";
+
+  it("goes to the permission page first, onboarding waits", () => {
+    expect(resolveOnboardingTarget("/start", CONSENT)).toBe(CONSENT);
+    expect(isConsentPath(CONSENT)).toBe(true);
+  });
+
+  it.each([
+    "/oauth/authorize-me",
+    "/oauth/authorize/decision?x=1",
+    "/oauth/logout",
+    "/oauthauthorize",
+  ])("not for %s", (path) => {
+    expect(isConsentPath(path)).toBe(false);
+    expect(resolveOnboardingTarget("/start", path)).toBe("/start");
   });
 });
 

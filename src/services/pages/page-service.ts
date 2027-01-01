@@ -330,7 +330,8 @@ export async function deletePageForever(
 async function destroyPage(pageId: string) {
   await prisma.$transaction([
     prisma.meetingNoteProposal.deleteMany({ where: { pageId } }),
-    prisma.page.delete({ where: { id: pageId } }),
+    // Only while it is still in Trash: restored since it was read, it stays.
+    prisma.page.delete({ where: { id: pageId, trashedAt: { not: null } } }),
   ]);
 }
 

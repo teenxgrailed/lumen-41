@@ -36,7 +36,7 @@ const p = (id: string, name = id): FocusProject => ({
   coverUrl: null,
 });
 const NEEDT = p("needt", "Needt");
-const DMS = p("dms", "Demesures");
+const DMS = p("dms", "Driftwood");
 const RES = p("resale", "Resale");
 const DE = p("de", "German B1");
 const PH = p("photo", "Photography");
@@ -155,7 +155,7 @@ describe("cellAria", () => {
     });
     const text = cellAria(d, dayMarks(d, TODAY), TODAY);
     expect(text).toBe(
-      "Thursday 17 December: worked on Demesures, Needt; 4 tasks"
+      "Thursday 17 December: worked on Driftwood, Needt; 4 tasks"
     );
   });
   it("says planned, today and no focus", () => {

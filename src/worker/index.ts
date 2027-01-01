@@ -1,3 +1,4 @@
+import { retryBillingCancel } from "@/services/account/account-billing";
 import {
   finalizeAccountDeletion,
   finalizeDueAccountDeletions,
@@ -96,6 +97,7 @@ import {
   recordCalendarFeedSyncFailure,
 } from "@/lib/calendar-db";
 import { renewCalendarWebhooks } from "@/lib/calendar-webhooks/renew";
+import { sweepPaidCheckouts } from "@/lib/creem/checkout-sweep";
 import { reconcileLifetimeCheckoutReservations } from "@/lib/creem/lifetime-reconciliation";
 import { retryPendingCreemCancels } from "@/lib/creem/pending-cancel";
 import { newDate } from "@/lib/date-utils";
@@ -365,6 +367,8 @@ async function processNudges() {
 
 async function processLifetimeCheckoutReconciliation() {
   await reconcileLifetimeCheckoutReservations();
+  // Pro checkouts that were paid while no webhook got through.
+  await sweepPaidCheckouts();
   // Pro subscriptions superseded by Lifetime whose Creem cancel has not landed.
   await retryPendingCreemCancels();
 }
@@ -406,6 +410,13 @@ async function processAccountLifecycle(job: Job<AccountLifecycleJobData>) {
   }
   if (job.data.kind === "delete") {
     await finalizeAccountDeletion(job.data.requestId);
+    return;
+  }
+  if (job.data.kind === "cancel-billing") {
+    await retryBillingCancel(
+      job.data.creemSubscriptionId,
+      (job.opts.attempts ?? 1) - (job.attemptsMade + 1)
+    );
     return;
   }
   if (job.data.kind === "sandbox-reset") {

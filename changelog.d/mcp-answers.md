@@ -1,0 +1,1 @@
+- Connected AIs: a long answer is cut with a note instead of being refused, schedules are far shorter, and a failed call says what to do next.

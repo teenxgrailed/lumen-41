@@ -1,7 +1,8 @@
 import { ConnectedAccount } from "@prisma/client";
 import ICAL from "ical.js";
-import { DAVDepth, DAVResponse, createDAVClient } from "tsdav";
+import { DAVDepth, DAVResponse } from "tsdav";
 
+import { newCalDAVClient } from "@/lib/caldav-client";
 import { convertVTodoToTask } from "@/lib/caldav-helpers";
 import {
   CalendarQueryParams,
@@ -85,15 +86,13 @@ export class CalDAVTaskProvider implements TaskProviderInterface {
       throw new Error("CalDAV URL is required");
     }
 
-    this.client = (await createDAVClient({
-      serverUrl: this.account.caldavUrl,
-      credentials: {
-        username: this.account.caldavUsername || this.account.email,
-        password: this.account.accessToken,
-      },
-      authMethod: "Basic",
-      defaultAccountType: "caldav",
-    })) as unknown as ExtendedDAVClient;
+    const client = newCalDAVClient(
+      this.account.caldavUrl,
+      this.account.caldavUsername || this.account.email,
+      this.account.accessToken
+    );
+    await client.login();
+    this.client = client as unknown as ExtendedDAVClient;
 
     return this.client;
   }

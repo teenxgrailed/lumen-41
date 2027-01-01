@@ -1,13 +1,13 @@
 import { ConnectedAccount } from "@prisma/client";
-import { createDAVClient } from "tsdav";
 
 import { CalDAVCalendarService } from "@/lib/caldav-calendar";
+import { newCalDAVClient } from "@/lib/caldav-client";
 import { encryptSecret } from "@/lib/security/secret-encryption";
 import { CalDAVTaskProvider } from "@/lib/task-sync/providers/caldav-provider";
 
-jest.mock("tsdav", () => ({
-  ...jest.requireActual("tsdav"),
-  createDAVClient: jest.fn(async () => ({
+jest.mock("@/lib/caldav-client", () => ({
+  newCalDAVClient: jest.fn(() => ({
+    login: jest.fn(async () => undefined),
     fetchCalendars: jest.fn(async () => []),
   })),
 }));
@@ -34,10 +34,8 @@ function account(accessToken: string): ConnectedAccount {
 }
 
 function passwordUsed(): string {
-  const [options] = (createDAVClient as jest.Mock).mock.calls.at(-1) as [
-    { credentials: { password: string } },
-  ];
-  return options.credentials.password;
+  const [, , password] = jest.mocked(newCalDAVClient).mock.calls.at(-1)!;
+  return password;
 }
 
 describe("CalDAV credentials are decrypted before reaching the server", () => {

@@ -392,7 +392,7 @@ export async function refreshTokens(input: {
               "A refresh can only narrow the granted scopes."
             );
           }
-        } else {
+        } else if (asked.length) {
           scope = formatScopes(asked);
         }
       }

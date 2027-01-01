@@ -3,7 +3,13 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 
 import { calendarProviderNeedsReconnect } from "@/lib/calendar-connection-status";
+import {
+  type CalendarSyncWindow,
+  insideSyncWindow,
+} from "@/lib/calendar-sync-window";
+import { REMOVED_UPSTREAM } from "@/lib/calendar-tombstone";
 import { newDate } from "@/lib/date-utils";
+import { staysArchived } from "@/lib/google-sync-window";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 import { nextSyncAttemptAfterFailure } from "@/lib/sync-backoff";
@@ -212,21 +218,23 @@ export async function persistGoogleCalendarEvents(options: {
   feedId: string;
   events: CalendarEventSyncInput[];
   deletedExternalIds?: string[];
-  replaceAll?: boolean;
+  /** `events` is everything Google has in this window: archive the rest of it. */
+  replaceWindow?: CalendarSyncWindow;
 }): Promise<void> {
-  const {
-    feedId,
-    events,
-    deletedExternalIds = [],
-    replaceAll = false,
-  } = options;
+  const { feedId, deletedExternalIds = [], replaceWindow } = options;
+  // Google can list an event twice when the calendar changes between two
+  // pages; the later answer is the newer one.
+  const events = [
+    ...new Map(
+      options.events.map((event) => [event.externalEventId, event])
+    ).values(),
+  ];
+  const receivedExternalIds = events.map((event) => event.externalEventId);
 
   await prisma.$transaction(
     async (tx) => {
-      if (replaceAll) {
-        const receivedExternalIds = events.map(
-          (event) => event.externalEventId
-        );
+      const archived = { archivedAt: newDate(), syncStatus: REMOVED_UPSTREAM };
+      if (replaceWindow) {
         await tx.calendarEvent.updateMany({
           where: {
             feedId,
@@ -235,8 +243,9 @@ export async function persistGoogleCalendarEvents(options: {
               receivedExternalIds.length > 0
                 ? { notIn: receivedExternalIds }
                 : { not: null },
+            ...insideSyncWindow(replaceWindow),
           },
-          data: { archivedAt: newDate() },
+          data: archived,
         });
       } else if (deletedExternalIds.length > 0) {
         await tx.calendarEvent.updateMany({
@@ -245,15 +254,29 @@ export async function persistGoogleCalendarEvents(options: {
             archivedAt: null,
             externalEventId: { in: deletedExternalIds },
           },
-          data: { archivedAt: newDate() },
+          data: archived,
         });
       }
 
+      const stored = await tx.calendarEvent.findMany({
+        where: { feedId, externalEventId: { in: receivedExternalIds } },
+        select: {
+          id: true,
+          externalEventId: true,
+          archivedAt: true,
+          syncStatus: true,
+          start: true,
+          end: true,
+        },
+        // Should an event have two rows, the live one comes last and is used.
+        orderBy: { archivedAt: "asc" },
+      });
+      const byExternalId = new Map(
+        stored.map((row) => [row.externalEventId, row])
+      );
+
       for (const event of events) {
-        const existing = await tx.calendarEvent.findFirst({
-          where: { feedId, externalEventId: event.externalEventId },
-          select: { id: true, archivedAt: true },
-        });
+        const existing = byExternalId.get(event.externalEventId);
         const data = {
           ...event,
           feedId,
@@ -261,20 +284,20 @@ export async function persistGoogleCalendarEvents(options: {
           masterEventId: null,
         };
 
-        if (existing?.archivedAt) {
+        if (!existing) {
+          await tx.calendarEvent.create({ data });
           continue;
         }
-        if (existing) {
-          await tx.calendarEvent.update({
-            where: { id: existing.id },
-            data,
-          });
-        } else {
-          await tx.calendarEvent.create({ data });
-        }
+        if (existing.archivedAt && staysArchived(existing)) continue;
+        await tx.calendarEvent.update({
+          where: { id: existing.id },
+          data: existing.archivedAt
+            ? { ...data, archivedAt: null, syncStatus: null }
+            : data,
+        });
       }
     },
-    { timeout: 30_000 }
+    { timeout: 60_000 }
   );
 }
 

@@ -126,7 +126,8 @@ describe("Moodboard collaboration security", () => {
     const before = Date.now();
     const issued = await issueMoodboardCollaborationToken(
       { userId: "member", workspace },
-      "board-a"
+      "board-a",
+      3
     );
 
     expect(issued?.role).toBe(MoodboardAccessRole.EDITOR);
@@ -140,7 +141,23 @@ describe("Moodboard collaboration security", () => {
       moodboardId: "board-a",
       workspaceId: "workspace",
       role: MoodboardAccessRole.EDITOR,
+      sessionVersion: 3,
     });
+  });
+
+  it("refuses an open board once its session has ended", async () => {
+    const findUnique = jest.fn().mockResolvedValue({
+      isActive: true,
+      sessionVersion: 4,
+    });
+    Object.assign(prisma, { user: { findUnique } });
+    await expect(
+      authenticateMoodboardCollaboration(
+        signedToken({ sessionVersion: 3 }),
+        "moodboard:board-a"
+      )
+    ).rejects.toThrow("has ended");
+    expect(resolveWorkspaceAccess).not.toHaveBeenCalled();
   });
 
   it("rejects a valid token after workspace membership is lost", async () => {
@@ -202,6 +219,7 @@ describe("Moodboard collaboration security", () => {
           },
           moodboardId: "board-a",
           role: MoodboardAccessRole.EDITOR,
+          sessionVersion: null,
         },
         "moodboard:board-a"
       )
@@ -213,6 +231,7 @@ describe("Moodboard collaboration security", () => {
       resource: "moodboard" as const,
       actor: { userId: "member" },
       moodboardId: "board-a",
+      sessionVersion: null,
       role: MoodboardAccessRole.VIEWER,
     };
 

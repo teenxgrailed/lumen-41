@@ -10,12 +10,15 @@ import {
   getEvent,
   validateEvent,
 } from "@/lib/calendar-db";
+import { insideSyncWindow } from "@/lib/calendar-sync-window";
+import { REMOVED_UPSTREAM } from "@/lib/calendar-tombstone";
 import { createAllDayDate, newDate } from "@/lib/date-utils";
 import getGoogleEvent, {
   createGoogleEvent,
   deleteGoogleEvent,
   updateGoogleEvent,
 } from "@/lib/google-calendar";
+import { getGoogleSyncWindow, staysArchived } from "@/lib/google-sync-window";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 
@@ -34,11 +37,13 @@ async function upsertActiveGoogleEvent(
         },
       })
     : null;
-  if (existing?.archivedAt) return existing;
+  if (existing?.archivedAt && staysArchived(existing)) return existing;
   if (existing) {
     return prisma.calendarEvent.update({
       where: { id: existing.id },
-      data,
+      data: existing.archivedAt
+        ? { ...data, archivedAt: null, syncStatus: null }
+        : data,
     });
   }
   return prisma.calendarEvent.create({ data });
@@ -104,8 +109,10 @@ async function writeEventToDatabase(
         ...(instanceIds.length > 0
           ? { externalEventId: { notIn: instanceIds } }
           : {}),
+        // Instances are only fetched for this window.
+        ...insideSyncWindow(getGoogleSyncWindow()),
       },
-      data: { archivedAt: newDate() },
+      data: { archivedAt: newDate(), syncStatus: REMOVED_UPSTREAM },
     });
     for (const instance of instances) {
       const instanceIsAllDay = instance.start

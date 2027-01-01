@@ -40,7 +40,7 @@ const TB_CSS = ".tb-icon { background: transparent; } .tb-icon:hover { backgroun
 /* ---------- data ---------- */
 const NOTES = [
   { id: 1, who: "Lena Fischer", what: "commented on", where: "Needt design rules", text: "“13/12 everywhere in chrome, agreed.”", when: "12 min", unread: true },
-  { id: 2, who: "Tom Berger", what: "mentioned you in", where: "Factory quote — round 2", text: "“@Maksym can you confirm the MOQ?”", when: "1 h", unread: true },
+  { id: 2, who: "Tom Berger", what: "mentioned you in", where: "Factory quote — round 2", text: "“@Marlon can you confirm the MOQ?”", when: "1 h", unread: true },
   { id: 3, who: "Anna Keller", what: "shared", where: "Launch checklist", text: null, when: "Yesterday", unread: false },
   { id: 4, who: "Needt", what: "placed 3 tasks into", where: "Tuesday", text: "Your morning had 2 h free.", when: "Yesterday", unread: false, bot: true }
 ];

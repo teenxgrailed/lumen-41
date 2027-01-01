@@ -9,7 +9,7 @@ const { Card, IconButton, Icon, Switch, Menu, MenuItem, DropdownMenu } = window.
    no space-level settings. Teams will live inside your Needt later. */
 
 /* The person Settings belongs to. Same mock as the sidebar's profile. */
-const ME = { name: "Maksym K.", email: "maksym@needt.app", initials: "MK" };
+const ME = { name: "Marlon K.", email: "marlon@needt.app", initials: "MK" };
 
 /* THEMES, THEME_CLASS and ACCENTS live in settings-kit.jsx (loaded first). */
 
@@ -496,7 +496,7 @@ function SettingsScreen({ theme, onTheme, accent, onAccent, day, onBack: leaveNo
                 </SGroup>
                 <SGroup title="Sign-in methods">
                   <SRow title="Password" desc="Last changed in August."><SBtn>Change</SBtn></SRow>
-                  <SRow title="Google" desc="maksym.k@gmail.com" lead={<span className="settings-signin-ico"><Icon name="chrome" size={14} /></span>}><SBtn>Disconnect</SBtn></SRow>
+                  <SRow title="Google" desc="marlon.k@gmail.com" lead={<span className="settings-signin-ico"><Icon name="chrome" size={14} /></span>}><SBtn>Disconnect</SBtn></SRow>
                   <SRow title="Apple" desc="Not set up" lead={<span className="settings-signin-ico"><Icon name="apple" size={14} /></span>}><SBtn>Connect</SBtn></SRow>
                 </SGroup>
                 <SGroup title="Devices">

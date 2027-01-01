@@ -212,7 +212,7 @@ async function joinLivePage<T>(
   try {
     // Inside the time limit: a queued write must always let the next one go.
     const issued = await Promise.race([
-      issuePageCollaborationToken(actor, pageId),
+      issuePageCollaborationToken(actor, pageId, null),
       failed,
     ]);
     if (!issued) return null;

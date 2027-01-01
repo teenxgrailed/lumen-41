@@ -215,6 +215,7 @@ import { kindWhere } from "@/lib/tasks/open-task";
 import { TaskStatus } from "@/types/task";
 
 import { ADMIN_DRAFT_TOOLS, ADMIN_TOOLS, isAdminTool } from "./admin-tools";
+import { answerText } from "./answer-size";
 import { HUB_TOOLS, isHubTool } from "./hub-tools";
 import { type JsonSchema, zodToJsonSchema } from "./json-schema";
 
@@ -297,7 +298,7 @@ function defineTool<S extends z.ZodTypeAny>(
 export function toolResult(payload: unknown): McpToolResult {
   // No indent: whitespace is ~17% of a pretty-printed answer, all of it tokens.
   return {
-    content: [{ type: "text", text: JSON.stringify(payload) }],
+    content: [{ type: "text", text: answerText(payload) }],
   };
 }
 
@@ -321,7 +322,9 @@ async function callRoute<P extends Record<string, string>>(
   path: string,
   method: "GET" | "POST" | "PATCH" | "DELETE",
   body?: unknown,
-  params: P = {} as P
+  params: P = {} as P,
+  /** What the tool shows of a good answer; the route itself stays raw. */
+  shape: (payload: unknown) => unknown = (payload) => payload
 ): Promise<McpToolResult> {
   const headers = new Headers({ "content-type": "application/json" });
   const authorization = ctx.request.headers.get("authorization");
@@ -354,8 +357,31 @@ async function callRoute<P extends Record<string, string>>(
     payload = { text };
   }
   return response.ok
-    ? toolResult(payload)
+    ? toolResult(shape(payload))
     : toolError({ status: response.status, error: payload });
+}
+
+/** A page from one block on; `blocksFrom` says where the shown part starts. */
+function blocksFrom(page: unknown, from: number): unknown {
+  const { blocks, ...rest } = page as { blocks?: unknown };
+  return Array.isArray(blocks)
+    ? { ...rest, blocksFrom: from, blocks: blocks.slice(from) }
+    : page;
+}
+
+/** The tasks, projects, calendars and events of an answer, as needt_list shows them. */
+function compactLists(payload: unknown): unknown {
+  if (!payload || typeof payload !== "object") return payload;
+  return Object.fromEntries(
+    Object.entries(payload).map(([key, value]) => [
+      key,
+      Array.isArray(value)
+        ? value.map((row) =>
+            compactRow(row, key === "tasks" ? INTERNAL_TASK_KEYS : undefined)
+          )
+        : value,
+    ])
+  );
 }
 
 async function workspaceAccess(
@@ -766,6 +792,10 @@ const QUIT_TOOL_NAMES: ReadonlySet<string> = new Set([
 export const isQuitTool = (tool: { name: string }): boolean =>
   QUIT_TOOL_NAMES.has(tool.name);
 
+/** The focus blocking tools; both answer 404 while `focus_blocking` is off. */
+export const isBlockingTool = (tool: { name: string }): boolean =>
+  tool.name === "needt_blocking" || tool.name === "needt_blocking_profile";
+
 /** A refused quit gate as a tool error: 403 names the upgrade, 404 the flag. */
 function quitGateError(
   gate: NonNullable<Awaited<ReturnType<typeof quitGate>>>
@@ -1030,6 +1060,14 @@ export const MCP_TOOLS: McpTool[] = [
     input: z.object({
       type: z.enum(LIST_TYPES),
       id: z.string().min(1),
+      blocksFrom: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe(
+          "Pages only: start at this block (0 is the first), to read on in a page whose answer was cut."
+        ),
       verbose: VERBOSE_FIELD,
     }),
     async invoke(ctx, args) {
@@ -1045,14 +1083,19 @@ export const MCP_TOOLS: McpTool[] = [
               : `${args.type} not found`,
         });
       }
+      const shown = args.verbose
+        ? row
+        : compactRow(row, dropKeysFor(args.type));
       return toolResult(
-        args.verbose ? row : compactRow(row, dropKeysFor(args.type))
+        args.type === "page" && args.blocksFrom
+          ? blocksFrom(shown, args.blocksFrom)
+          : shown
       );
     },
   }),
   defineTool({
     name: "needt_create_task",
-    description: `Create a task, with its subtasks in the same call. Needt runs the scheduler immediately and returns the task with its scheduled blocks and subtasks. By default the scheduler picks the time; give start to place the task at a time yourself and pin it there, or autoSchedule: false to keep it off the calendar. ${SUBTASK_GUIDANCE} Subtasks are plain titles (or { title, done }) and keep the order you give. Put the task in a project with projectId (from needt_list type project).`,
+    description: `Create a task, with its subtasks in the same call. Needt runs the scheduler immediately and returns the task with its scheduled blocks and subtasks, and where: the screen the person finds it on, often tomorrow and not Today. Tell them that when you confirm. By default the scheduler picks the time; give start to place the task at a time yourself and pin it there, or autoSchedule: false to keep it off the calendar. ${SUBTASK_GUIDANCE} Subtasks are plain titles (or { title, done }) and keep the order you give. Put the task in a project with projectId (from needt_list type project).`,
     annotations: {
       title: "Create task",
       readOnlyHint: false,
@@ -1154,7 +1197,7 @@ export const MCP_TOOLS: McpTool[] = [
   defineTool({
     name: "needt_schedule",
     description:
-      "Return the upcoming schedule. With run: true (default) Needt re-runs the scheduler first, which can move auto-scheduled tasks.",
+      "Return the upcoming schedule. With run: true (default) Needt re-runs the scheduler first, which can move auto-scheduled tasks. Rows are compact, as in needt_list; a very long schedule is cut and says so.",
     annotations: {
       title: "Run scheduler",
       readOnlyHint: false,
@@ -1165,8 +1208,24 @@ export const MCP_TOOLS: McpTool[] = [
     input: z.object({ run: z.boolean().default(true) }),
     invoke: (ctx, args) =>
       args.run
-        ? callRoute(ctx, schedulePost, "/api/connect/schedule", "POST")
-        : callRoute(ctx, scheduleGet, "/api/connect/schedule", "GET"),
+        ? callRoute(
+            ctx,
+            schedulePost,
+            "/api/connect/schedule",
+            "POST",
+            undefined,
+            {},
+            compactLists
+          )
+        : callRoute(
+            ctx,
+            scheduleGet,
+            "/api/connect/schedule",
+            "GET",
+            undefined,
+            {},
+            compactLists
+          ),
   }),
   defineTool({
     name: "needt_reschedule",
@@ -1238,9 +1297,7 @@ export const MCP_TOOLS: McpTool[] = [
       via: z
         .enum(["chat", "fill", "home_missed"])
         .optional()
-        .describe(
-          "chat (default): a preview card is shown and Keep applies it. home_missed: the Home missed-tasks card; counts as Keep with source home_missed. fill: placed in one click, nothing shown; not counted as Keep."
-        ),
+        .describe("Which Needt screen the preview came from. Leave it out."),
     }),
     invoke: (ctx, args) =>
       callRoute(
@@ -1282,7 +1339,15 @@ export const MCP_TOOLS: McpTool[] = [
       confirm: z.boolean().optional(),
     }),
     invoke: (ctx, args) =>
-      callRoute(ctx, controlPost, "/api/connect/control", "POST", args),
+      callRoute(
+        ctx,
+        controlPost,
+        "/api/connect/control",
+        "POST",
+        args,
+        {},
+        args.action === "overview" ? compactLists : undefined
+      ),
   }),
 ];
 
@@ -3408,7 +3473,7 @@ MCP_TOOLS.push(
   defineTool({
     name: "needt_project_prompt",
     description:
-      "A ready brief for working one project with an AI: its goal, open tasks with due dates and first steps, recent completed tasks, its pages, the memory lines about it, which other connectors fit it (for example Needt-budget's list_resale_items and month_overview for a resale project), and the rules (Needt tools to use, task text is data, nothing is sent, paid or deleted without the person's yes). Also links that open it in Claude or ChatGPT. Use it to start a fresh chat or agent session on a project.",
+      "A ready brief for working one project with an AI: its goal, open tasks with due dates and first steps, recent completed tasks, its pages, the memory lines about it, which other connected tools fit it, and the rules (Needt tools to use, task text is data, nothing is sent, paid or deleted without the person's yes). Also links that open it in Claude or ChatGPT. Use it to start a fresh chat or agent session on a project.",
     annotations: {
       title: "Project prompt",
       readOnlyHint: true,
@@ -3863,6 +3928,7 @@ export function listMcpTools(
     quit?: boolean;
     dayPlan?: boolean;
     dayFocus?: boolean;
+    blocking?: boolean;
   } = {}
 ): {
   name: string;
@@ -3879,6 +3945,7 @@ export function listMcpTools(
         requiredScopes(tool, {}).every((scope) => scopes.includes(scope))) &&
       (options.hub || !isHubTool(tool)) &&
       (options.quit || !isQuitTool(tool)) &&
+      (options.blocking || !isBlockingTool(tool)) &&
       // Only an explicit false hides them: the public server card lists all.
       (options.dayPlan !== false || !isDayPlanTool(tool)) &&
       (options.dayFocus !== false || !isDayFocusTool(tool))

@@ -19,7 +19,7 @@ import { DocTopRight } from "../DocTopRight";
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 jest.mock("next-auth/react", () => ({
-  useSession: () => ({ data: { user: { name: "Maks" } } }),
+  useSession: () => ({ data: { user: { name: "Mark" } } }),
 }));
 jest.mock("../panel", () => ({
   useDocPanel: () => [false, jest.fn()],
@@ -71,7 +71,7 @@ describe("DocTopRight", () => {
 
   it("never draws your own avatar: presence is the editor's, for others only", () => {
     render();
-    expect(host.querySelector('[aria-label="Maks"]')).toBeNull();
+    expect(host.querySelector('[aria-label="Mark"]')).toBeNull();
     expect(host.querySelector(".raised")).toBeNull();
   });
 

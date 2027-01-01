@@ -104,6 +104,19 @@ describe("Agents setup", () => {
     expect(onDone).toHaveBeenCalled();
   });
 
+  it("gives Claude the same connector path as the other places", () => {
+    render(0);
+    click($("[data-ag-setup-continue]"));
+    const steps = Array.from(host.querySelectorAll(".ag-stp span")).map(
+      (s) => s.textContent
+    );
+    expect(steps).toEqual([
+      "Open Claude → Customize → Connectors",
+      "Click + Add → Add custom connector and paste this address",
+      "Approve access to your Needt",
+    ]);
+  });
+
   it("draws every agent and tool tile as a brand mark, never a letter", () => {
     render(0);
     const tiles = host.querySelectorAll("[data-ag-setup-agent]");

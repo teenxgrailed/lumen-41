@@ -559,6 +559,9 @@ jobs:
           restore-keys: |
             nextjs-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - name: Build visual test application
+        # The default heap is right at the edge here and now and then runs out.
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
         if: needs.changes.outputs.ui == 'true'
         run: npm run build
       - name: Run visual and style suites

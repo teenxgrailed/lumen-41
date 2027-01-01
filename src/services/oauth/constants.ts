@@ -15,9 +15,18 @@ export const UNUSED_CLIENT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** What a client gets when it asks for no scope: read and write, no mail. */
 export const DEFAULT_SCOPES: McpScope[] = ["needt.read", "needt.write"];
 
+/**
+ * How a client asks for a refresh token. Every grant gets one, so it adds
+ * nothing: advertised because clients look for it (OpenAI asks for it), taken
+ * when asked for, and never stored or shown as a permission.
+ */
+export const OFFLINE_ACCESS = "offline_access";
+
 export function parseScopes(raw: string | null | undefined): McpScope[] | null {
   if (!raw?.trim()) return [];
-  const asked = [...new Set(raw.trim().split(/\s+/))];
+  const asked = [...new Set(raw.trim().split(/\s+/))].filter(
+    (scope) => scope !== OFFLINE_ACCESS
+  );
   return asked.every((scope) =>
     (MCP_SCOPES as readonly string[]).includes(scope)
   )

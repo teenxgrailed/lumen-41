@@ -18,6 +18,8 @@ jest.mock("@/lib/prisma", () => ({
       deleteMany: jest.fn((args: unknown) => ({ providers: args })),
     },
     adminAuditLog: { create: jest.fn((args: unknown) => ({ audit: args })) },
+    pushSubscription: { deleteMany: jest.fn() },
+    nativePushToken: { deleteMany: jest.fn() },
   },
 }));
 jest.mock("@/lib/logger", () => ({

@@ -1,0 +1,2 @@
+- Tasks: "5 jan" typed in December, and a day picked far ahead on the phone, land in the right year.
+- Monthly recap: people far east of UTC get the month that has just ended.

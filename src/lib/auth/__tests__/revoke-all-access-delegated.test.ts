@@ -1,6 +1,7 @@
 import { resolveAccessToken } from "@/services/oauth/grants";
 
 import { revokeAllAccess } from "@/lib/auth/session-version";
+import { prisma } from "@/lib/prisma";
 
 import { sha256Hex } from "../../../services/oauth/crypto";
 
@@ -67,6 +68,8 @@ jest.mock("@/lib/prisma", () => ({
         mockUpdateMany(mockStore.hubAgentToken, args)
       ),
     },
+    pushSubscription: { deleteMany: jest.fn(async () => ({ count: 1 })) },
+    nativePushToken: { deleteMany: jest.fn(async () => ({ count: 1 })) },
   },
 }));
 
@@ -111,6 +114,15 @@ describe("revokeAllAccess reaches OAuth and Hub credentials", () => {
     expect(await resolveAccessToken("ndt_oat_victim")).not.toBeNull();
     await Promise.all(revokeAllAccess("victim"));
     expect(await resolveAccessToken("ndt_oat_victim")).toBeNull();
+  });
+
+  it("drops every address that person's pushes go to", async () => {
+    await Promise.all(revokeAllAccess("victim"));
+    for (const table of [prisma.pushSubscription, prisma.nativePushToken]) {
+      expect(table.deleteMany).toHaveBeenCalledWith({
+        where: { userId: "victim" },
+      });
+    }
   });
 
   it("revokes the refresh token, unused codes and Hub tokens of that person only", async () => {

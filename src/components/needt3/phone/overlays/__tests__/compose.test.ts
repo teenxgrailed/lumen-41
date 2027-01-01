@@ -102,6 +102,44 @@ describe("composeFromLine", () => {
   });
 });
 
+describe("a day without a year, around New Year", () => {
+  const on = (line: string, today: string) => {
+    const [y, m, d] = today.split("-").map(Number);
+    const now = new Date(y, m - 1, d, 12);
+    return composeFromLine(line, now, today, PROJECTS)?.draft;
+  };
+
+  it.each([
+    ["pay rent 5 jan", "2026-12-28", "2027-01-05"],
+    ["pay rent jan 5", "2026-12-28", "2027-01-05"],
+    ["pay rent on 5 jan", "2026-12-31", "2027-01-05"],
+    ["send report 30 dec", "2027-01-02", "2026-12-30"],
+    ["file taxes 15 aug", "2027-01-01", "2027-08-15"],
+    ["renew passport 15 aug 2028", "2027-01-01", "2028-08-15"],
+    ["leap party 29 feb 2028", "2027-01-01", "2028-02-29"],
+  ])("%s, typed on %s, is %s", (line, today, due) => {
+    expect(on(line, today)?.dueDate).toBe(due);
+  });
+
+  it("does the same for a deadline", () => {
+    expect(on("taxes by 15 jan", "2026-12-31")?.deadline).toBe("2027-01-15");
+  });
+
+  it("every day the picker offers comes back as that day", () => {
+    for (const today of ["2026-12-31", "2027-01-01", "2027-06-15"]) {
+      const [y, m, d] = today.split("-").map(Number);
+      const now = new Date(y, m - 1, d, 12);
+      const day = new Date(Date.UTC(y, m - 1, d));
+      const max = dateWordsMax(today);
+      for (; day.toISOString().slice(0, 10) <= max; ) {
+        const key = day.toISOString().slice(0, 10);
+        expect(on(`x ${dateWords(key, now)}`, today)?.dueDate).toBe(key);
+        day.setUTCDate(day.getUTCDate() + 1);
+      }
+    }
+  });
+});
+
 describe("vocabularyOf", () => {
   it("carries names and ids, and leaves labels out (a task has no label column)", () => {
     const v = vocabularyOf(PROJECTS);
@@ -223,11 +261,11 @@ describe("the form rows of the composer", () => {
 
 describe("the date field's day, written into the line", () => {
   it("turns a native date into words the parser reads back", () => {
-    expect(dateWords("2026-12-24")).toBe("dec 24");
-    expect(dateWords("2026-09-05")).toBe("sep 5");
-    expect(dateWords("")).toBe("");
-    expect(dateWords("tomorrow")).toBe("");
-    const p = coParse(`pay rent ${dateWords("2026-12-24")}`, NOW);
+    expect(dateWords("2026-12-24", NOW)).toBe("dec 24");
+    expect(dateWords("2026-09-05", NOW)).toBe("sep 5");
+    expect(dateWords("", NOW)).toBe("");
+    expect(dateWords("tomorrow", NOW)).toBe("");
+    const p = coParse(`pay rent ${dateWords("2026-12-24", NOW)}`, NOW);
     expect(p.found.date?.label).toBe("24 Dec");
   });
 
