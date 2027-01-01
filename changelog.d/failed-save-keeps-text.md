@@ -1,0 +1,1 @@
+- When a task could not be saved, the words you typed stay in the line on the computer too.

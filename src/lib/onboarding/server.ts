@@ -22,6 +22,7 @@ import { addCalendarDays, formatInTimeZone, newDate } from "@/lib/date-utils";
 import { canCreateHabit } from "@/lib/entitlements";
 import { normalizeUserTimeZone } from "@/lib/habit-completion-date";
 import { logger } from "@/lib/logger";
+import { SETUP_TASK_SOURCE } from "@/lib/plan-limits";
 import { prisma } from "@/lib/prisma";
 import { ensureDefaultWorkSchedule } from "@/lib/work-schedules";
 import { type WeekHours } from "@/lib/work-week";
@@ -31,7 +32,6 @@ import { type OnboardingAnswers, onboardingAnswersSchema } from "./answers";
 import { areaById } from "./catalog";
 import { hhmm } from "./format";
 import {
-  ONBOARDING_SOURCE,
   type PlanEvent,
   type WeekPlan,
   firstPlanDay,
@@ -44,7 +44,7 @@ import {
 } from "./plan";
 
 const LOG_SOURCE = "OnboardingService";
-export { ONBOARDING_SOURCE };
+export const ONBOARDING_SOURCE = SETUP_TASK_SOURCE;
 
 const FEED_NAMES: Record<string, string> = {
   GOOGLE: "Google Calendar",

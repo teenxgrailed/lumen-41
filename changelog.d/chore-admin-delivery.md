@@ -1,0 +1,1 @@
+- Admin: `needt_admin_delivery` sums up failed background jobs and mail that did not go out.

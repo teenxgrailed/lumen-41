@@ -151,8 +151,6 @@ const LEVEL_LABEL: Readonly<Record<Exclude<V3Priority, "none">, string>> = {
 const RE_SIGIL_PROJECT = /(^|\s)#([\p{L}\p{N}][\p{L}\p{N}_-]*)/gu;
 const RE_SIGIL_PRIORITY =
   /(^|\s)!(urgent|asap|high|important|medium|normal|low|whenever|[1-4])(?![\p{L}\p{N}])/giu;
-const RE_BARE_DURATION =
-  /\b(\d{1,4})\s?(m|min|mins|minute|minutes|h|hr|hrs|hour|hours)\b/gi;
 
 const fold = (s: string) => s.toLowerCase().replace(/[\s_-]+/g, "");
 
@@ -388,7 +386,7 @@ export function composerParse(
 
   /* A range says its own length; an explicit "for 1h" beside it is dropped. */
   const rangeLength = range ? range.end - range.start : 0;
-  let duration: ComposerMinutes | null = range
+  const duration: ComposerMinutes | null = range
     ? {
         label: lengthLabel(rangeLength),
         span: range.span,
@@ -401,20 +399,6 @@ export function composerParse(
           minutes: f.duration.minutes,
         }
       : null;
-  if (!duration) {
-    const got = claim(body, marks, RE_BARE_DURATION, (m) => Number(m[1]) > 0);
-    if (got) {
-      const size = Number(got.m[1]);
-      const hours = /^h/i.test(got.m[2]);
-      marks.push({ ...got.span, kind: "duration" });
-      duration = {
-        label: hours ? `${size} h` : `${size} min`,
-        span: got.span,
-        minutes: hours ? size * 60 : size,
-      };
-    }
-  }
-
   const day = (on: Date) => toLocalDateKey(on);
   marks.sort((a, b) => a.from - b.from);
   const sentence = body.replace(/\s+/g, " ").trim();
@@ -648,10 +632,18 @@ export function composerDraft(
     title: p.title,
     projectId,
     estimatedMinutes: est,
-    // The prototype files a deadline as the due day (App.jsx composerCreate).
-    dueDate: p.deadline?.day ?? day,
+    dueDate: day,
   };
-  if (p.deadline) task.deadline = p.deadline.day;
+  if (p.deadline) {
+    task.deadline = p.deadline.day;
+    /* "report by jan 8" names a limit and no day to do it on. The prototype
+       files it as the due day (App.jsx composerCreate); it is not one Needt
+       has to wait for. */
+    if (!pickedDay && !p.date) {
+      task.dueDate = p.deadline.day;
+      task.notBefore = null;
+    }
+  }
   if (timed) {
     const start = `${day}T${timed}`;
     task.scheduledStart = start;

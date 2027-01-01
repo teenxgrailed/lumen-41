@@ -23,6 +23,7 @@ const base = {
   scheduledEnd: null as string | null,
   estimatedMinutes: 30 as number | null,
   isFixed: false,
+  auto: false,
   chunk: null as number | null,
   splitAllowed: true,
   deadline: null as string | null,
@@ -50,7 +51,8 @@ describe("reading", () => {
   });
 
   it("the folded card says placement, split, deadline in one line", () => {
-    expect(scheduleSummary(base, TODAY)).toBe("Auto");
+    expect(scheduleSummary({ ...base, auto: true }, TODAY)).toBe("Auto");
+    expect(scheduleSummary(base, TODAY)).toBe("Not planned");
     expect(
       scheduleSummary(
         {
@@ -64,9 +66,9 @@ describe("reading", () => {
         TODAY
       )
     ).toBe("Fixed 14:00 · min block 45 min · hard deadline 4 Sep");
-    expect(scheduleSummary({ ...base, splitAllowed: false }, TODAY)).toBe(
-      "Auto · no split"
-    );
+    expect(
+      scheduleSummary({ ...base, auto: true, splitAllowed: false }, TODAY)
+    ).toBe("Auto · no split");
   });
 
   it("the block row: don't split, the minimum, or auto", () => {

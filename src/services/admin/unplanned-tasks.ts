@@ -1,5 +1,6 @@
 import { newDate } from "@/lib/date-utils";
 import { prisma } from "@/lib/prisma";
+import { openTaskWhere } from "@/lib/tasks/open-task";
 
 import { ownTaskWhere } from "./cohort";
 import {
@@ -31,8 +32,87 @@ export interface AdminUnplannedTasks {
     /** Every task of theirs is in `neverPlaced`. */
     onlyNeverPlaced: number;
   };
+  /** Open tasks the scheduler takes, whoever made them: what a new rule moves. */
+  planned: PlannedSums;
+  accounts: AccountSums;
   notes: string[];
   generatedAt: string;
+}
+
+/** People whose settings no longer have a screen, or do less than they say. */
+export interface AccountSums {
+  /** Connected Outlook for the calendar. */
+  outlook: number;
+  /** Of those, with no Outlook calendar in Needt. */
+  outlookWithoutCalendar: number;
+  /** No `SchedulingPreferences` row and a gap under 15 minutes. */
+  shortGapIgnored: number;
+  /** Task blocks go to their own calendar. */
+  blocksPushed: number;
+  /**
+   * Repeating meetings kept as one row with a rule, by kind of calendar, in
+   * calendars that are switched on. Google sends each meeting on its own.
+   */
+  repeatRules: { calendar: string; events: number; people: number }[];
+}
+
+/** A count of tasks and of the people they belong to. */
+export interface Reach {
+  tasks: number;
+  people: number;
+}
+
+export interface PlannedSums {
+  total: Reach;
+  /** A repeat whose day is stored as midnight in the person's zone. */
+  repeatLocalDay: Reach;
+  /** The same day form, no repeat. */
+  localDay: Reach;
+  /** A day from the API or an assistant: midnight UTC. */
+  utcDay: Reach;
+  /** "Not before" is the due day itself: the day is when to do it, not a limit. */
+  chosenDay: Reach;
+  /** Planning taken off by the person, still on by the scheduler's own flag. */
+  switchedOff: Reach;
+  /** Habit days; their deadline is the next midnight. */
+  habitDays: Reach;
+}
+
+export interface PlannedRow {
+  assigneeId: string | null;
+  isAutoScheduled: boolean;
+  dueDate: Date | null;
+  availableFrom: Date | null;
+  recurrenceRule: string | null;
+  habitId: string | null;
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+
+export function computePlanned(rows: readonly PlannedRow[]): PlannedSums {
+  const reach = (match: (row: PlannedRow) => boolean): Reach => {
+    const hits = rows.filter(match);
+    return {
+      tasks: hits.length,
+      people: new Set(hits.map((row) => row.assigneeId)).size,
+    };
+  };
+  // A day written by the API or an assistant is midnight UTC; by the app, not.
+  const local = (row: PlannedRow) =>
+    row.dueDate !== null && row.dueDate.getTime() % DAY !== 0;
+  return {
+    total: reach(() => true),
+    repeatLocalDay: reach((row) => local(row) && Boolean(row.recurrenceRule)),
+    localDay: reach((row) => local(row) && !row.recurrenceRule),
+    utcDay: reach((row) => row.dueDate !== null && !local(row)),
+    chosenDay: reach(
+      (row) =>
+        row.dueDate !== null &&
+        row.availableFrom?.getTime() === row.dueDate.getTime()
+    ),
+    switchedOff: reach((row) => !row.isAutoScheduled),
+    habitDays: reach((row) => row.habitId !== null),
+  };
 }
 
 export interface UnplannedTaskRow {
@@ -78,9 +158,27 @@ export function computeUnplannedTasks(
   };
 }
 
+export function countRepeats(
+  feeds: readonly { type: string; userId: string | null }[]
+): AccountSums["repeatRules"] {
+  const kinds = new Map<string, { events: number; people: Set<string> }>();
+  for (const { type, userId } of feeds) {
+    const kind = kinds.get(type) ?? { events: 0, people: new Set<string>() };
+    kind.events++;
+    kind.people.add(userId ?? "");
+    kinds.set(type, kind);
+  }
+  return [...kinds].map(([calendar, { events, people }]) => ({
+    calendar,
+    events,
+    people: people.size,
+  }));
+}
+
 /** Sums only: no title, person or date of a task leaves this function. */
 export async function getAdminUnplannedTasks(
   from: string,
+  exclude: readonly string[] = [],
   now: Date = newDate()
 ): Promise<AdminUnplannedTasks> {
   const accounts = await prisma.user.findMany({
@@ -97,6 +195,7 @@ export async function getAdminUnplannedTasks(
   const ids = accounts
     .filter(
       (user) =>
+        !exclude.includes(user.id) &&
         !isInternalAccount(user, ownerEmails) &&
         !(user.email === null && user.name === STAGING_USER_NAME)
     )
@@ -114,9 +213,78 @@ export async function getAdminUnplannedTasks(
       status: true,
     },
   });
+  const planned = await prisma.task.findMany({
+    where: {
+      ...openTaskWhere(),
+      assigneeId: { in: ids },
+      OR: [{ isAutoScheduled: true }, { autoScheduled: true }],
+      status: { notIn: ["completed", "in_progress"] },
+      somedayAt: null,
+      isArchived: false,
+      trashedAt: null,
+      scheduleLocked: false,
+      isFrozen: false,
+    },
+    select: {
+      assigneeId: true,
+      isAutoScheduled: true,
+      dueDate: true,
+      availableFrom: true,
+      recurrenceRule: true,
+      habitId: true,
+    },
+  });
+  const theirs = { id: { in: ids } };
+  const outlook = { some: { provider: "OUTLOOK" } };
+  const [
+    outlookPeople,
+    withoutCalendar,
+    shortGapIgnored,
+    blocksPushed,
+    repeats,
+  ] = await Promise.all([
+    prisma.user.count({ where: { ...theirs, connectedAccounts: outlook } }),
+    prisma.user.count({
+      where: {
+        ...theirs,
+        connectedAccounts: outlook,
+        calendars: { none: { type: "OUTLOOK" } },
+      },
+    }),
+    prisma.user.count({
+      where: {
+        ...theirs,
+        schedulingPreferences: null,
+        autoScheduleSettings: { bufferMinutes: { lt: 15 } },
+      },
+    }),
+    prisma.user.count({
+      where: {
+        ...theirs,
+        autoScheduleSettings: { pushTasksToCalendar: true },
+      },
+    }),
+    prisma.calendarEvent.findMany({
+      where: {
+        archivedAt: null,
+        allDay: false,
+        recurrenceRule: { not: null },
+        feed: { enabled: true, userId: { in: ids } },
+      },
+      select: { feed: { select: { type: true, userId: true } } },
+    }),
+  ]);
   return {
     from,
     ...computeUnplannedTasks(rows),
+    planned: computePlanned(planned),
+    accounts: {
+      outlook: outlookPeople,
+      outlookWithoutCalendar: withoutCalendar,
+      shortGapIgnored,
+      blocksPushed,
+      repeatRules: countRepeats(repeats.map((row) => row.feed)),
+    },
     notes: [
       "The flags are read as they are now: a task switched to or from Auto later counts as it stands today.",
       "Left out: our own accounts, tasks the setup wrote, samples, repeats and tasks that came in by sync. A task deleted for good is not seen.",

@@ -8,6 +8,7 @@ import {
   eventFacts,
   freeWindows,
   monthGrid,
+  standingOn,
   stepMonth,
   swipeStep,
   visibleRange,
@@ -317,5 +318,34 @@ describe("freeWindows", () => {
     expect(
       freeWindows([timed("a", 9, 60), timed("b", 15, 60)], false, true, 0)
     ).toEqual([]);
+  });
+});
+
+describe("standingOn", () => {
+  const FRIDAY = "2027-01-01";
+  const MONDAY = "2027-01-04";
+  const task = (id: string, dueDate: string, scheduledStart?: string) => ({
+    id,
+    done: false,
+    dueDate,
+    scheduledStart: scheduledStart ?? null,
+    estimatedMinutes: 30,
+  });
+  const tasks = [
+    // Typed on Friday evening for today, planned for Monday.
+    task("evening", FRIDAY, `${MONDAY}T09:00`),
+    task("no hour", FRIDAY),
+    task("monday", MONDAY, `${MONDAY}T10:00`),
+    // Overdue: one Needt gave an hour today, one it did not.
+    task("late", "2026-12-20", `${FRIDAY}T15:00`),
+    task("late, no hour", "2026-12-20"),
+  ] as unknown as Parameters<typeof standingOn>[0];
+
+  it("counts a task on the day it stands, and on that one only", () => {
+    expect(standingOn(tasks, FRIDAY, FRIDAY)).toMatchObject({ total: 2 });
+    expect(standingOn(tasks, MONDAY, FRIDAY)).toMatchObject({
+      total: 2,
+      minutes: 60,
+    });
   });
 });

@@ -1,0 +1,1 @@
+- A task you type in Needt is planned for you: it gets a time in your calendar by itself, unless you gave it one or left it without a day.

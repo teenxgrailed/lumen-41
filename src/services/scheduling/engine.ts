@@ -29,6 +29,13 @@ export interface SchedulableTask {
   deadline?: Date | null;
   /** Earliest instant this task may be placed. */
   availableFrom?: Date | null;
+  /**
+   * "YYYY-MM-DD" in the person's zone: the day they typed or picked in the app
+   * to do the task on. Never before it, and with no room left that day the next
+   * working hour, which is no missed deadline. Only these tasks read a date
+   * this way; every other row keeps the rules below.
+   */
+  chosenDay?: string | null;
   /** May use free time outside Work Schedule, but never end after deadline. */
   hardDeadline?: boolean;
   priority: SchedulingTaskPriority;
@@ -256,6 +263,30 @@ function recurringOccurrenceStart(
   return task.availableFrom && task.availableFrom > dayStart
     ? task.availableFrom
     : dayStart;
+}
+
+/** A task on its chosen day: that day's start, and its end unless it has a limit. */
+function onChosenDay(
+  task: SchedulableTask & { chosenDay: string },
+  timeZone?: string
+): SchedulableTask {
+  const startOf = (day: string) => fromZonedTime(`${day}T00:00:00`, timeZone!);
+  const start = startOf(task.chosenDay);
+  const limit = task.deadline;
+  const limitDay = limit && formatInTimeZone(limit, timeZone!, "yyyy-MM-dd");
+  return {
+    ...task,
+    availableFrom:
+      task.availableFrom && task.availableFrom > start
+        ? task.availableFrom
+        : start,
+    deadline: !limit
+      ? nextDayStart(start, timeZone)
+      : // A limit named as a day lasts to the end of it.
+        limitDay && startOf(limitDay).getTime() === limit.getTime()
+        ? nextDayStart(limit, timeZone)
+        : effectiveDeadline(limit, timeZone),
+  };
 }
 
 /** `date`'s calendar day at wall-clock `time` ("HH:mm") in the zone. */
@@ -820,13 +851,21 @@ export function scheduleTasks(input: {
   const assignedTasks = input.tasks
     .filter((task) => Boolean(task.assigneeId))
     .map((task) =>
-      task.deadline
-        ? {
-            ...task,
-            availableFrom: recurringOccurrenceStart(task, input.prefs.timeZone),
-            deadline: effectiveDeadline(task.deadline, input.prefs.timeZone),
-          }
-        : task
+      task.chosenDay && input.prefs.timeZone
+        ? onChosenDay(
+            { ...task, chosenDay: task.chosenDay },
+            input.prefs.timeZone
+          )
+        : task.deadline
+          ? {
+              ...task,
+              availableFrom: recurringOccurrenceStart(
+                task,
+                input.prefs.timeZone
+              ),
+              deadline: effectiveDeadline(task.deadline, input.prefs.timeZone),
+            }
+          : task
     );
   const frozenBlocks = assignedTasks
     .filter((task) => task.isFrozen)
@@ -849,6 +888,12 @@ export function scheduleTasks(input: {
   ];
 
   const atRisk: AtRiskTask[] = [];
+  // Chosen days with no limit of their own: sliding past one is not late.
+  const noLimit = new Set(
+    input.tasks
+      .filter((task) => task.chosenDay && !task.deadline)
+      .map((task) => task.id)
+  );
   const unscheduled: UnscheduledTask[] = input.tasks
     .filter((task) => !isDone(task) && !task.assigneeId)
     .map((task) => ({
@@ -1176,7 +1221,7 @@ export function scheduleTasks(input: {
     }
 
     blocks.push(...taskBlocks);
-    if (placedAfterDeadline && task.deadline) {
+    if (placedAfterDeadline && task.deadline && !noLimit.has(task.id)) {
       atRisk.push({
         taskId: task.id,
         title: task.title,

@@ -555,7 +555,8 @@ Announcement drafts below).
 | `needt_admin_trial_notice`           | Dry run of the mail that a trial is ending (`trial_end_notice`): running trials, how many would get it, per day out and per end day, why others get none. Sums only, sends nothing                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `needt_admin_hidden_calendar_events` | Google events held but not shown, sums only: hidden by the sync, by the old one-year window, or otherwise; and how many Google calendars were read again.                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `needt_admin_sign_in_methods`        | When provider sign-in methods were added, sums only: all, within 30 days after a session reset, later by people whose reset has no stored date, before the address of a password account was confirmed (upper bounds), and held now by accounts with an unconfirmed address (exact); `ours` counts our own accounts                                                                                                                                                                                                                                                                    |
-| `needt_admin_unplanned_tasks`        | Tasks people wrote since `from`, sums only: looked after by the scheduler, with a time set by hand, or with neither (never placed), and how many people have such tasks                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `needt_admin_unplanned_tasks`        | Tasks people wrote since `from`, sums only: looked after by the scheduler, with a time set by hand, or with neither (never placed), and how many people have such tasks. `exclude` leaves accounts out                                                                                                                                                                                                                                                                                                                                                                                 |
+| `needt_admin_delivery`               | Failed background jobs by queue, job and reason, programme mail by rule and status, suppressed addresses by reason. Sums only                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `needt_admin_users`                  | Users: search by part of an email (empty = newest), `page`/`limit` ≤ 50: id, email, name, role, plan, created, verified, last sign-in. `userId` gives one account, its audit trail and `start`: `hasOwnTask` and `aiConnected`, yes or no                                                                                                                                                                                                                                                                                                                                              |
 | `needt_admin_flags`                  | Feature flags incl. `signups_open`: key, on/off, rollout %, description, override count, known, persisted                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `needt_admin_logs`                   | `kind: app` (default) the log viewer, filter `level`, `source`, `search`, `from`/`to`; `kind: audit` the admin audit log; `kind: jobs` Operations (queues, cron, failed runs, services). Paged, ≤ 50                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -2376,12 +2377,22 @@ ends (poll again then); `null` while only an open-ended focus session holds.
 
 ## Webhooks
 
-Settings -> Connectors can send best-effort POSTs for:
+Needt can send best-effort POSTs to one address per account. Set it in the app
+under Connections → Needt API, or with `PATCH /api/connector-settings`
+(`{ "webhookUrl", "webhookSchedule", "webhookTaskComplete" }`; send all three,
+a flag left out is off). A new address must be a public `http` or `https` one
+with no user name or password in it, otherwise the answer is `400`
+`BAD_WEBHOOK_URL`. The events are:
 
 - `schedule.changed`
 - `task.completed`
 
-Payload:
+These requests are not signed.
+
+Payload (`task.completed` carries `{ "taskId", "title" }`; `schedule.changed`
+carries `{ "taskCount" }` after `POST /api/connect/reschedule` and
+`{ "changedTaskCount", "unscheduledCount", "atRiskTaskIds" }` after a
+scheduling run in the app). Each event is sent once, with no retry:
 
 ```json
 {

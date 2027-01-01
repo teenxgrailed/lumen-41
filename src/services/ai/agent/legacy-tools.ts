@@ -24,6 +24,7 @@ import {
   createAiProposal,
   listAiReadablePages,
 } from "@/services/pages/page-service";
+import { pairForPatch } from "@/services/scheduling/day-floor";
 import {
   appendSubtasks,
   checkBlocker,
@@ -436,7 +437,13 @@ export async function executeTool(
                 duration: Math.max(5, Math.round(estimatedMinutes)),
               }
             : {}),
-          ...(dueDate ? { dueDate, deadline: dueDate } : {}),
+          ...(dueDate
+            ? {
+                dueDate,
+                deadline: dueDate,
+                availableFrom: pairForPatch(task, dueDate, "limit"),
+              }
+            : {}),
         },
       });
       await publishAgentMutation(userId);

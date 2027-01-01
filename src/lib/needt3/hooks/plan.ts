@@ -33,6 +33,10 @@ export interface ApiBilling {
   checkoutEnabled?: boolean;
   /** Free, address confirmed, and no trial yet under it: "Start trial" works. */
   trialEligible?: boolean;
+  /** What the plan's limits have left; only the fields the app reads. */
+  usage?: {
+    autoScheduledTasks?: { limit: number | null; used: number };
+  };
   /** The student price (docs/students.md); absent from an older server. */
   student?: ApiStudent | null;
 }

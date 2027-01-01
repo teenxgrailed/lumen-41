@@ -190,9 +190,6 @@ function wallAt(weekStart: Date, day: number, hour: number, timeZone: string) {
 
 const timeStr = (hour: number) => hhmm(hour);
 
-/** `Task.source` of what the setup wrote. */
-export const ONBOARDING_SOURCE = "onboarding";
-
 /** Hours for a part of day inside a day's window, or null when nothing is left. */
 function partWindow(
   part: DayPart,

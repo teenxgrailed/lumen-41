@@ -1,4 +1,5 @@
-import { ONBOARDING_SOURCE, scheduleName } from "@/lib/onboarding/plan";
+import { scheduleName } from "@/lib/onboarding/plan";
+import { SETUP_TASK_SOURCE } from "@/lib/plan-limits";
 
 /**
  * The setup's ready-made work tasks come with a part of the day ("Work
@@ -22,7 +23,7 @@ export function wholeDayOfHints(
       .map((schedule) => schedule.id)
   );
   return (task) =>
-    task.source === ONBOARDING_SOURCE &&
+    task.source === SETUP_TASK_SOURCE &&
     task.scheduleId &&
     hints.has(task.scheduleId)
       ? whole

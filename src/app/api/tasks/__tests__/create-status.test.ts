@@ -1,5 +1,7 @@
 import { NextRequest } from "next/server";
 
+import { enqueueReschedule } from "@/lib/queue/enqueue";
+
 import { POST } from "../route";
 
 const create = jest.fn();
@@ -22,6 +24,9 @@ jest.mock("@/lib/entitlements", () => ({
 }));
 jest.mock("@/lib/flexible-hours-guard-server", () => ({
   isTaskPlacementBlocked: jest.fn(async () => false),
+}));
+jest.mock("@/lib/queue/enqueue", () => ({
+  enqueueReschedule: jest.fn(async () => null),
 }));
 jest.mock("@/lib/task-block-push", () => ({
   schedulePushTaskBlock: jest.fn(),
@@ -82,5 +87,40 @@ describe("POST /api/tasks status", () => {
     // the opt-out is not a column: it never reaches the database
     expect(create.mock.calls[0][0].data).not.toHaveProperty("defaultReminders");
     expect(create.mock.calls[0][0].data.priority).toBe("none");
+  });
+});
+
+describe("POST /api/tasks planning", () => {
+  beforeEach(() => {
+    jest.mocked(enqueueReschedule).mockReset().mockResolvedValue(null);
+    create.mockReset();
+    create.mockImplementation(async ({ data }) => ({
+      id: "t1",
+      scheduledStart: null,
+      scheduledEnd: null,
+      ...data,
+    }));
+  });
+
+  it("starts planning at once for a task that is Needt's to place", async () => {
+    await post({ title: "Call Anna", isAutoScheduled: true });
+    expect(enqueueReschedule).toHaveBeenCalledWith("u1");
+  });
+
+  it("starts nothing for a task the person placed, or left alone", async () => {
+    await post({ title: "Read" });
+    await post({
+      title: "Standup",
+      isAutoScheduled: true,
+      scheduledStart: "2027-01-04T14:00:00.000Z",
+      scheduledEnd: "2027-01-04T14:30:00.000Z",
+    });
+    expect(enqueueReschedule).not.toHaveBeenCalled();
+  });
+
+  it("makes the task even when the queue is down", async () => {
+    jest.mocked(enqueueReschedule).mockRejectedValue(new Error("no redis"));
+    const res = await post({ title: "Call Anna", isAutoScheduled: true });
+    expect(res?.status).toBe(200);
   });
 });
