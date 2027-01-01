@@ -1,8 +1,10 @@
 import { RECURRENCE_SWEEP_INTERVAL_MS } from "@/services/agent-hub/constants";
-import { CALDAV_SYNC_INTERVAL_MS } from "@/worker/caldav-sweep";
-import { STALE_FEED_SWEEP_INTERVAL_MS } from "@/worker/feed-sweep";
-import { STALE_TASK_MAPPING_SWEEP_INTERVAL_MS } from "@/worker/task-mapping-sweep";
 
+import {
+  CALDAV_SYNC_INTERVAL_MS,
+  STALE_FEED_SWEEP_INTERVAL_MS,
+  STALE_TASK_MAPPING_SWEEP_INTERVAL_MS,
+} from "@/lib/queue/intervals";
 import type { QUEUE_NAMES } from "@/lib/queue/types";
 
 /*

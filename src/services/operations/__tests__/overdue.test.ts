@@ -90,5 +90,9 @@ describe("late periodic jobs", () => {
       .mock.calls.map(([, level]) => level);
     // Only a critical alert is sent by mail.
     expect(new Set(levels)).toEqual(new Set(["warning"]));
+    // Once a day for each job, not every five minutes.
+    for (const call of jest.mocked(raiseOperationsAlert).mock.calls) {
+      expect(call[3]).toEqual({ repeatAfterSeconds: 86_400 });
+    }
   });
 });

@@ -1,7 +1,8 @@
 import { listStaleWebhookFeedIds } from "@/lib/calendar-db";
 import { enqueueCalendarSync } from "@/lib/queue/enqueue";
+import { STALE_FEED_SWEEP_INTERVAL_MS } from "@/lib/queue/intervals";
 
-export const STALE_FEED_SWEEP_INTERVAL_MS = 30 * 60_000;
+export { STALE_FEED_SWEEP_INTERVAL_MS };
 export const STALE_FEED_AFTER_MS = 6 * 60 * 60_000;
 export const STALE_FEED_BATCH = 25;
 

@@ -69,12 +69,13 @@ export async function collectOperationsHealth(options?: { alert?: boolean }) {
       cronStates
         .filter((cron) => cron.overdue)
         .map((cron) =>
-          // A warning: Sentry and the log. A critical one is also mailed, every
-          // five minutes for as long as the job stays late.
+          // A warning (Sentry and the log; a critical one is also mailed), once
+          // a day for as long as the job stays late.
           raiseOperationsAlert(
             `cron:${cron.id}`,
             "warning",
-            `${cron.id} cron missed its execution window`
+            `${cron.id} cron missed its execution window`,
+            { repeatAfterSeconds: 24 * 60 * 60 }
           )
         )
     );
