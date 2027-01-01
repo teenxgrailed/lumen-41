@@ -193,8 +193,8 @@ export function WorkspaceProvider({ children }: PropsWithChildren) {
 
   // After the effect above, which has to see the answer before this commit.
   useEffect(() => {
-    screensWereUp.current = ready;
-  }, [ready]);
+    screensWereUp.current = shown;
+  }, [shown]);
 
   useLayoutEffect(() => {
     const originalFetch = window.fetch;
