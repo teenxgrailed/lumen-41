@@ -1,13 +1,13 @@
 "use client";
 
-/* KEEP PRO: the upgrade window, in the app's own dialog shell (owner
-   01.01.27: "too blue, an odd window, not our style"). A header with the title
-   and the close button, a scrolling body: a Monthly / Yearly switch, the price,
-   one ink button, the withdrawal box (Terms 5.5), a short list of what Pro
-   includes, Lifetime as a small row while seats remain, one footer line. Both
-   paywalls (desktop dialog, phone sheet) wear this one card; they bring the
-   logic (`paywallCta`, checkout, trial) and pass it in. Nothing here is a
-   literal price. */
+/* KEEP PRO: the upgrade window in the Focus window's shell (owner 01.01.27:
+   "too blue, an odd window, not our style"). A quiet night sky carries only the
+   title and the close button; everything else sits on plain cards: a Monthly /
+   Yearly switch, the price, one ink button, the withdrawal box (Terms 5.5), a
+   short list of what Pro includes, Lifetime as a small row while seats remain,
+   one footer line. Both paywalls (desktop dialog, phone sheet) wear this one
+   card; they bring the logic (`paywallCta`, checkout, trial) and pass it in.
+   Nothing here is a literal price. */
 import type { ReactNode } from "react";
 
 import { LuCheck, LuX } from "react-icons/lu";
@@ -15,7 +15,8 @@ import { LuCheck, LuX } from "react-icons/lu";
 import { KEEP_PRO_FOOT, type PaywallPick } from "@/lib/needt3/paywall";
 import { type PriceStrings, lifetimeLeftLine } from "@/lib/needt3/pricing";
 
-import { Button, IconButton, Segmented, cx } from "../ds";
+import { Button, IconButton, Segmented, Surface, cx } from "../ds";
+import { PxSky } from "../scenes/PxSky";
 
 export interface KeepProCardProps {
   title: string;
@@ -83,28 +84,32 @@ export function KeepProCard({
       role="dialog"
       aria-label={title}
     >
-      <header className="kp-head">
-        <div className="kp-head-text">
-          <h2 className="kp-title">{title}</h2>
-          {feature ? (
-            <p className="kp-line" data-pw-feature={feature}>
-              {feature} is part of Pro
-            </p>
-          ) : line ? (
-            <p className="kp-line">{line}</p>
+      <div className="kp-night">
+        <PxSky variant="a" mood="night" dark interactive={false} />
+        <header className="kp-head">
+          <div className="kp-head-text">
+            <h2 className="px-display kp-title">{title}</h2>
+            {feature ? (
+              <p className="kp-line" data-pw-feature={feature}>
+                {feature} is part of Pro
+              </p>
+            ) : line ? (
+              <p className="kp-line">{line}</p>
+            ) : null}
+          </div>
+          {onClose ? (
+            <IconButton
+              className="kp-close"
+              label={closeLabel}
+              icon={<LuX aria-hidden="true" />}
+              data-pw-close=""
+              onClick={onClose}
+            />
           ) : null}
-        </div>
-        {onClose ? (
-          <IconButton
-            className="kp-close"
-            label={closeLabel}
-            icon={<LuX aria-hidden="true" />}
-            data-pw-close=""
-            onClick={onClose}
-          />
-        ) : null}
-      </header>
+        </header>
+      </div>
       <div className="kp-body">
+        <Surface pad="md">
         <Segmented
           aria-label="Billing"
           fill
@@ -154,6 +159,8 @@ export function KeepProCard({
             {cta.terms}
           </p>
         ) : null}
+        </Surface>
+        <Surface pad="md">
         <ul className="kp-list">
           {items.map((t) => (
             <li key={t}>
@@ -162,6 +169,7 @@ export function KeepProCard({
             </li>
           ))}
         </ul>
+        </Surface>
         {lifetimeOpen ? (
           <button
             type="button"
