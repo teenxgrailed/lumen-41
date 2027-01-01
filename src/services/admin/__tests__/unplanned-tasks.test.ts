@@ -15,6 +15,11 @@ jest.mock("@/lib/prisma", () => ({
       count: jest.fn(async () => 2),
     },
     task: { findMany: jest.fn(async () => []) },
+    calendarEvent: {
+      findMany: jest.fn(async () =>
+        ["a", "a", "b"].map((userId) => ({ feed: { type: "LOCAL", userId } }))
+      ),
+    },
   },
 }));
 jest.mock("@/services/admin/cohort", () => ({ ownTaskWhere: jest.fn() }));
@@ -104,6 +109,7 @@ describe("getAdminUnplannedTasks", () => {
       outlookWithoutCalendar: 2,
       shortGapIgnored: 2,
       blocksPushed: 2,
+      repeatRules: [{ calendar: "LOCAL", events: 3, people: 2 }],
     });
     expect(prisma.user.count).toHaveBeenCalledWith({
       where: {
