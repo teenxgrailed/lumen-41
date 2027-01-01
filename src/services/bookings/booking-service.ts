@@ -1,3 +1,4 @@
+import { type BusySpan, ownerBusyTime } from "@/services/bookings/busy-time";
 import { IdempotencyStatus, Prisma } from "@prisma/client";
 import { createHash, randomBytes } from "crypto";
 
@@ -11,7 +12,9 @@ import {
 } from "@/lib/date-utils";
 import { EmailService } from "@/lib/email/email-service";
 import { getBookingConfirmationTemplate } from "@/lib/email/templates/notifications";
+import { resolveUserTimeZone } from "@/lib/flexible-hours-guard-server";
 import { logger } from "@/lib/logger";
+import { isValidTimeZone } from "@/lib/needt3/locale-defaults";
 import { prisma } from "@/lib/prisma";
 
 const LOG_SOURCE = "BookingService";
@@ -44,6 +47,75 @@ function overlaps(start: Date, end: Date, busyStart: Date, busyEnd: Date) {
   return start < busyEnd && end > busyStart;
 }
 
+type Buffers = { bufferBefore: number; bufferAfter: number };
+type ExistingBooking = BusySpan & { bookingPage: Buffers };
+
+/**
+ * Whether the page's owner can be booked for [start, end): nothing else in the
+ * slot or its buffers, and between two bookings the gap that the earlier one
+ * asks for after it and the later one before it.
+ */
+function isFree(
+  start: Date,
+  end: Date,
+  page: Buffers,
+  busy: BusySpan[],
+  bookings: ExistingBooking[]
+) {
+  const bufferedStart = addMinutes(start, -page.bufferBefore);
+  const bufferedEnd = addMinutes(end, page.bufferAfter);
+  return (
+    !busy.some((span) =>
+      overlaps(bufferedStart, bufferedEnd, span.start, span.end)
+    ) &&
+    !bookings.some((other) => {
+      const after = Math.max(other.bookingPage.bufferAfter, page.bufferBefore);
+      const before = Math.max(page.bufferAfter, other.bookingPage.bufferBefore);
+      return overlaps(
+        addMinutes(start, -after),
+        addMinutes(end, before),
+        other.start,
+        other.end
+      );
+    })
+  );
+}
+
+/** Busy time and bookings around [from, to], wide enough for any buffer. */
+async function takenTime(
+  userId: string,
+  from: Date,
+  to: Date,
+  pageTimeZone: string,
+  client: typeof prisma | Prisma.TransactionClient = prisma
+) {
+  const ownZone = await resolveUserTimeZone(userId);
+  const lo = addDays(from, -1);
+  const hi = addDays(to, 1);
+  return Promise.all([
+    ownerBusyTime(
+      userId,
+      lo,
+      hi,
+      isValidTimeZone(ownZone) ? ownZone : pageTimeZone,
+      client
+    ),
+    client.booking.findMany({
+      where: {
+        ownerId: userId,
+        status: "CONFIRMED",
+        start: { lt: hi },
+        end: { gt: lo },
+      },
+      select: {
+        start: true,
+        end: true,
+        bookingPage: { select: { bufferBefore: true, bufferAfter: true } },
+      },
+    }),
+  ]);
+}
+
 function zonedDateTime(dateKey: string, time: string, timeZone: string) {
   const normalized = time.length === 5 ? `${time}:00` : time.slice(0, 8);
   return fromZonedTime(`${dateKey}T${normalized}`, timeZone);
@@ -73,6 +145,9 @@ export async function getBookingSlots(
   });
   if (!page) return null;
 
+  // A zone saved before it was checked: offer nothing rather than fail.
+  if (!isValidTimeZone(page.timeZone)) return { page, slots: [] };
+
   const now = new Date();
   const earliest = addMinutes(now, page.minimumNotice);
   const horizon = addDays(now, page.bookingHorizonDays);
@@ -82,35 +157,12 @@ export async function getBookingSlots(
   const rangeStart = requestedFrom > now ? requestedFrom : now;
   const rangeEnd = requestedEnd < horizon ? requestedEnd : horizon;
 
-  const [calendarEvents, scheduledBlocks, bookings] = await Promise.all([
-    prisma.calendarEvent.findMany({
-      where: {
-        feed: { userId: page.userId, enabled: true },
-        start: { lt: rangeEnd },
-        end: { gt: rangeStart },
-        OR: [{ status: null }, { status: { not: "cancelled" } }],
-      },
-      select: { start: true, end: true },
-    }),
-    prisma.scheduledBlock.findMany({
-      where: {
-        userId: page.userId,
-        start: { lt: rangeEnd },
-        end: { gt: rangeStart },
-      },
-      select: { start: true, end: true },
-    }),
-    prisma.booking.findMany({
-      where: {
-        ownerId: page.userId,
-        status: "CONFIRMED",
-        start: { lt: rangeEnd },
-        end: { gt: rangeStart },
-      },
-      select: { start: true, end: true },
-    }),
-  ]);
-  const busy = [...calendarEvents, ...scheduledBlocks, ...bookings];
+  const [busy, bookings] = await takenTime(
+    page.userId,
+    rangeStart,
+    rangeEnd,
+    page.timeZone
+  );
   const availability = parseAvailability(page.availability);
   const firstDate = newDate(
     `${formatInTimeZone(rangeStart, page.timeZone, "yyyy-MM-dd")}T12:00:00Z`
@@ -141,15 +193,7 @@ export async function getBookingSlots(
       ) {
         const end = addMinutes(start, page.durationMinutes);
         if (start < earliest || start < rangeStart || end > rangeEnd) continue;
-        const bufferedStart = addMinutes(start, -page.bufferBefore);
-        const bufferedEnd = addMinutes(end, page.bufferAfter);
-        if (
-          busy.some((block) =>
-            overlaps(bufferedStart, bufferedEnd, block.start, block.end)
-          )
-        ) {
-          continue;
-        }
+        if (!isFree(start, end, page, busy, bookings)) continue;
         slots.push({ start: start.toISOString(), end: end.toISOString() });
       }
     }
@@ -246,33 +290,15 @@ export async function createBooking(input: {
   try {
     const booking = await prisma.$transaction(
       async (tx) => {
-        const [bookingConflict, eventConflict, blockConflict] =
-          await Promise.all([
-            tx.booking.findFirst({
-              where: {
-                ownerId: page.userId,
-                status: "CONFIRMED",
-                start: { lt: addMinutes(end, page.bufferAfter) },
-                end: { gt: addMinutes(input.start, -page.bufferBefore) },
-              },
-            }),
-            tx.calendarEvent.findFirst({
-              where: {
-                feed: { userId: page.userId, enabled: true },
-                start: { lt: addMinutes(end, page.bufferAfter) },
-                end: { gt: addMinutes(input.start, -page.bufferBefore) },
-                OR: [{ status: null }, { status: { not: "cancelled" } }],
-              },
-            }),
-            tx.scheduledBlock.findFirst({
-              where: {
-                userId: page.userId,
-                start: { lt: addMinutes(end, page.bufferAfter) },
-                end: { gt: addMinutes(input.start, -page.bufferBefore) },
-              },
-            }),
-          ]);
-        if (bookingConflict || eventConflict || blockConflict) {
+        // Again inside the transaction: two guests may ask at once.
+        const [busy, bookings] = await takenTime(
+          page.userId,
+          input.start,
+          end,
+          page.timeZone,
+          tx
+        );
+        if (!isFree(input.start, end, page, busy, bookings)) {
           throw new BookingConflictError("SLOT_UNAVAILABLE");
         }
 
