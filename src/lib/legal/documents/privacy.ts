@@ -39,7 +39,7 @@ Needt is run by an individual entrepreneur (FOP) registered in Ukraine, not a co
 ## 2. The short version
 
 - Needt keeps the things you put in it, and copies of the calendars, task lists and mailboxes you choose to connect, in **our own database on a server in Helsinki, Finland (EU)**.
-- We do not sell your data, we show no ads, and we use no advertising or tracking cookies. The only analytics is a cookieless, self-hosted Umami on needt.app and in the app, plus a few product events about your account (Section 3).
+- We do not sell your data, we show no ads, and we use no advertising or tracking cookies. The only analytics is a cookieless, self-hosted Umami in the app, plus a few product events about your account (Section 3).
 - When you use the AI assistant, the text needed to answer your request is sent to an AI model through OpenRouter, restricted to hosts in the United States and the EU that do not keep or train on it (Section 6).
 - If you connect an outside AI app such as Claude or ChatGPT to Needt, that app can read your Needt data, and its provider receives what it reads (Section 7.4).
 - Payments are handled by **Creem** (on the website) or by **Apple** (App Store purchases in the iOS app), each as the seller. We never see your card number.
@@ -129,7 +129,7 @@ If you send a bug report from inside Needt, we store what you wrote, any file yo
 
 Our analytics is cookieless and aggregate: self-hosted Umami, no cookies, no personal identifiers, and your IP address is not stored.
 
-The only analytics script is **Umami**, self-hosted on our own server at stats.needt.app. It sets no cookies, keeps no personal profile, and counts aggregate page views (page address, referrer, browser, operating system, device type and country, derived from the request). The page-view counter does not collect your name, email or account, does not follow you across sites, and honours your browser's Do Not Track setting; Do Not Track applies to this counter only, because the product events below are recorded on our server and are not affected by it. It runs on needt.app and can run in the app. Fonts are served from our own server.
+The only analytics script is **Umami**, self-hosted on our own server at stats.needt.app. It sets no cookies, keeps no personal profile, and counts aggregate page views (page address, referrer, browser, operating system, device type and country, derived from the request). The page-view counter does not collect your name, email or account, does not follow you across sites, and honours your browser's Do Not Track setting; Do Not Track applies to this counter only, because the product events below are recorded on our server and are not affected by it. It can run in the app; the website at needt.app does not count visits. Fonts are served from our own server.
 
 **Product events.** In the app we also record a few events about how your account uses Needt: account created, calendar connected, task created, a suggested replan shown, kept or undone, and a Fill it placement applied, with the time. They are stored in our database with your account and sent to our own Umami under a pseudonymous ID, never your name or email. We use them only to see whether Needt works for new people. Legal basis: legitimate interest (Art. 6(1)(f) GDPR). No cookies, nothing read from your device. The database copy is deleted with your account; the pseudonymous copy in our Umami carries no name or email and is not deleted automatically with your account.
 
@@ -309,7 +309,7 @@ No system is perfectly secure. If a personal-data breach is likely to put you at
 
 ## 11. Cookies and storage on your device
 
-We use only what is needed to run Needt: no advertising or cross-site tracking cookies, no cookies for analytics. In the app, a cookie banner appears only if you arrive through a link with campaign tags (utm_source and similar), and asks only about those optional tags in the table below. Until you accept, they are not stored on your device. Our self-hosted Umami counter (stats.needt.app, Section 2) sets no cookie and stores nothing on your device, and the product events (Section 3) are recorded on our server and set no cookie either.
+We use only what is needed to run Needt: no advertising or cross-site tracking cookies, no cookies for analytics. A cookie banner appears only if you arrive through a link with campaign tags (utm_source and similar), and asks only about those optional tags in the table below. Until you accept, they are not stored on your device. Our self-hosted Umami counter (stats.needt.app, Section 2) sets no cookie and stores nothing on your device, and the product events (Section 3) are recorded on our server and set no cookie either.
 
 | Name | Type | Purpose | Lifetime |
 | --- | --- | --- | --- |
@@ -327,6 +327,7 @@ We use only what is needed to run Needt: no advertising or cross-site tracking c
 | \`needt-account-reauth\` | Cookie, essential | Confirms it is you before account deletion and similar actions | 15 minutes |
 | \`needt_consent\` | Cookie, essential | Stores your choice in the cookie banner (accepted or declined), shared by needt.app and use.needt.app | 180 days |
 | \`needt_utm\` | Cookie, optional | Remembers the campaign tags (utm_source and similar) you arrived with, so we know which campaign led to your sign-up; set only after you accept the banner, and removed if you decline | 30 days |
+| \`needt_utm\` | Tab storage on needt.app, optional | Carries the same campaign tags from one page of needt.app to the next; written only after you accept the banner | Until you close the tab |
 | \`needt-ui\` | Cookie, preference | Remembers whether you chose the phone or desktop layout, if you choose one | Until you change it or clear site data |
 | \`needt-look\` | Cookie, preference | Remembers your theme and accent, so pages open in the right colours | 365 days |
 | \`needt-ob-resumed\` | Cookie, essential | Remembers that Home already sent you back to an unfinished setup, so it happens once | 30 days |
