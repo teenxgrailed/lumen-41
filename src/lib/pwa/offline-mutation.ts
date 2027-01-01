@@ -42,7 +42,7 @@ export function offlineRevisionConflict(
  * A queued write names the person who made it (`<schema>:<user>:<workspace>`).
  * It is refused when somebody else is signed in by the time it is sent.
  */
-function offlineOwnerMismatch(
+export function offlineOwnerMismatch(
   request: NextRequest,
   userId: string
 ): NextResponse | null {

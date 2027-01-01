@@ -122,7 +122,8 @@ self.addEventListener("message", (event) => {
     event.waitUntil(
       flushQueue()
         .catch(() => undefined)
-        .then(() => event.ports[0]?.postMessage({ ok: true }))
+        .then(waitingCount)
+        .then((left) => event.ports[0]?.postMessage({ ok: true, left }))
     );
   } else if (event.data?.type === "NEEDT_OFFLINE_STATE_REQUEST") {
     event.waitUntil(broadcastQueueState());
@@ -653,6 +654,13 @@ async function dropRefused() {
     if (item.scopeKey === key && isRefusedEdit(item))
       await deleteItem(db, STORE_QUEUE, item.id);
   await broadcastQueueState();
+
+/** How many changes of the person who is signed in have not been sent. */
+async function waitingCount() {
+  if (!activeScope) return 0;
+  const { key } = activeScope;
+  const items = await getAll(await openDb(), STORE_QUEUE).catch(() => []);
+  return items.filter((item) => item.scopeKey === key).length;
 }
 
 async function broadcastQueueState() {
