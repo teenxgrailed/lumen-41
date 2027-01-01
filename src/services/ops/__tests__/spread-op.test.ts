@@ -239,3 +239,39 @@ describe("task.spread", () => {
     ).rejects.toMatchObject({ code: "INVALID_INPUT" });
   });
 });
+
+describe("task.create with Just the day", () => {
+  it("gives a day with room and no hour; a caller's autoSchedule stays", async () => {
+    await (
+      db.client.userSettings as {
+        update: (args: unknown) => Promise<unknown>;
+      }
+    ).update({
+      where: { id: db.tables.userSettings[0].id },
+      data: { prefs: { newTasks: "day" } },
+    });
+    jest.mocked(loadSpreadDays).mockResolvedValue([
+      { date: "2026-10-23", free: 0 },
+      { date: "2026-10-26", free: 60 },
+    ]);
+    const old = await seedTask(db, { title: "Old", isAutoScheduled: true });
+
+    const made = await runOp<{ task: { id: string } }>(
+      "task.create",
+      { title: "Call" },
+      opts()
+    );
+    const row = taskRow(db, made.result.task.id);
+    expect(iso(row.dueDate)).toBe(MIDNIGHT["2026-10-26"]);
+    expect(row).toMatchObject({ isAutoScheduled: false });
+    expect(row.scheduledStart).toBeFalsy();
+
+    const auto = await runOp<{ task: { id: string } }>(
+      "task.create",
+      { title: "Plan it", autoSchedule: true },
+      opts()
+    );
+    expect(taskRow(db, auto.result.task.id).isAutoScheduled).toBe(true);
+    expect(taskRow(db, old.id).isAutoScheduled).toBe(true);
+  });
+});

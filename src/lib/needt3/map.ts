@@ -459,7 +459,13 @@ export type V3TaskPatch = Partial<
     | "fullTimeOn"
     | "fullTimeAuto"
   >
->;
+> & {
+  /**
+   * On a new task: the app put today there because nobody named a day, so
+   * "Just the day" may pick one with room instead.
+   */
+  dayByDefault?: boolean;
+};
 
 /**
  * A v3 patch → the body `PUT /api/tasks/[id]` (or `POST /api/tasks`) takes.

@@ -644,6 +644,9 @@ export function composerDraft(
       task.notBefore = null;
     }
   }
+  if (!pickedDay && !p.date && !p.deadline && !p.repeat && !timed) {
+    task.dayByDefault = true;
+  }
   if (timed) {
     const start = `${day}T${timed}`;
     task.scheduledStart = start;

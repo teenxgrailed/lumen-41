@@ -289,14 +289,21 @@ export function useCreateTask() {
         );
         return null;
       }
+      const draft = withPlacement(withChosenDay(vars.draft));
       return taskFromApi(
         await sendJson<ApiTask>("/api/tasks", "POST", {
           // No hidden defaults: a task has no priority and no reminder until
           // the person (or the quick-add line) sets one. The API itself keeps
           // MEDIUM and the plan's default reminders for other clients.
           priority: "none",
-          ...taskPatchToApi(withPlacement(withChosenDay(vars.draft)), tz),
+          ...taskPatchToApi(draft, tz),
           defaultReminders: false,
+          // Said apart so the server can tell what the app filled in from what
+          // the person chose ("Just the day").
+          ...(draft.auto && vars.draft.auto === undefined
+            ? { autoByDefault: true }
+            : {}),
+          ...(draft.dayByDefault ? { dayByDefault: true } : {}),
         }),
         tz
       );

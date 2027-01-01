@@ -171,6 +171,7 @@ describe("composerDraft", () => {
         projectId: null,
         estimatedMinutes: 30,
         dueDate: "2026-09-01",
+        dayByDefault: true,
       },
     });
   });

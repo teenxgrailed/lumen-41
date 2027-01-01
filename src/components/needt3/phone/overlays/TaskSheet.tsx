@@ -41,6 +41,7 @@ import {
 } from "@/lib/needt3/full-time";
 import { useAutoLimit } from "@/lib/needt3/hooks/auto-limit";
 import { useDayHighlight } from "@/lib/needt3/hooks/highlight";
+import { useNewTasksMode } from "@/lib/needt3/hooks/new-tasks";
 import { useProjects } from "@/lib/needt3/hooks/projects";
 import { useSetPref, useSettings } from "@/lib/needt3/hooks/settings";
 import {
@@ -55,7 +56,8 @@ import {
   useUpdateTask,
 } from "@/lib/needt3/hooks/tasks";
 import type { V3Task, V3TaskPatch } from "@/lib/needt3/map";
-import { PLACEMENT_WORD, placementOf } from "@/lib/needt3/placement";
+import { placementWord } from "@/lib/needt3/new-tasks";
+import { placementOf } from "@/lib/needt3/placement";
 import { projectColor } from "@/lib/needt3/project-color";
 import { REPEAT_CHOICES, repeatKey, repeatLabel } from "@/lib/needt3/repeat";
 import {
@@ -166,6 +168,7 @@ function TaskSheetBody({
   onShut,
 }: PkTaskSheetProps & { task: V3Task; onShut: () => void }) {
   const today = usePkToday();
+  const justTheDay = useNewTasksMode().mode === "day";
   const highlight = useDayHighlight(today);
   const live = useTask(task.id).data;
   const t = live ?? task;
@@ -820,7 +823,8 @@ function TaskSheetBody({
               <span className="pov-sched-title">{copy.scheduling}</span>
               {schedOpen ? null : (
                 <span className="pov-sched-sum">
-                  {limit?.line ?? scheduleSummary(t, today, hoursName)}
+                  {limit?.line ??
+                    scheduleSummary(t, today, hoursName, justTheDay)}
                 </span>
               )}
             </span>
@@ -836,7 +840,7 @@ function TaskSheetBody({
               {schedRow(
                 "placement",
                 copy.placement,
-                PLACEMENT_WORD[placementOf(t)]
+                placementWord(t, justTheDay ? today : null)
               )}
               {schedRow(
                 "chunk",

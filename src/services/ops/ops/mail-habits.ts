@@ -2,6 +2,7 @@ import {
   habitTodayKey,
   setHabitCompletion,
 } from "@/services/habits/habit-service";
+import { justTheDay } from "@/services/tasks/new-task-day";
 import { z } from "zod";
 
 import { recordActivation } from "@/lib/activation-events";
@@ -50,6 +51,12 @@ export const mailToTask = defineOp({
         estimatedMinutes: input.estimateMinutes,
         duration: input.estimateMinutes,
         isAutoScheduled: true,
+        ...(await justTheDay({
+          userId: ctx.userId,
+          workspace: ctx.workspace,
+          minutes: input.estimateMinutes,
+          db: ctx.tx,
+        })),
         activities: {
           create: {
             workspaceId: ctx.workspaceId,

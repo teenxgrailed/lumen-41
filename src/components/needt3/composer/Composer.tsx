@@ -734,7 +734,7 @@ export function Composer({ open, onClose }: ComposerProps) {
         const { result, undo } = await createTask.mutateAsync({
           draft: draft.task,
         });
-        const day = draft.task.dueDate ?? null;
+        const day = result?.dueDate ?? draft.task.dueDate ?? null;
         /* The task exists: offer Undo now, so a failed part below can
            neither lose it nor tempt a retry into a duplicate task. */
         undoable(

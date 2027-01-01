@@ -25,6 +25,7 @@ import {
   listAiReadablePages,
 } from "@/services/pages/page-service";
 import { pairForPatch } from "@/services/scheduling/day-floor";
+import { justTheDay } from "@/services/tasks/new-task-day";
 import {
   appendSubtasks,
   checkBlocker,
@@ -253,6 +254,13 @@ export async function executeTool(
       const subtasks = normalizeSubtasks(
         call.arguments.subtasks as Parameters<typeof normalizeSubtasks>[0]
       );
+      const dayOnly = await justTheDay({
+        userId,
+        workspace,
+        decided: booleanArg(call.arguments, "autoSchedule") !== undefined,
+        dueDate: dueDate || undefined,
+        minutes: estimatedMinutes,
+      });
       const task = await prisma.task.create({
         data: {
           userId,
@@ -275,6 +283,7 @@ export async function executeTool(
             : undefined,
           deadline: dueDate || undefined,
           dueDate: dueDate || undefined,
+          ...dayOnly,
           priorityLevel:
             stringArg(call.arguments, "priority") === "URGENT"
               ? "URGENT"
@@ -758,6 +767,7 @@ export async function executeTool(
           estimatedMinutes: minutes ? Math.round(minutes) : undefined,
           duration: minutes ? Math.round(minutes) : undefined,
           isAutoScheduled: true,
+          ...(await justTheDay({ userId, minutes })),
           activities: {
             create: { workspaceId, actorId: userId, action: "CREATED" },
           },

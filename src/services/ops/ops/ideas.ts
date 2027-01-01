@@ -14,6 +14,7 @@ import {
   spreadAcrossDays,
 } from "@/services/scheduling/spread";
 import { loadSpreadDays } from "@/services/scheduling/spread-capacity";
+import { justTheDay } from "@/services/tasks/new-task-day";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 
@@ -441,7 +442,17 @@ export const ideaTake = defineOp({
     const plan = spreadAcrossDays([{ id: task.id, minutes }], days);
     const day = plan.placed[0]?.date ?? null;
 
+    // "Just the day": the idea becomes a task on that day, with no hour.
+    const dayOnly = await justTheDay({
+      userId: ctx.userId,
+      workspace: ctx.workspace,
+      dueDate: startOfZonedDay(day ?? today, timeZone),
+      db: ctx.tx,
+    });
+
     const fields = pickRestorable(task, [
+      "dueDate",
+      "availableFrom",
       "kind",
       "ideaSnoozedUntil",
       "ideaCheckedAt",
@@ -469,6 +480,13 @@ export const ideaTake = defineOp({
         duration: minutes,
         ...(day && day !== today
           ? { postponedUntil: startOfZonedDay(day, timeZone) }
+          : {}),
+        ...(dayOnly
+          ? {
+              ...dayOnly,
+              dueDate: startOfZonedDay(day ?? today, timeZone),
+              availableFrom: startOfZonedDay(day ?? today, timeZone),
+            }
           : {}),
         ...activity(ctx, "UPDATED", task.workspaceId),
       },

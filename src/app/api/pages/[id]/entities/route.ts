@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { justTheDay } from "@/services/tasks/new-task-day";
 import { PageAccessRole, WorkspaceRole } from "@prisma/client";
 
 import { recordActivation } from "@/lib/activation-events";
@@ -42,8 +43,13 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
     return NextResponse.json({ error: "Page access denied" }, { status: 403 });
 
   if (type === "task") {
+    const dayOnly = await justTheDay({
+      userId: auth.userId,
+      workspace: auth.workspace,
+    });
     const task = await prisma.task.create({
       data: {
+        ...dayOnly,
         title,
         status: "todo",
         userId: auth.userId,

@@ -11,9 +11,16 @@ import {
   highEnergyColumns,
   useHasChronotype,
 } from "@/lib/needt3/hooks/energy-curve";
+import { useNewTasksMode } from "@/lib/needt3/hooks/new-tasks";
 import { useSettings, useUpdateSettings } from "@/lib/needt3/hooks/settings";
+import {
+  NEW_TASKS_HINT,
+  NEW_TASKS_OPTIONS,
+  isNewTasksMode,
+} from "@/lib/needt3/new-tasks";
 import { type WeekHours, legacyColumns, weekIsValid } from "@/lib/work-week";
 
+import { Segmented } from "../ds";
 import { EnergyCurveRow } from "./EnergyCurveRow";
 import { PersonalDefaults } from "./PersonalDefaults";
 import { useMark } from "./SettingsContext";
@@ -58,6 +65,7 @@ export function DaySection() {
   const [open, setOpen] = useState(false);
   const s = settings.data;
   const sch = schedule.data;
+  const newTasks = useNewTasksMode();
   const energy = highEnergyChoice(sch, useHasChronotype());
   const weekends = plansWeekends(
     (sch?.weekHours ?? []).filter((e) => e.on).map((e) => e.day)
@@ -120,6 +128,23 @@ export function DaySection() {
             options={zoneOptions(s?.timeZone ?? "UTC")}
             disabled={!s}
             onChange={(v) => save({ timeZone: v })}
+          />
+        </SRow>
+      </SGroup>
+      <SGroup>
+        <SRow title="New tasks" desc={NEW_TASKS_HINT}>
+          <Segmented
+            aria-label="New tasks"
+            size="sm"
+            items={NEW_TASKS_OPTIONS.map(([value, label]) => ({
+              value,
+              label,
+              disabled: !newTasks.loaded,
+            }))}
+            value={newTasks.mode}
+            onChange={(v) => {
+              if (isNewTasksMode(v)) void newTasks.set(v).then(mark);
+            }}
           />
         </SRow>
       </SGroup>

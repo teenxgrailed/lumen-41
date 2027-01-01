@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { queueEasyStart } from "@/services/easy-start/queue";
 import { checkStageLink } from "@/services/roadmap/stage-link";
 import { hasForeignTagIds } from "@/services/tasks/labels";
+import { justTheDay } from "@/services/tasks/new-task-day";
 import { partsWaitsInclude } from "@/services/tasks/parts-waits";
 import {
   isForeignDependency,
@@ -291,9 +292,33 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // "Just the day": what the app filled in itself is not the person's choice.
+    const said = body as {
+      autoByDefault?: unknown;
+      dayByDefault?: unknown;
+    } | null;
+    const dayOnly = await justTheDay({
+      userId: schedulingUserId,
+      workspace: auth.workspace,
+      decided: Boolean(
+        taskData.scheduledStart ||
+          taskData.scheduleLocked ||
+          taskData.autoScheduled !== undefined ||
+          (taskData.isAutoScheduled !== undefined &&
+            said?.autoByDefault !== true) ||
+          taskData.status === TaskStatus.COMPLETED
+      ),
+      dueDate: taskData.dueDate,
+      dayByDefault: said?.dayByDefault === true,
+      deadline: taskData.deadline,
+      minutes: taskData.estimatedMinutes ?? taskData.duration,
+      noDay: Boolean(taskData.isMilestone || taskData.roadmapStageId),
+    });
+
     const task = await prisma.task.create({
       data: {
         ...taskData,
+        ...dayOnly,
         // The icon the caller picked, else the brand the title names.
         icon: iconOnCreate(taskData.title, taskData.icon),
         // Task.status has no database default; a caller that names none (the

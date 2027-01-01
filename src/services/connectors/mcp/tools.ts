@@ -1112,7 +1112,7 @@ export const MCP_TOOLS: McpTool[] = [
   }),
   defineTool({
     name: "needt_create_task",
-    description: `Create a task, with its subtasks in the same call. Needt runs the scheduler immediately and returns the task with its scheduled blocks and subtasks, and where: the screen the person finds it on, often tomorrow and not Today. Tell them that when you confirm. By default the scheduler picks the time; give start to place the task at a time yourself and pin it there, or autoSchedule: false to keep it off the calendar. ${SUBTASK_GUIDANCE} Subtasks are plain titles (or { title, done }) and keep the order you give. Put the task in a project with projectId (from needt_list type project).`,
+    description: `Create a task, with its subtasks in the same call. Needt runs the scheduler immediately and returns the task with its scheduled blocks and subtasks, and where: the screen the person finds it on, often tomorrow and not Today. Tell them that when you confirm. By default the scheduler picks the time, unless the person chose \"Just the day\" in Settings: then a task with neither start nor autoSchedule gets a day and no time, so leave both out unless they asked for a time. Give start to place the task at a time yourself and pin it there, or autoSchedule: false to keep it off the calendar. ${SUBTASK_GUIDANCE} Subtasks are plain titles (or { title, done }) and keep the order you give. Put the task in a project with projectId (from needt_list type project).`,
     annotations: {
       title: "Create task",
       readOnlyHint: false,
@@ -1131,6 +1131,12 @@ export const MCP_TOOLS: McpTool[] = [
         .string()
         .optional()
         .describe("ISO 8601 deadline, also used as due date."),
+      dueDate: z
+        .string()
+        .optional()
+        .describe(
+          "The day to do it on (YYYY-MM-DD), when the person named a day and no time. Not a deadline."
+        ),
       priorityLevel: priorityOrNone
         .optional()
         .describe("NONE leaves the task without a priority."),
@@ -1205,7 +1211,7 @@ export const MCP_TOOLS: McpTool[] = [
         ),
       start: placementFields.start,
       autoSchedule: placementFields.autoSchedule.describe(
-        "false keeps the scheduler off this task: it gets no time until you give it one. Default true; a task created with start is pinned and not auto-scheduled."
+        "false keeps the scheduler off this task: it gets no time until you give it one. Leave it out to follow the person's New tasks setting (a time picked by the scheduler, or just a day). A task created with start is pinned and not auto-scheduled."
       ),
     }),
     invoke: (ctx, args) =>

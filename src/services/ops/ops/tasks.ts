@@ -18,6 +18,7 @@ import {
   deleteTaskAttachment,
 } from "@/services/tasks/attachments";
 import { deadlineForPatch } from "@/services/tasks/deadline";
+import { justTheDay } from "@/services/tasks/new-task-day";
 import {
   planRecurringCompletion,
   upsertRecurringOccurrence,
@@ -203,7 +204,7 @@ export const taskGet = defineOp({
 export const taskCreate = defineOp({
   name: "task.create",
   description:
-    "Create a task. Undo archives it. With start (ISO 8601, or a wall-clock time in the user's zone) the task is placed at that time and pinned there, as a drop on the calendar does, and autoSchedule defaults to false; without it, scheduling is separate: call schedule.auto to place it.",
+    "Create a task. Undo archives it. With start (ISO 8601, or a wall-clock time in the user's zone) the task is placed at that time and pinned there, as a drop on the calendar does, and autoSchedule defaults to false; without it, scheduling is separate: call schedule.auto to place it. For a person who chose Just the day in Settings, a task with neither start nor autoSchedule gets a day and no time.",
   risk: "reversible",
   input: z
     .object({
@@ -285,6 +286,14 @@ export const taskCreate = defineOp({
     });
     if (plan && !plan.ok) throw placementError(plan);
     const placed = plan?.data ?? {};
+    const dayOnly = await justTheDay({
+      userId: ctx.userId,
+      workspace: ctx.workspace,
+      decided: input.start !== undefined || input.autoSchedule !== undefined,
+      dueDate: due,
+      minutes: input.estimateMinutes,
+      db: ctx.tx,
+    });
     const task = await ctx.tx.task.create({
       data: {
         userId: ctx.userId,
@@ -320,6 +329,7 @@ export const taskCreate = defineOp({
         scheduleLocked: placed.scheduleLocked ?? false,
         scheduledStart: placed.scheduledStart,
         scheduledEnd: placed.scheduledEnd,
+        ...dayOnly,
         ...(input.tagIds?.length
           ? { tags: { connect: input.tagIds.map((id) => ({ id })) } }
           : {}),

@@ -70,6 +70,7 @@ import { useCreateDoc } from "@/lib/needt3/hooks/docs";
 import { useCalendars, useEventLifecycle } from "@/lib/needt3/hooks/events";
 import { convertTaskToGoal, undoGoalAction } from "@/lib/needt3/hooks/goals";
 import { useDayHighlight } from "@/lib/needt3/hooks/highlight";
+import { useNewTasksMode } from "@/lib/needt3/hooks/new-tasks";
 import { useProjects } from "@/lib/needt3/hooks/projects";
 import { useReminderActions, useReminders } from "@/lib/needt3/hooks/reminders";
 import { useRoadmapNav } from "@/lib/needt3/hooks/roadmap";
@@ -247,6 +248,8 @@ export function TaskDialog({
   const pro = useIsPro();
   const tz = useTimeZone();
   const today = formatInTimeZone(newDate(), tz, "yyyy-MM-dd");
+  /* "Just the day": a task with no time says its day. */
+  const dayOnly = useNewTasksMode().mode === "day" ? today : null;
   const projects = useProjects().data ?? [];
   const update = useUpdateTask();
   const roadmap = useRoadmapNav();
@@ -1519,7 +1522,7 @@ export function TaskDialog({
               >
                 <LuCalendarClock size={13} aria-hidden />
                 <span className="tdc-sum-text">
-                  {limit?.line ?? schedSummary(t, hoursName)}
+                  {limit?.line ?? schedSummary(t, hoursName, dayOnly)}
                 </span>
               </button>
             ) : null}
@@ -1568,7 +1571,7 @@ export function TaskDialog({
                       </button>
                     </span>
                     <span className="tdc-srow-hint">
-                      {limit?.hint ?? placementHint(t)}
+                      {limit?.hint ?? placementHint(t, dayOnly)}
                     </span>
                   </div>
                   <div className="tdc-srow">

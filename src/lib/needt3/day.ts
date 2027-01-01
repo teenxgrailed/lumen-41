@@ -273,6 +273,7 @@ export function createDraft(
     title,
     estimatedMinutes: minutesOfWord(f.duration) ?? 30,
     dueDate: day ?? today,
+    ...(day == null && hour == null ? { dayByDefault: true } : {}),
   };
   if (hour != null)
     Object.assign(base, placeAt(base, day ?? today, hour, today));
