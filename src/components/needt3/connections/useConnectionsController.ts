@@ -36,7 +36,7 @@ import {
   filterItems,
   visibleItems,
 } from "./derive";
-import type { AiToolId } from "./mcp";
+import { AI_TOOL_IDS, type AiToolId } from "./mcp";
 import { useConnectionsSetup } from "./setup";
 import { strings } from "./strings";
 import { useMcpConnect } from "./useMcpConnect";
@@ -123,6 +123,14 @@ export function useConnectionsController() {
     } catch {
       /* private mode: the tab starts on Apps */
     }
+  }, []);
+  useEffect(() => {
+    // `/connections?ai=claude` (from "Connect your AI"): that tool's steps.
+    const want = new URLSearchParams(window.location.search).get("ai");
+    const tool = AI_TOOL_IDS.find((id) => id === want);
+    if (!tool) return;
+    setTab("ai");
+    setSetup(tool);
   }, []);
   useEffect(() => {
     // The Google Tasks callback lands here as `?googleTasks=<result>`: say what

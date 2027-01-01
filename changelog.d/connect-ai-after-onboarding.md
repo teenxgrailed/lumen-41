@@ -1,0 +1,1 @@
+- After onboarding, a new account is offered once to connect Claude, ChatGPT or Codex, and the starter-game card waits a week.

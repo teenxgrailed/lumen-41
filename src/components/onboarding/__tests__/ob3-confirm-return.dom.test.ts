@@ -329,12 +329,10 @@ it("the last step goes to the link that brought the person here", async () => {
   jest.useFakeTimers();
   try {
     keep();
-    jest
-      .mocked(commitWeek)
-      .mockResolvedValue({
-        opensOn: "2027-01-05",
-        opensWeek: "2027-01-04",
-      } as never);
+    jest.mocked(commitWeek).mockResolvedValue({
+      opensOn: "2027-01-05",
+      opensWeek: "2027-01-04",
+    } as never);
     window.history.replaceState(null, "", "/start?step=opening");
     await mount("opening");
     await act(async () => {
@@ -344,6 +342,29 @@ it("the last step goes to the link that brought the person here", async () => {
       "/calendar?date=2027-01-05&week=2027-01-04",
       { paid: false }
     );
+    expect(window.location.hash).toBe("#asked-for");
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+/* "Connect your AI" (the server says it is due): the calendar path goes to
+   Connections untouched; everybody else passes through /start/ai. */
+it.each([
+  ["is due", { offerAi: true }, "/start/ai?next=%2Fcalendar"],
+  ["is off or spent", { offerAi: false }, "/calendar"],
+])("when the offer %s the last step asks for %s", async (_n, extra, path) => {
+  jest.useFakeTimers();
+  try {
+    keep();
+    jest.mocked(commitWeek).mockResolvedValue({ ...extra } as never);
+    window.history.replaceState(null, "", "/start?step=opening");
+    await mount("opening");
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(4000);
+    });
+    // A remembered link still replaces whatever is asked for here.
+    expect(afterOnboardingPath).toHaveBeenCalledWith(path, { paid: false });
     expect(window.location.hash).toBe("#asked-for");
   } finally {
     jest.useRealTimers();

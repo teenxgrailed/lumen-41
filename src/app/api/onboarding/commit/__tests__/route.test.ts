@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 
+import { planConnectAiOffer } from "@/services/onboarding/connect-ai-offer";
 import { seedFirstReplanDemoAfterStart } from "@/services/onboarding/sample-http";
 
 import { authenticateRequest } from "@/lib/auth/api-auth";
@@ -26,6 +27,9 @@ jest.mock("@/lib/onboarding/server", () => ({
 jest.mock("@/lib/onboarding/entry", () => ({
   markOnboardingComplete: jest.fn(),
 }));
+jest.mock("@/services/onboarding/connect-ai-offer", () => ({
+  planConnectAiOffer: jest.fn().mockResolvedValue(true),
+}));
 jest.mock("@/services/onboarding/sample-http", () => ({
   seedFirstReplanDemoAfterStart: jest.fn().mockResolvedValue(undefined),
 }));
@@ -46,7 +50,9 @@ describe("POST /api/onboarding/commit", () => {
       userId: "u1",
       workspace: { id: "w1", workspaceId: "w1" },
     } as never);
-    jest.mocked(readSavedAnswers).mockResolvedValue({} as never);
+    jest
+      .mocked(readSavedAnswers)
+      .mockResolvedValue({ calendars: ["google"] } as never);
     jest.mocked(planBlocker).mockReturnValue(null);
   });
 
@@ -55,6 +61,18 @@ describe("POST /api/onboarding/commit", () => {
     const response = await POST(request());
     expect(response?.status).toBe(200);
     expect(markOnboardingComplete).toHaveBeenCalledWith("u1");
+  });
+
+  it("says whether Connect your AI follows", async () => {
+    jest
+      .mocked(commitOnboarding)
+      .mockResolvedValue({ tasks: 3, firstWeek: true } as never);
+    const response = await POST(request());
+    expect(await response!.json()).toMatchObject({ offerAi: true });
+    expect(planConnectAiOffer).toHaveBeenCalledWith("u1", {
+      calendarChosen: true,
+      firstWeek: true,
+    });
   });
 
   it("does not record it when writing the week fails", async () => {

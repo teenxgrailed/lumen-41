@@ -551,3 +551,9 @@
 /* Prices and payment terms sit on the clouds or on a see-through card, where
    the faint ink measured 2.3:1. The second ink is 4.5:1 or better. */
 .ob3 .ob3-note, .ob3 .ob3-sum small, .ob3 .ob3-alt small, .ob3 .ob3-pro-price s, .ob3 .ob3-link.xs { color: var(--ink2); }
+
+/* Flag onboarding_free_exit: the free way on is the outline pill, as wide and
+   as tall as the main button above it. */
+.ob3-foot-c:has(> .ob3-exit) { align-items: stretch; gap: 10px; }
+.ob3-foot-c:has(> .ob3-exit) .ob3-cta { flex: 1; }
+.ob3-foot-c > .ob3-exit { flex: none; }

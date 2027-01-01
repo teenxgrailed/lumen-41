@@ -76,7 +76,8 @@ export async function commitWeek(answers: OnboardingAnswers) {
     answers,
     timeZone: browserZone(),
   });
-  return json<CommitResult>(res);
+  /* offerAi: "Connect your AI" follows, before the calendar opens. */
+  return json<CommitResult & { offerAi?: boolean }>(res);
 }
 
 export async function startGift(): Promise<
@@ -95,6 +96,8 @@ export interface CheckoutState {
   available: boolean;
   /** Creem's trial on Pro, in days; 0 = charged at checkout, null = unknown. */
   trialDays: ProTrial;
+  /** Flag `onboarding_free_exit`: the free way on is a full button. */
+  freeExit?: boolean;
 }
 
 export async function checkoutState(): Promise<CheckoutState> {
@@ -109,6 +112,7 @@ export async function checkoutState(): Promise<CheckoutState> {
     return {
       available: Boolean(body.available),
       trialDays: body.trialDays ?? closed.trialDays,
+      ...(body.freeExit ? { freeExit: true } : {}),
     };
   } catch {
     return closed;

@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 
-import { POST } from "@/app/api/billing/checkout/route";
+import { GET, POST } from "@/app/api/billing/checkout/route";
 
 import { getCreemClient } from "@/lib/creem/client";
 import {
@@ -203,6 +203,23 @@ describe("Lifetime checkout route", () => {
     expect(response!.status).toBe(200);
     expect(createCheckout).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    [true, true],
+    [false, undefined],
+  ])(
+    "GET tells the plans screen about onboarding_free_exit (%s)",
+    async (on, sent) => {
+      (isFeatureEnabled as jest.Mock).mockImplementation(async (key: string) =>
+        key === "onboarding_free_exit" ? on : false
+      );
+      const response = await GET(
+        new NextRequest("http://localhost/api/billing/checkout")
+      );
+      expect((await response!.json()).freeExit).toBe(sent);
+      (isFeatureEnabled as jest.Mock).mockResolvedValue(true);
+    }
+  );
 
   it("refuses checkout while the billing_checkout flag is off", async () => {
     (isFeatureEnabled as jest.Mock).mockResolvedValueOnce(false);
