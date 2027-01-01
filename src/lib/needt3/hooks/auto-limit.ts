@@ -30,7 +30,7 @@ export function autoLimitOf(
     return null;
   return {
     line: `Not planned · ${auto.limit} of ${auto.limit} this month`,
-    hint: `Your plan places ${auto.limit} tasks a month, and they are used. Set a time yourself, or it waits for next month`,
+    hint: `Your plan places ${auto.limit} tasks a month, and they are used. You can still set a time yourself`,
   };
 }
 

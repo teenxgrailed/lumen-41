@@ -9,7 +9,7 @@ const plan = (limit: number | null, used: number) => ({
 it("says it once the month's planned tasks are used, with the plan's number", () => {
   expect(autoLimitOf(task, plan(15, 15))).toEqual({
     line: "Not planned · 15 of 15 this month",
-    hint: "Your plan places 15 tasks a month, and they are used. Set a time yourself, or it waits for next month",
+    hint: "Your plan places 15 tasks a month, and they are used. You can still set a time yourself",
   });
 });
 
