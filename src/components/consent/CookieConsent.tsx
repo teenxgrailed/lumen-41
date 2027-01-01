@@ -99,7 +99,7 @@ export function CookieConsent({ umamiWebsiteId }: { umamiWebsiteId?: string }) {
       }}
     >
       <p className="needt-consent__text">
-        Allow one ad-link cookie?{" "}
+        Remember which ad sent you?{" "}
         <Link href="/privacy" className="needt-consent__link">
           Privacy
         </Link>

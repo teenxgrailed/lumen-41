@@ -49,9 +49,9 @@
   gap: 4px;
 }
 .needt-consent__btn {
-  min-width: 48px;
+  min-width: 40px;
   height: 32px;
-  padding: 0 12px;
+  padding: 0 8px;
   border: 0;
   border-radius: 8px;
   background: var(--fill-3);
@@ -119,6 +119,13 @@ html[data-display-mode="browser"][data-safari-bar="bottom"] .needt-consent {
     bottom: 20px;
     width: max-content;
     max-width: calc(100vw - 40px);
+  }
+}
+/* The narrowest phones: the question stays on one line. */
+@media (max-width: 374.98px) {
+  .needt-consent {
+    left: 8px;
+    right: 8px;
   }
 }
 @keyframes needt-consent-in {
