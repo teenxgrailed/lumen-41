@@ -1,7 +1,11 @@
 /* Needt cookie consent (landing). One choice for needt.app and use.needt.app:
    the first-party cookie needt_consent=accepted|declined, scoped to .needt.app, 180 days.
-   Nothing non-essential loads before "accepted". Today that is only the self-hosted,
-   cookieless Umami script. The app (use.needt.app) reads the same cookie. */
+   The one-line banner asks one thing, whether to remember the ad the visitor came
+   from, and opens by itself only for a visit with campaign tags (utm_*). Yes keeps
+   this tab's copy of the tags and turns on nothing else. Visits are counted without
+   asking: Umami sets no cookie and stores nothing on the device. Whoever said No
+   here, or Decline to the older banner, is not counted.
+   The app (use.needt.app) reads the same cookie. */
 (function () {
   "use strict";
   var COOKIE = "needt_consent";
@@ -40,42 +44,21 @@
     } catch (e) {}
   }
 
-  /* Events wait here until Umami is loaded and the visitor accepted. A first-time
-     visitor answers the banner after the page load, so a bare umami.track() at
-     "load" lost that visit; a queued event is sent the moment both are true.
-     A declined visitor drops everything. */
-  var queue = [];
-
-  function flush() {
-    if (read() === "declined") {
-      queue = [];
-      return;
-    }
-    if (read() !== "accepted") return;
-    if (!(window.umami && typeof window.umami.track === "function")) return;
-    while (queue.length) {
-      var e = queue.shift();
-      try {
-        window.umami.track(e[0], e[1]);
-      } catch (err) {}
-    }
+  /* Page views only, and not for whoever said No. */
+  function counting() {
+    return read() !== "declined";
   }
 
-  function track(name, data) {
-    if (read() === "declined") return;
-    if (queue.length < 20) queue.push([name, data]);
-    flush();
-  }
+  /* Clicks are not counted: nobody is asked about them. The pages still call
+     this, so the name stays. */
+  function track() {}
 
   function loadAnalytics() {
+    if (!counting()) return;
     if (!umamiId || umamiId.indexOf("__") === 0) return; /* ID not set at deploy yet */
-    if (document.querySelector("script[data-needt-umami]")) {
-      flush();
-      return;
-    }
+    if (document.querySelector("script[data-needt-umami]")) return;
     var s = document.createElement("script");
     s.defer = true;
-    s.onload = flush;
     s.src = UMAMI_SRC;
     s.setAttribute("data-website-id", umamiId);
     s.setAttribute("data-do-not-track", "true");
@@ -96,9 +79,10 @@
     if (value === "accepted") {
       setUmamiDisabled(false);
       loadAnalytics();
+      utmTags(); /* keep this visit's tags now that it is allowed */
     } else {
       setUmamiDisabled(true);
-      queue = [];
+      forgetTags();
     }
     close();
   }
@@ -114,12 +98,10 @@
     el.setAttribute("aria-label", "Cookie consent");
     el.tabIndex = -1;
     el.innerHTML =
-      "<p>We use privacy-friendly analytics to see which pages help. It stays off until you accept. " +
-      "If you decline, we only use what the site needs to work. " +
-      '<a href="' + PRIVACY + '">Privacy</a></p>' +
+      '<p>Remember which ad sent you? <a href="' + PRIVACY + '">Privacy</a></p>' +
       '<div class="cc-actions">' +
-      '<button type="button" class="btn btn-raised btn-sm" data-cc="declined">Decline</button>' +
-      '<button type="button" class="btn btn-raised btn-sm" data-cc="accepted">Accept</button>' +
+      '<button type="button" class="btn btn-raised btn-sm" data-cc="declined">No</button>' +
+      '<button type="button" class="btn btn-raised btn-sm" data-cc="accepted">Yes</button>' +
       "</div>";
     el.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest("[data-cc]");
@@ -151,10 +133,25 @@
   var SIGNIN = /^https:\/\/use\.needt\.app\/auth\/signin(?:[?#]|$)/;
   var LOGIN_TEXT = /^\s*(log\s?in|sign\s?in)\b/i;
 
-  /* The tags of this visit: the address first, else what the first page of the
-     visit kept (the hero "Try it free" goes to /pricing/ before sign-up, and
-     the tags must survive that hop). Kept per tab, never when declined. */
+  /* The tags of this visit: the address first, else what an earlier page of the
+     visit kept. Kept per tab, and only after Accept. */
   var STORE_KEY = "needt_utm";
+
+  function forgetTags() {
+    try {
+      sessionStorage.removeItem(STORE_KEY);
+    } catch (e) {}
+  }
+
+  /* An ad link: the address carries a campaign tag. A value with "@" is a mail
+     address some tools put there, not a campaign. */
+  function fromAdLink() {
+    var here = new URLSearchParams(location.search);
+    return UTM_KEYS.some(function (key) {
+      var v = (here.get(key) || "").trim();
+      return !!v && v.indexOf("@") === -1;
+    });
+  }
 
   function utmTags() {
     var here = new URLSearchParams(location.search);
@@ -168,13 +165,14 @@
       }
     }
     if (found) {
-      if (read() !== "declined") {
+      if (read() === "accepted") {
         try {
           sessionStorage.setItem(STORE_KEY, JSON.stringify(tags));
         } catch (e) {}
       }
       return tags;
     }
+    if (read() !== "accepted") return {};
     try {
       var kept = JSON.parse(sessionStorage.getItem(STORE_KEY) || "{}");
       return kept && typeof kept === "object" ? kept : {};
@@ -252,11 +250,9 @@
   function init() {
     var v = read();
     /* umami.disabled lives in per-origin localStorage, the choice in the shared cookie: re-sync */
-    if (v === "accepted") {
-      setUmamiDisabled(false);
-      loadAnalytics();
-    } else if (v === "declined") setUmamiDisabled(true);
-    else open(false);
+    setUmamiDisabled(v === "declined");
+    loadAnalytics();
+    if (!v && fromAdLink()) open(false);
   }
   if (document.body) init();
   else document.addEventListener("DOMContentLoaded", init);

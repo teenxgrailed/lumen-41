@@ -26,7 +26,7 @@ function browser({ cookie = "", search = "", store = new Map() } = {}) {
   const listeners = {};
   const doc = {
     cookie,
-    body: { insertBefore() {}, firstChild: null },
+    body: { insertBefore: (el) => { doc.banner = el; }, firstChild: null },
     head: { appendChild: (s) => { doc.script = s; } },
     currentScript: { getAttribute: () => "site-id" },
     querySelector: () => doc.script || null,
@@ -57,26 +57,22 @@ function browser({ cookie = "", search = "", store = new Map() } = {}) {
   return { ctx, doc, calls, listeners, loadUmami: () => { ctx.umami = { track: (n, d) => calls.push([n, d]) }; doc.script?.onload?.(); } };
 }
 
-test("an event sent before Umami is ready is delivered when it loads", () => {
-  const b = browser({ cookie: "needt_consent=accepted" });
-  b.ctx.NeedtConsent.track("home_view", { variant: "a" });
-  assert.deepEqual(b.calls, []);
-  b.loadUmami();
-  assert.deepEqual(b.calls, [["home_view", { variant: "a" }]]);
+test("page views are counted without an answer and after Yes, never after No", () => {
+  for (const cookie of ["", "needt_consent=accepted"]) {
+    assert.ok(browser({ cookie }).doc.script, cookie);
+  }
+  const declined = browser({ cookie: "needt_consent=declined", search: "?utm_source=ad" });
+  assert.equal(declined.doc.script, undefined);
 });
 
-test("a visitor who has not answered yet is counted once they accept; one who declines is not", () => {
-  const pending = browser();
-  pending.ctx.NeedtConsent.track("home_view", { variant: "b" });
-  pending.doc.cookie = "needt_consent=accepted";
-  pending.ctx.umami = { track: (n) => pending.calls.push(n) };
-  pending.ctx.NeedtConsent.track("signup_click", {});
-  assert.deepEqual(pending.calls, ["home_view", "signup_click"]);
-
-  const declined = browser({ cookie: "needt_consent=declined" });
-  declined.ctx.NeedtConsent.track("home_view", {});
-  declined.loadUmami();
-  assert.deepEqual(declined.calls, []);
+test("clicks are never counted: nobody is asked about them", () => {
+  for (const cookie of ["", "needt_consent=accepted", "needt_consent=declined"]) {
+    const b = browser({ cookie });
+    b.ctx.NeedtConsent.track("signup_click", {});
+    b.loadUmami();
+    b.ctx.NeedtConsent.track("home_view", { variant: "a" });
+    assert.deepEqual(b.calls, [], cookie);
+  }
 });
 
 test("sign-up links open the create-account form and carry the utm tags", () => {
@@ -109,8 +105,9 @@ test("home_view is sent from app.js for every page marked data-home, and no page
 
 test("utm tags survive landing -> pricing -> sign-in (the hero button goes through /pricing/)", () => {
   const tab = new Map(); // one tab's sessionStorage
-  browser({ search: "?utm_source=newsletter&utm_campaign=launch", store: tab });
-  const pricing = browser({ search: "", store: tab });
+  const cookie = "needt_consent=accepted";
+  browser({ cookie, search: "?utm_source=newsletter&utm_campaign=launch", store: tab });
+  const pricing = browser({ cookie, search: "", store: tab });
   const url = new URL(pricing.ctx.NeedtConsent.signupUrl("https://use.needt.app/auth/signin"));
   assert.equal(url.searchParams.get("mode"), "signup");
   assert.equal(url.searchParams.get("utm_source"), "newsletter");
@@ -119,13 +116,34 @@ test("utm tags survive landing -> pricing -> sign-in (the hero button goes throu
 
 test("a tag in the address wins over a kept one, and a declined visitor keeps nothing", () => {
   const tab = new Map();
-  browser({ search: "?utm_source=old", store: tab });
-  const now = browser({ search: "?utm_source=new", store: tab });
+  const cookie = "needt_consent=accepted";
+  browser({ cookie, search: "?utm_source=old", store: tab });
+  const now = browser({ cookie, search: "?utm_source=new", store: tab });
   assert.equal(new URL(now.ctx.NeedtConsent.signupUrl("https://use.needt.app/auth/signin")).searchParams.get("utm_source"), "new");
 
   const declinedTab = new Map();
   browser({ cookie: "needt_consent=declined", search: "?utm_source=x", store: declinedTab });
   assert.equal(declinedTab.size, 0);
+});
+
+test("the banner opens by itself only for a visit with campaign tags and no choice yet", () => {
+  assert.ok(browser({ search: "?utm_source=ad" }).doc.banner);
+  for (const search of ["", "?ref=x", "?utm_source=", "?utm_source=a%40b.com"]) {
+    assert.equal(browser({ search }).doc.banner, undefined, search);
+  }
+  for (const cookie of ["needt_consent=accepted", "needt_consent=declined"]) {
+    assert.equal(browser({ cookie, search: "?utm_source=ad" }).doc.banner, undefined, cookie);
+  }
+});
+
+test("nothing is stored before an answer", () => {
+  for (const search of ["", "?utm_source=ad"]) {
+    const tab = new Map();
+    const b = browser({ search, store: tab });
+    b.ctx.NeedtConsent.signupUrl("https://use.needt.app/auth/signin");
+    assert.equal(tab.size, 0);
+    assert.equal(b.doc.cookie, "");
+  }
 });
 
 test("every .js-signup and .js-trial link goes to use.needt.app/auth/signin?mode=signup, with utm tags (14.11.2026)", () => {

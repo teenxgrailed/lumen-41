@@ -24,9 +24,9 @@ so the folder also opens from disk (`site.js` rewrites folder links to `index.ht
   (search for `<header class="nav"` / `<footer class="foot">`).
 - Assets are cached 30 days `immutable` by nginx, so CSS/JS are linked with `?v=21` — bump it on every change.
 - Sign-up target: `window.NEEDT_SIGNUP` (inline in each page) → `https://use.needt.app/auth/signin`.
-- Analytics + consent: every `<head>` loads `consent.js` (`data-umami-id="__UMAMI_SITE_ID__"`) and `consent.css`. Umami is injected only after the visitor accepts (cookie `needt_consent`, `.needt.app`, 180 days); enabling it needs `stats.needt.app`
+- Analytics + consent: every `<head>` loads `consent.js` (`data-umami-id="__UMAMI_SITE_ID__"`) and `consent.css`. The one-line banner opens by itself only for a visit with `utm_*` tags; others reach it from the footer "Cookie settings". The banner asks only about the ad tag. Umami counts page views, and nothing else, without a cookie, except for whoever said No (cookie `needt_consent`, `.needt.app`, 180 days); it needs `stats.needt.app`
   in `script-src` and `connect-src`.
-- Events: always through `NeedtConsent.track(name, data)` (queues until Umami is loaded and accepted; dropped when declined). `home_view` and `signup_click` come from `app.js` for any page with `<html data-home="…">`. One name per event, snake_case (`want_app_click`).
+- Events: `NeedtConsent.track(name, data)` sends nothing since 1 January 2027 (only page views are counted). Keep calling it if an event should come back with the owner's yes. One name per event, snake_case (`want_app_click`).
 - Links to `use.needt.app/auth/signin` get `?mode=signup` (not "Log in" links) and the visit's `utm_*` tags, in `consent.js`. Test: `node --test landing-site/tests/`.
 - Inline `<script>` (NEEDT_SIGNUP, JSON-LD on posts) relies on `'unsafe-inline'` in the current CSP.
 

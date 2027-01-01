@@ -42,9 +42,9 @@ test("no page loads Umami directly, only the consent script may", () => {
   }
   const consent = readFileSync(join(root, "consent.js"), "utf8");
   assert.ok(consent.includes("stats.needt.app/script.js"));
-  // the Umami tag is created inside loadAnalytics, which only runs on accept or on a saved accept
-  assert.match(consent, /if \(value === "accepted"\) \{[^}]*loadAnalytics\(\)/s);
-  assert.match(consent, /if \(v === "accepted"\) \{[^}]*loadAnalytics\(\)/s);
+  // everybody is counted but those who said No, and nothing else creates the tag
+  assert.match(consent, /function counting\(\) \{\s*return read\(\) !== "declined";/);
+  assert.match(consent, /function loadAnalytics\(\) \{\s*if \(!counting\(\)\) return;/);
 });
 
 test("the cookie is first-party, shared across .needt.app, Lax, Secure, 180 days", () => {
@@ -78,8 +78,7 @@ test("the banner has two equal buttons and a privacy link", () => {
 
 test("a saved choice re-syncs umami.disabled, and a malformed cookie is no choice", () => {
   const consent = readFileSync(join(root, "consent.js"), "utf8");
-  assert.match(consent, /if \(v === "accepted"\) \{\s*setUmamiDisabled\(false\);\s*loadAnalytics\(\);/);
-  assert.match(consent, /else if \(v === "declined"\) setUmamiDisabled\(true\)/);
+  assert.match(consent, /setUmamiDisabled\(v === "declined"\);\s*loadAnalytics\(\);/);
   assert.match(consent, /try \{\s*v = m \? decodeURIComponent\(m\[1\]\) : "";\s*\} catch/);
 });
 
