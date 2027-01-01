@@ -9,6 +9,9 @@
 import { formatInTimeZone, newDate } from "@/lib/date-utils";
 import { effectiveElapsedSeconds, formatClock } from "@/lib/focus-timer";
 
+/** How hard a running session is to leave; the server's `strictness`. */
+export type FocusStrictness = "NORMAL" | "TIMEOUT" | "DEEP_FOCUS";
+
 /** The slice of the server's FocusSession row the window reads. */
 export interface FocusRow {
   id: string;
@@ -19,6 +22,7 @@ export interface FocusRow {
   pausedAt: string | null;
   pausedTotalSeconds: number;
   phase?: "FOCUS" | "SHORT_BREAK" | "LONG_BREAK";
+  strictness?: FocusStrictness;
 }
 
 /** A session as the window draws it, at one instant. */
@@ -36,6 +40,7 @@ export interface FocusRun {
   pct: number;
   /** The planned length has run out and the session is not paused. */
   due: boolean;
+  strictness: FocusStrictness;
 }
 
 export function runOf(row: FocusRow, nowMs: number): FocusRun {
@@ -53,6 +58,7 @@ export function runOf(row: FocusRow, nowMs: number): FocusRun {
     leftSec: total == null ? null : Math.max(total - elapsedSec, 0),
     pct: total ? Math.min(elapsedSec / total, 1) : 0,
     due: total != null && !paused && elapsedSec >= total,
+    strictness: row.strictness ?? "NORMAL",
   };
 }
 

@@ -2377,12 +2377,22 @@ ends (poll again then); `null` while only an open-ended focus session holds.
 
 ## Webhooks
 
-Settings -> Connectors can send best-effort POSTs for:
+Needt can send best-effort POSTs to one address per account. Set it in the app
+under Connections → Needt API, or with `PATCH /api/connector-settings`
+(`{ "webhookUrl", "webhookSchedule", "webhookTaskComplete" }`; send all three,
+a flag left out is off). A new address must be a public `http` or `https` one
+with no user name or password in it, otherwise the answer is `400`
+`BAD_WEBHOOK_URL`. The events are:
 
 - `schedule.changed`
 - `task.completed`
 
-Payload:
+These requests are not signed.
+
+Payload (`task.completed` carries `{ "taskId", "title" }`; `schedule.changed`
+carries `{ "taskCount" }` after `POST /api/connect/reschedule` and
+`{ "changedTaskCount", "unscheduledCount", "atRiskTaskIds" }` after a
+scheduling run in the app). Each event is sent once, with no retry:
 
 ```json
 {

@@ -1,0 +1,1 @@
+- The webhook address is back: set or clear it under Connections → Needt API, and Needt posts there when you complete a task or the schedule changes.
