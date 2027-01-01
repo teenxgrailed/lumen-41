@@ -6,7 +6,7 @@ import { createV3User, signInAs } from "./helpers/v3-user";
  * Onboarding v3 (/start). Walks the screens before the account on the real
  * planner, checks the desktop board geometry the design fixes, and attaches a
  * screenshot of every screen at desktop and phone widths (the page is dark only
- * on thinking, gift and opening; "cats" is also shot under both OS colour
+ * on thinking and opening; "cats" is also shot under both OS colour
  * schemes to prove there is no theme switch). The shots are test attachments:
  * CI uploads test-results/ and playwright-report/ as the visual review.
  */
@@ -29,11 +29,10 @@ const SCREENS = [
   "account",
   "plans",
   "card",
-  "bar",
 ] as const;
 
 /** Screens after "account" belong to an account; they are shot signed in. */
-const NEEDS_ACCOUNT = new Set<string>(["plans", "card", "bar"]);
+const NEEDS_ACCOUNT = new Set<string>(["plans", "card"]);
 
 async function shot(
   page: Page,

@@ -43,6 +43,11 @@ jest.mock("@/components/needt3/phone/auth/BarStyleStep", () => ({
   BarStyleStep: () => null,
 }));
 jest.mock("../ob3-api", () => ({
+  checkoutState: jest.fn(async () => ({
+    available: false,
+    trialDays: { month: null, year: null },
+  })),
+  accountFacts: jest.fn(async () => null),
   browserZone: () => "UTC",
   fetchPlan: jest.fn(() => new Promise(() => undefined)),
   fetchSavedAnswers: jest.fn(),
@@ -73,7 +78,7 @@ beforeEach(() => {
   root = createRoot(host);
   window.sessionStorage.clear();
   window.localStorage.clear();
-  window.history.replaceState(null, "", "/start?step=gift&from=confirm");
+  window.history.replaceState(null, "", "/start?step=plans&from=confirm");
 });
 
 afterEach(() => {
@@ -82,7 +87,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-const mount = (startStep = "gift", session: typeof SESSION | null = SESSION) =>
+const mount = (startStep = "plans", session: typeof SESSION | null = SESSION) =>
   act(async () => {
     root.render(h(Ob3Flow, { session, startStep }));
   });
@@ -137,7 +142,7 @@ it("an unreadable draft leaves the server's answers as they are", async () => {
 });
 
 it("never saves the opening defaults, on any way in", async () => {
-  window.history.replaceState(null, "", "/start?step=gift");
+  window.history.replaceState(null, "", "/start?step=plans");
   await mount();
   expect(saveAnswersRemote).not.toHaveBeenCalled();
 });
@@ -206,7 +211,7 @@ it("signing up with every default still keeps them for the mail link", async () 
   act(() => root.unmount());
   root = createRoot(host);
   window.sessionStorage.clear();
-  window.history.replaceState(null, "", "/start?step=gift&from=confirm");
+  window.history.replaceState(null, "", "/start?step=plans&from=confirm");
   await mount();
   expect(host.textContent).not.toMatch(/What should we call you/);
   expect(saveAnswersRemote).not.toHaveBeenCalled();
@@ -245,7 +250,7 @@ const press = (label: string) =>
       .click();
   });
 
-it.each(["gift", "opening"])(
+it.each(["plans", "opening"])(
   "on %s a failed read of the saved answers asks to try again, not defaults",
   async (step) => {
     window.localStorage.setItem(
@@ -272,7 +277,7 @@ it.each(["gift", "opening"])(
 
     await press("Try again");
     expect(host.textContent).not.toMatch(/Could not read your saved answers/);
-    const written = step === "gift" ? saveAnswersRemote : commitWeek;
+    const written = step === "plans" ? saveAnswersRemote : commitWeek;
     expect(written).toHaveBeenCalledWith(MINE);
   }
 );
@@ -291,7 +296,7 @@ it("signed out in another tab: a failed read goes to sign in and back", async ()
   const assign = jest.fn();
   Object.defineProperty(window, "location", {
     configurable: true,
-    value: { pathname: "/start", search: "?step=gift&from=confirm", assign },
+    value: { pathname: "/start", search: "?step=plans&from=confirm", assign },
   });
   try {
     await mount();
@@ -299,7 +304,7 @@ it("signed out in another tab: a failed read goes to sign in and back", async ()
     Object.defineProperty(window, "location", real);
   }
   expect(assign).toHaveBeenCalledWith(
-    "/auth/signin?callbackUrl=%2Fstart%3Fstep%3Dgift%26from%3Dconfirm"
+    "/auth/signin?callbackUrl=%2Fstart%3Fstep%3Dplans%26from%3Dconfirm"
   );
   expect(kept()).toMatchObject({ a: openingAnswers() });
   expect(saveAnswersRemote).not.toHaveBeenCalled();

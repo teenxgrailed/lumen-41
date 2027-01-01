@@ -4,6 +4,7 @@ import {
   PHASES,
   STEPS3,
   clampStepForSession,
+  stepFromAddress,
 } from "../ob3-steps";
 
 describe("clampStepForSession", () => {
@@ -11,14 +12,7 @@ describe("clampStepForSession", () => {
 
   it("stops a visitor without a session on the account screen", () => {
     expect(ACCOUNT_STEP_INDEX).toBe(at("account"));
-    for (const s of [
-      "verify",
-      "gift",
-      "plans",
-      "card",
-      "bar",
-      "opening",
-    ] as const) {
+    for (const s of ["verify", "plans", "card", "opening"] as const) {
       expect(clampStepForSession(at(s), false)).toBe(at("account"));
     }
   });
@@ -34,24 +28,23 @@ describe("clampStepForSession", () => {
   });
 });
 
-describe("the bottom-bar step", () => {
-  const at = (s: (typeof STEPS3)[number]) => STEPS3.indexOf(s);
-
-  it("comes after the account and right before the opening", () => {
-    expect(at("bar")).toBeGreaterThan(ACCOUNT_STEP_INDEX);
-    expect(at("bar")).toBe(at("opening") - 1);
-    expect(STEPS3).toHaveLength(19);
+describe("the end of the flow", () => {
+  it("goes from the plans and the card straight to the opening", () => {
+    expect(STEPS3.slice(-4)).toEqual(["verify", "plans", "card", "opening"]);
+    expect(STEPS3).toHaveLength(17);
+    expect(COUNTED3).toHaveLength(14);
+    expect(PHASES[PHASES.length - 1][1]).toEqual([
+      "account",
+      "verify",
+      "plans",
+      "card",
+    ]);
   });
 
-  it("counts towards the progress, which still leaves out card and the ends", () => {
-    expect(COUNTED3).toContain("bar");
-    expect(COUNTED3).not.toContain("welcome");
-    expect(COUNTED3).not.toContain("card");
-    expect(COUNTED3).not.toContain("opening");
-    expect(COUNTED3).toHaveLength(16);
-  });
-
-  it("sits in the last phase", () => {
-    expect(PHASES[PHASES.length - 1][1]).toContain("bar");
+  it("addresses of the two screens that are gone still lead on", () => {
+    expect(stepFromAddress("gift")).toBe("plans");
+    expect(stepFromAddress("bar")).toBe("opening");
+    expect(stepFromAddress("tasks")).toBe("tasks");
+    expect(stepFromAddress(undefined)).toBeUndefined();
   });
 });
