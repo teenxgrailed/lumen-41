@@ -43,7 +43,7 @@
 - [Project Timeline Template (Phases + Milestones)](https://needt.app/templates/project-timeline/): Free project timeline template: phases, milestones, dependencies and hour estimates, worked backwards from launch. Markdown and CSV you can import anywhere.
 
 ## Use cases
-- [ADHD Planner That Rebuilds Your Day](https://needt.app/for/adhd/): Plan with ADHD without a 40-item list: Needt turns tasks into visible time blocks and re-plans when you run over. A planning tool, not treatment.
+- [ADHD Planner That Rebuilds Your Day](https://needt.app/for/adhd/): Plan with ADHD without a 40-item list: Needt turns tasks into visible time blocks, and one press re-plans the day when you run over. A planning tool, not treatment.
 - [AI Study Planner for Students](https://needt.app/for/students/): Needt puts your timetable, deadlines and study sessions on one calendar. Type "essay, 6h, due Nov 3" and it spreads the work across free gaps between classes.
 - [AI Planner for Freelancers](https://needt.app/for/freelancers/): Juggling three clients, revisions and invoices? Needt books client work into real hours, turns client emails into tasks and rebuilds the week when a call moves.
 - [Content Planner for Creators](https://needt.app/for/content-creators/): Plan videos as script, shoot, edit and publish steps with real time on your calendar. Needt keeps the content calendar honest when a shoot slips.
@@ -52,7 +52,7 @@
 - [Daily Planner for Small Business Owners](https://needt.app/for/small-business/): For owners of a small shop or agency: Needt plans orders, supplier calls and admin around opening hours and turns customer emails into tasks.
 - [Planner with MCP and API for Developers](https://needt.app/for/developers/): Needt has a remote MCP server and a REST API. Add tasks from Claude Code or Cursor, re-plan your day from the terminal and keep focus blocks safe from meetings.
 - [AI Planner for Life Admin and Family](https://needt.app/for/personal/): Bills, forms, errands, kids’ appointments: Needt gives life admin real time slots around work and family, with reminders before each deadline.
-- [Remote Work Day Planner](https://needt.app/for/remote-workers/): Working from home with back-to-back calls? Needt fits deep work between meetings, plans breaks and a stop time, and re-plans when calls run over.
+- [Remote Work Day Planner](https://needt.app/for/remote-workers/): Working from home with back-to-back calls? Needt fits deep work between meetings, plans breaks and a stop time, and re-plans when meetings move.
 
 ## Integrations
 - [Google Calendar + Needt: plan tasks around your meetings](https://needt.app/integrations/google-calendar/): Connect Google Calendar to Needt: it reads your events and fits your tasks into the free time between them. Setup, what syncs, limits and fixes.
