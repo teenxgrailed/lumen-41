@@ -28,7 +28,8 @@
  * - Selected and open states that draw a 1.5 px inset ring on the same
  *   `box-shadow` keep it: their rules are more specific than the plain member
  *   rules below, or are composed with the disc on purpose (the ring first).
- * - Not here, on purpose: big surfaces (sheets, cards, rows, plates), flat
+ * - Not here, on purpose (the desktop; the phone block at the end of the file
+ *   overrides this for its buttons): big surfaces (sheets, cards, rows, plates), flat
  *   icon buttons and text buttons (they have no ground to lift), the sky
  *   plates' glass, the Agents night screens (their own material), and the
  *   dark desktop segmented controls (a selected ring on purpose, for contrast).
@@ -212,4 +213,232 @@
 .needt-v3 .nt-switch-knob,
 .needt-v3 .nt-switch[data-checked="true"] .nt-switch-knob {
   box-shadow: var(--v3-raised-knob-shadow);
+}
+
+/* ── phone: every button ──────────────────────────────────────────────────
+ * Owner, 01.01.2027: "on the phone make raised buttons everywhere, like on
+ * the desktop". Where an older exception in this file says a phone button
+ * stays flat, these rules win; that includes the quiet ones (ghost, text,
+ * danger). Still flat: links, rows, checkboxes, tabs that are only words, and
+ * a clear button inside a field.
+ *
+ * `:where([data-ui="phone"])` adds no specificity, so a selected or open
+ * state with its own ring or ink fill keeps it. The desktop never matches.
+ *
+ *   disc         had a ground of its own, or only an icon: fill and shadow
+ *   shadow only  the fill means something (a colour, a hue, glass on a sky)
+ *   ink          the primary: its own ink fill and the ink volume */
+
+/* disc */
+.needt-v3:where([data-ui="phone"])
+  :is(
+    .pd-mini-chip,
+    .ps11-close,
+    .ptk-round,
+    .ptk-act,
+    .phb-open,
+    .pov-ask-new,
+    .pov-ask-action,
+    .pov-ask-attach,
+    .pov-opt,
+    .pov-cchip,
+    .pov-sugg,
+    .pov-file-remove,
+    .dp-ghost,
+    .dp-primary,
+    .ha-chip-act,
+    .ha-fp,
+    .ha-x,
+    .ha-wx-btn,
+    .ha-habits-add,
+    .ntm-chip,
+    .ntm-pill,
+    .ntm-round,
+    .nva-dots,
+    .fc-snd-gear,
+    .br-dismiss,
+    .st-offline,
+    .sync-status,
+    .hq-chip,
+    .hq-kind,
+    .sg-chip,
+    .sg-mic,
+    .sg-x,
+    .pp-x,
+    .pp-pt,
+    .pb-quick-chip,
+    .pb-default-day,
+    .ln-chip,
+    .ln-icon-pick,
+    .gl-project-goal,
+    .v2p-autofit-pill
+  ):where(
+    :not(
+      .is-on,
+      .is-open,
+      .is-set,
+      .is-done,
+      .is-strong,
+      [data-on],
+      [aria-pressed="true"],
+      [aria-checked="true"]
+    )
+  ) {
+  background: linear-gradient(
+    180deg,
+    var(--v3-raised-disc-top) 0%,
+    var(--v3-raised-disc) 100%
+  );
+  box-shadow: var(--v3-raised-disc-shadow);
+}
+.needt-v3:where([data-ui="phone"])
+  :is(.hq-btn, .sg-btn):not(.is-primary):not(.is-text),
+.needt-v3:where([data-ui="phone"]) .ds-icon-btn[data-variant="flat"],
+.needt-v3:where([data-ui="phone"])
+  button.ds-chip:where(:not([data-state="on"])) {
+  background: linear-gradient(
+    180deg,
+    var(--v3-raised-disc-top) 0%,
+    var(--v3-raised-disc) 100%
+  );
+  box-shadow: var(--v3-raised-disc-shadow);
+}
+
+/* the quiet buttons: a word with no ground on the desktop, a disc here */
+.needt-v3:where([data-ui="phone"]) .pk-btn.is-ghost:not(.pk-skyplate .pk-btn),
+.needt-v3:where([data-ui="phone"]) .ha-btn.is-text,
+.needt-v3:where([data-ui="phone"]) .hq-btn.is-text,
+.needt-v3:where([data-ui="phone"]) .sg-btn.is-text,
+.needt-v3:where([data-ui="phone"]) .pp-btn-quiet,
+.needt-v3:where([data-ui="phone"]) :is(.nx-btn-text, .nx-btn-danger) {
+  background: linear-gradient(
+    180deg,
+    var(--v3-raised-disc-top) 0%,
+    var(--v3-raised-disc) 100%
+  );
+  box-shadow: var(--v3-raised-disc-shadow);
+}
+
+/* shadow only */
+.needt-v3:where([data-ui="phone"])
+  :is(
+    .ha-hab,
+    .ha-habits-add,
+    .pd-glass,
+    .pd-font,
+    .pd-ps-line,
+    .pd-ps-art,
+    .ps-accent,
+    .ptk-swatch,
+    .nva-tile,
+    .nva-add,
+    .nva-focus-btn,
+    .fc-round,
+    .fc-snd-row,
+    .px-chip-btn,
+    .cs-close,
+    .cs-tile,
+    .ag-btn,
+    .ag-btn2,
+    .ag-round,
+    .ag-map-ib,
+    .pov-icon-btn.is-sheet
+  ):where(:not(.is-on, [aria-pressed="true"], [aria-checked="true"])) {
+  box-shadow: var(--v3-raised-disc-shadow);
+}
+/* the kit's buttons on a sky plate keep their glass and gain the volume */
+.needt-v3:where([data-ui="phone"]) .pk-skyplate .pk-btn:not(.is-primary) {
+  box-shadow: var(--v3-raised-disc-shadow);
+}
+
+/* ink */
+.needt-v3:where([data-ui="phone"]) :is(.hq-btn, .sg-btn).is-primary,
+.needt-v3:where([data-ui="phone"]) .pp-btn-primary,
+.needt-v3:where([data-ui="phone"]) .pd-mini-chip.is-strong,
+.needt-v3:where([data-ui="phone"]) .fd-btn.is-primary,
+.needt-v3:where([data-ui="phone"]) .pk-skyplate .pk-btn.is-primary,
+.needt-v3:where([data-ui="phone"]) .ntm-minus,
+.needt-v3:where([data-ui="phone"]) .ntm-plus {
+  box-shadow: var(--v3-raised-ink-shadow);
+}
+.needt-v3:where([data-ui="phone"]) .fd-btn:not(.is-primary) {
+  background: linear-gradient(
+    180deg,
+    var(--v3-raised-disc-top) 0%,
+    var(--v3-raised-disc) 100%
+  );
+  box-shadow: var(--v3-raised-disc-shadow);
+}
+
+/* pressed: the volume sits back in */
+.needt-v3:where([data-ui="phone"])
+  :is(
+    .pd-mini-chip:not(.is-strong),
+    .ps11-close,
+    .ptk-round,
+    .ptk-act,
+    .phb-open,
+    .pov-ask-new,
+    .pov-ask-action,
+    .pov-ask-attach,
+    .pov-opt,
+    .pov-cchip,
+    .pov-sugg,
+    .pov-file-remove,
+    .dp-ghost,
+    .dp-primary,
+    .ha-chip-act,
+    .ha-fp,
+    .ha-hab,
+    .ha-x,
+    .ha-wx-btn,
+    .ha-habits-add,
+    .ntm-chip,
+    .ntm-pill,
+    .ntm-round,
+    .nva-dots,
+    .nva-tile,
+    .nva-add,
+    .nva-focus-btn,
+    .fc-round,
+    .fc-snd-gear,
+    .br-dismiss,
+    .st-offline,
+    .sync-status,
+    .hq-chip,
+    .sg-chip,
+    .sg-mic,
+    .sg-x,
+    .pp-x,
+    .pp-pt,
+    .pb-quick-chip,
+    .ln-chip,
+    .v2p-autofit-pill
+  ):active,
+.needt-v3:where([data-ui="phone"])
+  :is(.hq-btn, .sg-btn):not(.is-primary):not(.is-text):active,
+.needt-v3:where([data-ui="phone"]) .ds-icon-btn[data-variant="flat"]:active,
+.needt-v3:where([data-ui="phone"])
+  .pk-btn.is-ghost:not(.pk-skyplate .pk-btn):active,
+.needt-v3:where([data-ui="phone"])
+  :is(.ha-btn, .hq-btn, .sg-btn).is-text:active,
+.needt-v3:where([data-ui="phone"]) .pp-btn-quiet:active,
+.needt-v3:where([data-ui="phone"]) :is(.nx-btn-text, .nx-btn-danger):active {
+  box-shadow: var(--v3-raised-disc-press);
+}
+
+/* the switches and the Focus segmented control that were still flat */
+.needt-v3:where([data-ui="phone"]) :is(.pov-switch, .fc-seg) {
+  box-shadow: var(--v3-raised-well);
+}
+.needt-v3:where([data-ui="phone"]) .pov-switch-knob {
+  box-shadow: var(--v3-raised-knob-shadow);
+}
+.needt-v3:where([data-ui="phone"]) .fc-seg-btn.is-on {
+  background: linear-gradient(
+    180deg,
+    var(--v3-raised-disc-top) 0%,
+    var(--v3-raised-disc) 100%
+  );
+  box-shadow: var(--v3-raised-disc-shadow);
 }

@@ -1,0 +1,1 @@
+- On the phone, buttons, chips, switches and icon buttons are raised the same way they are on the desktop.
