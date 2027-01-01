@@ -31,8 +31,8 @@ describe("clampStepForSession", () => {
 describe("the end of the flow", () => {
   it("goes from the plans and the card straight to the opening", () => {
     expect(STEPS3.slice(-4)).toEqual(["verify", "plans", "card", "opening"]);
-    expect(STEPS3).toHaveLength(17);
-    expect(COUNTED3).toHaveLength(14);
+    expect(STEPS3).toHaveLength(16);
+    expect(COUNTED3).toHaveLength(13);
     expect(PHASES[PHASES.length - 1][1]).toEqual([
       "account",
       "verify",
@@ -44,6 +44,7 @@ describe("the end of the flow", () => {
   it("addresses of the two screens that are gone still lead on", () => {
     expect(stepFromAddress("gift")).toBe("plans");
     expect(stepFromAddress("bar")).toBe("opening");
+    expect(stepFromAddress("thinking")).toBe("week");
     expect(stepFromAddress("tasks")).toBe("tasks");
     expect(stepFromAddress(undefined)).toBeUndefined();
   });

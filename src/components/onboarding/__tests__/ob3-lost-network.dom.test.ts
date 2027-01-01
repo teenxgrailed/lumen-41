@@ -92,7 +92,7 @@ it("asks at once when the network is back", async () => {
 });
 
 it("the plan is asked for again without a tap, in plain words", async () => {
-  await open("thinking");
+  await open("week");
   expect(host.querySelector('[role="alert"]')).toBeNull();
   await wait(1100);
   expect(host.querySelector('[role="alert"]')?.textContent).toContain(

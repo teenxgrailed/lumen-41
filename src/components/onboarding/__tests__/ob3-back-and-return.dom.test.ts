@@ -11,7 +11,7 @@ import { type Root, createRoot } from "react-dom/client";
 import { openingAnswers } from "@/lib/onboarding/answers";
 
 import { Ob3Flow } from "../Ob3Flow";
-import { commitWeek, registerEmail } from "../ob3-api";
+import { commitWeek, fetchPlan, registerEmail } from "../ob3-api";
 
 (
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
@@ -107,10 +107,60 @@ it("Back goes to the screen before, and the address names the screen", async () 
   expect(step()).toBe("welcome");
 });
 
-it("the page's own Back leaves the finished week for the calendar step", async () => {
-  await mount("week");
-  await tap("Back");
-  expect(step()).toBe("calendar");
+const PLAN = {
+  tasks: [],
+  weekStart: "2027-01-04",
+  days: [{ day: 0, short: "Mon", long: "Monday", n: 4, mon: "Jan" }],
+  events: [],
+  placed: [],
+  left: [],
+  stats: {
+    eventCount: 0,
+    freeBefore: 0,
+    freeAfter: 0,
+    planned: 0,
+    lunches: 0,
+    instances: 0,
+    splitTasks: 0,
+    maxRepeatPerDay: 0,
+    byArea: {},
+  },
+  steps: Array.from({ length: 7 }, (_, i) => [`Line ${i}`, "done"]),
+  range: { lo: 9, hi: 18 },
+  source: "sample",
+  calendarName: null,
+};
+
+it("the week plans for two seconds on its own screen, once", async () => {
+  jest.useFakeTimers();
+  try {
+    jest.mocked(fetchPlan).mockResolvedValue(PLAN as never);
+    await mount("calendar");
+    await forward();
+    expect(window.location.search).toBe("?step=week");
+    expect(step()).toBe("thinking");
+    expect(host.querySelector(".ob3-cta")).toBeNull();
+    for (const ms of [1750, 250])
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(ms);
+      });
+    expect(step()).toBe("week");
+    // On to the reminders and back: the plan is still there.
+    await forward();
+    expect(step()).toBe("notify");
+    await tap("Back");
+    expect(step()).toBe("week");
+    await tap("Back");
+    expect(step()).toBe("calendar");
+    // The answers may have changed: it plans again.
+    await forward();
+    expect(step()).toBe("thinking");
+  } finally {
+    jest
+      .mocked(fetchPlan)
+      .mockImplementation(() => new Promise(() => undefined));
+    jest.useRealTimers();
+  }
 });
 
 it("a closed tab: the answers and the place are still there", async () => {

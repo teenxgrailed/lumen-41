@@ -124,6 +124,9 @@ export interface Ob3Session {
 type Acct = "apple" | "google" | "email" | null;
 type PlanSel = "pro" | "life" | "free" | "none";
 
+/** One line of "Building your week"; seven and a breath make two seconds. */
+const THINK_LINE_MS = 250;
+
 const DRAFT_KEY = "ob3-draft";
 
 interface Draft {
@@ -248,6 +251,10 @@ export function Ob3Flow({
   const [plan, setPlan] = useState<WeekPlan | null>(null);
   const [planErr, setPlanErr] = useState<string | null>(null);
   const [think, setThink] = useState(0);
+  /* The week step has two faces: Needt planning (dark, about two seconds), and
+     the planned week. It plans on the way in from the calendar step, for
+     "Shuffle", and when the address opens it; not on the way back to it. */
+  const [built, setBuilt] = useState(false);
   const [view, setView] = useState<"week" | "list">("list");
   const [pick, setPick] = useState<string | null>(null);
   const [planSel, setPlanSel] = useState<PlanSel>("pro");
@@ -429,6 +436,7 @@ export function Ob3Flow({
       const n = clampStepForSession(STEPS3.indexOf(to), signedIn.current);
       if (now === STEPS3[n]) return;
       fromHistory.current = true;
+      if (to === "week" && now && STEPS3.indexOf(now) < n) setBuilt(false);
       setDir(now && n > STEPS3.indexOf(now) ? 1 : -1);
       setPick(null);
       setK(n);
@@ -480,7 +488,10 @@ export function Ob3Flow({
     /* Back behind the sign-up and forward again: the account is made. */
     if (step === "notify" && signedIn.current)
       goTo(session?.verified ? afterAccount : "verify");
-    else go(k + 1);
+    else {
+      if (step === "calendar") setBuilt(false);
+      go(k + 1);
+    }
   };
   const back = () =>
     goTo(
@@ -489,10 +500,7 @@ export function Ob3Flow({
         : /* Behind the account: it is made, its form has nothing to ask. */
           step === "plans"
           ? "notify"
-          : /* "thinking" would only plan again and come straight back. */
-            step === "week"
-            ? "calendar"
-            : STEPS3[Math.max(0, k - 1)]
+          : STEPS3[Math.max(0, k - 1)]
     );
 
   /* Landing on the plan or card screen in a store build (a saved link)
@@ -522,6 +530,7 @@ export function Ob3Flow({
   }, [step, a.areas, tab]);
 
   /* ── planning: the engine runs while the lines are revealed ── */
+  const building = step === "week" && !built;
   const stopPlan = useRef(() => {});
   const runPlan = useCallback(() => {
     stopPlan.current();
@@ -543,29 +552,28 @@ export function Ob3Flow({
     );
     return () => stopPlan.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seed, step === "thinking"]);
+  }, [seed, building]);
   useEffect(() => {
-    if (step !== "thinking") return;
+    if (!building) return;
     setThink(0);
     const stop = runPlan();
     const ts = [1, 2, 3, 4, 5, 6, 7].map((n) =>
-      setTimeout(() => setThink(n), 200 + n * 820)
+      setTimeout(() => setThink(n), n * THINK_LINE_MS)
     );
     return () => {
       stop();
       ts.forEach(clearTimeout);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, seed]);
+  }, [building, seed]);
   useEffect(() => {
-    if (step !== "thinking" || think < 7 || !plan) return;
-    const t = setTimeout(() => goTo("week"), 1100);
+    if (!building || think < 7 || !plan) return;
+    const t = setTimeout(() => setBuilt(true), THINK_LINE_MS);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, think, plan]);
+  }, [building, think, plan]);
   /* Landing straight on a later screen: plan once, quietly. */
   useEffect(() => {
-    if (!["week", "notify", "account", "plans"].includes(step) || plan) return;
+    if (!["notify", "account", "plans"].includes(step) || plan) return;
     return untilAnswered(() => fetchPlan(a, seed), setPlan, {
       again: worthAsking,
     });
@@ -818,7 +826,8 @@ export function Ob3Flow({
         !t.closest?.("button, a[href]") &&
         canNext &&
         !readFailed &&
-        !["thinking", "opening", "verify", "card", "account"].includes(step)
+        !building &&
+        !["opening", "verify", "card", "account"].includes(step)
       )
         onCta();
       if (e.key === "Escape" && k > 0 && step !== "opening") back();
@@ -879,7 +888,7 @@ export function Ob3Flow({
   const pickT = plan?.placed.find((p) => p.key === pick) ?? null;
   const shown = plan ?? emptyPlan(a);
 
-  const H: Record<Step3, [string, string | null]> = {
+  const H: Record<Step3 | "thinking", [string, string | null]> = {
     welcome: ["Your week, *planned* in two minutes", null],
     name: [
       "What should we *call* you?",
@@ -1510,7 +1519,7 @@ export function Ob3Flow({
         </p>
       </>
     );
-  } else if (step === "thinking") {
+  } else if (building) {
     cta = null;
     body = (
       <>
@@ -1595,7 +1604,7 @@ export function Ob3Flow({
     cta = "Looks good";
     const again = () => {
       set({ seed: (seed + 1) % 1000 });
-      goTo("thinking");
+      setBuilt(false);
     };
     alt = (
       <button
@@ -2281,8 +2290,10 @@ export function Ob3Flow({
     next();
   }
 
-  const dark = DARK_STEPS.includes(step);
-  const sub = H[step][1];
+  /** The face on screen: the planning one keeps its own name in the styles. */
+  const face = building ? "thinking" : step;
+  const dark = building || DARK_STEPS.includes(step);
+  const sub = H[face][1];
   return (
     <div
       className={`needt-v3 ${V3_FONT_CLASSES}`}
@@ -2292,12 +2303,10 @@ export function Ob3Flow({
       <div className="ob3-host">
         <div
           className={cx3("ob3", "look-desk", dark ? "is-dark" : "is-light")}
-          data-step={step}
+          data-step={face}
         >
           <Ob3Sky />
-          {signedIn.current && k >= STEPS3.indexOf("thinking") ? (
-            <WarmApp />
-          ) : null}
+          {signedIn.current && k >= STEPS3.indexOf("week") ? <WarmApp /> : null}
           <header className="ob3-top">
             <span className="ob3-brand">
               <Mark3 size={28} />
@@ -2364,7 +2373,8 @@ export function Ob3Flow({
                           (t) => t.top && a.areas.includes(t.area)
                         ).map((t) => t.id),
                       });
-                    goTo("thinking");
+                    setBuilt(false);
+                    goTo("week");
                   }}
                 >
                   Skip
@@ -2374,15 +2384,15 @@ export function Ob3Flow({
           </header>
           <main className="ob3-main" ref={mainRef}>
             <div
-              key={step + "-" + seed}
-              className={cx3("ob3-stage", dir > 0 ? "fwd" : "bwd", "s-" + step)}
+              key={face + "-" + seed}
+              className={cx3("ob3-stage", dir > 0 ? "fwd" : "bwd", "s-" + face)}
             >
               {step === "welcome" ? (
                 <span className="ob3-hero-mark">
                   <Mark3 size={64} />
                 </span>
               ) : null}
-              {step === "thinking" ? (
+              {building ? (
                 <span className="ob3-halo" aria-hidden="true">
                   <Mark3 size={52} />
                   <i />
@@ -2390,14 +2400,14 @@ export function Ob3Flow({
                   <i />
                 </span>
               ) : null}
-              <Head text={H[step][0]} />
+              <Head text={H[face][0]} />
               {sub ? <p className="ob3-sub">{sub}</p> : null}
               <div className="ob3-body">{body}</div>
             </div>
           </main>
           <footer className={cx3("ob3-foot", !cta && !alt && "is-empty")}>
             {foot ? <span className="ob3-foot-info">{foot}</span> : null}
-            {k > 0 && !["thinking", "opening", "verify"].includes(step) ? (
+            {k > 0 && !building && !["opening", "verify"].includes(step) ? (
               <button
                 type="button"
                 className="ob3-back"
