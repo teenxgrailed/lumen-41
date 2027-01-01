@@ -200,7 +200,8 @@ describe.each(["UTC", "Asia/Tokyo", "America/Los_Angeles", "Europe/Zurich"])(
         ).keptIds!.includes("t2");
       expect(replaced({ durationMinutes: 90 })).toBe(true);
       expect(replaced({ availableFrom: at("2027-01-06", "09:00") })).toBe(true);
-      expect(replaced({ deadline: at("2027-01-04", "10:30") })).toBe(true);
+      // No place can end by then: moving would gain nothing.
+      expect(replaced({ deadline: at("2027-01-04", "10:30") })).toBe(false);
       expect(replaced({ chosenDay: "2027-01-06" })).toBe(true);
       expect(replaced({ dependsOnId: "t11" })).toBe(true);
       expect(replaced({ dependsOnId: "t0" })).toBe(false);
@@ -288,6 +289,136 @@ describe.each(["UTC", "Asia/Tokyo", "America/Los_Angeles", "Europe/Zurich"])(
       expect(
         movedBetween(first, written(first, result)).length
       ).toBeGreaterThan(1);
+    });
+  }
+);
+
+describe.each(["UTC", "Asia/Tokyo", "America/Los_Angeles", "Europe/Zurich"])(
+  "keepPlaced with deadlines that cannot be met, in %s",
+  (timeZone) => {
+    const at = (day: string, time: string) =>
+      fromZonedTime(`${day}T${time}:00`, timeZone);
+    const prefs: SchedulingPreferences = {
+      workHours: Object.fromEntries(
+        [0, 1, 2, 3, 4, 5, 6].map((day) => [
+          String(day),
+          { start: "09:00", end: "17:00" },
+        ])
+      ),
+      bufferMinutes: 15,
+      maxDeepWorkPerDay: 480,
+      minBreakMinutes: 15,
+      autoRescheduleOnMiss: true,
+      enableBodyDoubling: false,
+      enableTaskBatching: true,
+      hardStopTime: "17:00",
+      bufferMultiplier: 1,
+      timeZone,
+    };
+    const task = (
+      id: string,
+      i: number,
+      extra: Partial<SchedulableTask> = {}
+    ): SchedulableTask => ({
+      id,
+      title: id,
+      assigneeId: "u",
+      status: "todo",
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)),
+      durationMinutes: 30,
+      priority: "MEDIUM",
+      energyRequired: "MEDIUM",
+      ...extra,
+    });
+    const run = (list: SchedulableTask[], now: Date, keepPlaced = true) =>
+      scheduleTasks({
+        tasks: list,
+        busyBlocks: [],
+        energyProfile: { windows: [] },
+        prefs,
+        now,
+        keepPlaced,
+      });
+    const written = (list: SchedulableTask[], result: ScheduleResult) =>
+      list.map((row) => {
+        if (result.keptIds?.includes(row.id)) return row;
+        const placed = result.blocks.filter((block) => block.taskId === row.id);
+        return {
+          ...row,
+          placed,
+          placedEstimate: row.durationMinutes,
+          scheduledStart: placed[0]?.start ?? null,
+          scheduledEnd: placed[0]?.end ?? null,
+        };
+      });
+    const morning = at("2027-01-04", "09:00");
+
+    /** An hour later only what was over by then is laid out again. */
+    const onlyMissedMoves = (list: SchedulableTask[]) => {
+      const first = written(list, run(list, morning, false));
+      const hourOn = new Date(morning.getTime() + 3_600_000);
+      const result = run(first, hourOn);
+      const over = first
+        .filter((row) => row.placed!.every((span) => span.end <= hourOn))
+        .map((row) => row.id);
+      expect(over.length).toBeGreaterThan(0);
+      expect(result.blocks.map((block) => block.taskId).sort()).toEqual(
+        over.sort()
+      );
+      return { first, result };
+    };
+
+    it("30 overdue tasks and 20 ahead: only the missed move", () => {
+      onlyMissedMoves([
+        ...Array.from({ length: 30 }, (_, i) =>
+          task(`old${i}`, i, { deadline: at("2026-12-20", "12:00") })
+        ),
+        ...Array.from({ length: 20 }, (_, i) => task(`new${i}`, 30 + i)),
+      ]);
+    });
+
+    it("days chosen in the past: only the missed move", () => {
+      onlyMissedMoves(
+        Array.from({ length: 30 }, (_, i) =>
+          task(`day${i}`, i, { chosenDay: "2026-12-20" })
+        )
+      );
+    });
+
+    it("a deadline still ahead that there is no room for: they stay", () => {
+      onlyMissedMoves(
+        Array.from({ length: 30 }, (_, i) =>
+          task(`full${i}`, i, { deadline: at("2027-01-04", "17:00") })
+        )
+      );
+    });
+
+    it("a chosen day still ahead with no room left on it: they stay", () => {
+      onlyMissedMoves(
+        Array.from({ length: 30 }, (_, i) =>
+          task(`today${i}`, i, { chosenDay: "2027-01-04" })
+        )
+      );
+    });
+
+    it("moves a late task when moving gets it in on time", () => {
+      const list = [task("a", 0), task("b", 1)];
+      const first = written(list, run(list, morning, false));
+      // b now has a Deadline before its place, and a has left room for it.
+      const due = first[1].scheduledStart!;
+      const changed = [{ ...first[1], deadline: due }];
+      const result = run(changed, morning);
+      expect(result.blocks[0].end.getTime()).toBeLessThanOrEqual(due.getTime());
+    });
+
+    it("says why a place was given up", () => {
+      const list = [task("a", 0)];
+      const first = written(list, run(list, morning, false));
+      const result = run(
+        [{ ...first[0], durationMinutes: 60 }],
+        at("2027-01-04", "08:00")
+      );
+      expect(result.rejected).toEqual({ a: "estimate" });
     });
   }
 );

@@ -19,6 +19,7 @@ import {
   recurringAlreadyDone,
   upsertRecurringOccurrence,
 } from "@/services/tasks/recurring-completion";
+import { changesPlan, replanAfter } from "@/services/tasks/replan";
 import { checkBlocker } from "@/services/tasks/subtasks";
 import { parseTaskUpdate } from "@/services/tasks/task-input";
 import { writeFrozenPlacement } from "@/services/tasks/task-placement";
@@ -657,6 +658,9 @@ export async function PUT(
     if (updates.status && updates.status !== task.status)
       await habitFollowsOccurrence(userId, updatedTask);
 
+    // The rest of the day makes room for the change, or takes what it freed.
+    if (changesPlan(oldTask, updatedTask)) replanAfter(schedulingUserId, id);
+
     if (
       updates.status === TaskStatus.COMPLETED &&
       task.status !== TaskStatus.COMPLETED
@@ -812,6 +816,7 @@ export async function DELETE(
         where: { taskId: id, userId: schedulingUserId },
       });
       schedulePushTaskBlock(schedulingUserId, id);
+      if (task.scheduledStart) replanAfter(schedulingUserId, id);
     }
 
     await completeOfflineMutation(offlineRecordId);

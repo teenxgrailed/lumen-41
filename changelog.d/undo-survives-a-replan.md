@@ -1,0 +1,2 @@
+- Undo of Plan my day no longer refuses because Needt planned again by itself in the meantime. It still refuses when you changed one of the tasks, chose a time for it, or pressed Plan my day again.
+- After Undo the event of a task in your own calendar goes back to its old time too.

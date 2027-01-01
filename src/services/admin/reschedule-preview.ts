@@ -3,8 +3,19 @@ import {
   planScheduleForUser,
 } from "@/services/scheduling/TaskSchedulingService";
 import { effectiveDeadline } from "@/services/scheduling/engine";
+import {
+  type PlannedMove,
+  type TaskMove,
+  movesOf,
+  spans,
+} from "@/services/scheduling/planned-moves";
 
-import { addDays, formatInTimeZone, newDate } from "@/lib/date-utils";
+import {
+  addCalendarDays,
+  addDays,
+  formatInTimeZone,
+  newDate,
+} from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 
@@ -14,26 +25,17 @@ import {
   isInternalAccount,
 } from "./internal-accounts";
 
+export type {
+  PlannedMove,
+  TaskMove,
+} from "@/services/scheduling/planned-moves";
+
 const LOG_SOURCE = "AdminReschedulePreview";
 const HOUR_MS = 60 * 60 * 1_000;
 /** A call stops taking people after this and says where to go on. */
 export const PREVIEW_BUDGET_MS = 40_000;
 /** Seen in the app this recently: "active". */
 const ACTIVE_DAYS = 14;
-
-/** What a run would do to one task: its first start now and then. */
-export interface PlannedMove {
-  before: Date | null;
-  after: Date | null;
-}
-
-export interface TaskMove extends PlannedMove {
-  id: string;
-  deadline: Date | null;
-  /** The end of the last block now and then. */
-  beforeEnd: Date | null;
-  afterEnd: Date | null;
-}
 
 export interface MoveSums {
   /** Tasks the scheduler may move. */
@@ -84,6 +86,18 @@ export interface RerunSums {
   hourLaterStillAhead: Rerun;
 }
 
+/** A second run at a moment the person is at work, however late we ask. */
+export interface LaterSums {
+  /** Active people with working time ahead. */
+  people: number;
+  /** Tasks whose time is over by then: these are meant to move. */
+  missed: number;
+  /** Of the tasks whose first-plan start has not come by then. */
+  button: Rerun;
+  auto: Rerun;
+  autoMovedBecause: Record<string, number>;
+}
+
 export interface StabilitySums {
   /** Active people planned again. */
   people: number;
@@ -92,6 +106,12 @@ export interface StabilitySums {
   button: RerunSums;
   /** The second run is one nobody asked for: places that hold stay. */
   auto: RerunSums;
+  /** Why `auto.hourLaterStillAhead` moved: why the place was not kept. */
+  autoMovedBecause: Record<string, number>;
+  /** An hour into the person's next working window. */
+  afterWorkingHour: LaterSums;
+  /** Two hours into the first window of the working day after that one. */
+  afterWorkingDay: LaterSums;
 }
 
 export interface AdminReschedulePreview {
@@ -158,6 +178,69 @@ const emptyRerunSums = (): RerunSums => ({
   hourLaterStillAhead: { checked: 0, movedAgain: 0 },
 });
 
+const emptyLaterSums = (): LaterSums => ({
+  people: 0,
+  missed: 0,
+  button: { checked: 0, movedAgain: 0 },
+  auto: { checked: 0, movedAgain: 0 },
+  autoMovedBecause: {},
+});
+
+/** How far ahead working time is looked for. */
+const SEARCH_DAYS = 21;
+
+/**
+ * The two moments the later checks are made at, by the person's own hours: an
+ * hour into the next window that starts, and two hours into the first window of
+ * the next day that has one. Null where there is none.
+ */
+export function workingMoments(plan: SchedulePlan) {
+  const { windowsOn, now, timeZone } = plan;
+  const dayKey = (date: Date) => formatInTimeZone(date, timeZone, "yyyy-MM-dd");
+  const find = (from: Date, accept: (start: Date) => boolean) => {
+    for (let days = 0; days <= SEARCH_DAYS; days += 1) {
+      const day = addCalendarDays(from, days, timeZone);
+      const window = windowsOn?.(day).find((w) => accept(w.start));
+      if (window) return window.start;
+    }
+    return null;
+  };
+  const first = find(now, (start) => start >= now);
+  const next = first && find(first, (start) => dayKey(start) > dayKey(first));
+  return {
+    hour: first && new Date(first.getTime() + HOUR_MS),
+    day: next && new Date(next.getTime() + 2 * HOUR_MS),
+  };
+}
+
+/** Adds one person's two later runs, both made before either is counted. */
+async function checkLater(
+  userId: string,
+  first: SchedulePlan,
+  at: Date,
+  sums: LaterSums
+) {
+  const assume = {
+    movableIds: first.movableIds,
+    cutIds: first.cutIds,
+    blocks: first.result.blocks,
+    at: first.now,
+  };
+  const button = await planScheduleForUser(userId, { now: at, assume });
+  const auto = await planScheduleForUser(userId, {
+    now: at,
+    assume,
+    keepPlaced: true,
+  });
+  return () => {
+    const ends = [...spans(first).values()];
+    sums.people += 1;
+    sums.missed += ends.filter((span) => span.end <= at).length;
+    countRerun(sums.button, first, button, at);
+    countRerun(sums.auto, first, auto, at, sums.autoMovedBecause);
+  };
+}
+
 const emptyGroup = (): GroupSums => ({
   people: 0,
   withChanges: 0,
@@ -165,19 +248,6 @@ const emptyGroup = (): GroupSums => ({
   ahead: emptySums(),
   noTime: emptySums(),
 });
-
-/** First start and last end of every task the plan placed. */
-function spans(plan: SchedulePlan) {
-  const found = new Map<string, { start: Date; end: Date }>();
-  for (const { taskId, start, end } of plan.result.blocks) {
-    const span = found.get(taskId);
-    found.set(taskId, {
-      start: span && span.start < start ? span.start : start,
-      end: span && span.end > end ? span.end : end,
-    });
-  }
-  return found;
-}
 
 export function countAhead(
   sums: AheadSums,
@@ -202,7 +272,8 @@ export function countRerun(
   sums: Rerun,
   first: SchedulePlan,
   second: SchedulePlan,
-  from: Date | null = null
+  from: Date | null = null,
+  because?: Record<string, number>
 ): void {
   const again = spans(second);
   const kept = new Set(second.keptIds);
@@ -214,38 +285,17 @@ export function countRerun(
       again.get(id)?.start.getTime() !== span.start.getTime()
     ) {
       sums.movedAgain += 1;
+      if (because) {
+        const why =
+          second.result.rejected?.[id] ??
+          (second.cutIds.includes(id) ? "plan_limit" : "not_planned");
+        because[why] = (because[why] ?? 0) + 1;
+      }
     }
   }
 }
 
-/** The plan's moves, against the times the tasks have now. */
-async function movesOf(plan: SchedulePlan): Promise<TaskMove[]> {
-  const ids = [...plan.movableIds, ...plan.cutIds];
-  const rows = await prisma.task.findMany({
-    where: { id: { in: ids } },
-    select: {
-      id: true,
-      scheduledStart: true,
-      scheduledEnd: true,
-      deadline: true,
-      scheduledBlocks: {
-        orderBy: { start: "asc" },
-        select: { start: true, end: true },
-      },
-    },
-  });
-  const after = spans(plan);
-  return rows.map((row) => ({
-    id: row.id,
-    deadline: row.deadline,
-    before: row.scheduledStart ?? row.scheduledBlocks[0]?.start ?? null,
-    beforeEnd: row.scheduledBlocks.at(-1)?.end ?? row.scheduledEnd,
-    after: after.get(row.id)?.start ?? null,
-    afterEnd: after.get(row.id)?.end ?? null,
-  }));
-}
-
-/** Plans four times more, each time as if the first plan had been written. */
+/** Plans up to eight times more, each time as if the first plan had been written. */
 async function replan(
   userId: string,
   first: SchedulePlan,
@@ -260,6 +310,7 @@ async function replan(
   const later = new Date(first.now.getTime() + HOUR_MS);
   try {
     const sums = { button: emptyRerunSums(), auto: emptyRerunSums() };
+    const because: Record<string, number> = {};
     for (const mode of ["button", "auto"] as const) {
       const keepPlaced = mode === "auto";
       const same = await planScheduleForUser(userId, {
@@ -274,9 +325,33 @@ async function replan(
       });
       countRerun(sums[mode].sameNow, first, same);
       countRerun(sums[mode].hourLater, first, after);
-      countRerun(sums[mode].hourLaterStillAhead, first, after, later);
+      countRerun(
+        sums[mode].hourLaterStillAhead,
+        first,
+        after,
+        later,
+        keepPlaced ? because : undefined
+      );
     }
+    const moments = workingMoments(first);
+    const add = [
+      moments.hour &&
+        (await checkLater(
+          userId,
+          first,
+          moments.hour,
+          stability.afterWorkingHour
+        )),
+      moments.day &&
+        (await checkLater(
+          userId,
+          first,
+          moments.day,
+          stability.afterWorkingDay
+        )),
+    ];
     // Added only when every plan was made, so the modes compare.
+    add.forEach((count) => count?.());
     for (const mode of ["button", "auto"] as const) {
       for (const key of [
         "sameNow",
@@ -286,6 +361,10 @@ async function replan(
         stability[mode][key].checked += sums[mode][key].checked;
         stability[mode][key].movedAgain += sums[mode][key].movedAgain;
       }
+    }
+    for (const [why, count] of Object.entries(because)) {
+      stability.autoMovedBecause[why] =
+        (stability.autoMovedBecause[why] ?? 0) + count;
     }
     stability.people += 1;
   } catch (error) {
@@ -348,6 +427,9 @@ export async function getAdminReschedulePreview(
     failed: 0,
     button: emptyRerunSums(),
     auto: emptyRerunSums(),
+    autoMovedBecause: {},
+    afterWorkingHour: emptyLaterSums(),
+    afterWorkingDay: emptyLaterSums(),
   };
   let planned = 0;
   let withChanges = 0;
@@ -418,6 +500,7 @@ export async function getAdminReschedulePreview(
       "Only a task's first start is compared.",
       `active: used Needt in the last ${ACTIVE_DAYS} days. past and ahead: the start the task has now, against the moment of the plan.`,
       "stability (active people only): the first plan is taken as written, nothing is, and planned again: button lays everything out, auto keeps the places that hold.",
+      "hourLater is an hour of the clock and says little outside working hours. afterWorkingHour and afterWorkingDay are at work by each person's own hours: tasks not started by then should stay under auto.",
     ],
     generatedAt: started.toISOString(),
   };

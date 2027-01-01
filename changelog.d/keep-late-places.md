@@ -1,0 +1,1 @@
+- Tasks whose date has passed, or cannot be met, no longer shuffle on every automatic replan.

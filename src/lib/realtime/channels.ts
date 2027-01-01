@@ -5,7 +5,8 @@ export type RealtimeEventType =
   | "schedule-run-updated"
   | "focus-ended"
   | "easy-start"
-  | "idea-cards";
+  | "idea-cards"
+  | "auto-planned";
 
 export interface RealtimeEvent {
   type: RealtimeEventType;

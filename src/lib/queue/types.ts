@@ -37,6 +37,10 @@ export interface CalendarSyncJobData {
 export interface RescheduleJobData {
   userId: string;
   runId?: string;
+  /** The hourly replan: with Undo, and only if something would move. */
+  automatic?: boolean;
+  /** A replan after edits: the tasks the person changed themselves. */
+  edited?: string[];
 }
 
 export interface WebhookRenewJobData {
@@ -62,6 +66,8 @@ export type ReminderJobData =
   | { kind: "habits" }
   /** The 20:00 "habits left today" push (flag `habit_evening_push`). */
   | { kind: "habit-evening" }
+  /** Hourly: plan everybody again (flag `auto_reschedule`). */
+  | { kind: "auto-reschedule" }
   /** The next seven days of every habit (flag `habit_slots`). */
   | { kind: "habit-slots" }
   /** The nightly Someday sweep (flags `day_plan` and `someday_sweep`). */

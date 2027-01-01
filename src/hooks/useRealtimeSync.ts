@@ -9,6 +9,11 @@ import { useAppSession } from "@/components/providers/app-session-context";
 
 import { logger } from "@/lib/logger";
 import {
+  type AutoPlanned,
+  announceAutoPlanned,
+  parseAutoPlanned,
+} from "@/lib/needt3/auto-planned";
+import {
   announceEasyStart,
   parseEasyStart,
 } from "@/lib/needt3/easy-start-notice";
@@ -145,6 +150,24 @@ export function useRealtimeSync(): void {
       });
     };
 
+    // A replan that ran by itself: one line with Undo. Asked for once on
+    // load too, for a run that happened while the app was closed.
+    const sayAutoPlanned = (run: AutoPlanned) =>
+      announceAutoPlanned(run, async (actionId) => {
+        await sendJson(`/api/agent/actions/${actionId}/undo`, "POST");
+        refreshTasks();
+      });
+    const onAutoPlanned = (event: Event) => {
+      refreshTasks();
+      sayAutoPlanned(parseAutoPlanned((event as MessageEvent<string>).data));
+    };
+    void fetch("/api/schedule/auto-plan")
+      .then((res) => (res.ok ? (res.json() as Promise<AutoPlanned>) : null))
+      .then((run) => {
+        if (run && !stopped) sayAutoPlanned(run);
+      })
+      .catch(() => undefined);
+
     // The rows of Always easy start read their proposals and Undo from a store.
     useRecentSimplified.setState({
       refresh: async () => {
@@ -165,6 +188,7 @@ export function useRealtimeSync(): void {
       eventSource.addEventListener("focus-ended", onFocusEnded);
       eventSource.addEventListener("easy-start", onEasyStart);
       eventSource.addEventListener("idea-cards", onIdeaCards);
+      eventSource.addEventListener("auto-planned", onAutoPlanned);
       eventSource.onopen = () => {
         reconnectDelayMs = INITIAL_REALTIME_RECONNECT_DELAY_MS;
       };
