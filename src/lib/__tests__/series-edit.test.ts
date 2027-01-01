@@ -102,6 +102,43 @@ describe("Google", () => {
     expect(patch.mock.calls[0][0].requestBody.start).toBeUndefined();
   });
 
+  const skipped = {
+    ...master,
+    recurrence: [
+      "RRULE:FREQ=WEEKLY;UNTIL=20270329T110000Z",
+      "EXDATE;TZID=Europe/Zurich:20270125T130000,20270201T130000",
+      "EXDATE:20270405T110000Z",
+      "RDATE;VALUE=DATE:20270210",
+    ],
+  };
+
+  it("moves skipped and added dates with the series", async () => {
+    const { patch, update } = google([skipped, third]);
+    await update("series_3", {
+      mode: "series",
+      start: new Date("2027-01-18T14:00:00Z"),
+      end: new Date("2027-01-18T15:00:00Z"),
+    });
+    expect(patch.mock.calls[0][0].requestBody.recurrence).toEqual([
+      // 13:00 in Zurich is 12:00Z in winter and 11:00Z in summer.
+      "RRULE:FREQ=WEEKLY;UNTIL=20270329T130000Z",
+      "EXDATE;TZID=Europe/Zurich:20270125T150000,20270201T150000",
+      "EXDATE:20270405T130000Z",
+      "RDATE;VALUE=DATE:20270210",
+    ]);
+  });
+
+  it("keeps skipped dates when the rule changes", async () => {
+    const { patch, update } = google([skipped, third]);
+    await update("series_3", {
+      mode: "series",
+      recurrenceRule: "FREQ=WEEKLY;INTERVAL=2",
+    });
+    const { recurrence } = patch.mock.calls[0][0].requestBody;
+    expect(recurrence[0]).toBe("RRULE:FREQ=WEEKLY;INTERVAL=2");
+    expect(recurrence.slice(1)).toEqual(skipped.recurrence.slice(1));
+  });
+
   it("refuses to carry a weekday rule to another day", async () => {
     const { patch, update } = google([
       { ...master, recurrence: ["RRULE:FREQ=WEEKLY;BYDAY=MO"] },

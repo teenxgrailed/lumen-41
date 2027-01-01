@@ -106,6 +106,49 @@ export async function createGoogleEvent(
   return response.data;
 }
 
+/**
+ * A series' recurrence lines after it moved by `shift` (wall-clock ms) and/or
+ * got a new rule. Skipped and added dates (`EXDATE`, `RDATE`) and the rule's
+ * `UNTIL` move with it, or deleted meetings would come back. A new rule takes
+ * the place of `RRULE` only.
+ */
+function recurrenceAfter(
+  lines: string[],
+  shift: number,
+  zone: string,
+  rule: string | undefined
+): string[] {
+  const moveOne = (token: string) => {
+    const [, y, mo, d, h, mi, sec, z] =
+      /^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)(Z?))?$/.exec(token)!;
+    const read = newDate(
+      Date.UTC(+y, +mo - 1, +d, +(h ?? 0), +(mi ?? 0), +(sec ?? 0))
+    );
+    // An instant is moved on the series' wall clock, so a clock change
+    // between the two dates does not shift it by an hour.
+    const wall = z ? wallClockAsUtc(read, zone) : read;
+    const moved = newDate(wall.getTime() + shift);
+    const out = (z ? zonedWallToDate(moved, zone) : moved)
+      .toISOString()
+      .replace(/[-:]|\.\d{3}|Z/g, "");
+    return h === undefined ? out.slice(0, 8) : `${out}${z}`;
+  };
+  const move = (text: string) =>
+    shift === 0 ? text : text.replace(/\d{8}(T\d{6}Z?)?/g, moveOne);
+
+  return lines.map((line) => {
+    if (/^RRULE:/i.test(line)) {
+      const next = rule ?? line;
+      return next.replace(/UNTIL=([0-9TZ]+)/i, (_, until) => {
+        return `UNTIL=${move(until)}`;
+      });
+    }
+    if (!/^(EXDATE|RDATE)/i.test(line)) return line;
+    const colon = line.indexOf(":");
+    return line.slice(0, colon + 1) + move(line.slice(colon + 1));
+  });
+}
+
 /** The new start and end of a Google series, or nothing when they stay. */
 function googleSeriesTimes(
   master: calendar_v3.Schema$Event,
@@ -136,12 +179,17 @@ function googleSeriesTimes(
       /;BY(DAY|MONTHDAY|YEARDAY|WEEKNO|MONTH|SETPOS)=|:BY/i.test(line)
     )
   );
-  if (!moved) return {};
+  if (!moved) return { times: {}, shift: 0, zone };
+  const shift = moved.start.getTime() - span(master).start.getTime();
   const value = (at: Date) =>
     allDay
       ? { date: at.toISOString().slice(0, 10) }
       : { dateTime: zonedWallToDate(at, zone).toISOString(), timeZone: zone };
-  return { start: value(moved.start), end: value(moved.end) };
+  return {
+    times: { start: value(moved.start), end: value(moved.end) },
+    shift,
+    zone,
+  };
 }
 
 export async function updateGoogleEvent(
@@ -201,16 +249,21 @@ export async function updateGoogleEvent(
         calendarId,
         eventId: seriesId,
       });
-      const times = googleSeriesTimes(
+      const { times, shift, zone } = googleSeriesTimes(
         master.data,
         existingEvent.data,
         event,
         timeZone
       );
+      const rule = recurrence?.[0];
+      const lines =
+        shift === 0 && !rule
+          ? undefined
+          : recurrenceAfter(master.data.recurrence ?? [], shift, zone, rule);
       const response = await calendar.events.patch({
         calendarId,
         eventId: seriesId,
-        requestBody: { ...words, ...times, recurrence },
+        requestBody: { ...words, ...times, recurrence: lines },
       });
       return response.data;
     }
