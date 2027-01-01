@@ -179,7 +179,26 @@ export interface ScheduleResult {
   atRisk?: AtRiskTask[];
   /** With `keepPlaced`: tasks left where they are. Not in `blocks`. */
   keptIds?: string[];
+  /** With `keepPlaced`: why each other task that had a place lost it. */
+  rejected?: Record<string, PlaceRefusal>;
 }
+
+/** Why a place a task had is not kept. */
+export type PlaceRefusal =
+  /** Every block is over: the task was missed. */
+  | "passed"
+  /** Moved aside for a task that would miss its Deadline. */
+  | "released"
+  | "estimate"
+  | "length"
+  | "dependency"
+  | "before_start"
+  | "overlap"
+  | "outside_hours"
+  /** Ends after the Deadline, and laying out again ends in time. */
+  | "deadline"
+  /** Not on the chosen day, and laying out again gets that day. */
+  | "other_day";
 
 export interface AtRiskTask {
   taskId: string;
@@ -824,24 +843,34 @@ function findHardDeadlineOverflowSlot(
   );
 }
 
+/** The Deadline, or the chosen day, is behind: no place can meet it. */
+function isOver(task: SchedulableTask, input: ScheduleInput): boolean {
+  if (task.deadline && task.deadline <= input.now) return true;
+  return Boolean(
+    task.chosenDay &&
+      task.chosenDay < localDateKey(input.now, input.prefs.timeZone)
+  );
+}
+
 /**
- * Whether the blocks a task still has ahead are a place the scheduler could
- * give it now.
+ * What keeps the blocks a task still has ahead from being a place the
+ * scheduler could give it now; null when nothing does. Lateness is named
+ * last, so that it is the answer only when it is the one thing wrong.
  */
-function stillFits(
+function misfit(
   task: SchedulableTask,
   ahead: PlacedSpan[],
   input: ScheduleInput,
   taken: ReadonlyArray<{ start: Date; end: Date }>,
   placedTaskEnds: Map<string, Date>
-): boolean {
+): PlaceRefusal | null {
   const { prefs, now } = input;
   /* Only the person changing the estimate takes the place away. The learned
      ratio moves by itself as tasks are finished, and must move nothing. */
   const estimate =
     task.estimatedMinutes ?? task.durationMinutes ?? DEFAULT_ESTIMATE_MINUTES;
   if (task.placedEstimate != null) {
-    if (task.placedEstimate !== estimate) return false;
+    if (task.placedEstimate !== estimate) return "estimate";
   } else {
     // A place with no record: as long as the estimate, plain or as scaled now.
     const length = task.placed!.reduce(
@@ -852,33 +881,49 @@ function stillFits(
       (sum, chunk) => sum + chunk.minutes,
       0
     );
-    if (length !== estimate && length !== scaled) return false;
+    if (length !== estimate && length !== scaled) return "length";
   }
 
   const readyAt = findDependencyReadyAt(task, placedTaskEnds, new Set(), now);
-  if (!readyAt) return false;
+  if (!readyAt) return "dependency";
   const earliest =
     task.availableFrom && task.availableFrom > readyAt
       ? task.availableFrom
       : readyAt;
 
-  return ahead.every(({ start, end }) => {
-    if (start < earliest) return false;
-    if (task.deadline && end > task.deadline) return false;
-    if (
-      task.chosenDay &&
-      localDateKey(start, prefs.timeZone) !== task.chosenDay
-    ) {
-      return false;
-    }
-    if (taken.some((b) => overlaps(start, end, b.start, b.end))) return false;
-    return [task.scheduleId, task.wholeDayScheduleId ?? task.scheduleId].some(
+  if (ahead.some(({ start }) => start < earliest)) {
+    return ahead.some(({ start }) => start < readyAt)
+      ? "dependency"
+      : "before_start";
+  }
+  if (
+    ahead.some(({ start, end }) =>
+      taken.some((b) => overlaps(start, end, b.start, b.end))
+    )
+  ) {
+    return "overlap";
+  }
+  const inHours = ahead.every(({ start, end }) =>
+    [task.scheduleId, task.wholeDayScheduleId ?? task.scheduleId].some(
       (scheduleId) =>
         getWorkWindows(start, prefs, scheduleId).some(
           (window) => window.start <= start && end <= window.end
         )
-    );
-  });
+    )
+  );
+  if (!inHours) return "outside_hours";
+  if (
+    task.chosenDay &&
+    ahead.some(
+      ({ start }) => localDateKey(start, prefs.timeZone) !== task.chosenDay
+    )
+  ) {
+    return "other_day";
+  }
+  const { deadline } = task;
+  return deadline && ahead.some(({ end }) => end > deadline)
+    ? "deadline"
+    : null;
 }
 
 function toFrozenBlock(task: SchedulableTask): ScheduledBlock | null {
@@ -925,10 +970,64 @@ function lateIds(result: ScheduleResult): Set<string> {
   ]);
 }
 
+/** Most times a run takes places back that laying out again did not better. */
+const MAX_HOLD_PASSES = 3;
+
 export function scheduleTasks(input: ScheduleInput): ScheduleResult {
   const released = new Set<string>();
-  let result = scheduleOnce(input, released);
-  if (!input.keepPlaced) return result;
+  const first = scheduleOnce(input, released);
+  if (!input.keepPlaced) return first;
+  let result = makeRoom(input, first, released);
+
+  /* A place after the Deadline, or off the chosen day, is given up only for a
+     better one. Laid out again and still late, the task goes back: moving it
+     would gain nothing and take its room from others. */
+  const held = new Set<string>();
+  for (let i = 0; i < MAX_HOLD_PASSES; i++) {
+    const back = input.tasks.filter((task) => {
+      const why = result.rejected?.[task.id];
+      return (
+        !held.has(task.id) &&
+        (why === "deadline" || why === "other_day") &&
+        !task.hardDeadline &&
+        !bettered(task, why, result, input.prefs.timeZone)
+      );
+    });
+    if (!back.length) break;
+    for (const task of back) held.add(task.id);
+    result = scheduleOnce(input, released, held);
+  }
+  return result;
+}
+
+/** Whether the new blocks of a task meet what its old place did not. */
+function bettered(
+  task: SchedulableTask,
+  why: "deadline" | "other_day",
+  result: ScheduleResult,
+  timeZone?: string
+): boolean {
+  const blocks = result.blocks.filter((block) => block.taskId === task.id);
+  if (!blocks.length) return false;
+  if (why === "other_day") {
+    return blocks.every(
+      (block) => localDateKey(block.start, timeZone) === task.chosenDay
+    );
+  }
+  const due =
+    task.chosenDay && timeZone
+      ? onChosenDay({ ...task, chosenDay: task.chosenDay }, timeZone).deadline!
+      : effectiveDeadline(task.deadline!, timeZone);
+  return blocks.every((block) => block.end <= due);
+}
+
+/** Moves a few others out of the way of a task that would be late. */
+function makeRoom(
+  input: ScheduleInput,
+  first: ScheduleResult,
+  released: Set<string>
+): ScheduleResult {
+  let result = first;
 
   /* A task that would miss its Deadline only because others stay may move
      some of them: ones with no date of their own that start before it, and no
@@ -1016,7 +1115,9 @@ export function scheduleTasks(input: ScheduleInput): ScheduleResult {
 
 function scheduleOnce(
   input: ScheduleInput,
-  released: ReadonlySet<string>
+  released: ReadonlySet<string>,
+  /** Keep these although they are late or off their chosen day. */
+  held: ReadonlySet<string> = new Set()
 ): ScheduleResult {
   // Deterministic scheduling pass:
   // 1. Keep frozen task blocks as immutable busy time.
@@ -1114,6 +1215,7 @@ function scheduleOnce(
   );
 
   const kept = new Set<string>();
+  const rejected: Record<string, PlaceRefusal> = {};
   if (input.keepPlaced) {
     const taken: Array<{ start: Date; end: Date }> = [...occupied];
     const running = (task: SchedulableTask) =>
@@ -1125,13 +1227,25 @@ function scheduleOnce(
       ...candidateTasks.filter(running),
       ...candidateTasks.filter((task) => !running(task)),
     ]) {
-      if (released.has(task.id) || !task.placed?.length) continue;
+      if (!task.placed?.length) continue;
       const ahead = task.placed.filter((span) => span.end > input.now);
-      if (!ahead.length) continue;
+      let refusal: PlaceRefusal | null = !ahead.length
+        ? "passed"
+        : released.has(task.id)
+          ? "released"
+          : running(task)
+            ? null
+            : misfit(task, ahead, input, taken, placedTaskEnds);
+      /* A Deadline or a chosen day that is over cannot be saved by moving. */
       if (
-        !running(task) &&
-        !stillFits(task, ahead, input, taken, placedTaskEnds)
+        (refusal === "deadline" || refusal === "other_day") &&
+        !task.hardDeadline &&
+        (held.has(task.id) || isOver(task, input))
       ) {
+        refusal = null;
+      }
+      if (refusal) {
+        rejected[task.id] = refusal;
         continue;
       }
       kept.add(task.id);
@@ -1476,7 +1590,7 @@ function scheduleOnce(
     unscheduled,
     frozenBlocks,
     atRisk,
-    ...(input.keepPlaced ? { keptIds: [...kept] } : {}),
+    ...(input.keepPlaced ? { keptIds: [...kept], rejected } : {}),
   };
 }
 

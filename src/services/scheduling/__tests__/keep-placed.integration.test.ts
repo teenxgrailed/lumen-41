@@ -2,6 +2,7 @@
  * `keepPlaced` through the service against PostgreSQL. Runs with
  * SCHEDULING_INTEGRATION=1.
  */
+import { countRerun } from "@/services/admin/reschedule-preview";
 import {
   type SchedulePlan,
   planScheduleForUser,
@@ -173,6 +174,92 @@ describeIntegration("keepPlaced with PostgreSQL", () => {
         const plan = await planScheduleForUser(id, { keepPlaced: true });
         expect([...starts(plan).keys()]).toEqual([edited.id]);
       }
+    }
+  );
+});
+
+describeIntegration("keepPlaced with the shapes real accounts have", () => {
+  afterAll(async () => {
+    await prisma.user.deleteMany({ where: { id: { startsWith: PREFIX } } });
+    await prisma.$disconnect();
+  });
+
+  it.each(["UTC", "Asia/Tokyo", "America/Los_Angeles"])(
+    "in %s an hour later nothing ahead moves",
+    async (timeZone) => {
+      const id = `${PREFIX}real-${timeZone.replace("/", "-")}-${Date.now()}`;
+      await prisma.user.create({
+        data: {
+          id,
+          email: `${id}@people.dev`,
+          subscription: { create: { plan: "PRO", status: "ACTIVE" } },
+          userSettings: { create: { timeZone } },
+          autoScheduleSettings: {
+            create: {
+              workDays: "[0,1,2,3,4,5,6]",
+              workHourStart: 9,
+              workHourEnd: 17,
+            },
+          },
+        },
+      });
+      const first = await prisma.workspace.create({
+        data: { name: "p", kind: "PERSONAL", personalOwnerId: id },
+      });
+      const second = await prisma.workspace.create({
+        data: { name: "t", kind: "SHARED" },
+      });
+      const day = addDays(newDate(), 3).toISOString().slice(0, 10);
+      const dayStart = fromZonedTime(`${day}T00:00:00`, timeZone);
+      const now = fromZonedTime(`${day}T09:00:00`, timeZone);
+      const passed = addDays(dayStart, -20);
+      let count = 0;
+      const create = (data: object = {}) =>
+        prisma.task.create({
+          data: {
+            title: `task ${count}`,
+            status: "todo",
+            userId: id,
+            assigneeId: id,
+            workspaceId: count++ % 3 ? first.id : second.id,
+            isAutoScheduled: true,
+            duration: 30,
+            createdAt: new Date(Date.UTC(2026, 0, 1, 0, count)),
+            ...data,
+          },
+        });
+      for (let i = 0; i < 30; i++) await create({ deadline: passed });
+      for (let i = 0; i < 8; i++) await create();
+      // A day typed in the app, over and still to come.
+      for (const chosen of [passed, dayStart]) {
+        for (let i = 0; i < 4; i++) {
+          await create({ dueDate: chosen, availableFrom: chosen });
+        }
+      }
+      // Split, an estimate from `estLikely`, a habit's day, a date alone.
+      await create({ duration: 150, maxChunkMinutes: 60 });
+      await create({ estLikely: 45, estimatedMinutes: 20 });
+      await create({
+        source: "habit",
+        noSlot: true,
+        availableFrom: dayStart,
+        deadline: addDays(dayStart, 1),
+        hardDeadline: true,
+      });
+      await create({ dueDate: new Date(`${day}T00:00:00.000Z`) });
+
+      const plan = await planScheduleForUser(id, { now });
+      const hourOn = new Date(now.getTime() + 3_600_000);
+      const again = await planScheduleForUser(id, {
+        now: hourOn,
+        assume: asRun(plan),
+        keepPlaced: true,
+      });
+      const moved: Record<string, number> = {};
+      const total = { checked: 0, movedAgain: 0 };
+      countRerun(total, plan, again, hourOn, moved);
+      expect(total.checked).toBeGreaterThan(30);
+      expect(moved).toEqual({});
     }
   );
 });

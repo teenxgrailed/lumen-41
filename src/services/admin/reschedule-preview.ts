@@ -89,6 +89,8 @@ export interface StabilitySums {
   button: RerunSums;
   /** The second run is one nobody asked for: places that hold stay. */
   auto: RerunSums;
+  /** Why `auto.hourLaterStillAhead` moved: why the place was not kept. */
+  autoMovedBecause: Record<string, number>;
 }
 
 export interface AdminReschedulePreview {
@@ -186,7 +188,8 @@ export function countRerun(
   sums: Rerun,
   first: SchedulePlan,
   second: SchedulePlan,
-  from: Date | null = null
+  from: Date | null = null,
+  because?: Record<string, number>
 ): void {
   const again = spans(second);
   const kept = new Set(second.keptIds);
@@ -198,6 +201,12 @@ export function countRerun(
       again.get(id)?.start.getTime() !== span.start.getTime()
     ) {
       sums.movedAgain += 1;
+      if (because) {
+        const why =
+          second.result.rejected?.[id] ??
+          (second.cutIds.includes(id) ? "plan_limit" : "not_planned");
+        because[why] = (because[why] ?? 0) + 1;
+      }
     }
   }
 }
@@ -217,6 +226,7 @@ async function replan(
   const later = new Date(first.now.getTime() + HOUR_MS);
   try {
     const sums = { button: emptyRerunSums(), auto: emptyRerunSums() };
+    const because: Record<string, number> = {};
     for (const mode of ["button", "auto"] as const) {
       const keepPlaced = mode === "auto";
       const same = await planScheduleForUser(userId, {
@@ -231,7 +241,13 @@ async function replan(
       });
       countRerun(sums[mode].sameNow, first, same);
       countRerun(sums[mode].hourLater, first, after);
-      countRerun(sums[mode].hourLaterStillAhead, first, after, later);
+      countRerun(
+        sums[mode].hourLaterStillAhead,
+        first,
+        after,
+        later,
+        keepPlaced ? because : undefined
+      );
     }
     // Added only when every plan was made, so the modes compare.
     for (const mode of ["button", "auto"] as const) {
@@ -243,6 +259,10 @@ async function replan(
         stability[mode][key].checked += sums[mode][key].checked;
         stability[mode][key].movedAgain += sums[mode][key].movedAgain;
       }
+    }
+    for (const [why, count] of Object.entries(because)) {
+      stability.autoMovedBecause[why] =
+        (stability.autoMovedBecause[why] ?? 0) + count;
     }
     stability.people += 1;
   } catch (error) {
@@ -305,6 +325,7 @@ export async function getAdminReschedulePreview(
     failed: 0,
     button: emptyRerunSums(),
     auto: emptyRerunSums(),
+    autoMovedBecause: {},
   };
   let planned = 0;
   let withChanges = 0;
