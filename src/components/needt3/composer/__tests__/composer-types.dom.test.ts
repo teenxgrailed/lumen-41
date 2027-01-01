@@ -433,6 +433,41 @@ describe("Composer: Enter makes the current type", () => {
   });
 });
 
+describe("Composer: a save that failed", () => {
+  const line = "Write to the tax office about the letter from 12 December";
+
+  it("puts the words back into the line", async () => {
+    createTask.mockRejectedValueOnce(new Error("offline"));
+    mount();
+    type(line);
+    act(() => tab("Task").click());
+    await act(async () => enter());
+    expect(field().value).toBe(line);
+  });
+
+  it("leaves the next words alone", async () => {
+    let fail!: (error: Error) => void;
+    createTask.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject;
+      })
+    );
+    mount();
+    type(line);
+    await act(async () => enter());
+    type("Call Anna");
+    await act(async () => fail(new Error("offline")));
+    expect(field().value).toBe("Call Anna");
+  });
+
+  it("clears the line once it is saved", async () => {
+    mount();
+    type(line);
+    await act(async () => enter());
+    expect(field().value).toBe("");
+  });
+});
+
 describe("Composer: an Event runs from a start to an end", () => {
   it('reads "3-4pm" as a range and shows the length as the duration chip', () => {
     mount();
