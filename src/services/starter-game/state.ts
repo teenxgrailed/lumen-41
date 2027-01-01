@@ -2,6 +2,8 @@ import type { WorkspaceAccess } from "@/lib/auth/workspace-auth";
 import { workspaceDataScopeWhere } from "@/lib/auth/workspace-auth";
 import { addCalendarDays, newDate } from "@/lib/date-utils";
 import { getPlan } from "@/lib/entitlements";
+import { isFeatureEnabled } from "@/lib/feature-flags";
+import { CONNECT_AI_OFFER } from "@/lib/feature-flags-keys";
 import { prisma } from "@/lib/prisma";
 import {
   STARTER_HIDE_DAYS,
@@ -28,16 +30,39 @@ export function openTaskWhere(
   };
 }
 
+/** How long after onboarding the card keeps quiet (flag `connect_ai_offer`). */
+export const NEWCOMER_QUIET_DAYS = 7;
+
+/**
+ * Somebody who has just answered all of onboarding is not asked three more
+ * questions. Part of `connect_ai_offer`: off (or unreadable), the card shows
+ * as before.
+ */
+async function justOnboarded(userId: string, now: Date) {
+  try {
+    if (!(await isFeatureEnabled(CONNECT_AI_OFFER, userId))) return false;
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { onboardingCompletedAt: true },
+    });
+    const done = user?.onboardingCompletedAt;
+    return Boolean(done && addCalendarDays(done, NEWCOMER_QUIET_DAYS) > now);
+  } catch {
+    return false;
+  }
+}
+
 export async function readStarterStatus(input: {
   userId: string;
   workspace: WorkspaceAccess | undefined;
   now?: Date;
 }): Promise<StarterGameStatus> {
   const now = input.now ?? newDate();
-  const [row, openTasks, plan] = await Promise.all([
+  const [row, openTasks, plan, newcomer] = await Promise.all([
     prisma.starterGameState.findUnique({ where: { userId: input.userId } }),
     prisma.task.count({ where: openTaskWhere(input.workspace, input.userId) }),
     getPlan(input.userId),
+    justOnboarded(input.userId, now),
   ]);
   const neverShow = row?.neverShow ?? false;
   const hiddenUntil = row?.hiddenUntil ?? null;
@@ -47,7 +72,7 @@ export async function readStarterStatus(input: {
     neverShow,
     hidden,
     openTasks,
-    eligible: !hidden && openTasks < STARTER_OPEN_TASK_LIMIT,
+    eligible: !hidden && !newcomer && openTasks < STARTER_OPEN_TASK_LIMIT,
     canPlay: plan !== "FREE",
   };
 }

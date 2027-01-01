@@ -1,3 +1,5 @@
+import type { Prisma } from "@prisma/client";
+
 import { newDate } from "@/lib/date-utils";
 import { onboardingAnswersSchema } from "@/lib/onboarding/answers";
 import { FIRST_REPLAN_DEMO_SOURCE } from "@/lib/onboarding/first-replan";
@@ -161,6 +163,59 @@ export function computeCohort(
   };
 }
 
+/** Tasks these people wrote themselves: no samples, demos, imports or repeats. */
+function ownTaskWhere(ids: string[]): Prisma.TaskWhereInput {
+  return {
+    userId: { in: ids },
+    isSample: false,
+    // The record of a ticked repeat, not a task somebody wrote.
+    recurrenceMasterId: null,
+    AND: [
+      // The idea sweep turns a stale task into an idea; it was a task.
+      { OR: [{ kind: "TASK" }, { ideaSource: "converted" }] },
+      {
+        OR: [
+          { source: null },
+          {
+            source: {
+              notIn: [ONBOARDING_SOURCE, FIRST_REPLAN_DEMO_SOURCE],
+            },
+          },
+        ],
+      },
+      // An import and a two-way sync also set `externalTaskId`; only a
+      // task that came in by sync has an IMPORTED entry with it.
+      {
+        OR: [
+          { externalTaskId: null },
+          { activities: { none: { action: "IMPORTED" } } },
+        ],
+      },
+    ],
+  };
+}
+
+/**
+ * Two yes/no answers about one person for the admin user view, by the cohort's
+ * own rules: a task of their own, and an AI client ever connected. No titles,
+ * no client names, nothing new is recorded.
+ */
+export async function getAdminUserStart(
+  userId: string
+): Promise<{ hasOwnTask: boolean; aiConnected: boolean }> {
+  const [task, facts] = await Promise.all([
+    prisma.task.findFirst({
+      where: ownTaskWhere([userId]),
+      select: { id: true },
+    }),
+    assistantFacts([userId]),
+  ]);
+  return {
+    hasOwnTask: Boolean(task),
+    aiConnected: facts.connected.has(userId),
+  };
+}
+
 /**
  * How far the people who signed up between two UTC days got, as sums only.
  * Reads what is already stored and records nothing. Our own accounts are left
@@ -201,34 +256,7 @@ export async function getAdminCohort(
   const facts = await assistantFacts(users.map((user) => user.id));
   const own = users.length
     ? await prisma.task.findMany({
-        where: {
-          userId: { in: users.map((user) => user.id) },
-          isSample: false,
-          // The record of a ticked repeat, not a task somebody wrote.
-          recurrenceMasterId: null,
-          AND: [
-            // The idea sweep turns a stale task into an idea; it was a task.
-            { OR: [{ kind: "TASK" }, { ideaSource: "converted" }] },
-            {
-              OR: [
-                { source: null },
-                {
-                  source: {
-                    notIn: [ONBOARDING_SOURCE, FIRST_REPLAN_DEMO_SOURCE],
-                  },
-                },
-              ],
-            },
-            // An import and a two-way sync also set `externalTaskId`; only a
-            // task that came in by sync has an IMPORTED entry with it.
-            {
-              OR: [
-                { externalTaskId: null },
-                { activities: { none: { action: "IMPORTED" } } },
-              ],
-            },
-          ],
-        },
+        where: ownTaskWhere(users.map((user) => user.id)),
         distinct: ["userId"],
         select: { userId: true },
       })

@@ -62,7 +62,7 @@ describe("published legal pages", () => {
       // The Privacy Notice carries its own later date (see privacy.ts).
       expect(html).toContain(
         name === "privacy"
-          ? formatLegalDate("2026-11-15")
+          ? formatLegalDate("2027-01-01")
           : formatLegalDate(LEGAL_EFFECTIVE_DATE)
       );
       // No review marker and no raw template placeholder reaches a reader:

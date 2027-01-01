@@ -41,6 +41,7 @@ import {
   WEEKDAY_SHORT,
   areaById,
 } from "@/lib/onboarding/catalog";
+import { connectAiPath } from "@/lib/onboarding/connect-ai";
 import { dur, durH, hhmm } from "@/lib/onboarding/format";
 import type { WeekPlan } from "@/lib/onboarding/plan";
 import type { CommitResult } from "@/lib/onboarding/server";
@@ -141,6 +142,26 @@ const readDraft = (): Draft | null => {
     return raw ? (JSON.parse(raw) as Draft) : null;
   } catch {
     return null;
+  }
+};
+/* The week is written: from here on the account holds the answers, and this
+   tab keeps no copy, also when Back loads one of the last screens again. */
+const WRITTEN_KEY = "ob3-week-written";
+const weekWritten = () => {
+  try {
+    return sessionStorage.getItem(WRITTEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
+const setWeekWritten = (written: boolean) => {
+  try {
+    if (written) {
+      sessionStorage.setItem(WRITTEN_KEY, "1");
+      sessionStorage.removeItem(DRAFT_KEY);
+    } else sessionStorage.removeItem(WRITTEN_KEY);
+  } catch {
+    /* blocked storage holds no draft either */
   }
 };
 /** A draft still holding the opening defaults says nothing about the person. */
@@ -254,6 +275,7 @@ export function Ob3Flow({
   const [student, setStudent] = useState(false);
   const [giftEnd, setGiftEnd] = useState<Date>(giftEndFromNow);
   const [payOpen, setPayOpen] = useState<boolean | null>(null);
+  const [freeExit, setFreeExit] = useState(false);
   const [trial, setTrial] = useState<{ month: TrialDays; year: TrialDays }>({
     month: null,
     year: null,
@@ -293,6 +315,8 @@ export function Ob3Flow({
   useEffect(() => {
     const tab = readDraft();
     if (signedIn.current) clearVisitorDraft();
+    /* The bare address is a new start, not a step back into the last one. */
+    if (!isStep(startStep)) setWeekWritten(false);
     const mine = owner.current ? readOwnedDraft<Draft>(owner.current) : null;
     /* A visitor's own answers from a tab that is gone, and where they were. */
     const left = tab || signedIn.current ? null : readVisitorDraft();
@@ -419,7 +443,7 @@ export function Ob3Flow({
     readSaved(askName.current);
   }, [step]);
   useEffect(() => {
-    if (!restored) return;
+    if (!restored || weekWritten()) return;
     const d = { a, billing, planSel, acct, giftEnd: giftEnd.toISOString() };
     writeDraft(d);
     if (untouched(a)) return;
@@ -676,6 +700,7 @@ export function Ob3Flow({
     void checkoutState().then((s) => {
       if (!alive) return;
       setPayOpen(s.available);
+      setFreeExit(Boolean(s.freeExit));
       setTrial(s.trialDays);
     });
     /* A saved link skips the gift step, so ask what the account has. */
@@ -713,7 +738,13 @@ export function Ob3Flow({
     }
   };
 
-  usePageRestore(() => setPaying(null));
+  usePageRestore(() => {
+    setPaying(null);
+    /* Back from the app onto the page as it was left: "Opening your week"
+       has nothing more to do, so show the choice before it. */
+    if (step === "opening" && commit.state === "ok")
+      setK(STEPS3.indexOf("bar"));
+  });
 
   /* opening: write the week for real, then land in the calendar */
   useEffect(() => {
@@ -721,26 +752,30 @@ export function Ob3Flow({
     let alive = true;
     setCommit({ state: "run" });
     const started = Date.now();
+    /* Where this ends: the link that brought the person, else the calendar
+       (Connections when one was picked), by way of "Connect your AI" when
+       the server says it is due. */
+    const endPath = (r: Awaited<ReturnType<typeof commitWeek>>) => {
+      const landing = a.calendars.length
+        ? "/connections"
+        : r.opensOn
+          ? `/calendar?date=${r.opensOn}&week=${r.opensWeek}`
+          : "/calendar";
+      return afterOnboardingPath(r.offerAi ? connectAiPath(landing) : landing, {
+        paid,
+      });
+    };
     commitWeek(a)
       .then((r) => {
         /* Onboarding is complete: the kept answers have done their work. */
         owner.current = null;
         clearOwnedDraft();
+        setWeekWritten(true);
         if (!alive) return;
         setCommit({ state: "ok", r });
         const wait = Math.max(0, 3200 - (Date.now() - started));
         setTimeout(() => {
-          if (alive)
-            window.location.assign(
-              afterOnboardingPath(
-                a.calendars.length
-                  ? "/connections"
-                  : r.opensOn
-                    ? `/calendar?date=${r.opensOn}&week=${r.opensWeek}`
-                    : "/calendar",
-                { paid }
-              )
-            );
+          if (alive) window.location.assign(endPath(r));
         }, wait);
       })
       .catch(
@@ -1969,7 +2004,7 @@ export function Ob3Flow({
     alt = (
       <button
         type="button"
-        className="ob3-link xs"
+        className={freeExit ? "ob3-pill ob3-exit" : "ob3-link xs"}
         onClick={() => {
           setPlanSel("none");
           goTo("bar");

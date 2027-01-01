@@ -4,6 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useOnboardingCalendars } from "@/lib/needt3/hooks/onboarding-calendars";
 import { useSetPref, useSettings } from "@/lib/needt3/hooks/settings";
+import {
+  CONNECT_AI_AFTER_CALENDAR,
+  CONNECT_AI_PREF,
+  goToConnectAi,
+} from "@/lib/onboarding/connect-ai";
 
 import type { CnItem } from "./derive";
 import { SETUP_PREF, setupRunKey, setupSeenKey } from "./setup-keys";
@@ -237,6 +242,24 @@ export function useConnectionsSetup(items: readonly CnItem[], loaded: boolean) {
     [key]
   );
 
+  /* A calendar was picked in onboarding: "Connect your AI" follows as soon
+     as this step is over, once the dismissal has been saved. */
+  const offerAi =
+    settings.data?.prefs?.[CONNECT_AI_PREF] === CONNECT_AI_AFTER_CALENDAR;
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
+  const opened = useRef(false);
+  const offer = useCallback(
+    () => void saving.current.finally(() => goToConnectAi("/connections")),
+    []
+  );
+  useEffect(() => {
+    if (run) opened.current = true;
+    else if (opened.current && offerAi) {
+      opened.current = false;
+      offer();
+    }
+  }, [run, offerAi, offer]);
+
   // A run in progress (back from a provider) comes back first; otherwise the
   // setup opens if nothing is connected and it was never dismissed.
   useEffect(() => {
@@ -254,7 +277,9 @@ export function useConnectionsSetup(items: readonly CnItem[], loaded: boolean) {
         picked: openingPicks(sources, calendars ?? []),
         skipped: [],
       });
-  }, [ready, key, items, sources, calendars, seen, userId]);
+    // Nothing left to set up (a calendar is already there): the step is done.
+    else if (offerAi) offer();
+  }, [ready, key, items, sources, calendars, seen, userId, offerAi, offer]);
 
   /**
    * Saves the dismissal to the person's settings, once more after a second
@@ -264,7 +289,7 @@ export function useConnectionsSetup(items: readonly CnItem[], loaded: boolean) {
   const remember = useCallback(
     (why: "skipped" | "done") => {
       writeSession(setupSeenKey(userId), why);
-      void setPref(SETUP_PREF, why).catch(
+      saving.current = setPref(SETUP_PREF, why).catch(
         () =>
           new Promise((done) =>
             window.setTimeout(

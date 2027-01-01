@@ -1,14 +1,19 @@
 import {
   computeCohort,
   getAdminCohort,
+  getAdminUserStart,
   typedOwnTask,
 } from "@/services/admin/cohort";
+import { assistantFacts } from "@/services/admin/cohort-assistant";
 
 import { startingAnswers } from "@/lib/onboarding/answers";
 import { prisma } from "@/lib/prisma";
 
 jest.mock("@/lib/prisma", () => ({
-  prisma: { user: { findMany: jest.fn() }, task: { findMany: jest.fn() } },
+  prisma: {
+    user: { findMany: jest.fn() },
+    task: { findMany: jest.fn(), findFirst: jest.fn() },
+  },
 }));
 jest.mock("@/services/admin/cohort-assistant", () => ({
   assistantFacts: jest.fn(async () => ({
@@ -226,5 +231,36 @@ describe("getAdminCohort", () => {
       signups: 0,
     });
     expect(tasks).not.toHaveBeenCalled();
+  });
+});
+
+describe("getAdminUserStart", () => {
+  it("answers yes or no for one person, by the cohort's own rules", async () => {
+    jest.mocked(prisma.task.findFirst).mockResolvedValue({ id: "t1" } as never);
+    jest.mocked(assistantFacts).mockResolvedValue({
+      connected: new Map([["u1", null]]),
+      dailyAgent: new Set(),
+    });
+    await expect(getAdminUserStart("u1")).resolves.toEqual({
+      hasOwnTask: true,
+      aiConnected: true,
+    });
+    const query = jest.mocked(prisma.task.findFirst).mock.calls[0][0];
+    expect(query?.select).toEqual({ id: true });
+    expect(query?.where).toMatchObject({
+      userId: { in: ["u1"] },
+      isSample: false,
+      recurrenceMasterId: null,
+    });
+
+    jest.mocked(prisma.task.findFirst).mockResolvedValue(null);
+    jest.mocked(assistantFacts).mockResolvedValue({
+      connected: new Map(),
+      dailyAgent: new Set(),
+    });
+    await expect(getAdminUserStart("u2")).resolves.toEqual({
+      hasOwnTask: false,
+      aiConnected: false,
+    });
   });
 });
