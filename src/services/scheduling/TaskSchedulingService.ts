@@ -19,6 +19,7 @@ import {
 } from "@/services/scheduling/held-busy";
 import { loadSchedulingChronotype } from "@/services/scheduling/load-chronotype";
 import { wholeDayOfHints } from "@/services/scheduling/part-of-day-hint";
+import { startTrail } from "@/services/scheduling/replan-trail";
 import { withUserScheduleLock } from "@/services/scheduling/user-schedule-lock";
 import { tasksInCycles } from "@/services/tasks/dependency-cycles";
 import { getCalibrationContext } from "@/services/time-tracking/calibration";
@@ -846,6 +847,11 @@ async function scheduleAllTasksForUserLocked(
     const { now, timeZone, dbTasks, movableIds, cutIds, keptIds, result } =
       await computePlan(userId, options);
     const kept = new Set(keptIds);
+    // Read again, right before the writes: a time given since the plan was
+    // made is not this run's.
+    const trail = options.keepPlaced
+      ? await startTrail([...movableIds, ...cutIds])
+      : null;
 
     if (cutIds.length > 0) {
       await prisma.task.updateMany({
@@ -947,6 +953,14 @@ async function scheduleAllTasksForUserLocked(
             placedEstimate: estimates.get(block.taskId),
             scheduleAtRisk: atRiskIds.has(block.taskId),
             lastScheduled: now,
+            replanTrail: trail?.to(block.taskId, {
+              scheduledStart: block.start,
+              scheduledEnd: block.end,
+              lastScheduled: now,
+              scheduledBlocks: result.blocks.filter(
+                ({ taskId }) => taskId === block.taskId
+              ),
+            }),
             ...(movedDay ? { rescheduleCount: { increment: 1 } } : {}),
           },
         });
@@ -979,6 +993,8 @@ async function scheduleAllTasksForUserLocked(
         skipDuplicates: true,
       });
     }
+
+    if (trail) await trail.leftWithoutPlace([...firstBlockByTask.keys()]);
 
     // A task with an event in the person's own calendar that now stands
     // somewhere else: the event has to follow (`repushDirtyBlocks`).
