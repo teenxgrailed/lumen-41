@@ -44,43 +44,21 @@
     } catch (e) {}
   }
 
-  /* Events wait here until Umami is loaded, so one sent at "load" is not lost.
-     After No everything is dropped. */
+  /* Page views only, and not for whoever said No. */
   function counting() {
     return read() !== "declined";
   }
-  var queue = [];
 
-  function flush() {
-    if (!counting()) {
-      queue = [];
-      return;
-    }
-    if (!(window.umami && typeof window.umami.track === "function")) return;
-    while (queue.length) {
-      var e = queue.shift();
-      try {
-        window.umami.track(e[0], e[1]);
-      } catch (err) {}
-    }
-  }
-
-  function track(name, data) {
-    if (!counting()) return;
-    if (queue.length < 20) queue.push([name, data]);
-    flush();
-  }
+  /* Clicks are not counted: nobody is asked about them. The pages still call
+     this, so the name stays. */
+  function track() {}
 
   function loadAnalytics() {
     if (!counting()) return;
     if (!umamiId || umamiId.indexOf("__") === 0) return; /* ID not set at deploy yet */
-    if (document.querySelector("script[data-needt-umami]")) {
-      flush();
-      return;
-    }
+    if (document.querySelector("script[data-needt-umami]")) return;
     var s = document.createElement("script");
     s.defer = true;
-    s.onload = flush;
     s.src = UMAMI_SRC;
     s.setAttribute("data-website-id", umamiId);
     s.setAttribute("data-do-not-track", "true");
@@ -104,7 +82,6 @@
       utmTags(); /* keep this visit's tags now that it is allowed */
     } else {
       setUmamiDisabled(true);
-      queue = [];
       forgetTags();
     }
     close();
