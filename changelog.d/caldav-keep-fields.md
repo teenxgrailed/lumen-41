@@ -1,0 +1,1 @@
+- Editing an event in an iCloud or other CalDAV calendar now keeps its guests, reminders and other details; only what you changed is rewritten.
