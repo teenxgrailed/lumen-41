@@ -14,6 +14,8 @@ import {
 export const SLOT_DAYS = 7;
 
 const DAY_MS = 86_400_000;
+/** Monday first; 0 = Sunday. */
+const WEEK: readonly number[] = [1, 2, 3, 4, 5, 6, 0];
 const TIME_OF_DAY = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export const addDaysToKey = (key: string, days: number) =>
@@ -22,34 +24,32 @@ export const addDaysToKey = (key: string, days: number) =>
 /**
  * The weekdays (0 = Sunday) a habit runs on, as its card and its reminder read
  * them: the chosen days, or every day when none are chosen. "3 times a week"
- * names no days, so it gets the same three every week, spread over it (Monday,
- * Wednesday and Friday in a week that starts on Monday).
+ * names no days, so it gets the same ones every week, spread over it: Monday,
+ * Wednesday and Friday. Up to five times it stays off the weekend, where most
+ * people have no work hours and a habit with no time would find no room; the
+ * day the calendar's week starts on has no say in it.
  */
-export function slotWeekdays(
-  habit: { daysOfWeek: readonly number[]; quota: number | null },
-  weekStartsOn: 0 | 1
-): Set<number> {
-  const week = Array.from({ length: 7 }, (_, i) => (weekStartsOn + i) % 7);
-  const runs = habit.daysOfWeek.length
-    ? week.filter((day) => habit.daysOfWeek.includes(day))
-    : week;
-  const times = habit.quota ?? runs.length;
+export function slotWeekdays(habit: {
+  daysOfWeek: readonly number[];
+  quota: number | null;
+}): Set<number> {
+  const chosen = WEEK.filter((day) => habit.daysOfWeek.includes(day));
+  const all = chosen.length ? chosen : WEEK;
+  const times = habit.quota ?? all.length;
+  const runs = chosen.length || times > 5 ? all : WEEK.slice(0, 5);
   if (times >= runs.length) return new Set(runs);
+  const step = times > 1 ? (runs.length - 1) / (times - 1) : 0;
   return new Set(
-    Array.from(
-      { length: times },
-      (_, i) => runs[Math.floor((i * runs.length) / times)]
-    )
+    Array.from({ length: times }, (_, i) => runs[Math.round(i * step)])
   );
 }
 
 /** The days (yyyy-MM-dd) the habit runs on, from `todayKey` on. */
 export function slotDayKeys(
   habit: { daysOfWeek: readonly number[]; quota: number | null },
-  todayKey: string,
-  weekStartsOn: 0 | 1
+  todayKey: string
 ): string[] {
-  const weekdays = slotWeekdays(habit, weekStartsOn);
+  const weekdays = slotWeekdays(habit);
   return Array.from({ length: SLOT_DAYS }, (_, i) =>
     addDaysToKey(todayKey, i)
   ).filter((key) => weekdays.has(habitDateFromKey(key).getUTCDay()));

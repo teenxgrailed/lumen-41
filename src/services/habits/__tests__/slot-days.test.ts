@@ -12,7 +12,7 @@ const FRIDAY = "2027-01-01";
 
 describe("the days a habit holds", () => {
   const days = (daysOfWeek: number[], quota: number | null = null) =>
-    slotDayKeys({ daysOfWeek, quota }, FRIDAY, 1);
+    slotDayKeys({ daysOfWeek, quota }, FRIDAY);
 
   it("is every day when none are chosen, today first", () => {
     expect(days([])).toEqual([
@@ -31,19 +31,22 @@ describe("the days a habit holds", () => {
   });
 
   it("spreads a number of times over the week, the same days every week", () => {
-    const week = (quota: number, daysOfWeek: number[] = [], start: 0 | 1 = 1) =>
-      [...slotWeekdays({ daysOfWeek, quota }, start)].sort();
+    const week = (quota: number, daysOfWeek: number[] = []) =>
+      [...slotWeekdays({ daysOfWeek, quota })].sort();
     expect(week(1)).toEqual([1]);
-    expect(week(2)).toEqual([1, 4]);
+    expect(week(2)).toEqual([1, 5]);
     expect(week(3)).toEqual([1, 3, 5]);
+    expect(week(4)).toEqual([1, 2, 4, 5]);
+    expect(week(5)).toEqual([1, 2, 3, 4, 5]);
+    expect(week(6)).toHaveLength(6);
     expect(week(7)).toEqual([0, 1, 2, 3, 4, 5, 6]);
-    expect(week(3, [], 0)).toEqual([0, 2, 4]);
-    expect(week(2, [1, 2, 3, 4])).toEqual([1, 3]);
+    expect(week(2, [1, 2, 3, 4])).toEqual([1, 4]);
+    expect(week(2, [0, 3, 6])).toEqual([0, 3]);
     expect(week(5, [1, 2])).toEqual([1, 2]);
     // Whatever day it is asked on, the week holds the same three.
     for (let d = 1; d <= 7; d++)
       expect(
-        slotDayKeys({ daysOfWeek: [], quota: 3 }, `2027-01-0${d}`, 1)
+        slotDayKeys({ daysOfWeek: [], quota: 3 }, `2027-01-0${d}`)
       ).toHaveLength(3);
   });
 

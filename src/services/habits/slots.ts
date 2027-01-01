@@ -45,7 +45,6 @@ const MISSED_PER_RUN = 1000;
 interface Person {
   userId: string;
   timeZone: string;
-  weekStartsOn: 0 | 1;
   /** "Just the day": Needt gives no hours, so only a habit's own time counts. */
   justTheDay: boolean;
 }
@@ -53,13 +52,12 @@ interface Person {
 async function loadPerson(userId: string): Promise<Person> {
   const settings = await prisma.userSettings.findUnique({
     where: { userId },
-    select: { timeZone: true, weekStartDay: true, prefs: true },
+    select: { timeZone: true, prefs: true },
   });
   const prefs = settings?.prefs as { newTasks?: unknown } | null | undefined;
   return {
     userId,
     timeZone: normalizeUserTimeZone(settings?.timeZone),
-    weekStartsOn: settings?.weekStartDay === "sunday" ? 0 : 1,
     //todo: read it with `newTasksMode` (lib/needt3/new-tasks) once #1047 is in.
     justTheDay: prefs?.newTasks === "day",
   };
@@ -176,7 +174,7 @@ async function addDays(person: Person, habit: Habit, now: Date) {
   const todayKey = habitDayKey(now, timeZone);
   const wanted =
     isLive(habit) && (habit.at || !person.justTheDay)
-      ? slotDayKeys(habit, todayKey, person.weekStartsOn)
+      ? slotDayKeys(habit, todayKey)
       : [];
   const [rows, completions] = await Promise.all([
     prisma.task.findMany({
