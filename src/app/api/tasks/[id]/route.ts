@@ -7,6 +7,7 @@ import { IDEA_NO_DATES, ideaPatchRefused } from "@/services/ideas/rules";
 import { rescheduleRemindersSoon } from "@/services/reminders/reminders";
 import { checkStageLink, freeStageSteps } from "@/services/roadmap/stage-link";
 import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
+import { floorForPatch } from "@/services/tasks/deadline";
 import { findTaskProjectMoveConflict } from "@/services/tasks/dependencies";
 import { hasForeignTagIds } from "@/services/tasks/labels";
 import { partsWaitsInclude } from "@/services/tasks/parts-waits";
@@ -435,6 +436,18 @@ export async function PUT(
       updates.isRecurring = !!updates.recurrenceRule;
     }
 
+    // The scheduler takes a task by either flag and sets both when it places
+    // one. Turning planning off has to clear both, or the next run takes it.
+    if (updates.isAutoScheduled === false) updates.autoScheduled = false;
+
+    // The app sends the floor with the day; an older tab, and the next
+    // occurrence of a repeat, move only the day.
+    const floor = floorForPatch(task, {
+      dueDate: updates.dueDate as Date | null | undefined,
+      availableFrom: updates.availableFrom as Date | null | undefined,
+    });
+    if (floor !== undefined) updates.availableFrom = floor;
+
     // Find the project's task mapping if it exists
     let mappingId = null;
     const mappingProjectId =
@@ -566,6 +579,11 @@ export async function PUT(
       await prisma.scheduledBlock.deleteMany({
         where: { taskId: id, userId: schedulingUserId },
       });
+    }
+
+    // No time: the blocks the scheduler cut for it go too.
+    if (updates.scheduledStart === null && task.scheduledStart) {
+      await prisma.scheduledBlock.deleteMany({ where: { taskId: id } });
     }
 
     // A manually placed task is one frozen block (services/tasks/task-placement).

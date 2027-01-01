@@ -469,7 +469,12 @@ export function taskPatchToApi(
   if (has("icon")) out.icon = patch.icon ?? null;
   if (has("done")) out.status = patch.done ? "completed" : "todo";
   if (has("projectId")) out.projectId = patch.projectId;
-  if (has("dueDate")) out.dueDate = localToIso(patch.dueDate, tz);
+  if (has("dueDate")) {
+    out.dueDate = localToIso(patch.dueDate, tz);
+    // The day to do it on, not a limit: the scheduler never goes before it
+    // (`services/scheduling/day-floor.ts`).
+    out.availableFrom = out.dueDate;
+  }
   if (has("estimatedMinutes")) out.estimatedMinutes = patch.estimatedMinutes;
   if (has("scheduledStart"))
     out.scheduledStart = localToIso(patch.scheduledStart, tz);

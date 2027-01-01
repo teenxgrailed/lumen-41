@@ -60,6 +60,8 @@ export const restorableFields = z
     lastCompletedDate: isoOrNull,
     /** The scheduler's not-before date (Always easy start sets it on a spread). */
     postponedUntil: isoOrNull,
+    /** The day picked in the app, as its start; travels with `dueDate`. */
+    availableFrom: isoOrNull,
     /** Always easy start's bookkeeping, put back with the entry on undo. */
     rescheduleCount: z.number().int().min(0),
     simplifiedAt: isoOrNull,
@@ -93,6 +95,7 @@ const DATE_FIELDS = new Set([
   "startDate",
   "lastCompletedDate",
   "postponedUntil",
+  "availableFrom",
   "simplifiedAt",
   "ideaSnoozedUntil",
   "ideaLastShownAt",
