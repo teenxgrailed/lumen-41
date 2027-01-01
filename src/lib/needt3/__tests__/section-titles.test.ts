@@ -93,7 +93,10 @@ describe("tab titles", () => {
   it("make one exception: the public sign-in page says the brand", () => {
     // Owner, 22.11.2026: a brand signal for search ("needt" is not a typo).
     expect(SIGN_IN_PAGE_TITLE).toBe("Needt — Log in");
-    const page = readFileSync(join(APP_DIR, "auth/signin/page.tsx"), "utf8");
+    const page = readFileSync(
+      join(process.cwd(), "src/app/auth/signin/page.tsx"),
+      "utf8"
+    );
     expect(page).toContain("title: { absolute: SIGN_IN_PAGE_TITLE }");
   });
 });
