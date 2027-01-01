@@ -1,5 +1,7 @@
 import { formatInTimeZone, fromZonedTime } from "@/lib/date-utils";
 
+import { dayInZone } from "./spread";
+
 interface Dates {
   dueDate: Date | null;
   availableFrom: Date | null;
@@ -41,5 +43,22 @@ export function pairForPatch(
   as: "day" | "limit"
 ): Date | null | undefined {
   if (dueDate === undefined || !hasChosenDay(current)) return undefined;
-  return as === "day" ? dueDate : null;
+  if (as === "day") return dueDate;
+  // The same day written again changes nothing.
+  return dueDate?.getTime() === current.dueDate!.getTime() ? undefined : null;
+}
+
+/**
+ * The same for task sync, which writes the provider's date over ours on every
+ * read, as UTC midnight: the same calendar day is no change.
+ */
+export function pairAfterSync(
+  current: Dates,
+  dueDate: Date | null | undefined,
+  timeZone: string
+): Date | null | undefined {
+  if (dueDate === undefined || !hasChosenDay(current)) return undefined;
+  return dayInZone(dueDate, timeZone) === dayInZone(current.dueDate, timeZone)
+    ? undefined
+    : null;
 }
