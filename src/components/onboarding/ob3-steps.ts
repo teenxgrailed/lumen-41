@@ -1,7 +1,7 @@
 import { NEEDT_PRICING, formatBillingPriceExact } from "@/lib/creem/config";
 import { PLAN_LIMITS } from "@/lib/plan-limits";
 
-/** The 19 screens, in order. */
+/** The 16 screens, in order. */
 export const STEPS3 = [
   "welcome",
   "name",
@@ -12,21 +12,18 @@ export const STEPS3 = [
   "days",
   "rhythm",
   "calendar",
-  "thinking",
   "week",
   "notify",
   "account",
   "verify",
-  "gift",
   "plans",
   "card",
-  "bar",
   "opening",
 ] as const;
 export type Step3 = (typeof STEPS3)[number];
 
 /**
- * Screens that count towards "n of 16" on the phone: all but the welcome,
+ * Screens that count towards "n of 13" on the phone: all but the welcome,
  * the card (it hands over to checkout) and the opening.
  */
 export const COUNTED3: readonly Step3[] = STEPS3.filter(
@@ -37,20 +34,19 @@ export const COUNTED3: readonly Step3[] = STEPS3.filter(
 export const PHASES: ReadonlyArray<readonly [string, readonly Step3[]]> = [
   ["About you", ["name", "cats", "tasks", "repeats", "priority"]],
   ["Your time", ["days", "rhythm", "calendar"]],
-  ["Your week", ["thinking", "week", "notify"]],
-  ["Account", ["account", "verify", "gift", "plans", "card", "bar"]],
+  ["Your week", ["week", "notify"]],
+  ["Account", ["account", "verify", "plans", "card"]],
 ];
 
-/** The page is dark only while Needt plans, for the gift and while it opens. */
-export const DARK_STEPS: readonly Step3[] = ["thinking", "gift", "opening"];
+/** Dark screens; the week is dark too while Needt plans it (Ob3Flow `building`). */
+export const DARK_STEPS: readonly Step3[] = ["opening"];
 
 /** They move on by themselves, so the browser's Back never stops on them. */
-export const PASSING_STEPS: readonly Step3[] = ["thinking", "verify"];
+export const PASSING_STEPS: readonly Step3[] = ["verify"];
 
 /**
- * Everything after "account" belongs to an account: confirming it, the gift,
- * the plan, the card, the bottom bar (`prefs.barStyle`, written on tap) and
- * writing the week. Without a session the flow stops
+ * Everything after "account" belongs to an account: confirming it, the
+ * plan, the card and writing the week. Without a session the flow stops
  * on "account" (the page redirects there, the client clamps to it).
  */
 export const ACCOUNT_STEP_INDEX = STEPS3.indexOf("account");
@@ -110,3 +106,17 @@ export const giftEndFromNow = () => {
   d.setDate(d.getDate() + PRICES.trialDays);
   return d;
 };
+
+/**
+ * The step an address names. Three screens are gone, and their addresses are
+ * still out there: in confirmation mails ("gift") and in checkouts that were
+ * open when the flow changed ("bar"); planning is now part of the week.
+ */
+export const stepFromAddress = (v: string | undefined): string | undefined =>
+  v === "gift"
+    ? "plans"
+    : v === "bar"
+      ? "opening"
+      : v === "thinking"
+        ? "week"
+        : v;

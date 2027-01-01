@@ -13,7 +13,6 @@ import { AgeConfirm } from "@/components/needt3/auth/AgeConfirm";
 import { BrandIcon } from "@/components/needt3/brand/BrandIcon";
 import { Glyph, type GlyphName } from "@/components/needt3/glyphs/Glyph";
 import { WithdrawalWaiver } from "@/components/needt3/paywall/WithdrawalWaiver";
-import { BarStyleStep } from "@/components/needt3/phone/auth/BarStyleStep";
 
 import { AGE_CONFIRM_REQUIRED_MESSAGE } from "@/lib/auth/age-confirmation-copy";
 import { afterOnboardingPath } from "@/lib/auth/post-auth-path";
@@ -125,8 +124,8 @@ export interface Ob3Session {
 type Acct = "apple" | "google" | "email" | null;
 type PlanSel = "pro" | "life" | "free" | "none";
 
-/** No way back from the bar step after a checkout. */
-const noBackFor = (paid: boolean, step: Step3) => paid && step === "bar";
+/** One line of "Building your week"; seven and a breath make two seconds. */
+const THINK_LINE_MS = 250;
 
 const DRAFT_KEY = "ob3-draft";
 
@@ -252,6 +251,10 @@ export function Ob3Flow({
   const [plan, setPlan] = useState<WeekPlan | null>(null);
   const [planErr, setPlanErr] = useState<string | null>(null);
   const [think, setThink] = useState(0);
+  /* The week step has two faces: Needt planning (dark, about two seconds), and
+     the planned week. It plans on the way in from the calendar step, for
+     "Shuffle", and when the address opens it; not on the way back to it. */
+  const [built, setBuilt] = useState(false);
   const [view, setView] = useState<"week" | "list">("list");
   const [pick, setPick] = useState<string | null>(null);
   const [planSel, setPlanSel] = useState<PlanSel>("pro");
@@ -269,7 +272,6 @@ export function Ob3Flow({
   const [ageChecked, setAgeChecked] = useState(false);
   const ageOk = ageChecked || !signupOpen;
   const [resent, setResent] = useState(false);
-  const [gift, setGift] = useState(false);
   const [giftState, setGiftState] = useState<
     "unknown" | "on" | "used" | "none"
   >("unknown");
@@ -385,11 +387,15 @@ export function Ob3Flow({
   };
   /* The browser's Back and Forward walk the screens instead of leaving, and a
      reload stays on the screen: each one has its own address and entry. Held
-     on the bar step after a checkout, and while the week is written. */
+     while the week is written. */
   const here = useRef<Step3 | null>(null);
   const fromHistory = useRef(false);
   const holdBack = useRef(false);
-  holdBack.current = step === "opening" || noBackFor(paid, step);
+  /* What stands behind the end: the plans, or in a store build, which has
+     none, the last question. */
+  const lastChoice = useRef<Step3>("plans");
+  lastChoice.current = store ? "notify" : "plans";
+  holdBack.current = step === "opening";
   useEffect(() => {
     const before = here.current;
     here.current = step;
@@ -423,12 +429,14 @@ export function Ob3Flow({
       if (!isStep(to)) return;
       const now = here.current;
       if (holdBack.current) {
-        window.history.pushState({ ob3: "bar" }, "", "/start?step=bar");
+        const last = lastChoice.current;
+        window.history.pushState({ ob3: last }, "", `/start?step=${last}`);
         return;
       }
       const n = clampStepForSession(STEPS3.indexOf(to), signedIn.current);
       if (now === STEPS3[n]) return;
       fromHistory.current = true;
+      if (to === "week" && now && STEPS3.indexOf(now) < n) setBuilt(false);
       setDir(now && n > STEPS3.indexOf(now) ? 1 : -1);
       setPick(null);
       setK(n);
@@ -475,29 +483,30 @@ export function Ob3Flow({
     [k]
   );
   const goTo = (s: Step3) => go(STEPS3.indexOf(s));
-  const noBack = noBackFor(paid, step);
+  const afterAccount: Step3 = store ? "opening" : "plans";
   const next = () => {
     /* Back behind the sign-up and forward again: the account is made. */
     if (step === "notify" && signedIn.current)
-      goTo(session?.verified ? "gift" : "verify");
-    else go(k + 1);
+      goTo(session?.verified ? afterAccount : "verify");
+    else {
+      if (step === "calendar") setBuilt(false);
+      go(k + 1);
+    }
   };
   const back = () =>
-    go(
-      step === "gift" || step === "verify"
-        ? STEPS3.indexOf("account")
-        : /* "thinking" would only plan again and come straight back. */
-          step === "week"
-          ? STEPS3.indexOf("calendar")
-          : step === "bar"
-            ? STEPS3.indexOf(store ? "gift" : "plans")
-            : k - 1
+    goTo(
+      step === "verify"
+        ? "account"
+        : /* Behind the account: it is made, its form has nothing to ask. */
+          step === "plans"
+          ? "notify"
+          : STEPS3[Math.max(0, k - 1)]
     );
 
   /* Landing on the plan or card screen in a store build (a saved link)
-     skips to the bottom bar, the last choice before the end. */
+     skips to the end. */
   useEffect(() => {
-    if (store && (step === "plans" || step === "card")) goTo("bar");
+    if (store && (step === "plans" || step === "card")) goTo("opening");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, step]);
 
@@ -521,6 +530,7 @@ export function Ob3Flow({
   }, [step, a.areas, tab]);
 
   /* ── planning: the engine runs while the lines are revealed ── */
+  const building = step === "week" && !built;
   const stopPlan = useRef(() => {});
   const runPlan = useCallback(() => {
     stopPlan.current();
@@ -542,29 +552,28 @@ export function Ob3Flow({
     );
     return () => stopPlan.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seed, step === "thinking"]);
+  }, [seed, building]);
   useEffect(() => {
-    if (step !== "thinking") return;
+    if (!building) return;
     setThink(0);
     const stop = runPlan();
     const ts = [1, 2, 3, 4, 5, 6, 7].map((n) =>
-      setTimeout(() => setThink(n), 200 + n * 820)
+      setTimeout(() => setThink(n), n * THINK_LINE_MS)
     );
     return () => {
       stop();
       ts.forEach(clearTimeout);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, seed]);
+  }, [building, seed]);
   useEffect(() => {
-    if (step !== "thinking" || think < 7 || !plan) return;
-    const t = setTimeout(() => goTo("week"), 1100);
+    if (!building || think < 7 || !plan) return;
+    const t = setTimeout(() => setBuilt(true), THINK_LINE_MS);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [step, think, plan]);
+  }, [building, think, plan]);
   /* Landing straight on a later screen: plan once, quietly. */
   useEffect(() => {
-    if (!["week", "notify", "account", "plans"].includes(step) || plan) return;
+    if (!["notify", "account", "plans"].includes(step) || plan) return;
     return untilAnswered(() => fetchPlan(a, seed), setPlan, {
       again: worthAsking,
     });
@@ -576,7 +585,7 @@ export function Ob3Flow({
     if (step !== "account") return;
     if (session) {
       setAcct((x) => x ?? "email");
-      goTo(session.verified ? "gift" : "verify");
+      goTo(session.verified ? afterAccount : "verify");
       return;
     }
     const stops = [
@@ -649,12 +658,12 @@ export function Ob3Flow({
     if (step !== "verify") return;
     let alive = true;
     if (acct === "apple" || acct === "google") {
-      const t = setTimeout(() => goTo("gift"), 1700);
+      const t = setTimeout(() => goTo(afterAccount), 1700);
       return () => clearTimeout(t);
     }
     const poll = async () => {
       if (await emailVerified()) {
-        if (alive) setTimeout(() => goTo("gift"), 900);
+        if (alive) setTimeout(() => goTo(afterAccount), 900);
         return true;
       }
       return false;
@@ -670,33 +679,38 @@ export function Ob3Flow({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, acct]);
 
-  /* gift: save the answers, start the 14 days (once, after the email is
-     confirmed) and write the week. The week used to wait for the last screen,
-     so whoever closed the page on the plans had an empty Needt. The end writes
-     it again: the same answers write nothing, changed ones replace it. */
-  useEffect(() => {
-    if (step !== "gift" || !restored) return;
-    setGift(false);
-    let alive = true;
+  /* The account is confirmed: save the answers, start the 14 days and write
+     the week, once and behind the screens. Whoever closes the page on the
+     plans has their week. The end writes it again: the same answers write
+     nothing, changed ones replace it. */
+  const gifted = useRef<Promise<void> | null>(null);
+  const startAccount = () => {
+    if (gifted.current) return gifted.current;
+    /* Back from the app: all of it is done. */
+    if (weekWritten()) return (gifted.current = Promise.resolve());
     /* Opening defaults say nothing: never write them over saved answers. */
     if (!untouched(a)) void saveAnswersRemote(a).catch(() => undefined);
-    void startGift()
+    gifted.current = startGift()
       .then((g) => {
-        if (!alive) return;
         if (g.started) {
           setGiftState("on");
-          setGiftEnd(new Date(g.endsAt));
+          if (g.endsAt) setGiftEnd(new Date(g.endsAt));
         } else setGiftState(g.used ? "used" : "none");
       })
-      .catch(() => undefined)
-      /* After the gift: Free holds fewer habits than a week may have. */
-      .then(() => (untouched(a) ? undefined : commitWeek(a, { early: true })))
       .catch(() => undefined);
-    const t = setTimeout(() => setGift(true), 900);
-    return () => {
-      alive = false;
-      clearTimeout(t);
-    };
+    return gifted.current;
+  };
+  useEffect(() => {
+    if (!restored || (step !== "plans" && step !== "card")) return;
+    if (gifted.current) return;
+    /* After the gift: Free holds fewer habits than a week may have. */
+    void startAccount()
+      .then(() =>
+        untouched(a) || weekWritten()
+          ? undefined
+          : commitWeek(a, { early: true })
+      )
+      .catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, restored]);
 
@@ -713,17 +727,21 @@ export function Ob3Flow({
       setFreeExit(Boolean(s.freeExit));
       setTrial(s.trialDays);
     });
-    /* A saved link skips the gift step, so ask what the account has. */
-    void accountFacts().then((f) => {
-      if (!alive || !f) return;
-      setStudent(f.student);
-      setGiftState(f.gift.state);
-      if (f.gift.endsAt) setGiftEnd(new Date(f.gift.endsAt));
-    });
+    /* What the account has, once the gift had its chance to start: a gift
+       already running answers "used" to a second request. */
+    void (restored ? startAccount() : Promise.resolve())
+      .then(accountFacts)
+      .then((f) => {
+        if (!alive || !f) return;
+        setStudent(f.student);
+        setGiftState(f.gift.state);
+        if (f.gift.endsAt) setGiftEnd(new Date(f.gift.endsAt));
+      });
     return () => {
       alive = false;
     };
-  }, [step, storeKnown, store]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, storeKnown, store, restored]);
   const checkout = async () => {
     if (!waiver) {
       setNudge((n) => n + 1);
@@ -753,7 +771,7 @@ export function Ob3Flow({
     /* Back from the app onto the page as it was left: "Opening your week"
        has nothing more to do, so show the choice before it. */
     if (step === "opening" && commit.state === "ok")
-      setK(STEPS3.indexOf("bar"));
+      setK(STEPS3.indexOf(lastChoice.current));
   });
 
   /* opening: write the week for real, then land in the calendar */
@@ -775,7 +793,8 @@ export function Ob3Flow({
         paid,
       });
     };
-    commitWeek(a)
+    startAccount()
+      .then(() => commitWeek(a))
       .then((r) => {
         /* Onboarding is complete: the kept answers have done their work. */
         owner.current = null;
@@ -807,10 +826,11 @@ export function Ob3Flow({
         !t.closest?.("button, a[href]") &&
         canNext &&
         !readFailed &&
-        !["thinking", "opening", "verify", "card", "account"].includes(step)
+        !building &&
+        !["opening", "verify", "card", "account"].includes(step)
       )
         onCta();
-      if (e.key === "Escape" && k > 0 && step !== "opening" && !noBack) back();
+      if (e.key === "Escape" && k > 0 && step !== "opening") back();
     };
     window.addEventListener("keydown", kd);
     return () => window.removeEventListener("keydown", kd);
@@ -868,7 +888,7 @@ export function Ob3Flow({
   const pickT = plan?.placed.find((p) => p.key === pick) ?? null;
   const shown = plan ?? emptyPlan(a);
 
-  const H: Record<Step3, [string, string | null]> = {
+  const H: Record<Step3 | "thinking", [string, string | null]> = {
     welcome: ["Your week, *planned* in two minutes", null],
     name: [
       "What should we *call* you?",
@@ -921,12 +941,6 @@ export function Ob3Flow({
         ? `We sent a link to ${email || session?.email || "your email"}. Open it and this page moves on by itself.`
         : `${acct === "apple" ? "Apple" : "Google"} already checked it for us.`,
     ],
-    gift: [
-      "A gift for *you*",
-      store
-        ? `Confirmed accounts get Pro free for ${PRICES.trialDays} days.`
-        : `Confirmed accounts get Pro free for ${PRICES.trialDays} days. Nothing is charged unless you choose a plan.`,
-    ],
     plans: [
       "Keep *Pro*?",
       giftState === "on"
@@ -949,10 +963,6 @@ export function Ob3Flow({
               giftState === "on"
             ),
     ],
-    bar: [
-      "Your *bottom bar*",
-      "How the bar at the bottom of Needt looks on your phone. Switch any time in Settings.",
-    ],
     opening: ["Opening your *week*", null],
   };
 
@@ -969,7 +979,7 @@ export function Ob3Flow({
     alt = signedIn.current ? null : (
       <Link
         className="ob3-link"
-        href="/auth/signin?callbackUrl=/start%3Fstep%3Dgift"
+        href="/auth/signin?callbackUrl=/start%3Fstep%3Dplans"
       >
         I already have an account
       </Link>
@@ -1509,7 +1519,7 @@ export function Ob3Flow({
         </p>
       </>
     );
-  } else if (step === "thinking") {
+  } else if (building) {
     cta = null;
     body = (
       <>
@@ -1594,7 +1604,7 @@ export function Ob3Flow({
     cta = "Looks good";
     const again = () => {
       set({ seed: (seed + 1) % 1000 });
-      goTo("thinking");
+      setBuilt(false);
     };
     alt = (
       <button
@@ -1941,66 +1951,6 @@ export function Ob3Flow({
           </p>
         </div>
       );
-  } else if (step === "gift") {
-    cta = gift ? (store ? "Continue" : "See what’s in Pro") : null;
-    body = (
-      <div
-        className={cx3("ob3-gift", gift && "is-open")}
-        onClick={() => setGift(true)}
-      >
-        <div className="ob3-box" aria-hidden="true">
-          <i className="lid" />
-          <i className="body" />
-          <i className="rib-v" />
-          <i className="rib-h" />
-          <i className="bow" />
-        </div>
-        <div className="ob3-ticket" aria-live="polite">
-          <span className="ob3-ticket-k">On us</span>
-          <b>{PRICES.trialDays} days of Pro</b>
-          <small>
-            {giftState === "on"
-              ? `Already on · until ${GIFT_END}`
-              : giftState === "used"
-                ? "Already used on this email"
-                : "Couldn’t start it just now"}
-          </small>
-          <ul>
-            {[
-              "Unlimited auto-planning",
-              "Every calendar",
-              "The Needt agent",
-            ].map((t) => (
-              <li key={t}>
-                <Check3 />
-                {t}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <span className="ob3-confetti" aria-hidden="true">
-          {Array.from({ length: 18 }).map((_, i) => (
-            <i
-              key={i}
-              style={
-                {
-                  "--a": i * 20 + "deg",
-                  "--d": (i % 6) * 40 + "ms",
-                  "--c": [
-                    "#5b4ee6",
-                    "#e5484d",
-                    "#f0a020",
-                    "#1f9d8a",
-                    "#0ea5e9",
-                    "#d6409f",
-                  ][i % 6],
-                } as never
-              }
-            />
-          ))}
-        </span>
-      </div>
-    );
   } else if (step === "plans" && !store) {
     const yr = billing === "year";
     cta =
@@ -2017,7 +1967,7 @@ export function Ob3Flow({
         className={freeExit ? "ob3-pill ob3-exit" : "ob3-link xs"}
         onClick={() => {
           setPlanSel("none");
-          goTo("bar");
+          goTo("opening");
         }}
       >
         Continue without a subscription
@@ -2151,7 +2101,7 @@ export function Ob3Flow({
         className="ob3-link xs"
         onClick={() => {
           setPlanSel("none");
-          goTo("bar");
+          goTo("opening");
         }}
       >
         Continue without a subscription
@@ -2245,9 +2195,6 @@ export function Ob3Flow({
         </p>
       </div>
     );
-  } else if (step === "bar") {
-    /* Written on tap into the account's prefs, like the /setup step. */
-    body = <BarStyleStep />;
   } else if (step === "opening") {
     cta = null;
     const r = commit.state === "ok" ? commit.r : null;
@@ -2327,18 +2274,14 @@ export function Ob3Flow({
          quietly, or nobody answers, must not hold the setup up. */
       if (a.reminders !== "brief") void askForReminders();
     }
-    if (store && step === "gift") {
-      goTo("bar");
-      return;
-    }
     if (step === "plans" && planSel === "free") {
-      goTo("bar");
+      goTo("opening");
       return;
     }
     if (step === "card") {
       if (payOpen === false) {
         setPlanSel("none");
-        goTo("bar");
+        goTo("opening");
         return;
       }
       void checkout();
@@ -2347,8 +2290,10 @@ export function Ob3Flow({
     next();
   }
 
-  const dark = DARK_STEPS.includes(step);
-  const sub = H[step][1];
+  /** The face on screen: the planning one keeps its own name in the styles. */
+  const face = building ? "thinking" : step;
+  const dark = building || DARK_STEPS.includes(step);
+  const sub = H[face][1];
   return (
     <div
       className={`needt-v3 ${V3_FONT_CLASSES}`}
@@ -2358,12 +2303,10 @@ export function Ob3Flow({
       <div className="ob3-host">
         <div
           className={cx3("ob3", "look-desk", dark ? "is-dark" : "is-light")}
-          data-step={step}
+          data-step={face}
         >
           <Ob3Sky />
-          {signedIn.current && k >= STEPS3.indexOf("thinking") ? (
-            <WarmApp />
-          ) : null}
+          {signedIn.current && k >= STEPS3.indexOf("week") ? <WarmApp /> : null}
           <header className="ob3-top">
             <span className="ob3-brand">
               <Mark3 size={28} />
@@ -2401,7 +2344,7 @@ export function Ob3Flow({
                       at >= 0 && "is-now",
                       done && "is-done"
                     )}
-                    disabled={!done || step === "opening" || noBack}
+                    disabled={!done || step === "opening"}
                     onClick={() => done && goTo(ids[0])}
                   >
                     <span className="ob3-ph-t">
@@ -2430,7 +2373,8 @@ export function Ob3Flow({
                           (t) => t.top && a.areas.includes(t.area)
                         ).map((t) => t.id),
                       });
-                    goTo("thinking");
+                    setBuilt(false);
+                    goTo("week");
                   }}
                 >
                   Skip
@@ -2440,15 +2384,15 @@ export function Ob3Flow({
           </header>
           <main className="ob3-main" ref={mainRef}>
             <div
-              key={step + "-" + seed}
-              className={cx3("ob3-stage", dir > 0 ? "fwd" : "bwd", "s-" + step)}
+              key={face + "-" + seed}
+              className={cx3("ob3-stage", dir > 0 ? "fwd" : "bwd", "s-" + face)}
             >
               {step === "welcome" ? (
                 <span className="ob3-hero-mark">
                   <Mark3 size={64} />
                 </span>
               ) : null}
-              {step === "thinking" ? (
+              {building ? (
                 <span className="ob3-halo" aria-hidden="true">
                   <Mark3 size={52} />
                   <i />
@@ -2456,16 +2400,14 @@ export function Ob3Flow({
                   <i />
                 </span>
               ) : null}
-              <Head text={H[step][0]} />
+              <Head text={H[face][0]} />
               {sub ? <p className="ob3-sub">{sub}</p> : null}
               <div className="ob3-body">{body}</div>
             </div>
           </main>
           <footer className={cx3("ob3-foot", !cta && !alt && "is-empty")}>
             {foot ? <span className="ob3-foot-info">{foot}</span> : null}
-            {k > 0 &&
-            !noBack &&
-            !["thinking", "opening", "verify"].includes(step) ? (
+            {k > 0 && !building && !["opening", "verify"].includes(step) ? (
               <button
                 type="button"
                 className="ob3-back"

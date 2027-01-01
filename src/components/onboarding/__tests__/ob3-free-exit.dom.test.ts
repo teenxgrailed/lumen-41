@@ -89,7 +89,7 @@ it("flag on: the outline button of the same height, after the main one", async (
   ).toBeTruthy();
   await act(async () => exit().click());
   expect(host.querySelector("[data-step]")!.getAttribute("data-step")).toBe(
-    "bar"
+    "opening"
   );
 });
 

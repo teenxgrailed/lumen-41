@@ -29,6 +29,11 @@ jest.mock("@/components/needt3/phone/auth/BarStyleStep", () => ({
 }));
 const order: string[] = [];
 jest.mock("../ob3-api", () => ({
+  checkoutState: jest.fn(async () => ({
+    available: false,
+    trialDays: { month: null, year: null },
+  })),
+  accountFacts: jest.fn(async () => null),
   browserZone: () => "UTC",
   fetchPlan: jest.fn(() => new Promise(() => undefined)),
   fetchSavedAnswers: jest.fn(async () => null),
@@ -49,7 +54,7 @@ const openGift = async (a = answers) => {
     JSON.stringify({ a, billing: "year", planSel: "pro" })
   );
   await act(async () => {
-    root.render(h(Ob3Flow, { session: SESSION, startStep: "gift" }));
+    root.render(h(Ob3Flow, { session: SESSION, startStep: "plans" }));
   });
 };
 
@@ -75,7 +80,7 @@ afterEach(() => {
   host.remove();
 });
 
-it("writes the week on the gift screen, after the gift", async () => {
+it("writes the week behind the plans, after the gift", async () => {
   await openGift();
   expect(order).toEqual(["gift", "week"]);
   expect(jest.mocked(commitWeek).mock.calls[0][0]).toMatchObject({

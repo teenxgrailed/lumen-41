@@ -103,14 +103,14 @@ describe("Ob3Flow", () => {
     asStore();
     await mount("plans");
     expect(host.textContent).not.toMatch(/keep pro\b/i);
-    expect(host.textContent).toMatch(/Your bottom bar/);
+    expect(host.textContent).toMatch(/Opening your week/);
     expectNoPurchaseUi();
   });
 
   it("store build: a saved link to the card screen skips it and starts no checkout", async () => {
     asStore();
     await mount("card");
-    expect(host.textContent).toMatch(/Your bottom bar/);
+    expect(host.textContent).toMatch(/Opening your week/);
     expectNoPurchaseUi();
     expect(startCheckout).not.toHaveBeenCalled();
   });
@@ -137,27 +137,8 @@ describe("Ob3Flow", () => {
     expect(checkoutState).toHaveBeenCalled();
   });
 
-  it("store build: the gift screen says only what the gift is and continues", async () => {
-    asStore();
-    await mount("gift");
-    // the gift box opens by click, then the button reads Continue
-    const open = host.querySelector<HTMLElement>(".ob3-gift");
-    expect(open).not.toBeNull();
-    await act(async () => {
-      open!.click();
-    });
-    expect(host.textContent).toMatch(/gift/i);
-    expectNoPurchaseUi();
-    const buttons = Array.from(host.querySelectorAll("button")).map((b) =>
-      (b.textContent ?? "").trim()
-    );
-    expect(buttons.join("|")).not.toMatch(/see what.s in pro|plan|card/i);
-  });
-
-  it("the bottom-bar step continues to the end and goes back to the plans", async () => {
-    await mount("bar");
-    expect(host.textContent).toMatch(/Your bottom bar/);
-    expect(host.textContent).toMatch(/on your phone/);
+  it("the plans go on to the end, and back behind the account", async () => {
+    await mount("plans");
     const byText = (re: RegExp) =>
       Array.from(host.querySelectorAll("button")).find((b) =>
         re.test(b.textContent ?? "")
@@ -165,28 +146,32 @@ describe("Ob3Flow", () => {
     await act(async () => {
       byText(/^Back$/).click();
     });
-    expect(host.textContent).toMatch(/keep pro\b/i);
+    expect(host.textContent).toMatch(/A nudge before/);
     await act(async () => {
       root.unmount();
       root = createRoot(host);
     });
-    await mount("bar");
+    await mount("plans");
     await act(async () => {
-      byText(/Continue/).click();
+      byText(/without a subscription/).click();
     });
     expect(host.textContent).toMatch(/Opening your week/);
   });
 
-  it("back from checkout, the bar step has no way back to the card", async () => {
-    window.history.replaceState(null, "", "/start?billing=success&step=bar");
+  it("back from checkout the week is written, with no way back to the card", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/start?billing=success&step=opening"
+    );
     try {
-      await mount("bar");
-      expect(host.textContent).toMatch(/Your bottom bar/);
+      await mount("opening");
+      expect(host.textContent).toMatch(/Opening your week/);
       expect(host.querySelector(".ob3-back")).toBeNull();
       await act(async () => {
         window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
       });
-      expect(host.textContent).toMatch(/Your bottom bar/);
+      expect(host.textContent).toMatch(/Opening your week/);
       const phases = Array.from(
         host.querySelectorAll<HTMLButtonElement>(".ob3-ph")
       );
@@ -194,15 +179,6 @@ describe("Ob3Flow", () => {
     } finally {
       window.history.replaceState(null, "", "/");
     }
-  });
-
-  it("without a checkout, Escape on the bar step goes back", async () => {
-    await mount("bar");
-    expect(host.querySelector(".ob3-back")).not.toBeNull();
-    await act(async () => {
-      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    });
-    expect(host.textContent).toMatch(/keep pro\b/i);
   });
 
   it("browser: the plan screen still shows plans and prices", async () => {

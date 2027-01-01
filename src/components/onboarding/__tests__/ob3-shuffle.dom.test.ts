@@ -48,10 +48,28 @@ afterEach(() => {
   host.remove();
 });
 
+const PLAN = {
+  tasks: [],
+  days: [{ day: 0, short: "Mon", long: "Monday", n: 4, mon: "Jan" }],
+  events: [],
+  placed: [],
+  left: [],
+  stats: { planned: 0, freeAfter: 0, byArea: {} },
+  steps: [],
+  range: { lo: 9, hi: 18 },
+};
+
 it("Shuffle is saved with the answers and asked of the planner", async () => {
+  jest.useFakeTimers();
+  jest.mocked(fetchPlan).mockResolvedValue(PLAN as never);
   await act(async () => {
     root.render(h(Ob3Flow, { session: null, startStep: "week" }));
   });
+  // The week is planned first, on the same screen.
+  for (const ms of [1750, 250])
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(ms);
+    });
   const shuffle = Array.from(host.querySelectorAll("button")).find(
     (b) => b.textContent === "Shuffle"
   )!;
@@ -59,4 +77,5 @@ it("Shuffle is saved with the answers and asked of the planner", async () => {
   const draft = JSON.parse(window.sessionStorage.getItem("ob3-draft")!);
   expect(draft.a.seed).toBe(1);
   expect(jest.mocked(fetchPlan).mock.calls.at(-1)).toEqual([draft.a, 1]);
+  jest.useRealTimers();
 });
