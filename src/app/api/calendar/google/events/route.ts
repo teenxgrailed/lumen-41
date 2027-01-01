@@ -21,6 +21,7 @@ import getGoogleEvent, {
 import { getGoogleSyncWindow, staysArchived } from "@/lib/google-sync-window";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
+import { EventChangeRefusal } from "@/lib/series-shift";
 
 const LOG_SOURCE = "GoogleEventsAPI";
 
@@ -310,6 +311,9 @@ export async function PUT(request: NextRequest) {
 
     return NextResponse.json(records);
   } catch (error) {
+    if (error instanceof EventChangeRefusal) {
+      return NextResponse.json({ error: error.message }, { status: 409 });
+    }
     logger.error(
       "Failed to update Google calendar event:",
       {

@@ -2,10 +2,11 @@ import { calendar_v3, google } from "googleapis";
 
 import { useSettingsStore } from "@/store/settings";
 
-import { newDate } from "./date-utils";
+import { newDate, wallClockAsUtc, zonedWallToDate } from "./date-utils";
 import { createGoogleOAuthClient } from "./google";
 import { getGoogleSyncWindow } from "./google-sync-window";
 import { logger } from "./logger";
+import { EventChangeRefusal, shiftSeries } from "./series-shift";
 import { TokenManager } from "./token-manager";
 
 const LOG_SOURCE = "GoogleCalendar";
@@ -105,6 +106,44 @@ export async function createGoogleEvent(
   return response.data;
 }
 
+/** The new start and end of a Google series, or nothing when they stay. */
+function googleSeriesTimes(
+  master: calendar_v3.Schema$Event,
+  edited: calendar_v3.Schema$Event,
+  put: { start?: Date; end?: Date; allDay?: boolean },
+  fallbackZone: string
+) {
+  const allDay = !!master.start?.date;
+  if (put.allDay !== undefined && put.allDay !== allDay) {
+    throw new EventChangeRefusal(
+      "Switch a repeating event to or from all day in your calendar app."
+    );
+  }
+  const zone = master.start?.timeZone || fallbackZone;
+  const wall = (date: Date) => (allDay ? date : wallClockAsUtc(date, zone));
+  const span = (of: calendar_v3.Schema$Event) => ({
+    start: wall(newDate((of.start?.dateTime ?? of.start?.date)!)),
+    end: wall(newDate((of.end?.dateTime ?? of.end?.date)!)),
+  });
+  const moved = shiftSeries(
+    span(master),
+    span(edited),
+    {
+      start: put.start && wall(put.start),
+      end: put.end && wall(put.end),
+    },
+    !(master.recurrence ?? []).some((line) =>
+      /;BY(DAY|MONTHDAY|YEARDAY|WEEKNO|MONTH|SETPOS)=|:BY/i.test(line)
+    )
+  );
+  if (!moved) return {};
+  const value = (at: Date) =>
+    allDay
+      ? { date: at.toISOString().slice(0, 10) }
+      : { dateTime: zonedWallToDate(at, zone).toISOString(), timeZone: zone };
+  return { start: value(moved.start), end: value(moved.end) };
+}
+
 export async function updateGoogleEvent(
   accountId: string,
   userId: string,
@@ -121,10 +160,32 @@ export async function updateGoogleEvent(
     recurrenceRule?: string;
     mode?: "single" | "series";
     timeZone?: string;
-  }
+  },
+  clientFactory: typeof getGoogleCalendarClient = getGoogleCalendarClient
 ) {
-  const calendar = await getGoogleCalendarClient(accountId, userId);
+  const calendar = await clientFactory(accountId, userId);
   const timeZone = event.timeZone || useSettingsStore.getState().user.timeZone;
+
+  const at = (date: Date | undefined, zone: string = timeZone) =>
+    date
+      ? {
+          dateTime: event.allDay ? undefined : date.toISOString(),
+          date: event.allDay ? date.toISOString().split("T")[0] : undefined,
+          timeZone: zone,
+        }
+      : undefined;
+  const recurrence = event.recurrenceRule
+    ? [
+        event.recurrenceRule.startsWith("RRULE:")
+          ? event.recurrenceRule
+          : `RRULE:${event.recurrenceRule}`,
+      ]
+    : undefined;
+  const words = {
+    summary: event.title,
+    description: event.description,
+    location: event.location,
+  };
 
   try {
     // Get the event to check if it's part of a series
@@ -132,126 +193,43 @@ export async function updateGoogleEvent(
       calendarId,
       eventId,
     });
+    const seriesId = existingEvent.data.recurringEventId;
 
-    // For series updates, use the master event ID
-    if (event.mode === "series" && existingEvent.data.recurringEventId) {
-      // Format recurrence rule for Google Calendar
-      const recurrence = event.recurrenceRule
-        ? [
-            event.recurrenceRule.startsWith("RRULE:")
-              ? event.recurrenceRule
-              : `RRULE:${event.recurrenceRule}`,
-          ]
-        : undefined;
-
+    // "All events": the series moves by what this occurrence moved by.
+    if (event.mode === "series" && seriesId) {
+      const master = await calendar.events.get({
+        calendarId,
+        eventId: seriesId,
+      });
+      const times = googleSeriesTimes(
+        master.data,
+        existingEvent.data,
+        event,
+        timeZone
+      );
       const response = await calendar.events.patch({
         calendarId,
-        eventId: existingEvent.data.recurringEventId,
-        requestBody: {
-          summary: event.title,
-          description: event.description,
-          location: event.location,
-          start: event.start
-            ? {
-                dateTime: event.allDay ? undefined : event.start.toISOString(),
-                date: event.allDay
-                  ? event.start.toISOString().split("T")[0]
-                  : undefined,
-                timeZone,
-              }
-            : undefined,
-          end: event.end
-            ? {
-                dateTime: event.allDay ? undefined : event.end.toISOString(),
-                date: event.allDay
-                  ? event.end.toISOString().split("T")[0]
-                  : undefined,
-                timeZone,
-              }
-            : undefined,
-          recurrence,
-        },
+        eventId: seriesId,
+        requestBody: { ...words, ...times, recurrence },
       });
       return response.data;
     }
 
-    // For single instance updates
-    if (event.mode === "single") {
-      const instances = await calendar.events.instances({
-        calendarId,
-        eventId: existingEvent.data.recurringEventId || eventId,
-        timeMin: event.start?.toISOString() || newDate().toISOString(),
-        maxResults: 1,
-      });
-
-      if (instances.data.items?.[0]) {
-        // Update the specific instance
-        const response = await calendar.events.patch({
-          calendarId,
-          eventId: instances.data.items[0].id!,
-          requestBody: {
-            summary: event.title,
-            description: event.description,
-            location: event.location,
-            start: event.start
-              ? {
-                  dateTime: event.allDay
-                    ? undefined
-                    : event.start.toISOString(),
-                  date: event.allDay
-                    ? event.start.toISOString().split("T")[0]
-                    : undefined,
-                  timeZone,
-                }
-              : undefined,
-            end: event.end
-              ? {
-                  dateTime: event.allDay ? undefined : event.end.toISOString(),
-                  date: event.allDay
-                    ? event.end.toISOString().split("T")[0]
-                    : undefined,
-                  timeZone,
-                }
-              : undefined,
-          },
-        });
-        return response.data;
-      }
+    // The id is the occurrence the person tapped: change exactly that one.
+    // A series' own id would change every occurrence.
+    if (event.mode === "single" && existingEvent.data.recurrence && !seriesId) {
+      throw new EventChangeRefusal(
+        "Open one occurrence to change only that one."
+      );
     }
-
-    // If not part of a series or no instance found, update the event directly
     const response = await calendar.events.patch({
       calendarId,
       eventId,
       requestBody: {
-        summary: event.title,
-        description: event.description,
-        location: event.location,
-        start: event.start
-          ? {
-              dateTime: event.allDay ? undefined : event.start.toISOString(),
-              date: event.allDay
-                ? event.start.toISOString().split("T")[0]
-                : undefined,
-              timeZone,
-            }
-          : undefined,
-        end: event.end
-          ? {
-              dateTime: event.allDay ? undefined : event.end.toISOString(),
-              date: event.allDay
-                ? event.end.toISOString().split("T")[0]
-                : undefined,
-              timeZone,
-            }
-          : undefined,
-        recurrence: event.recurrenceRule
-          ? [
-              event.recurrenceRule.startsWith("RRULE:")
-                ? event.recurrenceRule
-                : `RRULE:${event.recurrenceRule}`,
-            ]
-          : undefined,
+        ...words,
+        start: at(event.start),
+        end: at(event.end),
+        recurrence: event.mode === "single" ? undefined : recurrence,
       },
     });
     return response.data;
