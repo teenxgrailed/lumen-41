@@ -9,6 +9,7 @@ import {
   resolveBusyFeedIds,
 } from "@/services/scheduling/busy-feeds";
 import { NOT_IN_SOMEDAY } from "@/services/scheduling/candidates";
+import { dayFloor } from "@/services/scheduling/day-floor";
 import { selectTasksWithinAutoScheduleLimit } from "@/services/scheduling/entitlement-selection";
 import { AutoScheduleSettingsMissingError } from "@/services/scheduling/errors";
 import {
@@ -197,9 +198,13 @@ function convertDbTaskToTaskWithRelations(
   };
 }
 
-function toSchedulableTask(task: DbTaskWithRelations): SchedulableTask {
+function toSchedulableTask(
+  task: DbTaskWithRelations,
+  timeZone: string
+): SchedulableTask {
+  const floor = dayFloor(task, timeZone);
   const availabilityDates = [
-    task.availableFrom,
+    floor.availableFrom,
     task.startDate,
     task.postponedUntil,
   ].filter((value): value is Date => value !== null);
@@ -225,6 +230,7 @@ function toSchedulableTask(task: DbTaskWithRelations): SchedulableTask {
         ? task.dueDate
         : (task.deadline ?? task.dueDate),
     hardDeadline: task.hardDeadline,
+    plannedDay: floor.plannedDay,
     availableFrom:
       availabilityDates.length > 0
         ? availabilityDates.reduce((latest, value) =>
@@ -545,7 +551,7 @@ async function scheduleAllTasksForUserLocked(
         : await loadSchedulingChronotype(options.entitlementUserId || userId);
 
     const engineResult = scheduleTasks({
-      tasks: dbTasks.map(toSchedulableTask),
+      tasks: dbTasks.map((task) => toSchedulableTask(task, timeZone)),
       busyBlocks: [
         ...busyEvents.map(
           (event): CalendarBusyBlock => ({
