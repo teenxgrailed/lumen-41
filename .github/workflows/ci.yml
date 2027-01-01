@@ -316,15 +316,19 @@ jobs:
         env:
           NEEDT_E2E_PRODUCTION_SERVER: "1"
         run: npm run test:e2e
+      # Reports are for reading. GitHub failing to store one must not fail a run
+      # whose tests passed, hence continue-on-error on every upload.
       - name: Upload task-completion motion frames
         if: always() && needs.changes.outputs.code == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        continue-on-error: true
         with:
           name: completion-frames
           path: test-results/completion-frames
           if-no-files-found: ignore
       - if: always() && needs.changes.outputs.code == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        continue-on-error: true
         with:
           name: desktop-swift-shell-shots
           path: desktop-shots
@@ -333,6 +337,7 @@ jobs:
       # (desktop and phone) for visual review, not only on failure.
       - if: always() && needs.changes.outputs.code == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        continue-on-error: true
         with:
           name: playwright-e2e-report
           path: |
@@ -582,6 +587,7 @@ jobs:
       - name: Upload visual failure report
         if: always() && steps.visual.outcome == 'failure'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        continue-on-error: true
         with:
           name: playwright-visual-report-${{ strategy.job-index }}
           path: |
@@ -590,6 +596,7 @@ jobs:
       - name: Upload Linux baseline candidates
         if: always() && steps.visual.outcome == 'failure'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        continue-on-error: true
         with:
           name: visual-baseline-candidates-${{ strategy.job-index }}
           path: tests/visual/*-snapshots
