@@ -32,6 +32,7 @@ import { originPageRefusal } from "@/lib/needt3/origin-page-access";
 import { iconOnCreate } from "@/lib/needt3/task-brand";
 import { prisma } from "@/lib/prisma";
 import { activeProjectTaskWhere } from "@/lib/projects/archive";
+import { enqueueReschedule } from "@/lib/queue/enqueue";
 import { schedulePushTaskBlock } from "@/lib/task-block-push";
 import { defaultTaskReminderRows } from "@/lib/task-default-reminders";
 import { sanitizeTaskDescriptionForStorage } from "@/lib/task-description-format";
@@ -373,6 +374,17 @@ export async function POST(request: NextRequest) {
     if (task.scheduledStart && task.scheduledEnd) {
       schedulePushTaskBlock(schedulingUserId, task.id);
     }
+
+    // Needt's to place, and nothing else would start a run for it. The worker
+    // tells the open screens once it has a time.
+    if (task.isAutoScheduled && !task.scheduledStart && assigneeId)
+      void enqueueReschedule(schedulingUserId).catch((error: unknown) =>
+        logger.warn(
+          "Could not start planning for a new task",
+          { error: error instanceof Error ? error.message : String(error) },
+          LOG_SOURCE
+        )
+      );
 
     return NextResponse.json(withOriginPageId(task));
   } catch (error) {

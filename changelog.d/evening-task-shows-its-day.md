@@ -1,0 +1,1 @@
+- A task typed in the evening or on a day off now says where it went ("Planned for Mon 09:00"), and the calendar opens that day.

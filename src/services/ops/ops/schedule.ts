@@ -4,9 +4,13 @@ import {
   restoreSnapshot,
 } from "@/services/ai/reschedule-preview";
 import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
+import { NOT_IN_SOMEDAY } from "@/services/scheduling/candidates";
 import { z } from "zod";
 
 import { recordActivation } from "@/lib/activation-events";
+import { formatInTimeZone, newDate } from "@/lib/date-utils";
+import { activeProjectTaskWhere } from "@/lib/projects/archive";
+import { openTaskWhere } from "@/lib/tasks/open-task";
 
 import {
   dayKeySchema,
@@ -97,23 +101,92 @@ async function blockVersions(
   }));
 }
 
+/** How many tasks nobody planned one press of the button takes on. */
+export const TAKE_DUE_LIMIT = 10;
+
+/**
+ * The person's own tasks for today or an earlier day that have no time because
+ * planning is off for them. Today's come first, then the latest days. Left
+ * alone: what is pinned, in Someday, kept off the calendar, a stage of a
+ * roadmap, or owned by another app.
+ */
+async function dueWithoutPlanning(ctx: OpContext) {
+  const timeZone = await userTimeZone(ctx.tx, ctx.userId);
+  const today = formatInTimeZone(newDate(), timeZone, "yyyy-MM-dd");
+  const where = {
+    ...ctx.scope,
+    ...openTaskWhere(),
+    ...NOT_IN_SOMEDAY,
+    AND: [activeProjectTaskWhere],
+    assigneeId: ctx.userId,
+    status: "todo",
+    isArchived: false,
+    trashedAt: null,
+    isAutoScheduled: false,
+    autoScheduled: false,
+    scheduleLocked: false,
+    noSlot: false,
+    isMilestone: false,
+    externalTaskId: null,
+    scheduledStart: null,
+    dueDate: { lt: startOfZonedDay(nextDayKey(today), timeZone) },
+  };
+  const [tasks, total] = await Promise.all([
+    ctx.tx.task.findMany({
+      where,
+      select: { id: true },
+      orderBy: [{ dueDate: "desc" }, { createdAt: "asc" }],
+      take: TAKE_DUE_LIMIT,
+    }),
+    ctx.tx.task.count({ where }),
+  ]);
+  return { ids: tasks.map((task) => task.id), left: total - tasks.length };
+}
+
 export const scheduleAuto = defineOp({
   name: "schedule.auto",
   description:
     "Run the auto-scheduler over the workspace's open tasks. Undo puts every task it moved back where it was. Placement changes made by anything else while it runs are attributed to this run.",
   risk: "reversible",
   transactional: false,
-  input: z.object({}).strict(),
-  async run(ctx) {
+  input: z
+    .object({
+      takeDue: z
+        .boolean()
+        .optional()
+        .describe(
+          "Also turn planning on for the person's own tasks due today or earlier that have no time, at most 10. Only when the person pressed Plan my day."
+        ),
+    })
+    .strict(),
+  async run(ctx, input) {
     //todo: hold a per-user advisory lock around capture -> schedule ->
     // capture so a concurrent edit is not folded into this run's diff.
     const before = await captureSnapshot(ctx.userId, ctx.workspace);
-    await scheduleAllTasksForUser(ctx.userId, {
-      workspaceId:
-        ctx.workspace.dataScope.mode === "workspace"
-          ? ctx.workspaceId
-          : undefined,
-    });
+    // After the snapshot, so that Undo turns planning off again as well.
+    const due = input.takeDue
+      ? await dueWithoutPlanning(ctx)
+      : { ids: [], left: 0 };
+    const plan = (ids: string[], isAutoScheduled: boolean) =>
+      ids.length
+        ? ctx.tx.task.updateMany({
+            where: { id: { in: ids }, ...ctx.scope },
+            data: { isAutoScheduled },
+          })
+        : undefined;
+    await plan(due.ids, true);
+    try {
+      await scheduleAllTasksForUser(ctx.userId, {
+        workspaceId:
+          ctx.workspace.dataScope.mode === "workspace"
+            ? ctx.workspaceId
+            : undefined,
+      });
+    } catch (error) {
+      // No run, no record to undo: leave the tasks as they were.
+      await plan(due.ids, false);
+      throw error;
+    }
     const after = await captureSnapshot(ctx.userId, ctx.workspace);
 
     const beforePrints = fingerprints(before);
@@ -147,6 +220,8 @@ export const scheduleAuto = defineOp({
     return {
       result: {
         changedTaskIds: [...changed],
+        takenTaskIds: due.ids,
+        leftWithoutPlanning: due.left,
         changes: after.tasks
           .filter((task) => changed.has(task.id))
           .map((task) => {

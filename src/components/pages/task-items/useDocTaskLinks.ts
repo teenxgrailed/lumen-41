@@ -18,6 +18,7 @@ import {
   type SyncAction,
   collectTaskItems,
   reconcile,
+  taskCreateBody,
   taskWriteBody,
 } from "./task-link-sync";
 
@@ -202,10 +203,7 @@ export function useDocTaskLinks({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            id: action.taskId,
-            title: action.title,
-            status: action.checked ? "completed" : "todo",
-            ...(action.due ? { dueDate: localToIso(action.due, tz()) } : {}),
+            ...taskCreateBody(action, (day) => localToIso(day, tz())),
             originPageId: pageId,
             ...(withProject && project.current
               ? { projectId: project.current }
