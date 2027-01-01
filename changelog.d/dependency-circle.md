@@ -1,0 +1,1 @@
+- A task can no longer be set to wait on a task that already waits on it. Tasks already caught in such a circle are planned again.

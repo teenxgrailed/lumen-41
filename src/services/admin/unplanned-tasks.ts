@@ -1,3 +1,5 @@
+import { tasksInCycles } from "@/services/tasks/dependency-cycles";
+
 import { newDate } from "@/lib/date-utils";
 import { prisma } from "@/lib/prisma";
 import { openTaskWhere } from "@/lib/tasks/open-task";
@@ -242,6 +244,7 @@ export async function getAdminUnplannedTasks(
     shortGapIgnored,
     blocksPushed,
     repeats,
+    links,
   ] = await Promise.all([
     prisma.user.count({ where: { ...theirs, connectedAccounts: outlook } }),
     prisma.user.count({
@@ -273,7 +276,20 @@ export async function getAdminUnplannedTasks(
       },
       select: { feed: { select: { type: true, userId: true } } },
     }),
+    prisma.task.findMany({
+      where: {
+        ...openTaskWhere(),
+        assigneeId: { in: ids },
+        dependsOnId: { not: null },
+        status: { not: "completed" },
+        isArchived: false,
+        trashedAt: null,
+      },
+      select: { id: true, dependsOnId: true, assigneeId: true },
+    }),
   ]);
+  const circle = tasksInCycles(links);
+  const circled = links.filter((link) => circle.has(link.id));
   return {
     from,
     ...computeUnplannedTasks(rows),
@@ -284,6 +300,10 @@ export async function getAdminUnplannedTasks(
       shortGapIgnored,
       blocksPushed,
       repeatRules: countRepeats(repeats.map((row) => row.feed)),
+      dependencyCycles: {
+        tasks: circled.length,
+        people: new Set(circled.map((link) => link.assigneeId)).size,
+      },
     },
     notes: [
       "The flags are read as they are now: a task switched to or from Auto later counts as it stands today.",
