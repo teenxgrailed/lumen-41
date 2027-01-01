@@ -17,6 +17,7 @@ import {
   LuX,
 } from "react-icons/lu";
 
+import { newDate } from "@/lib/date-utils";
 import { cvDur, cvProject, project } from "@/lib/needt3/derive";
 import {
   LENGTHS,
@@ -31,6 +32,7 @@ import { useProjects } from "@/lib/needt3/hooks/projects";
 import { useTaskParts, useUpdateTask } from "@/lib/needt3/hooks/tasks";
 import type { V3Task } from "@/lib/needt3/map";
 
+import { ProBadge, proGuard, useIsPro } from "../paywall/Pro";
 import { GlassCard } from "../scenes";
 import { FcSoundPicker } from "./FcSoundPicker";
 import { FdEarlyAsk } from "./FdEarlyAsk";
@@ -215,6 +217,7 @@ function FcSetup({ ctl }: { ctl: FocusController }) {
   const { minutes, bad } = lengthMinutes(draft.len, draft.custom);
   const list = taskChoices(openList, draft.taskId);
   const chosen = openList.find((t) => t.id === draft.taskId);
+  const pro = useIsPro();
   const [busy, setBusy] = useState(false);
   const start = async () => {
     if (bad || busy) return;
@@ -297,6 +300,27 @@ function FcSetup({ ctl }: { ctl: FocusController }) {
               {copy.setup.pick_between_1_and_240_minutes}
             </span>
           ) : null}
+        </div>
+        <div className="fc-group" data-fc-mode="">
+          <span className="fc-label">
+            {copy.modeLabel}{" "}
+            {pro ? null : (
+              <ProBadge size="sm" locked feature={copy.PRO_MODES} />
+            )}
+          </span>
+          <FcSeg
+            items={copy.modes}
+            value={draft.strictness}
+            onChange={(strictness) => {
+              const pick = () => setDraft({ strictness });
+              if (strictness === "NORMAL") pick();
+              else proGuard(pro, copy.PRO_MODES, pick);
+            }}
+            label={copy.modeLabel}
+          />
+          <span className="fc-note" data-fc-mode-note="">
+            {copy.modeNotes[draft.strictness]}
+          </span>
         </div>
       </GlassCard>
 
@@ -485,17 +509,42 @@ function FcTaskCard({ task }: { task: V3Task }) {
   );
 }
 
+/** Whole seconds left until `at` (epoch ms), ticking; null with no `at`. */
+function useSecondsUntil(at: number | null): number | null {
+  const [now, setNow] = useState(() => newDate().getTime());
+  useEffect(() => {
+    if (at == null) return undefined;
+    setNow(newDate().getTime());
+    const t = window.setInterval(() => setNow(newDate().getTime()), 250);
+    return () => window.clearInterval(t);
+  }, [at]);
+  return at == null ? null : Math.max(0, Math.ceil((at - now) / 1000));
+}
+
 /** End session's one confirm: takes the focus when it appears, so Enter ends
  *  and Esc (the window's) keeps going. */
 export function FcEndConfirm({
   onEnd,
   onKeep,
+  waits = false,
+  readyAt = null,
 }: {
   onEnd: () => void;
   onKeep: () => void;
+  /** A Timeout session: End stays shut until the server's wait is over. */
+  waits?: boolean;
+  /** When that wait ends (epoch ms); null while the server is being asked. */
+  readyAt?: number | null;
 }) {
   const end = useRef<HTMLButtonElement>(null);
-  useEffect(() => end.current?.focus({ preventScroll: true }), []);
+  const keep = useRef<HTMLButtonElement>(null);
+  const left = useSecondsUntil(readyAt);
+  const shut = waits && (left == null || left > 0);
+  // Enter lands on the button that works: Keep going during the wait.
+  useEffect(
+    () => (shut ? keep : end).current?.focus({ preventScroll: true }),
+    [shut]
+  );
   return (
     <>
       <button
@@ -503,12 +552,14 @@ export function FcEndConfirm({
         ref={end}
         className="nx-btn nx-btn-primary fc-ctl"
         onClick={onEnd}
+        disabled={shut}
         data-fc-end-confirm=""
       >
-        {copy.endSession}
+        {shut && left ? copy.endSessionIn(left) : copy.endSession}
       </button>
       <button
         type="button"
+        ref={keep}
         className="nx-btn nx-btn-secondary fc-ctl"
         onClick={onKeep}
         data-fc-end-cancel=""
@@ -535,16 +586,18 @@ function FcRun({ ctl }: { ctl: FocusController }) {
   const stopLabel = run.isBreak ? copy.endBreak : copy.endSession;
   const confirming = ctl.ui.confirmEnd && !run.isBreak;
   const focusedMin = Math.round(run.elapsedSec / 60);
+  const locked = run.strictness === "DEEP_FOCUS" && !run.isBreak && !run.due;
   return (
     <div className="fc-stack fc-run">
       <FcHead
-        kicker={
+        kicker={copy.withMode(
           run.paused
             ? copy.run.paused
             : run.isBreak
               ? copy.run.on_a_break
-              : copy.run.in_focus
-        }
+              : copy.run.in_focus,
+          run.strictness
+        )}
         title={title}
         sub={purpose}
         action="minimise"
@@ -597,16 +650,18 @@ function FcRun({ ctl }: { ctl: FocusController }) {
           <LuPlus size={14} />
           {copy.run["5_min"]}
         </button>
-        <button
-          type="button"
-          className="nx-btn nx-btn-secondary fc-ctl"
-          onClick={() => void ctl.stop()}
-          aria-expanded={confirming}
-          data-fc-stop=""
-        >
-          <FcGlyph name="stop" size={13} />
-          {stopLabel}
-        </button>
+        {locked ? null : (
+          <button
+            type="button"
+            className="nx-btn nx-btn-secondary fc-ctl"
+            onClick={() => void ctl.stop()}
+            aria-expanded={confirming}
+            data-fc-stop=""
+          >
+            <FcGlyph name="stop" size={13} />
+            {stopLabel}
+          </button>
+        )}
         <FcSoundPicker
           sound={ctl.sound}
           onPick={ctl.setSound}
@@ -614,6 +669,13 @@ function FcRun({ ctl }: { ctl: FocusController }) {
           onVolume={ctl.setVolume}
         />
       </div>
+
+      {locked ? (
+        <span className="fc-info px-on-sky" data-fc-locked="">
+          <LuInfo size={13} />
+          {copy.LOCKED}
+        </span>
+      ) : null}
 
       {confirming ? (
         <GlassCard
@@ -634,6 +696,8 @@ function FcRun({ ctl }: { ctl: FocusController }) {
             <FcEndConfirm
               onEnd={() => void ctl.endNow()}
               onKeep={ctl.keepGoing}
+              waits={run.strictness === "TIMEOUT"}
+              readyAt={ctl.ui.endReadyAt}
             />
           </span>
         </GlassCard>

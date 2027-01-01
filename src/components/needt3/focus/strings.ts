@@ -5,7 +5,7 @@
  * is spelled out here once, from focus.jsx.
  */
 import { cvDur } from "@/lib/needt3/derive";
-import type { Sound } from "@/lib/needt3/focus";
+import type { FocusStrictness, Sound } from "@/lib/needt3/focus";
 
 import strings from "../../../../docs/port/prototype/port/strings/en.json";
 
@@ -39,6 +39,27 @@ export const keepGoing = "Keep going";
 export const endAsk = (focused: string) => `End now? ${focused} so far.`;
 export const focusedSoFar = (dur: string | null) =>
   dur ? `${dur} focused` : "Under a minute focused";
+
+/* How hard the session is to leave (Pro: Timeout and Deep Focus). */
+export const modeLabel = "Mode";
+export const PRO_MODES = "Focus modes";
+export const modes: readonly (readonly [FocusStrictness, string])[] = [
+  ["NORMAL", "Normal"],
+  ["TIMEOUT", "Timeout"],
+  ["DEEP_FOCUS", "Deep Focus"],
+];
+export const modeNotes: Record<FocusStrictness, string> = {
+  NORMAL: "End it whenever you like.",
+  TIMEOUT: "Ending early takes a short wait.",
+  DEEP_FOCUS: "No ending early. Finishing the task still ends it.",
+};
+export const LOCKED = "Deep Focus: locked until the time runs out.";
+/** "In focus · Timeout"; a Normal session reads as it always has. */
+export const withMode = (kicker: string, mode: FocusStrictness) =>
+  mode === "NORMAL"
+    ? kicker
+    : `${kicker} · ${modes.find(([v]) => v === mode)![1]}`;
+export const endSessionIn = (seconds: number) => `${endSession} · ${seconds} s`;
 
 /* The Done ask after a session on a task. */
 export const doneAsk = (title: string) => `Done with ${title}?`;
