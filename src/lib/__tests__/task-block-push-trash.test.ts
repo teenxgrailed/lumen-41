@@ -1,4 +1,8 @@
-import { deleteGoogleEvent, updateGoogleEvent } from "@/lib/google-calendar";
+import {
+  createGoogleEvent,
+  deleteGoogleEvent,
+  updateGoogleEvent,
+} from "@/lib/google-calendar";
 import { prisma } from "@/lib/prisma";
 
 import { pushTaskBlock } from "../task-block-push";
@@ -58,4 +62,32 @@ it("keeps it for a task that is not", async () => {
   await pushTaskBlock("u1", "t1");
   expect(deleteGoogleEvent).not.toHaveBeenCalled();
   expect(updateGoogleEvent).toHaveBeenCalledTimes(1);
+});
+
+it("puts it back when the task is restored, once", async () => {
+  // The row as the database would hold it, through Trash and back.
+  let row = { ...task };
+  db.task.findUnique.mockImplementation(async () => row);
+  db.task.update.mockImplementation(async ({ data }) => {
+    row = { ...row, ...data };
+    return row;
+  });
+  jest.mocked(createGoogleEvent).mockResolvedValue({ id: "again" } as never);
+
+  row.trashedAt = new Date();
+  await pushTaskBlock("u1", "t1");
+  expect(row.blockEventId).toBeNull();
+  await pushTaskBlock("u1", "t1");
+  expect(deleteGoogleEvent).toHaveBeenCalledTimes(1);
+  expect(createGoogleEvent).not.toHaveBeenCalled();
+
+  row.trashedAt = null;
+  await pushTaskBlock("u1", "t1");
+  expect(createGoogleEvent).toHaveBeenCalledTimes(1);
+  expect(jest.mocked(createGoogleEvent).mock.calls[0][3]).toMatchObject({
+    title: task.title,
+    start: task.scheduledStart,
+    end: task.scheduledEnd,
+  });
+  expect(row.blockEventId).toBe("again");
 });
