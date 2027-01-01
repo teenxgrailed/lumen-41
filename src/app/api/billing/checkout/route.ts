@@ -291,7 +291,7 @@ export async function POST(request: NextRequest) {
     const onboarding = parsed.data.from === "onboarding";
     const successUrl = new URL(onboarding ? "/start" : "/settings", appUrl);
     successUrl.searchParams.set("billing", "success");
-    if (onboarding) successUrl.searchParams.set("step", "bar");
+    if (onboarding) successUrl.searchParams.set("step", "opening");
     else successUrl.hash = "billing";
 
     const lifetimeReservation =

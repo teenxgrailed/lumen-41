@@ -11,6 +11,7 @@ import {
   ACCOUNT_STEP_INDEX,
   STEPS3,
   isStep,
+  stepFromAddress,
 } from "@/components/onboarding/ob3-steps";
 import { WhenReady } from "@/components/providers/WorkspaceProvider";
 
@@ -41,7 +42,8 @@ export default async function StartPage({
     state?: string;
   }>;
 }) {
-  const { step, preview, plan, state } = await searchParams;
+  const { step: asked, preview, plan, state } = await searchParams;
+  const step = stepFromAddress(asked);
   // TEMPORARY review page (auth redo, 2026-11-20): the proposed five-step map.
   if (preview === "map") return <OnboardingMap step={step} plan={plan} />;
   // TEMPORARY review page: the Keep Pro card with fixed facts.

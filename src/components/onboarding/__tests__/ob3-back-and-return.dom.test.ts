@@ -28,6 +28,12 @@ jest.mock("@/components/needt3/phone/auth/BarStyleStep", () => ({
   BarStyleStep: () => null,
 }));
 jest.mock("../ob3-api", () => ({
+  startGift: jest.fn(async () => ({ started: false, used: false })),
+  checkoutState: jest.fn(async () => ({
+    available: false,
+    trialDays: { month: null, year: null },
+  })),
+  accountFacts: jest.fn(async () => null),
   browserZone: () => "UTC",
   fetchPlan: jest.fn(() => new Promise(() => undefined)),
   saveAnswersRemote: jest.fn(async () => undefined),
@@ -173,15 +179,15 @@ it("Back does not leave while the week is being written", async () => {
   root = createRoot(host);
   const session = { userId: "u1", verified: true, email: "a@example.com" };
   await act(async () => {
-    root.render(h(Ob3Flow, { session, startStep: "bar" }));
+    root.render(h(Ob3Flow, { session, startStep: "plans" }));
   });
-  window.history.pushState({ ob3: "bar" }, "", "/start?step=bar");
-  await forward();
+  window.history.pushState({ ob3: "plans" }, "", "/start?step=plans");
+  await tap("Continue without a subscription");
   expect(step()).toBe("opening");
-  expect(window.location.search).toBe("?step=bar");
+  expect(window.location.search).toBe("?step=plans");
   await browserBack();
   expect(step()).toBe("opening");
-  expect(window.location.search).toBe("?step=bar");
+  expect(window.location.search).toBe("?step=plans");
 });
 
 describe("once the week is written", () => {
@@ -202,9 +208,9 @@ describe("once the week is written", () => {
     );
     jest
       .mocked(commitWeek)
-      .mockResolvedValueOnce({ tasks: 1, nextWeek: false } as never);
-    await mountSignedIn("bar");
-    await forward();
+      .mockResolvedValue({ tasks: 1, nextWeek: false } as never);
+    await mountSignedIn("plans");
+    await tap("Continue without a subscription");
     expect(step()).toBe("opening");
   };
   const copies = () => [
@@ -219,8 +225,8 @@ describe("once the week is written", () => {
     const writes = jest.mocked(commitWeek).mock.calls.length;
     unmount();
     // The entry left behind is the last choice, loaded again.
-    await mountSignedIn("bar");
-    expect(step()).toBe("bar");
+    await mountSignedIn("plans");
+    expect(step()).toBe("plans");
     expect(copies()).toEqual([null, null, null]);
     expect(commitWeek).toHaveBeenCalledTimes(writes);
   });
@@ -232,7 +238,7 @@ describe("once the week is written", () => {
     await act(async () => {
       window.dispatchEvent(event);
     });
-    expect(step()).toBe("bar");
+    expect(step()).toBe("plans");
   });
 
   it("the bare address starts anew and keeps answers again", async () => {
