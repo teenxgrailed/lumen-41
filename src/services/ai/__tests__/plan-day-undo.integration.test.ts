@@ -37,6 +37,23 @@ jest.mock("@/lib/task-block-push", () => ({
   schedulePushTaskBlock: jest.fn(),
 }));
 
+// A planning run with Undo that started by itself: the operation is the same,
+// the scheduler is told that nobody asked.
+let startsByItself = false;
+jest.mock("@/services/scheduling/TaskSchedulingService", () => {
+  const actual = jest.requireActual(
+    "@/services/scheduling/TaskSchedulingService"
+  );
+  return {
+    ...actual,
+    scheduleAllTasksForUser: (user: string, options: object) =>
+      actual.scheduleAllTasksForUser(user, {
+        ...options,
+        ...(startsByItself && { keepPlaced: true }),
+      }),
+  };
+});
+
 describeIntegration("Undo of Plan my day on Postgres", () => {
   let userId: string;
   let workspace: WorkspaceAccess;
@@ -95,8 +112,24 @@ describeIntegration("Undo of Plan my day on Postgres", () => {
     });
   const press = () =>
     planMyDay({ userId, workspace, actor: "user", takeDue: true });
+  const plansByItself = async () => {
+    startsByItself = true;
+    try {
+      const { actionId } = await runOp(
+        "schedule.auto",
+        {},
+        { userId, workspace, actor: "agent" }
+      );
+      return actionId!;
+    } finally {
+      startsByItself = false;
+    }
+  };
   /** Takes the task's time and lets a run nobody asked for move the task. */
-  const replannedByItself = async (taskId: string) => {
+  const replannedByItself = async <T>(
+    taskId: string,
+    run: () => Promise<T>
+  ): Promise<T> => {
     const { scheduledStart, scheduledEnd } =
       await prisma.task.findUniqueOrThrow({ where: { id: taskId } });
     await add("Pinned over it", {
@@ -104,17 +137,19 @@ describeIntegration("Undo of Plan my day on Postgres", () => {
       scheduledStart,
       scheduledEnd,
     });
-    await scheduleAllTasksForUser(userId, { keepPlaced: true });
+    const result = await run();
     const now = (await row(taskId)).scheduledStart;
     expect(now).not.toBeNull();
     expect(now).not.toEqual(scheduledStart);
+    return result;
   };
+  const sync = () => scheduleAllTasksForUser(userId, { keepPlaced: true });
   /** A planned day, and a run nobody asked for that moved the task. */
   const planned = async () => {
     const task = await add("Old task", { dueDate: newDate() });
     const plan = await press();
     expect((await row(task.id)).scheduledStart).not.toBeNull();
-    await replannedByItself(task.id);
+    await replannedByItself(task.id, sync);
     return { task, actionId: plan.actionId! };
   };
   const inFiveDays = () => {
@@ -126,11 +161,54 @@ describeIntegration("Undo of Plan my day on Postgres", () => {
 
   it("works after the program planned again, more than once", async () => {
     const { task, actionId } = await planned();
-    await replannedByItself(task.id);
+    await replannedByItself(task.id, sync);
     expect(await undo(actionId)).toBe("undone");
     expect(await row(task.id)).toEqual({
       scheduledStart: null,
       isAutoScheduled: false,
+    });
+  });
+
+  describe("of a run that started by itself", () => {
+    const standing = async () => {
+      const task = await add("Old task", { isAutoScheduled: true });
+      await scheduleAllTasksForUser(userId, {});
+      const at = async () => (await row(task.id)).scheduledStart;
+      return { id: task.id, at, x: await at() };
+    };
+
+    it("works after the next one moved the task on", async () => {
+      const { id, at, x } = await standing();
+      const hourly = await replannedByItself(id, plansByItself);
+      await replannedByItself(id, sync);
+      expect(await undo(hourly)).toBe("undone");
+      expect(await at()).toEqual(x);
+    });
+
+    it("works for one after another, newest first", async () => {
+      const { id, at, x } = await standing();
+      const first = await replannedByItself(id, plansByItself);
+      await replannedByItself(id, sync);
+      const b = await at();
+      const second = await replannedByItself(id, plansByItself);
+      await replannedByItself(id, sync);
+      expect(await undo(second)).toBe("undone");
+      expect(await at()).toEqual(b);
+      expect(await undo(first)).toBe("undone");
+      expect(await at()).toEqual(x);
+    });
+
+    it("refuses when the person chose a time in between", async () => {
+      const { id } = await standing();
+      const hourly = await replannedByItself(id, plansByItself);
+      const scheduledStart = inFiveDays();
+      const scheduledEnd = newDate(scheduledStart.getTime() + 1_800_000);
+      await prisma.task.update({
+        where: { id },
+        data: { scheduledStart, scheduledEnd },
+      });
+      await replannedByItself(id, sync);
+      expect(await undo(hourly)).toBe("undo_conflict");
     });
   });
 
@@ -250,7 +328,7 @@ describeIntegration("Undo of Plan my day on Postgres", () => {
       end: newDate(start.getTime() + 1_800_000),
     });
     await applyReschedulePreview(userId, workspace, preview.previewToken);
-    await replannedByItself(task.id);
+    await replannedByItself(task.id, sync);
     expect(await undo(actionId)).toBe("undo_conflict");
   });
 

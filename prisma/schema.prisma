@@ -984,7 +984,7 @@ model Task {
   scheduleScore   Float?
   /// The person's estimate the place was given for (`keepPlaced`).
   placedEstimate  Int?
-  /// Moves by runs nobody asked for, in a row (services/scheduling/replan-trail).
+  /// Places given by runs nobody asked for, in a row (services/scheduling/replan-trail).
   replanTrail     String?
   // True while the scheduler had to place the task after its due date because
   // nothing fit before it (DEADLINE_AT_RISK). Rewritten on every run.

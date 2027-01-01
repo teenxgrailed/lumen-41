@@ -3,12 +3,12 @@ import { createHash } from "crypto";
 import { prisma } from "@/lib/prisma";
 
 /**
- * Undo of Plan my day may ignore only moves made by runs nobody asked for. A
+ * Undo of a planning run may ignore only moves made by runs nobody asked for. A
  * time the person chose looks the same on the row, so each such run leaves a
- * trail on the tasks it moves: the place the first of them took the task from,
- * and the place the last one put it. Any other change of the place, known or
- * not, breaks the trail by itself, because the row is no longer where the
- * trail ends.
+ * trail on the tasks it moves: every place in a row that such runs took the
+ * task from or gave it, the newest last. Any other change of the place, known
+ * or not, breaks the trail by itself, because the row then stands somewhere the
+ * trail does not know.
  */
 export interface Placement {
   scheduledStart: Date | null;
@@ -52,21 +52,24 @@ export function placeKey(place: Placement): string {
     .slice(0, 24);
 }
 
-const parse = (trail: string | null) => {
-  const [from, to] = trail?.split(">") ?? [];
-  return from && to ? { from, to } : null;
-};
+/** Older places are forgotten, and an undo that needs them refuses. */
+const TRAIL_LENGTH = 20;
+
+/**
+ * The trail up to where the task stands now. That is not always its end: an
+ * undo of one of the runs puts the task on an earlier place of the trail.
+ */
+function trailTo(now: string, trail: string | null): string[] {
+  const places = trail?.split(">") ?? [];
+  const at = places.lastIndexOf(now);
+  return at < 0 ? [now] : places.slice(0, at + 1);
+}
 
 /** The task stands at `place`, or only runs nobody asked for moved it since. */
-export function onlyReplannedSince(
+export const onlyReplannedSince = (
   place: string,
   row: Placement & { replanTrail: string | null }
-): boolean {
-  const now = placeKey(row);
-  if (now === place) return true;
-  const trail = parse(row.replanTrail);
-  return trail?.from === place && trail.to === now;
-}
+): boolean => trailTo(placeKey(row), row.replanTrail).includes(place);
 
 /** Reads where the tasks stand before a run nobody asked for moves them. */
 export async function startTrail(taskIds: string[]) {
@@ -80,9 +83,9 @@ export async function startTrail(taskIds: string[]) {
   const to = (taskId: string, place: Placement) => {
     const row = byId.get(taskId);
     if (!row) return null;
-    const now = placeKey(row);
-    const trail = parse(row.replanTrail);
-    return `${trail?.to === now ? trail.from : now}>${placeKey(place)}`;
+    return [...trailTo(placeKey(row), row.replanTrail), placeKey(place)]
+      .slice(-TRAIL_LENGTH)
+      .join(">");
   };
 
   return {
