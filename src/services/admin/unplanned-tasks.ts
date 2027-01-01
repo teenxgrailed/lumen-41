@@ -81,6 +81,7 @@ export function computeUnplannedTasks(
 /** Sums only: no title, person or date of a task leaves this function. */
 export async function getAdminUnplannedTasks(
   from: string,
+  exclude: readonly string[] = [],
   now: Date = newDate()
 ): Promise<AdminUnplannedTasks> {
   const accounts = await prisma.user.findMany({
@@ -97,6 +98,7 @@ export async function getAdminUnplannedTasks(
   const ids = accounts
     .filter(
       (user) =>
+        !exclude.includes(user.id) &&
         !isInternalAccount(user, ownerEmails) &&
         !(user.email === null && user.name === STAGING_USER_NAME)
     )
