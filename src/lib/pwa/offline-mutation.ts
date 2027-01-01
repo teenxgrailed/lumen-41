@@ -38,6 +38,22 @@ export function offlineRevisionConflict(
   );
 }
 
+/**
+ * A queued write names the person who made it (`<schema>:<user>:<workspace>`).
+ * It is refused when somebody else is signed in by the time it is sent.
+ */
+function offlineOwnerMismatch(
+  request: NextRequest,
+  userId: string
+): NextResponse | null {
+  const scope = request.headers.get("x-needt-offline-scope");
+  if (!scope || scope.split(":")[1] === userId) return null;
+  return NextResponse.json(
+    { error: "OFFLINE_OWNER_MISMATCH" },
+    { status: 403 }
+  );
+}
+
 export async function claimOfflineMutation(input: {
   request: NextRequest;
   userId: string;
@@ -46,6 +62,8 @@ export async function claimOfflineMutation(input: {
   | { recordId: string | null; response?: undefined }
   | { response: NextResponse; recordId?: undefined }
 > {
+  const foreign = offlineOwnerMismatch(input.request, input.userId);
+  if (foreign) return { response: foreign };
   const key = input.request.headers.get("x-idempotency-key")?.trim();
   if (!key) return { recordId: null };
   if (key.length > 200) {
@@ -92,6 +110,8 @@ export async function replayOfflineMutation(input: {
   userId: string;
   operation: string;
 }): Promise<NextResponse | null> {
+  const foreign = offlineOwnerMismatch(input.request, input.userId);
+  if (foreign) return foreign;
   const key = input.request.headers.get("x-idempotency-key")?.trim();
   if (!key) return null;
   if (key.length > 200) {

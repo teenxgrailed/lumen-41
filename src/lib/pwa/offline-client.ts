@@ -149,8 +149,9 @@ export async function prepareNeedtSignOut(
 }
 
 /**
- * Clears the device only when the server says nobody is signed in. A failed
- * request proves nothing, so it leaves everything in place.
+ * Clears the device only when the server says nobody is signed in: NextAuth
+ * answers that with an empty object. A failed request, a maintenance page or
+ * any other answer proves nothing, so it leaves everything in place.
  */
 export async function clearIfSignedOut(
   fetchSession: () => Promise<Response> = () =>
@@ -159,10 +160,13 @@ export async function clearIfSignedOut(
   try {
     const response = await fetchSession();
     if (!response.ok) return false;
-    const session = (await response.json().catch(() => null)) as {
-      user?: unknown;
-    } | null;
-    if (session?.user) return false;
+    const session = (await response.json()) as unknown;
+    const nobody =
+      session === null ||
+      (typeof session === "object" &&
+        !Array.isArray(session) &&
+        Object.keys(session).length === 0);
+    if (!nobody) return false;
   } catch {
     return false;
   }

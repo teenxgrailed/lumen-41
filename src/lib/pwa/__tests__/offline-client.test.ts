@@ -157,6 +157,16 @@ describe("sign-out offline sync", () => {
     await expect(
       clearIfSignedOut(() => Promise.reject(new Error("offline")))
     ).resolves.toBe(false);
+    // A maintenance page, or anything else that is not the session's answer.
+    await expect(
+      clearIfSignedOut(() =>
+        Promise.resolve(new Response("<html>Back soon</html>"))
+      )
+    ).resolves.toBe(false);
+    for (const other of [{ error: "maintenance" }, [], "ok"])
+      await expect(clearIfSignedOut(() => response(other))).resolves.toBe(
+        false
+      );
     expect(messages).toEqual([]);
 
     await expect(clearIfSignedOut(() => response({}))).resolves.toBe(true);
