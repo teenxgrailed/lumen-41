@@ -1,0 +1,1 @@
+- Setup: your week is in Needt as soon as your account is confirmed, also when you close the page before the last screen.
