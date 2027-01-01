@@ -8,6 +8,7 @@ import { newDate } from "@/lib/date-utils";
 import {
   type FocusRow,
   type FocusStats,
+  type FocusStrictness,
   statsFromApi,
 } from "@/lib/needt3/focus";
 import { qk } from "@/lib/needt3/query-keys";
@@ -68,6 +69,8 @@ export interface StartInput {
   intention: string;
   plannedMinutes: number;
   isBreak?: boolean;
+  /** Timeout and Deep Focus are Pro; left out, the session is Normal. */
+  strictness?: FocusStrictness;
 }
 
 export type FocusActions = ReturnType<typeof useFocusActions>;
@@ -103,6 +106,9 @@ export function useFocusActions() {
           mode: "POMODORO",
           phase: input.isBreak ? "SHORT_BREAK" : "FOCUS",
           source: "web",
+          ...(input.strictness && input.strictness !== "NORMAL"
+            ? { strictness: input.strictness }
+            : {}),
         });
         hold(res.session);
         return res.session ?? null;
@@ -167,9 +173,24 @@ export function useFocusActions() {
     }
 
     /**
+     * Asks to end a Timeout session early: how many seconds the server makes
+     * it wait before `stop` is accepted, or null when asking failed.
+     */
+    async function requestStop(row: FocusRow): Promise<number | null> {
+      try {
+        const res = await post({ action: "request-stop", sessionId: row.id });
+        return Number(res.waitSeconds) || 0;
+      } catch (e) {
+        notify.error(refusal(e));
+        void qc.invalidateQueries({ queryKey: key });
+        return null;
+      }
+    }
+
+    /**
      * Ends the session. `completed` is the clock running out. A normal session
-     * ends at once. A strict one (Pro: TIMEOUT) still has a server-side wait:
-     * the first press asks for it and says so, the next one, after it, ends.
+     * ends at once. A strict one (Pro: TIMEOUT) has a server-side wait, which
+     * `requestStop` starts; a stop sent without it asks for it and says so.
      */
     async function stop(row: FocusRow, completed: boolean): Promise<boolean> {
       try {
@@ -209,6 +230,7 @@ export function useFocusActions() {
       pause: (r: FocusRow) => toggle(r, true),
       resume: (r: FocusRow) => toggle(r, false),
       extend,
+      requestStop,
       stop,
     };
   }, [qc, key]);
