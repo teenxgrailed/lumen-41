@@ -98,6 +98,8 @@ export function useConnectionsController() {
   // Google Tasks: the lists sheet (by card key), and what Google sent us back with.
   const [listsKey, setListsKey] = useState<string | null>(null);
   const [returned, setReturned] = useState<string | null>(null);
+  // The calendars sheet of one account (by card key).
+  const [calendarsKey, setCalendarsKey] = useState<string | null>(null);
 
   useEffect(() => {
     const v = recall();
@@ -185,6 +187,9 @@ export function useConnectionsController() {
   }, [returned, items]);
   const tasksLists = listsKey
     ? (items.find((i) => i.key === listsKey) ?? null)
+    : null;
+  const calendars = calendarsKey
+    ? (items.find((i) => i.key === calendarsKey) ?? null)
     : null;
   const shown = filterItems(items, { q, chip, show });
   const c = counts(items);
@@ -317,6 +322,9 @@ export function useConnectionsController() {
     openTasksLists: (item: CnItem) => setListsKey(item.key),
     closeTasksLists: () => setListsKey(null),
     caldavDone,
+    calendars,
+    openCalendars: (item: CnItem) => setCalendarsKey(item.key),
+    closeCalendars: () => setCalendarsKey(null),
     mcp,
     setup,
     setSetup,

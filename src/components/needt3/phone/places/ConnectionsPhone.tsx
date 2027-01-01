@@ -8,6 +8,7 @@ import { AiSetup } from "../../connections/AiSetup";
 import { visibleTools } from "../../connections/AiToolsPanel";
 import { ApiAccess } from "../../connections/ApiAccess";
 import { CalDavForm } from "../../connections/CalDavForm";
+import { CalendarSources } from "../../connections/CalendarSources";
 import { appBrand, appUsed, scopeChips } from "../../connections/ConnectedApps";
 import {
   ConnectionsSetup,
@@ -18,6 +19,7 @@ import { refocus } from "../../connections/MoreMenu";
 import {
   CATEGORY_LABEL,
   type CnItem,
+  canChooseCalendars,
   canChooseLists,
   canSyncNow,
   disconnectTitle,
@@ -544,6 +546,14 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
                 </span>
               </div>
             </div>
+            {canChooseCalendars(A) && A.accountId ? (
+              <>
+                <span className="pk-label ppl-label">
+                  {strings.calendarsButton}
+                </span>
+                <CalendarSources accountId={A.accountId} />
+              </>
+            ) : null}
           </div>
         ) : null}
       </PkSheet>

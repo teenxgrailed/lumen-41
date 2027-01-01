@@ -34,6 +34,16 @@ export const strings = {
     return `Needt posts to this address when ${when.join(" or ")}.`;
   },
 
+  // The calendars of one account
+  calendarsButton: "Calendars",
+  calendarsLead:
+    "A calendar you switch off is not shown and takes no time in your plan.",
+  calendarsLoading: "Loading calendars…",
+  calendarsFailed: "Couldn't load the calendars.",
+  calendarsRetry: "Try again",
+  calendarsNone: "No calendars from this account yet.",
+  calendarShow: (name: string) => `Show ${name}`,
+
   // Google Tasks: the lists to import
   tasksTitle: "Google Tasks lists",
   tasksLead:
