@@ -70,7 +70,7 @@ describe("offline privacy and replay contract", () => {
     expect(serviceWorker).toContain('? "sign_in_required"');
     expect(serviceWorker).toContain(': "conflict"');
     expect(serviceWorker).toContain(
-      '["pending", "retry", "syncing", "sign_in_required"].includes'
+      'const SENDABLE = ["pending", "retry", "syncing", "sign_in_required"];'
     );
   });
 

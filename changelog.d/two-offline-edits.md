@@ -1,0 +1,1 @@
+- Two changes to the same task made without a network both arrive. The second one used to be refused as a conflict.

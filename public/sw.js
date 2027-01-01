@@ -23,11 +23,9 @@ const STATIC_URLS = ["/manifest.webmanifest", "/icons/icon-192.png"];
 const SHARE_CACHE_NAME = `${PRIVATE_CACHE_PREFIX}share`;
 const SHARE_PATH = "/api/share-target";
 const SNAPSHOT_APIS = ["/api/tasks", "/api/connect/schedule"];
+const TASK_PATH = /^\/api\/tasks\/[^/]+\/?$/;
 const OFFLINE_MUTATIONS = [
-  {
-    methods: new Set(["PUT", "PATCH", "DELETE"]),
-    pattern: /^\/api\/tasks\/[^/]+\/?$/,
-  },
+  { methods: new Set(["PUT", "PATCH", "DELETE"]), pattern: TASK_PATH },
   { methods: new Set(["PUT"]), pattern: /^\/api\/daily-agenda\/?$/ },
   {
     methods: new Set(["PUT"]),
@@ -520,18 +518,10 @@ async function flushQueue() {
   await restoreActiveScope();
   if (!activeScope) return;
   const db = await openDb();
-  const allItems = await getAll(db, STORE_QUEUE);
-  const items = allItems
-    .filter(
-      (item) =>
-        item.scopeKey === activeScope.key &&
-        ["pending", "retry", "syncing", "sign_in_required"].includes(
-          item.status
-        )
-    )
-    .sort((a, b) => a.createdAt - b.createdAt);
-  for (const item of items) {
-    await updateQueueItem(db, item, { status: "syncing" });
+  // Read anew for every send: an edit made meanwhile may have joined a waiting
+  // one. Each round removes its item or ends the loop.
+  let item;
+  while ((item = await claimNextItem(db, activeScope.key))) {
     await broadcastQueueState();
     try {
       const response = await fetch(item.url, {
@@ -668,9 +658,80 @@ async function getSnapshot(key) {
   return getItem(db, STORE_SNAPSHOTS, key);
 }
 
+const SENDABLE = ["pending", "retry", "syncing", "sign_in_required"];
+
+/** The oldest item to send, marked as being sent in the same transaction. */
+function claimNextItem(db, scopeKey) {
+  return inQueue(db, (store, done) => {
+    const all = store.getAll();
+    all.onsuccess = () => {
+      const [next] = all.result
+        .filter(
+          (item) => item.scopeKey === scopeKey && SENDABLE.includes(item.status)
+        )
+        .sort((a, b) => a.createdAt - b.createdAt);
+      if (!next) return done(null);
+      const claimed = { ...next, status: "syncing", updatedAt: Date.now() };
+      store.put(claimed).onsuccess = () => done(claimed);
+    };
+  });
+}
+
+/**
+ * Two edits of one task made offline start from the same revision, so sent one
+ * after the other the second would be refused. The later edit joins the
+ * waiting one instead: its fields win, and the pair goes out as one write
+ * under the later edit's own key. An edit already being sent is left alone.
+ */
+function joinedEdit(waiting, item) {
+  if (
+    !waiting ||
+    waiting.method !== item.method ||
+    waiting.baseRevision !== item.baseRevision ||
+    waiting.status === "syncing" ||
+    !SENDABLE.includes(waiting.status) ||
+    !["PUT", "PATCH"].includes(item.method) ||
+    !TASK_PATH.test(new URL(item.url).pathname)
+  )
+    return null;
+  const before = parseJson(waiting.body);
+  const after = parseJson(item.body);
+  const isPatch = (value) =>
+    Boolean(value) && typeof value === "object" && !Array.isArray(value);
+  if (!isPatch(before) || !isPatch(after)) return null;
+  return {
+    ...item,
+    body: JSON.stringify({ ...before, ...after }),
+    createdAt: waiting.createdAt,
+  };
+}
+
 async function enqueue(item) {
   const db = await openDb();
-  return putItem(db, STORE_QUEUE, item);
+  return inQueue(db, (store, done) => {
+    const all = store.getAll();
+    all.onsuccess = () => {
+      const waiting = all.result
+        .filter(
+          (other) => other.scopeKey === item.scopeKey && other.url === item.url
+        )
+        .sort((a, b) => a.createdAt - b.createdAt)
+        .pop();
+      const joined = joinedEdit(waiting, item);
+      if (joined) store.delete(waiting.id);
+      store.put(joined || item).onsuccess = () => done();
+    };
+  });
+}
+
+/** Several steps on the queue in one transaction, so a send cannot slip between. */
+function inQueue(db, steps) {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(STORE_QUEUE, "readwrite");
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
+    steps(transaction.objectStore(STORE_QUEUE), resolve);
+  });
 }
 
 function openDb() {
