@@ -654,7 +654,9 @@ export function Composer({ open, onClose }: ComposerProps) {
     return () => window.clearTimeout(t);
   }, [flight]);
 
-  const refocus = () => window.setTimeout(() => input.current?.focus(), 20);
+  /* At once, never on a timer: keys typed right after a press would go to the
+     button that was pressed and be lost. */
+  const refocus = () => input.current?.focus();
 
   function edit(next: (t: string) => string) {
     setMenu(null);
