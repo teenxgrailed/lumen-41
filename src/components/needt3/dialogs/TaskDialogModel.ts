@@ -301,6 +301,9 @@ export function duplicateDraft(t: V3Task): V3TaskPatch & { title: string } {
     notes: t.notes,
     projectId: t.projectId,
     dueDate: t.dueDate,
+    // What the date meant, and whether Needt plans it, go with the copy.
+    notBefore: t.notBefore ?? null,
+    auto: t.auto,
     estimatedMinutes: t.estimatedMinutes,
     priority: t.priority,
     entry: t.entry,

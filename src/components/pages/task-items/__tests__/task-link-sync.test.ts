@@ -328,6 +328,7 @@ describe("taskWriteBody", () => {
       status: "todo",
       dueDate: null,
       availableFrom: null,
+      isAutoScheduled: false,
     });
     expect(taskWriteBody({}, iso)).toEqual({});
   });
