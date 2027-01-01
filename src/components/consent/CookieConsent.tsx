@@ -95,8 +95,9 @@ export function CookieConsent({ umamiWebsiteId }: { umamiWebsiteId?: string }) {
     >
       <p className="needt-consent__text">
         Our analytics is cookieless and counts aggregate visits only. Accept to
-        also let us remember which campaign brought you here (one cookie). If
-        you decline, Needt only uses what it needs to work.{" "}
+        also let us remember which campaign brought you here and let Google
+        offer its one-tap sign-in (two cookies). If you decline, Needt only uses
+        what it needs to work.{" "}
         <Link href="/privacy" className="needt-consent__link">
           Privacy
         </Link>

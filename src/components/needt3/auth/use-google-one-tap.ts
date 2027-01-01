@@ -4,9 +4,13 @@
    page and hands back an ID token; the host trades it for a session through
    the `google-onetap` NextAuth provider (src/lib/auth/google-one-tap.ts). The
    script is loaded only when the server says Google is configured, so a
-   deployment without Google never contacts accounts.google.com. */
+   deployment without Google never contacts accounts.google.com, and only after
+   the visitor accepted the cookie banner: the script sets a cookie of its own
+   (`g_state`, 180 days) as soon as it runs. "Continue with Google" does not
+   need it. */
 import * as React from "react";
 
+import { CONSENT_CHANGED_EVENT, readConsent } from "@/lib/cookie-consent";
 import { logger } from "@/lib/logger";
 
 const LOG_SOURCE = "needt3-google-one-tap";
@@ -93,8 +97,21 @@ export function loadGsiScript(): Promise<void> {
   });
 }
 
+const onConsent = (changed: () => void) => {
+  window.addEventListener(CONSENT_CHANGED_EVENT, changed);
+  return () => window.removeEventListener(CONSENT_CHANGED_EVENT, changed);
+};
+/** False on the server and before a choice. */
+const useAccepted = () =>
+  React.useSyncExternalStore(
+    onConsent,
+    () => readConsent() === "accepted",
+    () => false
+  );
+
 /**
- * Shows the One Tap prompt when Google is configured and `enabled`. The
+ * Shows the One Tap prompt when Google is configured, `enabled`, and the
+ * visitor accepted cookies, on this page or before. The
  * callback gets the ID token Google returns; it is not trusted until the
  * server has verified it.
  */
@@ -105,13 +122,14 @@ export function useGoogleOneTap({
   enabled: boolean;
   onCredential: (credential: string) => void;
 }) {
+  const accepted = useAccepted();
   const handler = React.useRef(onCredential);
   React.useEffect(() => {
     handler.current = onCredential;
   }, [onCredential]);
 
   React.useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !accepted) return;
     let cancelled = false;
     void (async () => {
       /* Is Google configured at all? Nothing is loaded from Google if not. */
@@ -151,5 +169,5 @@ export function useGoogleOneTap({
       cancelled = true;
       window.google?.accounts?.id?.cancel();
     };
-  }, [enabled]);
+  }, [enabled, accepted]);
 }

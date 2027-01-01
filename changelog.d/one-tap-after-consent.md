@@ -1,0 +1,1 @@
+- Google's one-tap sign-in waits until you accept the cookie banner. "Continue with Google" works as before.

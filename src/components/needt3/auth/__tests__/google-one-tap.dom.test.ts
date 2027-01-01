@@ -8,6 +8,8 @@ import { act, createElement as h } from "react";
 
 import { type Root, createRoot } from "react-dom/client";
 
+import { writeConsent } from "@/lib/cookie-consent";
+
 import { GSI_SCRIPT_URL, useGoogleOneTap } from "../use-google-one-tap";
 
 (
@@ -42,8 +44,13 @@ const mount = (enabled = true) =>
     root.render(h(Probe, { enabled }));
   });
 
+const forgetChoice = () => {
+  document.cookie = "needt_consent=; Max-Age=0; Path=/";
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
+  writeConsent("accepted");
   document.head.innerHTML = "";
   delete (window as { google?: unknown }).google;
   host = document.createElement("div");
@@ -56,6 +63,18 @@ afterEach(() => {
 });
 
 describe("Google One Tap script", () => {
+  it("waits for the cookie banner: it sets a cookie as soon as it runs", async () => {
+    answer({ clientId: "id.apps.googleusercontent.com", nonce: "nn" });
+    forgetChoice();
+    await mount();
+    expect(fetch).not.toHaveBeenCalled();
+    await act(async () => writeConsent("declined"));
+    expect(fetch).not.toHaveBeenCalled();
+    expect(script()).toBeNull();
+    await act(async () => writeConsent("accepted"));
+    expect(script()).not.toBeNull();
+  });
+
   it("is not loaded when Google is not configured", async () => {
     answer({ clientId: null, nonce: null });
     await mount();
