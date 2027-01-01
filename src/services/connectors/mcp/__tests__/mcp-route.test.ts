@@ -17,6 +17,7 @@ import { isAdminTool } from "@/services/connectors/mcp/admin-tools";
 import { isHubTool } from "@/services/connectors/mcp/hub-tools";
 import {
   MCP_TOOLS,
+  isBlockingTool,
   isDayFocusTool,
   isDayPlanTool,
   isQuitTool,
@@ -176,6 +177,7 @@ describe("remote MCP endpoint", () => {
           !isAdminTool(tool) &&
           !isHubTool(tool) &&
           !isQuitTool(tool) &&
+          !isBlockingTool(tool) &&
           // The flag rows are null here, so both kill switches are off.
           !isDayPlanTool(tool) &&
           !isDayFocusTool(tool)

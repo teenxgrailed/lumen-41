@@ -36,6 +36,9 @@ export const PUBLIC_MCP_SCOPES = MCP_SCOPES.filter(
 
 export const ADMIN_READ_SCOPE = "needt.admin.read" satisfies McpScope;
 
+/** Open to everyone; the API reference inside the app needs a sign-in. */
+export const MCP_DOCUMENTATION_URL = "https://needt.app/resources/mcp/";
+
 const DEFAULT_RESOURCE = "https://mcp.needt.app/mcp";
 const DEFAULT_ISSUER = "https://use.needt.app";
 
@@ -104,7 +107,7 @@ export function mcpResourceMetadata() {
     scopes_supported: [...PUBLIC_MCP_SCOPES],
     bearer_methods_supported: ["header"],
     resource_name: "Needt",
-    resource_documentation: `${oauthIssuer()}/docs/connector-api`,
+    resource_documentation: MCP_DOCUMENTATION_URL,
   };
 }
 

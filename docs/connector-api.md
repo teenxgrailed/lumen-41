@@ -151,6 +151,12 @@ consent; an OAuth grant cannot act in any other.
 
 Every tool carries `readOnlyHint` and `destructiveHint` annotations.
 
+One answer holds about 80,000 characters. A longer one has the ends of its
+lists left out and says so in `truncated` (`list`, `shown`, `total`) and `note`:
+ask a list again with a smaller `limit`, and read on in a page with
+`blocksFrom` on `needt_get`. A call that stops on an error inside Needt answers
+`TOOL_FAILED` and says whether something may have been saved.
+
 | Tool                         | Scope                                          | What it does                                                                                                                                                                                                                                                                                                  |
 | ---------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `needt_whoami`               | —                                              | The person, token kind, scopes, current workspace and all workspaces, and `plan`: `FREE`, `PRO` or `LIFETIME`, `trial` (Pro from the free trial) and `features` (goals, aiAgent, planMyDay, focusStats, advancedFocusModes, advancedNudges) and `limits`. Owner and admin roles do not change the plan        |
@@ -187,7 +193,7 @@ Every tool carries `readOnlyHint` and `destructiveHint` annotations.
 | `needt_update_memory`        | `needt.write`                                  | Edit one memory line (`content`, `kind`)                                                                                                                                                                                                                                                                      |
 | `needt_forget_memory`        | `needt.write`                                  | Delete one memory by `id`, or all of them in the workspace with `all: true, confirm: true`                                                                                                                                                                                                                    |
 
-| `needt_blocking` | `needt.read` | Focus blocking (Pro): `view: "active"` what is blocked now and why, `view: "profiles"` every profile. See Focus blocking |
+| `needt_blocking` | `needt.read` | Listed only while Focus blocking is on for the account. Focus blocking (Pro): `view: "active"` what is blocked now and why, `view: "profiles"` every profile. See Focus blocking |
 | `needt_blocking_profile` | `needt.write` | Create, update (only the fields given) or delete a focus blocking profile |
 | `needt_reminders` | `needt.read` for `list`, else `needt.write` | Reminders: `list`, `set` (on a task, an event, or on its own), `update`, `snooze` (`until`), `delete`. See Reminders |
 | `needt_create_goal` | `needt.write` | Create a goal (Pro). See Goals |

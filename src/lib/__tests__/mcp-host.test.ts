@@ -73,7 +73,7 @@ describe("protected resource metadata (RFC 9728)", () => {
         ],
         bearer_methods_supported: ["header"],
         resource_name: "Needt",
-        resource_documentation: "https://use.needt.app/docs/connector-api",
+        resource_documentation: "https://needt.app/resources/mcp/",
       });
       expect(response.headers.get("access-control-allow-origin")).toBe("*");
     }

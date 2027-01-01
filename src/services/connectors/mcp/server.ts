@@ -4,7 +4,7 @@ import {
   dayPlanEnabled,
   isFeatureEnabled,
 } from "@/lib/feature-flags";
-import { HABITS_QUIT } from "@/lib/feature-flags-keys";
+import { FOCUS_BLOCKING, HABITS_QUIT } from "@/lib/feature-flags-keys";
 import { logger } from "@/lib/logger";
 
 import { isHubTool } from "./hub-tools";
@@ -12,9 +12,11 @@ import {
   type McpTool,
   type McpToolContext,
   findMcpTool,
+  isBlockingTool,
   isDayFocusTool,
   isDayPlanTool,
   isQuitTool,
+  isWriteCall,
   listMcpTools,
   toolError,
 } from "./tools";
@@ -146,6 +148,16 @@ export async function dayFocusToolHidden(
   return isDayFocusTool(tool) && !(await dayFocusEnabled(userId));
 }
 
+/** The focus blocking tools exist only while `focus_blocking` is on for the account. */
+export async function blockingToolHidden(
+  tool: { name: string },
+  userId: string
+): Promise<boolean> {
+  return (
+    isBlockingTool(tool) && !(await isFeatureEnabled(FOCUS_BLOCKING, userId))
+  );
+}
+
 async function callTool(ctx: McpToolContext, id: JsonRpcId, params: unknown) {
   const { name, arguments: rawArgs } = (params ?? {}) as {
     name?: unknown;
@@ -159,6 +171,7 @@ async function callTool(ctx: McpToolContext, id: JsonRpcId, params: unknown) {
     quitToolHidden(tool, ctx.userId),
     dayPlanToolHidden(tool, ctx.userId),
     dayFocusToolHidden(tool, ctx.userId),
+    blockingToolHidden(tool, ctx.userId),
   ]);
   if (hidden.some(Boolean)) {
     return failure(id, METHOD_NOT_FOUND, `Unknown method: ${tool.name}`);
@@ -189,7 +202,13 @@ async function callTool(ctx: McpToolContext, id: JsonRpcId, params: unknown) {
     );
     return result(
       id,
-      toolError({ error: "The tool failed. Try again later." })
+      toolError({
+        status: 500,
+        error: "TOOL_FAILED",
+        message: isWriteCall(tool, parsed.data)
+          ? `${tool.name} stopped on an error inside Needt. Part of it may be saved: read the object again before you repeat the call, and repeat it once at most.`
+          : `${tool.name} stopped on an error inside Needt; nothing was changed. Repeat the call once.`,
+      })
     );
   }
 }
@@ -226,14 +245,21 @@ export async function handleMcpMessage(
     case "ping":
       return result(id, {});
     case "tools/list": {
-      const [hub, quit, dayPlan, dayFocus] = await Promise.all([
+      const [hub, quit, dayPlan, dayFocus, blocking] = await Promise.all([
         agentHubEnabled(ctx.userId),
         isFeatureEnabled(HABITS_QUIT, ctx.userId),
         dayPlanEnabled(ctx.userId),
         dayFocusEnabled(ctx.userId),
+        isFeatureEnabled(FOCUS_BLOCKING, ctx.userId),
       ]);
       return result(id, {
-        tools: listMcpTools(ctx.auth.scopes, { hub, quit, dayPlan, dayFocus }),
+        tools: listMcpTools(ctx.auth.scopes, {
+          hub,
+          quit,
+          dayPlan,
+          dayFocus,
+          blocking,
+        }),
       });
     }
     case "tools/call":
