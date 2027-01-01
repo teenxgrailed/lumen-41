@@ -20,6 +20,7 @@ import {
 import { loadSchedulingChronotype } from "@/services/scheduling/load-chronotype";
 import { wholeDayOfHints } from "@/services/scheduling/part-of-day-hint";
 import { withUserScheduleLock } from "@/services/scheduling/user-schedule-lock";
+import { tasksInCycles } from "@/services/tasks/dependency-cycles";
 import { getCalibrationContext } from "@/services/time-tracking/calibration";
 
 import { addCalendarDays, formatInTimeZone } from "@/lib/date-utils";
@@ -118,6 +119,7 @@ type DbTaskWithRelations = {
     isFrozen: boolean;
   }[];
   projectId: string | null;
+  isSample?: boolean;
   createdAt: Date;
   updatedAt: Date;
   recurrenceRule: string | null;
@@ -374,11 +376,73 @@ export interface SchedulePlan {
   result: ScheduleResult;
 }
 
+/** What a run that was never written would have left behind. */
+export interface AssumedRun {
+  movableIds: string[];
+  cutIds: string[];
+  blocks: ScheduleResult["blocks"];
+  /** When that run wrote: it counts against the month's limit. */
+  at: Date;
+}
+
+export interface PlanOptions {
+  workspaceId?: string;
+  /** Plan as of this moment instead of the clock. Previews only. */
+  now?: Date;
+  /** Plan as if this run had been written. Previews only. */
+  assume?: AssumedRun;
+}
+
+/** The task rows as `scheduleAllTasksForUser` would have left them. */
+function asWritten(
+  tasks: DbTaskWithRelations[],
+  run: AssumedRun
+): DbTaskWithRelations[] {
+  const touched = new Set([...run.movableIds, ...run.cutIds]);
+  return tasks.map((task) => {
+    if (!touched.has(task.id)) return task;
+    const blocks = run.blocks
+      .filter((block) => block.taskId === task.id)
+      .sort((a, b) => a.start.getTime() - b.start.getTime());
+    const first = blocks[0];
+    return {
+      ...task,
+      scheduledStart: first?.start ?? null,
+      scheduledEnd: first?.end ?? null,
+      lastScheduled: first ? run.at : task.lastScheduled,
+      scheduledBlocks: blocks.map((block) => ({
+        ...block,
+        id: `assumed:${task.id}:${block.chunkIndex}`,
+        userId: task.assigneeId,
+      })),
+    };
+  });
+}
+
+/**
+ * How many more of the month's auto-scheduled tasks `run` would have used up:
+ * the ones it places that `canAutoScheduleMore` did not count before it.
+ */
+function usedBy(tasks: DbTaskWithRelations[], run: AssumedRun): number {
+  const movable = new Set(run.movableIds);
+  const placed = new Set(
+    run.blocks.map((block) => block.taskId).filter((id) => movable.has(id))
+  );
+  const month = run.at.toISOString().slice(0, 7);
+  return tasks.filter(
+    (task) =>
+      placed.has(task.id) &&
+      task.source !== SETUP_TASK_SOURCE &&
+      !task.isSample &&
+      task.lastScheduled?.toISOString().slice(0, 7) !== month
+  ).length;
+}
+
 /**
  * Everything a run reads and decides, writing nothing. The run itself and every
  * preview of it go through here, so what is shown is what would be done.
  */
-async function computePlan(userId: string, options: { workspaceId?: string }) {
+async function computePlan(userId: string, options: PlanOptions) {
   const legacySettings = await prisma.autoScheduleSettings.findUnique({
     where: { userId },
   });
@@ -411,9 +475,9 @@ async function computePlan(userId: string, options: { workspaceId?: string }) {
           date: {
             // The column is a date: today in the person's zone, as UTC midnight.
             gte: new Date(
-              `${formatInTimeZone(new Date(), timeZone, "yyyy-MM-dd")}T00:00:00.000Z`
+              `${formatInTimeZone(options.now ?? new Date(), timeZone, "yyyy-MM-dd")}T00:00:00.000Z`
             ),
-            lt: addDays(new Date(), DEFAULT_HORIZON_DAYS + 1),
+            lt: addDays(options.now ?? new Date(), DEFAULT_HORIZON_DAYS + 1),
           },
         },
         orderBy: [{ date: "asc" }, { createdAt: "asc" }],
@@ -426,7 +490,7 @@ async function computePlan(userId: string, options: { workspaceId?: string }) {
     userId,
     options.workspaceId
   );
-  const now = new Date();
+  const now = options.now ?? new Date();
   const busyFeedIds = await resolveBusyFeedIds(
     userId,
     legacySettings.excludedCalendars
@@ -510,7 +574,19 @@ async function computePlan(userId: string, options: { workspaceId?: string }) {
     },
     orderBy: { createdAt: "asc" },
   })) as DbTaskWithRelations[];
-  const entitlement = await canAutoScheduleMore(userId);
+  let entitlement = await canAutoScheduleMore(userId);
+  if (options.assume) {
+    if (entitlement.remaining !== null) {
+      entitlement = {
+        ...entitlement,
+        remaining: Math.max(
+          0,
+          entitlement.remaining - usedBy(dbTasks, options.assume)
+        ),
+      };
+    }
+    dbTasks = asWritten(dbTasks, options.assume);
+  }
   const allAutoTasks = dbTasks;
   // What the setup made is planned beside the limit, as it is counted.
   const fromSetup = dbTasks.filter((t) => t.source === SETUP_TASK_SOURCE);
@@ -552,8 +628,13 @@ async function computePlan(userId: string, options: { workspaceId?: string }) {
   // A task the limit cuts holds nothing: the run takes its time away. (A
   // plan that only looks still sees that time on the row.)
   const cut = new Set(cutIds);
+  // Rows an assumed run rewrote still carry their old time in the database.
+  const rewritten = new Set([
+    ...(options.assume?.movableIds ?? []),
+    ...(options.assume?.cutIds ?? []),
+  ]);
   const heldBusy = heldBusyBlocks(
-    heldRows.filter((row) => !cut.has(row.id)),
+    heldRows.filter((row) => !cut.has(row.id) && !rewritten.has(row.id)),
     selectedIds,
     now,
     horizon
@@ -566,10 +647,29 @@ async function computePlan(userId: string, options: { workspaceId?: string }) {
       ? null
       : await loadSchedulingChronotype(userId);
 
+  const circle = tasksInCycles(
+    await prisma.task.findMany({
+      where: {
+        ...openTaskWhere(),
+        assigneeId: userId,
+        dependsOnId: { not: null },
+        status: { not: TaskStatus.COMPLETED },
+        isArchived: false,
+        trashedAt: null,
+      },
+      select: { id: true, dependsOnId: true },
+    })
+  );
+
   const wholeDayOf = wholeDayOfHints(workSchedules);
   const engineResult = scheduleTasks({
+    // A circle of waiting tasks would leave all of it unplaced: the links of
+    // the circle are not followed.
     tasks: dbTasks.map((task) => ({
-      ...toSchedulableTask(task, timeZone),
+      ...toSchedulableTask(
+        circle.has(task.id) ? { ...task, dependsOnId: null } : task,
+        timeZone
+      ),
       wholeDayScheduleId: wholeDayOf(task),
     })),
     busyBlocks: [
@@ -638,7 +738,7 @@ async function computePlan(userId: string, options: { workspaceId?: string }) {
   });
   // Reschedule-on-miss never carries a task of an open day plan to a later
   // day (openspec finish-today-daily-planner, D4).
-  const result = await guardActiveDayPlans(userId, timeZone, engineResult);
+  const result = await guardActiveDayPlans(userId, timeZone, engineResult, now);
 
   const movableIds = dbTasks
     .filter((task) => !task.scheduleLocked && !task.isFrozen)
@@ -649,7 +749,7 @@ async function computePlan(userId: string, options: { workspaceId?: string }) {
 /** The run `scheduleAllTasksForUser` would make now, returned not written. */
 export async function planScheduleForUser(
   userId: string,
-  options: { workspaceId?: string } = {}
+  options: PlanOptions = {}
 ): Promise<SchedulePlan> {
   const { now, timeZone, movableIds, cutIds, result } = await computePlan(
     userId,

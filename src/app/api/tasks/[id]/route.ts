@@ -18,10 +18,8 @@ import {
   recurringAlreadyDone,
   upsertRecurringOccurrence,
 } from "@/services/tasks/recurring-completion";
-import {
-  isForeignDependency,
-  parseTaskUpdate,
-} from "@/services/tasks/task-input";
+import { checkBlocker } from "@/services/tasks/subtasks";
+import { parseTaskUpdate } from "@/services/tasks/task-input";
 import { writeFrozenPlacement } from "@/services/tasks/task-placement";
 import { deleteTaskForever } from "@/services/tasks/trash";
 import { recomputeTaskActuals } from "@/services/time-tracking/timeEntries";
@@ -247,19 +245,18 @@ export async function PUT(
     if (await hasForeignTagIds(userId, tagIds)) {
       return new NextResponse("Invalid label", { status: 400 });
     }
-    // A client echoing the task back sends its current link: only a new one
-    // needs to be a task of this workspace.
-    if (
-      updates.dependsOnId &&
-      updates.dependsOnId !== task.dependsOnId &&
-      (await isForeignDependency({
-        userId,
-        workspace: auth.workspace,
-        dependsOnId: updates.dependsOnId,
-        taskId: id,
-      }))
-    ) {
-      return new NextResponse("Invalid dependency", { status: 400 });
+    // The same check every other way of setting the link goes through: a live
+    // task of this workspace, and no circle. A client echoing the task back
+    // sends its current link, so only a new one is checked.
+    if (updates.dependsOnId && updates.dependsOnId !== task.dependsOnId) {
+      const blocker = await checkBlocker(
+        { userId, workspace: auth.workspace! },
+        updates.dependsOnId,
+        id
+      );
+      if (!blocker.ok) {
+        return new NextResponse(blocker.error, { status: 400 });
+      }
     }
     if (
       projectId &&
