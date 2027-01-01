@@ -10,6 +10,28 @@ import { type Root, createRoot } from "react-dom/client";
 
 import { BookingForm } from "../BookingForm";
 
+// The picker has its own tests; here a plain list stands in for it.
+jest.mock("@/components/ui/needt-picker", () => ({
+  NeedtPicker: (p: {
+    value: string;
+    options: { value: string; label: string }[];
+    onValueChange: (value: string) => void;
+  }) => {
+    const react = jest.requireActual("react");
+    return react.createElement(
+      "select",
+      {
+        value: p.value,
+        onChange: (e: { target: { value: string } }) =>
+          p.onValueChange(e.target.value),
+      },
+      p.options.map((o) =>
+        react.createElement("option", { key: o.value, value: o.value }, o.label)
+      )
+    );
+  },
+}));
+
 // The icon package ships ESM; only its presence matters here.
 jest.mock(
   "lucide-react",

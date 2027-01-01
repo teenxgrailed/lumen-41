@@ -13,6 +13,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { NeedtPicker } from "@/components/ui/needt-picker";
 
 import { addDays, formatInTimeZone, newDate } from "@/lib/date-utils";
 
@@ -110,6 +111,11 @@ export function BookingForm({
     return [...grouped.entries()];
   }, [slots, zone, week]);
 
+  const zones = useMemo(
+    () => (zone ? zoneList(zone).map((z) => ({ value: z, label: z })) : []),
+    [zone]
+  );
+
   const lastWeek = Math.floor(horizonDays / DAYS_PER_PAGE);
 
   function turn(step: number) {
@@ -206,22 +212,21 @@ export function BookingForm({
             </Button>
           </div>
         </div>
-        <label className="mb-5 block text-xs text-muted-foreground">
-          Times are in your time zone
-          <select
-            className="mt-1 block min-h-11 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"
+        <div className="mb-5">
+          <p className="mb-1 text-xs text-muted-foreground">
+            Times are in your time zone
+          </p>
+          <NeedtPicker
+            mode="searchable"
+            ariaLabel="Your time zone"
+            className="min-h-11 w-full"
             value={zone ?? ""}
-            onChange={(event) => setZone(event.target.value)}
-          >
-            {zone
-              ? zoneList(zone).map((name) => (
-                  <option key={name} value={name}>
-                    {name}
-                  </option>
-                ))
-              : null}
-          </select>
-        </label>
+            options={zones}
+            onValueChange={setZone}
+            disabled={!zone}
+            searchPlaceholder="Search time zones"
+          />
+        </div>
         {error === TAKEN ? (
           <p className="mb-4 text-sm text-destructive" role="alert">
             {error}
