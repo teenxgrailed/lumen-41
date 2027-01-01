@@ -5,6 +5,7 @@ import {
   countAhead,
   countMove,
   getAdminReschedulePreview,
+  workingMoments,
 } from "../reschedule-preview";
 
 const planFor = jest.fn<Promise<unknown>, [string, unknown?]>(async () => ({
@@ -132,4 +133,33 @@ it("counts which way a task still ahead goes, and past its Deadline", () => {
   // Missed tasks are not counted here.
   move("2027-01-01T10:00:00Z", "2027-01-06T10:00:00Z", noon.toISOString());
   expect(sums).toEqual({ earlier: 1, later: 3, laterPastDeadline: 1 });
+});
+
+it("asks again at a time the person works, whenever the count is made", () => {
+  // Monday to Friday, 9 to 17, UTC.
+  const windowsOn = (date: Date) => {
+    const day = date.toISOString().slice(0, 10);
+    const weekday = date.getUTCDay();
+    return weekday === 0 || weekday === 6
+      ? []
+      : [{ start: at(`${day}T09:00:00Z`), end: at(`${day}T17:00:00Z`) }];
+  };
+  const plan = (now: string) =>
+    ({ now: at(now), timeZone: "UTC", windowsOn }) as never;
+  // Friday night: Monday ten o'clock, then Tuesday eleven.
+  expect(workingMoments(plan("2027-01-01T22:00:00Z"))).toEqual({
+    hour: at("2027-01-04T10:00:00Z"),
+    day: at("2027-01-05T11:00:00Z"),
+  });
+  // Inside a window it is the next one that starts.
+  expect(workingMoments(plan("2027-01-04T12:00:00Z")).hour).toEqual(
+    at("2027-01-05T10:00:00Z")
+  );
+  expect(
+    workingMoments({
+      now: at("2027-01-01T22:00:00Z"),
+      timeZone: "UTC",
+      windowsOn: () => [],
+    } as never)
+  ).toEqual({ hour: null, day: null });
 });

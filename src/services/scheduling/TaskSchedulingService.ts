@@ -50,6 +50,7 @@ import {
   SchedulableTask,
   ScheduleResult,
   SchedulingPreferences,
+  getWorkWindows,
   scheduleTasks,
 } from "./engine";
 
@@ -408,6 +409,8 @@ export interface SchedulePlan {
   /** With `keepPlaced`: tasks left where they are. */
   keptIds?: string[];
   result: ScheduleResult;
+  /** The person's working windows on the day of `date`, by the plan's hours. */
+  windowsOn?: (date: Date) => Array<{ start: Date; end: Date }>;
 }
 
 /** What a run that was never written would have left behind. */
@@ -706,6 +709,44 @@ async function computePlan(userId: string, options: PlanOptions) {
   );
 
   const wholeDayOf = wholeDayOfHints(workSchedules);
+  const prefs: SchedulingPreferences = {
+    ...buildPreferences(smartPrefs, legacySettings),
+    timeZone,
+    calibrationFactors: calibration.factors,
+    ...(chronotype ? { chronotype } : {}),
+    learnedDurationRatio: learnedRatio ?? undefined,
+    dayFocus: await loadPlannedFocusHorizon(
+      userId,
+      timeZone,
+      now,
+      DEFAULT_HORIZON_DAYS
+    ),
+    defaultScheduleId:
+      workSchedules.find((schedule) => schedule.isDefault)?.id ??
+      workSchedules[0]?.id ??
+      null,
+    workHoursBySchedule: Object.fromEntries(
+      workSchedules.map((schedule) => [
+        schedule.id,
+        schedule.windows.reduce<
+          Record<string, Array<{ start: string; end: string }>>
+        >((days, window) => {
+          const day = String(window.dayOfWeek);
+          (days[day] ??= []).push({
+            start: window.startTime,
+            end: window.endTime,
+          });
+          return days;
+        }, {}),
+      ])
+    ),
+    flexibleHoursOverrides: flexibleHoursOverrides.map((override) => ({
+      date: override.date.toISOString().slice(0, 10),
+      kind: override.kind,
+      startTime: override.startTime,
+      endTime: override.endTime,
+    })),
+  };
   const engineResult = scheduleTasks({
     // A circle of waiting tasks would leave all of it unplaced: the links of
     // the circle are not followed.
@@ -747,44 +788,7 @@ async function computePlan(userId: string, options: PlanOptions) {
     // database, so an assistant can still read them as a stated preference;
     // they simply no longer decide where a block goes.
     energyProfile: { windows: [] },
-    prefs: {
-      ...buildPreferences(smartPrefs, legacySettings),
-      timeZone,
-      calibrationFactors: calibration.factors,
-      ...(chronotype ? { chronotype } : {}),
-      learnedDurationRatio: learnedRatio ?? undefined,
-      dayFocus: await loadPlannedFocusHorizon(
-        userId,
-        timeZone,
-        now,
-        DEFAULT_HORIZON_DAYS
-      ),
-      defaultScheduleId:
-        workSchedules.find((schedule) => schedule.isDefault)?.id ??
-        workSchedules[0]?.id ??
-        null,
-      workHoursBySchedule: Object.fromEntries(
-        workSchedules.map((schedule) => [
-          schedule.id,
-          schedule.windows.reduce<
-            Record<string, Array<{ start: string; end: string }>>
-          >((days, window) => {
-            const day = String(window.dayOfWeek);
-            (days[day] ??= []).push({
-              start: window.startTime,
-              end: window.endTime,
-            });
-            return days;
-          }, {}),
-        ])
-      ),
-      flexibleHoursOverrides: flexibleHoursOverrides.map((override) => ({
-        date: override.date.toISOString().slice(0, 10),
-        kind: override.kind,
-        startTime: override.startTime,
-        endTime: override.endTime,
-      })),
-    },
+    prefs,
     now,
   });
   // Reschedule-on-miss never carries a task of an open day plan to a later
@@ -824,6 +828,7 @@ async function computePlan(userId: string, options: PlanOptions) {
     cutIds,
     keptIds: engineResult.keptIds,
     result,
+    windowsOn: (date: Date) => getWorkWindows(date, prefs),
   };
 }
 
@@ -832,9 +837,9 @@ export async function planScheduleForUser(
   userId: string,
   options: PlanOptions = {}
 ): Promise<SchedulePlan> {
-  const { now, timeZone, movableIds, cutIds, keptIds, result } =
+  const { now, timeZone, movableIds, cutIds, keptIds, result, windowsOn } =
     await computePlan(userId, options);
-  return { now, timeZone, movableIds, cutIds, keptIds, result };
+  return { now, timeZone, movableIds, cutIds, keptIds, result, windowsOn };
 }
 
 async function scheduleAllTasksForUserLocked(

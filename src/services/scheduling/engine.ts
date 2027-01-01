@@ -438,7 +438,7 @@ export function applyFlexibleHoursOverrides(
   return result;
 }
 
-function getWorkWindows(
+export function getWorkWindows(
   date: Date,
   prefs: SchedulingPreferences,
   scheduleId?: string | null
