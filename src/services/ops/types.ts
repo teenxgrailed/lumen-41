@@ -7,6 +7,8 @@ import type {
 } from "@/lib/auth/workspace-auth";
 import type { McpScope } from "@/lib/mcp-config";
 
+import type { PlanMark } from "./plan-mark";
+
 /**
  * `read` never writes. `reversible` writes and stores an inverse, so the
  * change can be undone from the action log. `irreversible` writes without an
@@ -42,10 +44,10 @@ export interface TouchedRow {
   updatedAt: string;
   beforeUpdatedAt: string | null;
   /**
-   * On a task a planning run moved (`plan-mark.ts`): while the mark holds, a
-   * newer version is another run's doing and does not stop an undo.
+   * On a task a planning run moved (`plan-mark.ts`): what lets an undo tell a
+   * later run nobody asked for from a change by the person.
    */
-  planMark?: string;
+  planMark?: PlanMark;
   /** On a block of such a task: the task's id. */
   blockOf?: string;
 }

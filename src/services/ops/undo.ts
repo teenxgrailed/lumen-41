@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 
 import { OpError } from "./errors";
 import { toJson } from "./helpers";
-import { planMarks } from "./plan-mark";
+import { onlyReplanned } from "./plan-mark";
 import { applyInverse, runAfterCommit } from "./registry";
 import {
   type OpActor,
@@ -130,44 +130,23 @@ async function findConflicts(
       return restored?.updatedAt === current;
     });
 
-  // A planning run may come after this one at any moment. It moves the same
-  // tasks and makes their blocks anew, which is not the person changing them.
-  const marked = targets.filter((row) => row.model === "task" && row.planMark);
-  const marks = await planMarks(
+  // A planning run nobody asked for may come after this one at any moment. It
+  // moves the same tasks and makes their blocks anew; that is not the person
+  // changing them.
+  const replanned = await onlyReplanned(
     tx,
-    marked.map((row) => row.id)
+    new Map(
+      targets.flatMap((row) =>
+        row.model === "task" && row.planMark ? [[row.id, row.planMark]] : []
+      )
+    )
   );
-  const onlyReplanned = new Set(
-    marked
-      .filter((row) => marks.get(row.id) === row.planMark)
-      .map((row) => row.id)
-  );
-  // A later action (Ask Needt moved it to another day) can leave the same mark
-  // and is still the person's own change.
-  if (onlyReplanned.size) {
-    const later = await tx.agentAction.findMany({
-      where: {
-        workspaceId: action.workspaceId,
-        id: { not: action.id },
-        createdAt: { gte: action.createdAt },
-        status: { in: ["applied", "undo_conflict"] },
-        op: { not: action.op },
-      },
-      select: { targetVersions: true },
-    });
-    for (const { targetVersions } of later)
-      for (const row of asTouched(targetVersions)) {
-        onlyReplanned.delete(row.id);
-        if (row.blockOf) onlyReplanned.delete(row.blockOf);
-      }
-  }
 
   const conflicts: UndoConflict[] = [];
   for (const target of targets) {
-    if (onlyReplanned.has(target.id)) continue;
+    // The place of such a task covers its blocks.
+    if (replanned.has(target.blockOf ?? target.id)) continue;
     const current = await currentVersion(tx, target.model, target.id);
-    // A run replaces blocks; one that is still there was edited by hand.
-    if (current === null && onlyReplanned.has(target.blockOf ?? "")) continue;
     if (current === null) {
       conflicts.push({
         model: target.model,

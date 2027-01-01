@@ -32,6 +32,10 @@ const CHILDREN: Record<
     },
     parts: { model: "taskPart", foreignKey: "taskId", orderBy: "position" },
     dayPlanItems: { model: "dayPlanItem", foreignKey: "taskId" },
+    blockedByDependencies: {
+      model: "taskDependency",
+      foreignKey: "blockedTaskId",
+    },
   },
 };
 const HAS_UPDATED_AT = new Set([

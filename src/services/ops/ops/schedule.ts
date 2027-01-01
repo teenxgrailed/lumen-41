@@ -10,6 +10,7 @@ import { z } from "zod";
 import { recordActivation } from "@/lib/activation-events";
 import { formatInTimeZone, newDate } from "@/lib/date-utils";
 import { activeProjectTaskWhere } from "@/lib/projects/archive";
+import { schedulePushTaskBlock } from "@/lib/task-block-push";
 import { openTaskWhere } from "@/lib/tasks/open-task";
 
 import {
@@ -206,7 +207,14 @@ export const scheduleAuto = defineOp({
     // The scheduler bumps every unlocked task it clears, so its own block
     // changes always move Task.updatedAt. Block rows are versioned too, so a
     // later block-only edit by someone else still counts as a conflict.
-    const marks = await planMarks(ctx.tx, [...changed]);
+    const marks = await planMarks(
+      ctx.tx,
+      new Map(
+        after.tasks
+          .filter((task) => changed.has(task.id))
+          .map((task) => [task.id, task.updatedAt])
+      )
+    );
     const touchedRows: TouchedRow[] = [
       ...after.tasks
         .filter((task) => changed.has(task.id))
@@ -284,7 +292,12 @@ export const scheduleRestore = defineOp({
     const currentVersions = new Map(
       current.tasks.map((task) => [task.id, task.updatedAt])
     );
-    await restoreSnapshot(ctx.userId, ctx.workspace, input.snapshot, ctx.tx);
+    const { movedEventIds } = await restoreSnapshot(
+      ctx.userId,
+      ctx.workspace,
+      input.snapshot,
+      ctx.tx
+    );
     const rows = await ctx.tx.task.findMany({
       where: { id: { in: [...ids] }, ...ctx.scope },
       select: { id: true, updatedAt: true },
@@ -305,7 +318,11 @@ export const scheduleRestore = defineOp({
           rows.map((row) => row.id)
         )),
       ],
-      afterCommit: [publishTasksUpdated(ctx.userId)],
+      afterCommit: [
+        publishTasksUpdated(ctx.userId),
+        () =>
+          movedEventIds.forEach((id) => schedulePushTaskBlock(ctx.userId, id)),
+      ],
     };
   },
 });

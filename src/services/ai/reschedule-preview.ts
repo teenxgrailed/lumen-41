@@ -24,8 +24,10 @@ import {
 import { addCalendarDays, formatInTimeZone, newDate } from "@/lib/date-utils";
 import { normalizeUserTimeZone } from "@/lib/habit-completion-date";
 import { logger } from "@/lib/logger";
+import { HABIT_TASK_SOURCE } from "@/lib/plan-limits";
 import { prisma } from "@/lib/prisma";
 import { publishRealtimeEvent } from "@/lib/realtime/publish";
+import { schedulePushTaskBlock } from "@/lib/task-block-push";
 import { openTaskWhere } from "@/lib/tasks/open-task";
 import { ensureDefaultWorkSchedule } from "@/lib/work-schedules";
 import { windowsToWeek } from "@/lib/work-week";
@@ -320,7 +322,8 @@ function snapshotsMatch(current: ScheduleSnapshot, expected: ScheduleSnapshot) {
 
 /**
  * Writes a snapshot back. Pass `client` to run inside a caller's transaction
- * (the ops undo path); without it the restore opens its own.
+ * (the ops undo path); without it the restore opens its own. The tasks in
+ * `movedEventIds` have a calendar event to push once the write is committed.
  */
 export async function restoreSnapshot(
   userId: string,
@@ -340,6 +343,10 @@ export async function restoreSnapshot(
       estLikely: true,
       estimatedMinutes: true,
       duration: true,
+      source: true,
+      scheduledStart: true,
+      scheduledEnd: true,
+      blockEventId: true,
     },
   });
   const ownedIds = new Set(ownedTasks.map((task) => task.id));
@@ -352,6 +359,24 @@ export async function restoreSnapshot(
   );
   const tasks = snapshot.tasks.filter((task) => ownedIds.has(task.id));
   const blocks = snapshot.blocks.filter((block) => ownedIds.has(block.taskId));
+  const habitDays = new Set(
+    ownedTasks
+      .filter((task) => task.source === HABIT_TASK_SOURCE)
+      .map((task) => task.id)
+  );
+  // The event in the person's own calendar has to follow.
+  const placeNow = new Map(ownedTasks.map((task) => [task.id, task]));
+  const movedEventIds = tasks
+    .filter((task) => {
+      const row = placeNow.get(task.id)!;
+      return (
+        row.blockEventId !== null &&
+        ((row.scheduledStart?.toISOString() ?? null) !== task.scheduledStart ||
+          (row.scheduledEnd?.toISOString() ?? null) !== task.scheduledEnd)
+      );
+    })
+    .map((task) => task.id);
+  const movedEvents = new Set(movedEventIds);
 
   const write = async (tx: SnapshotClient) => {
     await tx.scheduledBlock.deleteMany({
@@ -373,6 +398,9 @@ export async function restoreSnapshot(
               : null,
             isAutoScheduled: task.isAutoScheduled,
             autoScheduled: task.autoScheduled,
+            // A habit's day is in the lists while it has an hour, and only then.
+            ...(habitDays.has(task.id) && { noSlot: !task.scheduledStart }),
+            ...(movedEvents.has(task.id) && { blockDirty: true }),
           },
         })
       )
@@ -397,6 +425,7 @@ export async function restoreSnapshot(
   } else {
     await prisma.$transaction(write);
   }
+  return { movedEventIds };
 }
 
 export function diffScheduleSnapshots(
@@ -959,6 +988,8 @@ export async function applyReschedulePreview(
   ) {
     throw new SchedulePreviewConflictError();
   }
+  // Calendar events of the moved tasks are pushed by the next background run:
+  // a push writes to the task, and `undoToken` holds the version left here.
   if (scope) {
     // Check and write under one per-person lock, so two Keeps cannot both
     // pass the check and then both write the same slot.
@@ -1011,7 +1042,12 @@ export async function undoReschedulePreview(
   ) {
     throw new SchedulePreviewConflictError();
   }
-  await restoreSnapshot(userId, workspace, value.before);
+  const { movedEventIds } = await restoreSnapshot(
+    userId,
+    workspace,
+    value.before
+  );
+  movedEventIds.forEach((id) => schedulePushTaskBlock(userId, id));
   await publishScheduleChange(userId);
   logger.info("Undid schedule preview", { userId }, LOG_SOURCE);
   const undone = replanActivationEvent("undo", options.via);
