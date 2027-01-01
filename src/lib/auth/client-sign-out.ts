@@ -16,17 +16,18 @@ import {
  *
  * Without the server nobody can be signed out, so nothing is cleared either.
  * Changes that could not be sent are lost only when the person says so.
+ * Resolves to false when it refused, so the caller can leave its busy state.
  */
 export async function signOutOfNeedt(
   callbackUrl = "/auth/signin",
   { losingChanges = false }: { losingChanges?: boolean } = {}
-) {
+): Promise<boolean> {
   if (!(await canReachNeedt())) {
     notify.error("You are still signed in", {
       description: "Needt could not be reached. Try again when you're online.",
       dedupeKey: "sign-out",
     });
-    return;
+    return false;
   }
   if (!losingChanges && !(await sendSavedChanges())) {
     notify.warning("Some changes are only on this device", {
@@ -38,11 +39,12 @@ export async function signOutOfNeedt(
           void signOutOfNeedt(callbackUrl, { losingChanges: true }),
       },
     });
-    return;
+    return false;
   }
   await releaseNativePushToken();
   await prepareNeedtSignOut();
   await signOut({ callbackUrl });
+  return true;
 }
 
 /**

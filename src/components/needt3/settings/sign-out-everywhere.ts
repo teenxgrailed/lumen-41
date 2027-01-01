@@ -13,7 +13,7 @@ import { notify } from "@/lib/notifications";
 export async function signOutEverywhere(
   deps: {
     fetch?: typeof fetch;
-    signOut?: () => Promise<void>;
+    signOut?: () => Promise<boolean | void>;
   } = {}
 ): Promise<boolean> {
   const f = deps.fetch ?? fetch;
@@ -21,8 +21,8 @@ export async function signOutEverywhere(
   try {
     const res = await f("/api/account/sessions/revoke", { method: "POST" });
     if (!res.ok) throw new Error("REVOKE_FAILED");
-    await out();
-    return true;
+    // A refused sign-out has said why; the row only stops being busy.
+    return (await out()) !== false;
   } catch {
     notify.error("Could not sign out of all devices");
     return false;
