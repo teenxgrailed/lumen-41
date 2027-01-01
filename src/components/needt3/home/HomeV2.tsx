@@ -38,7 +38,9 @@ export function OverdueRow({
   note?: string;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  // "Left from …" opens with its rows and Move to today in sight.
+  const [chosen, setOpen] = useState<boolean | null>(null);
+  const open = chosen ?? Boolean(left);
   if (count <= 0) return null;
   return (
     <section
@@ -52,13 +54,13 @@ export function OverdueRow({
           className="hv2-late-main"
           aria-expanded={open}
           data-hv2-late-toggle=""
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => setOpen(!open)}
         >
           <span className={left ? "hv2-late-left" : "hv2-late-n"}>
             {left ?? overdueLabel(count)}
           </span>
           <span className="hv2-late-go">
-            {open ? "Hide" : "Sort out"}
+            {open ? "Hide" : left ? "Show" : "Sort out"}
             <span aria-hidden="true">{open ? " ↑" : " →"}</span>
           </span>
         </button>
@@ -66,7 +68,7 @@ export function OverdueRow({
       {open ? (
         <div className="hv2-late-body" data-hv2-late-body="">
           <div className="hv2-late-acts">{actions}</div>
-          {note ? <p className="hv2-late-note">{note}</p> : null}
+          {note && !left ? <p className="hv2-late-note">{note}</p> : null}
           {children}
         </div>
       ) : null}

@@ -100,6 +100,10 @@ for (const size of SIZES) {
       }
       await expect(page.getByText("Left from yesterday")).toBeVisible();
       await expect(page.getByText(/\d+ overdue/)).toHaveCount(0);
+      const move = page.getByRole("button", { name: "Move to today" });
+      await expect(move).toBeVisible();
+      await expect(page.getByText(LEFT).first()).toBeVisible();
+      await move.scrollIntoViewIfNeeded();
       await shot(page, `home-${size.name}`);
 
       await page.goto("/settings#day");
