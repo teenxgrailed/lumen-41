@@ -1,0 +1,1 @@
+- Setup: the browser's Back goes one screen back, a reload stays where you were, and a closed tab keeps your answers for a day.

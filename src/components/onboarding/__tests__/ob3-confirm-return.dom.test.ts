@@ -329,12 +329,10 @@ it("the last step goes to the link that brought the person here", async () => {
   jest.useFakeTimers();
   try {
     keep();
-    jest
-      .mocked(commitWeek)
-      .mockResolvedValue({
-        opensOn: "2027-01-05",
-        opensWeek: "2027-01-04",
-      } as never);
+    jest.mocked(commitWeek).mockResolvedValue({
+      opensOn: "2027-01-05",
+      opensWeek: "2027-01-04",
+    } as never);
     window.history.replaceState(null, "", "/start?step=opening");
     await mount("opening");
     await act(async () => {

@@ -1,0 +1,184 @@
+/**
+ * @jest-environment jsdom
+ *
+ * The browser's Back, a reload and a closed tab must not cost a visitor the
+ * week they were planning.
+ */
+import { act, createElement as h } from "react";
+
+import { type Root, createRoot } from "react-dom/client";
+
+import { openingAnswers } from "@/lib/onboarding/answers";
+
+import { Ob3Flow } from "../Ob3Flow";
+import { registerEmail } from "../ob3-api";
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+jest.mock("@/styles/onboarding/ob3-desk.css", () => ({}));
+jest.mock("@/styles/onboarding/ob3.css", () => ({}));
+jest.mock("@/styles/v3-entry.css", () => ({}));
+jest.mock("@/lib/needt3/fonts", () => ({ V3_FONT_CLASSES: "" }));
+jest.mock("next-auth/react", () => ({ signIn: jest.fn(async () => ({})) }));
+jest.mock("../Ob3Sky", () => ({ Ob3Sky: () => null }));
+jest.mock("@/components/needt3/phone/auth/BarStyleStep", () => ({
+  BarStyleStep: () => null,
+}));
+jest.mock("../ob3-api", () => ({
+  browserZone: () => "UTC",
+  fetchPlan: jest.fn(() => new Promise(() => undefined)),
+  saveAnswersRemote: jest.fn(async () => undefined),
+  signInProviders: jest.fn(async () => []),
+  publicSignupOpen: jest.fn(async () => true),
+  registerEmail: jest.fn(async () => undefined),
+  emailVerified: jest.fn(async () => false),
+  fetchSavedAnswers: jest.fn(async () => null),
+  commitWeek: jest.fn(() => new Promise(() => undefined)),
+}));
+
+let host: HTMLDivElement;
+let root: Root;
+
+const mount = async (startStep?: string) => {
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  root = createRoot(host);
+  await act(async () => {
+    root.render(h(Ob3Flow, { session: null, startStep }));
+  });
+};
+const unmount = () => {
+  act(() => root.unmount());
+  host.remove();
+};
+const step = () => host.querySelector(".ob3")!.getAttribute("data-step");
+const tap = (label: string) =>
+  act(async () => {
+    (
+      Array.from(host.querySelectorAll("button")).find(
+        (b) => b.textContent?.trim() === label || b.ariaLabel === label
+      ) as HTMLButtonElement
+    ).click();
+  });
+const forward = () =>
+  act(async () => host.querySelector<HTMLButtonElement>(".ob3-cta")!.click());
+const type = (el: HTMLInputElement, value: string) =>
+  act(async () => {
+    Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value"
+    )!.set!.call(el, value);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+const browserBack = () =>
+  act(async () => {
+    const walked = new Promise((r) =>
+      window.addEventListener("popstate", r, { once: true })
+    );
+    window.history.back();
+    await walked;
+  });
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+  window.localStorage.clear();
+  window.history.pushState(null, "", "/start");
+});
+afterEach(unmount);
+
+it("Back goes to the screen before, and the address names the screen", async () => {
+  await mount();
+  await forward();
+  await forward();
+  expect(step()).toBe("cats");
+  expect(window.location.search).toBe("?step=cats");
+  await browserBack();
+  expect(step()).toBe("name");
+  await browserBack();
+  expect(step()).toBe("welcome");
+});
+
+it("the page's own Back leaves the finished week for the calendar step", async () => {
+  await mount("week");
+  await tap("Back");
+  expect(step()).toBe("calendar");
+});
+
+it("a closed tab: the answers and the place are still there", async () => {
+  await mount();
+  await tap("Get started");
+  await type(host.querySelector("input")!, "Anna");
+  await tap("Hi, Anna");
+  await tap("Continue");
+  expect(step()).toBe("tasks");
+  unmount();
+  window.sessionStorage.clear();
+  await mount();
+  expect(step()).toBe("tasks");
+  await tap("Back");
+  await tap("Back");
+  expect(host.querySelector("input")!.value).toBe("Anna");
+});
+
+it("an address that names a screen wins over the place they left", async () => {
+  await mount();
+  await tap("Get started");
+  await type(host.querySelector("input")!, "Anna");
+  unmount();
+  window.sessionStorage.clear();
+  await mount("account");
+  expect(step()).toBe("account");
+});
+
+it("answers older than a day are forgotten", async () => {
+  window.localStorage.setItem(
+    "ob3-draft-visitor",
+    JSON.stringify({
+      a: { ...openingAnswers(), name: "Anna" },
+      step: "tasks",
+      expires: Date.now() - 1,
+    })
+  );
+  await mount();
+  expect(step()).toBe("welcome");
+  expect(window.localStorage.getItem("ob3-draft-visitor")).toBeNull();
+});
+
+it("making an account removes the visitor's copy, and Back skips the form", async () => {
+  await mount("notify");
+  await tap("Not now");
+  expect(window.localStorage.getItem("ob3-draft-visitor")).not.toBeNull();
+  await tap("Continue with email");
+  await act(async () =>
+    (host.querySelector('input[type="checkbox"]') as HTMLInputElement).click()
+  );
+  await type(host.querySelector('input[type="email"]')!, "a@example.com");
+  await type(host.querySelector('input[type="password"]')!, "long enough 1");
+  await tap("Create account");
+  expect(registerEmail).toHaveBeenCalled();
+  expect(step()).toBe("verify");
+  expect(window.localStorage.getItem("ob3-draft-visitor")).toBeNull();
+  await browserBack();
+  expect(step()).toBe("notify");
+  await tap("Not now");
+  expect(step()).toBe("verify");
+});
+
+it("Back does not leave while the week is being written", async () => {
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  root = createRoot(host);
+  const session = { userId: "u1", verified: true, email: "a@example.com" };
+  await act(async () => {
+    root.render(h(Ob3Flow, { session, startStep: "bar" }));
+  });
+  window.history.pushState({ ob3: "bar" }, "", "/start?step=bar");
+  await forward();
+  expect(step()).toBe("opening");
+  expect(window.location.search).toBe("?step=bar");
+  await browserBack();
+  expect(step()).toBe("opening");
+  expect(window.location.search).toBe("?step=bar");
+});

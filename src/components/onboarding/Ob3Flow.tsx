@@ -77,6 +77,7 @@ import {
   ACCOUNT_STEP_INDEX,
   COUNTED3,
   DARK_STEPS,
+  PASSING_STEPS,
   PHASES,
   PRICES,
   PRO_ADDS,
@@ -100,6 +101,11 @@ import {
   Typed,
   cx3,
 } from "./ob3-ui";
+import {
+  clearVisitorDraft,
+  readVisitorDraft,
+  writeVisitorDraft,
+} from "./ob3-visitor-draft";
 
 /* Onboarding v3, look "Sky + board" (21.10.26): 18 screens. Ported 1:1 from the
    design's ob3-flow.jsx; class names keep the ob3- prefix. What the prototype
@@ -114,6 +120,9 @@ export interface Ob3Session {
 
 type Acct = "apple" | "google" | "email" | null;
 type PlanSel = "pro" | "life" | "free" | "none";
+
+/** No way back from the bar step after a checkout. */
+const noBackFor = (paid: boolean, step: Step3) => paid && step === "bar";
 
 const DRAFT_KEY = "ob3-draft";
 
@@ -282,10 +291,18 @@ export function Ob3Flow({
      answers also survive a reload: the flow starts over, already filled in. */
   useEffect(() => {
     const tab = readDraft();
+    if (signedIn.current) clearVisitorDraft();
     const mine = owner.current ? readOwnedDraft<Draft>(owner.current) : null;
+    /* A visitor's own answers from a tab that is gone, and where they were. */
+    const left = tab || signedIn.current ? null : readVisitorDraft();
     /* This tab's own answers first, else what the account left in another. */
     const d = tab?.a && !untouched(tab.a) ? tab : (mine ?? tab);
     if (d?.a) setA(d.a);
+    else if (left) {
+      setA(left.a);
+      if (!isStep(startStep) && isStep(left.step))
+        setK(clampStepForSession(STEPS3.indexOf(left.step), false));
+    }
     if (d && (isStep(startStep) ? STEPS3.indexOf(startStep) > 9 : false)) {
       setBilling(d.billing);
       setPlanSel(d.planSel);
@@ -336,6 +353,60 @@ export function Ob3Flow({
       }
     );
   };
+  /* The browser's Back and Forward walk the screens instead of leaving, and a
+     reload stays on the screen: each one has its own address and entry. Held
+     on the bar step after a checkout, and while the week is written. */
+  const here = useRef<Step3 | null>(null);
+  const fromHistory = useRef(false);
+  const holdBack = useRef(false);
+  holdBack.current = step === "opening" || noBackFor(paid, step);
+  useEffect(() => {
+    const before = here.current;
+    here.current = step;
+    if (before === step) return;
+    if (fromHistory.current) {
+      fromHistory.current = false;
+      return;
+    }
+    /* The address people arrive at stays as it is: it carries the provider's
+       answer, the checkout's result or the campaign. */
+    if (!before) {
+      window.history.replaceState({ ...window.history.state, ob3: step }, "");
+      return;
+    }
+    /* Opening writes the week: no address may open it again. */
+    if (step === "opening") return;
+    const state = { ob3: step };
+    const url = `/start?step=${step}`;
+    /* Screens that go on by themselves, and the sign-up form once it is done,
+       leave no entry to come back to. */
+    if (
+      PASSING_STEPS.includes(before) ||
+      (before === "account" && signedIn.current)
+    )
+      window.history.replaceState(state, "", url);
+    else window.history.pushState(state, "", url);
+  }, [step]);
+  useEffect(() => {
+    const walked = (e: PopStateEvent) => {
+      const to = (e.state as { ob3?: unknown } | null)?.ob3;
+      if (!isStep(to)) return;
+      const now = here.current;
+      if (holdBack.current) {
+        window.history.pushState({ ob3: "bar" }, "", "/start?step=bar");
+        return;
+      }
+      const n = clampStepForSession(STEPS3.indexOf(to), signedIn.current);
+      if (now === STEPS3[n]) return;
+      fromHistory.current = true;
+      setDir(now && n > STEPS3.indexOf(now) ? 1 : -1);
+      setPick(null);
+      setK(n);
+      if (mainRef.current) mainRef.current.scrollTop = 0;
+    };
+    window.addEventListener("popstate", walked);
+    return () => window.removeEventListener("popstate", walked);
+  }, []);
   const readAfterConfirm = useRef(false);
   useEffect(() => {
     if (!readAfterConfirm.current || step === "verify" || step === "account")
@@ -347,8 +418,10 @@ export function Ob3Flow({
     if (!restored) return;
     const d = { a, billing, planSel, acct, giftEnd: giftEnd.toISOString() };
     writeDraft(d);
-    if (owner.current && !untouched(a)) writeOwnedDraft(owner.current, d);
-  }, [restored, a, billing, planSel, acct, giftEnd]);
+    if (untouched(a)) return;
+    if (owner.current) writeOwnedDraft(owner.current, d);
+    else if (!signedIn.current) writeVisitorDraft({ a, step });
+  }, [restored, a, billing, planSel, acct, giftEnd, step]);
 
   const tasks = useMemo(() => planTasks(a), [a]);
   const weekly = tasks.reduce((s, t) => s + t.minutes * t.rep, 0);
@@ -372,16 +445,23 @@ export function Ob3Flow({
     [k]
   );
   const goTo = (s: Step3) => go(STEPS3.indexOf(s));
-  /** No way back from the bar step after a checkout. */
-  const noBack = paid && step === "bar";
-  const next = () => go(k + 1);
+  const noBack = noBackFor(paid, step);
+  const next = () => {
+    /* Back behind the sign-up and forward again: the account is made. */
+    if (step === "notify" && signedIn.current)
+      goTo(session?.verified ? "gift" : "verify");
+    else go(k + 1);
+  };
   const back = () =>
     go(
       step === "gift" || step === "verify"
         ? STEPS3.indexOf("account")
-        : step === "bar"
-          ? STEPS3.indexOf(store ? "gift" : "plans")
-          : k - 1
+        : /* "thinking" would only plan again and come straight back. */
+          step === "week"
+          ? STEPS3.indexOf("calendar")
+          : step === "bar"
+            ? STEPS3.indexOf(store ? "gift" : "plans")
+            : k - 1
     );
 
   /* Landing on the plan or card screen in a store build (a saved link)
@@ -516,6 +596,7 @@ export function Ob3Flow({
       if (r?.error) throw new Error(SIGN_IN_FAILED);
       signedIn.current = true;
       owner.current = email.trim();
+      clearVisitorDraft();
       /* Kept even with every default: the mail link opens another tab. */
       writeOwnedDraft(owner.current, {
         a,
