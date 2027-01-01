@@ -10,6 +10,7 @@ import {
   createGoogleOAuthClient,
 } from "@/lib/google";
 import { logger } from "@/lib/logger";
+import { MicrosoftSignInUnavailableError } from "@/lib/microsoft-unavailable";
 import { prisma } from "@/lib/prisma";
 
 import { newDate } from "./date-utils";
@@ -30,6 +31,32 @@ interface TokenInfo {
   accessToken: string;
   refreshToken?: string;
   expiresAt: Date;
+}
+
+/** Waits before the second and third try of a refresh that may work now. */
+const REFRESH_RETRY_MS = [250, 1_000];
+
+/** Posts the refresh, again after a network failure, throttling or an outage. */
+async function postMicrosoftRefresh(params: URLSearchParams) {
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await fetch(MICROSOFT_GRAPH_AUTH_ENDPOINTS.token, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: params.toString(),
+    }).catch(() => null);
+    const passing =
+      !response || response.status === 429 || response.status >= 500;
+    if (passing && attempt < REFRESH_RETRY_MS.length) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, REFRESH_RETRY_MS[attempt])
+      );
+      continue;
+    }
+    if (!response) throw new MicrosoftSignInUnavailableError();
+    return response;
+  }
 }
 
 export class TokenManager {
@@ -248,16 +275,24 @@ export class TokenManager {
     });
 
     try {
-      const response = await fetch(MICROSOFT_GRAPH_AUTH_ENDPOINTS.token, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: params.toString(),
-      });
+      const response = await postMicrosoftRefresh(params);
 
       if (!response.ok) {
-        throw new Error(`Token refresh failed: ${response.statusText}`);
+        const body = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        /* Only these say the grant is gone. Anything else (an outage, our own
+           client secret) must not ask the person to reconnect. */
+        if (
+          ![
+            "invalid_grant",
+            "interaction_required",
+            "consent_required",
+          ].includes(body?.error ?? "")
+        ) {
+          throw new MicrosoftSignInUnavailableError(response.status);
+        }
+        throw new Error(`Token refresh failed: ${body?.error}`);
       }
 
       const data = await response.json();
@@ -285,6 +320,7 @@ export class TokenManager {
         { error: error instanceof Error ? error.message : String(error) },
         LOG_SOURCE
       );
+      if (error instanceof MicrosoftSignInUnavailableError) throw error;
       return null;
     }
   }

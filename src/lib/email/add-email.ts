@@ -51,7 +51,6 @@ function tokenHash(token: string): string {
 const METHOD_LABELS: Record<string, string> = {
   credentials: "email and password",
   "email-code": "an email code",
-  "google-onetap": "Google",
 };
 
 async function signInMethods(userId: string): Promise<string[]> {

@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { sendConnectorWebhook } from "@/services/connectors/webhooks";
 import { movedToLaterDay } from "@/services/easy-start/moves";
 import { endFocusForCompletedTask } from "@/services/focus/completion-ends-focus";
+import { habitFollowsOccurrence } from "@/services/habits/slots";
 import { IDEA_NO_DATES, ideaPatchRefused } from "@/services/ideas/rules";
 import { rescheduleRemindersSoon } from "@/services/reminders/reminders";
 import { checkStageLink, freeStageSteps } from "@/services/roadmap/stage-link";
@@ -18,10 +19,8 @@ import {
   recurringAlreadyDone,
   upsertRecurringOccurrence,
 } from "@/services/tasks/recurring-completion";
-import {
-  isForeignDependency,
-  parseTaskUpdate,
-} from "@/services/tasks/task-input";
+import { checkBlocker } from "@/services/tasks/subtasks";
+import { parseTaskUpdate } from "@/services/tasks/task-input";
 import { writeFrozenPlacement } from "@/services/tasks/task-placement";
 import { deleteTaskForever } from "@/services/tasks/trash";
 import { recomputeTaskActuals } from "@/services/time-tracking/timeEntries";
@@ -47,6 +46,7 @@ import {
   claimOfflineMutation,
   completeOfflineMutation,
   failOfflineMutation,
+  offlineOwnerMismatch,
   offlineRevisionConflict,
   replayOfflineMutation,
 } from "@/lib/pwa/offline-mutation";
@@ -246,19 +246,18 @@ export async function PUT(
     if (await hasForeignTagIds(userId, tagIds)) {
       return new NextResponse("Invalid label", { status: 400 });
     }
-    // A client echoing the task back sends its current link: only a new one
-    // needs to be a task of this workspace.
-    if (
-      updates.dependsOnId &&
-      updates.dependsOnId !== task.dependsOnId &&
-      (await isForeignDependency({
-        userId,
-        workspace: auth.workspace,
-        dependsOnId: updates.dependsOnId,
-        taskId: id,
-      }))
-    ) {
-      return new NextResponse("Invalid dependency", { status: 400 });
+    // The same check every other way of setting the link goes through: a live
+    // task of this workspace, and no circle. A client echoing the task back
+    // sends its current link, so only a new one is checked.
+    if (updates.dependsOnId && updates.dependsOnId !== task.dependsOnId) {
+      const blocker = await checkBlocker(
+        { userId, workspace: auth.workspace! },
+        updates.dependsOnId,
+        id
+      );
+      if (!blocker.ok) {
+        return new NextResponse(blocker.error, { status: 400 });
+      }
     }
     if (
       projectId &&
@@ -650,6 +649,9 @@ export async function PUT(
       schedulePushTaskBlock(schedulingUserId, id);
     }
 
+    if (updates.status && updates.status !== task.status)
+      await habitFollowsOccurrence(userId, updatedTask);
+
     if (
       updates.status === TaskStatus.COMPLETED &&
       task.status !== TaskStatus.COMPLETED
@@ -667,6 +669,7 @@ export async function PUT(
       });
       if (focus.ended) {
         await scheduleAllTasksForUser(userId, {
+          keepPlaced: true,
           workspaceId:
             auth.workspace?.dataScope.mode === "workspace"
               ? auth.workspace.workspaceId
@@ -713,6 +716,8 @@ export async function DELETE(
 
     // `?permanent=true` deletes a task that is already in Trash for good.
     if (request.nextUrl.searchParams.get("permanent") === "true") {
+      const foreign = offlineOwnerMismatch(request, userId);
+      if (foreign) return foreign;
       const outcome = await deleteTaskForever(id, {
         ...workspaceDataScopeWhere(auth.workspace, userId),
         ...personalIdeasOnly(userId),

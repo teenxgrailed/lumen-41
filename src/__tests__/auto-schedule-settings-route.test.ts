@@ -13,6 +13,7 @@ jest.mock("@/lib/logger", () => ({
 }));
 jest.mock("@/lib/prisma", () => ({
   prisma: {
+    schedulingPreferences: { updateMany: jest.fn() },
     autoScheduleSettings: {
       findUnique: jest.fn(),
       upsert: jest.fn(),
@@ -72,6 +73,11 @@ describe("PATCH /api/auto-schedule-settings", () => {
     expect(args.create).toMatchObject({ userId: "user-1", bufferMinutes: 30 });
     expect(args.create).not.toHaveProperty("id");
     expect(args.create).not.toHaveProperty("isAdmin");
+    // The scheduler's own row gets the gap too, the caller's and no other.
+    expect(prisma.schedulingPreferences.updateMany).toHaveBeenCalledWith({
+      where: { userId: "user-1" },
+      data: { bufferMinutes: 30, minBreakMinutes: 15 },
+    });
   });
 
   it("refuses a relation or other nested value and writes nothing", async () => {

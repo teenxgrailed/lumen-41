@@ -127,6 +127,19 @@ export async function PATCH(request: NextRequest) {
       },
     });
 
+    // The scheduler reads the gap from the row the setup makes, when there is
+    // one, and takes the larger of the gap and the break (as the setup, the
+    // break is the gap up to 15 minutes).
+    if (typeof updates.bufferMinutes === "number") {
+      await prisma.schedulingPreferences.updateMany({
+        where: { userId },
+        data: {
+          bufferMinutes: updates.bufferMinutes,
+          minBreakMinutes: Math.min(15, updates.bufferMinutes),
+        },
+      });
+    }
+
     if (week) {
       await saveWeekHours(userId, week);
     } else if (

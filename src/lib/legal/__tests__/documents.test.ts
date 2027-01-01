@@ -59,11 +59,12 @@ describe("published legal pages", () => {
     async (name) => {
       const html = await render(name);
       expect(html).toContain("<h1");
-      // The Privacy Notice carries its own later date (see privacy.ts).
+      // The Privacy Notice and the subprocessor list carry their own later
+      // date (see privacy.ts).
       expect(html).toContain(
-        name === "privacy"
-          ? formatLegalDate("2027-01-01")
-          : formatLegalDate(LEGAL_EFFECTIVE_DATE)
+        name === "terms"
+          ? formatLegalDate(LEGAL_EFFECTIVE_DATE)
+          : formatLegalDate("2027-01-01")
       );
       // No review marker and no raw template placeholder reaches a reader:
       // unfilled constants are printed as their interim wording.
@@ -81,7 +82,9 @@ describe("published legal pages", () => {
     expect(terms).toContain("including Lifetime");
     expect(terms).not.toContain("We do not refund automatically");
     expect(terms).not.toContain("We look at each request");
-    expect(terms).toContain("Settings → Plan & billing → Manage or cancel subscription");
+    expect(terms).toContain(
+      "Settings → Plan & billing → Manage or cancel subscription"
+    );
     expect(terms).not.toContain("Settings → Billing → Manage billing");
   });
 

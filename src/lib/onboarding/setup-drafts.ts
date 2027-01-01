@@ -12,6 +12,28 @@ export const VISITOR_DRAFT_KEY = "ob3-draft-visitor";
 export const SETUP_DRAFT_TTL_MS = 24 * 60 * 60 * 1000;
 
 /**
+ * When the copy about to be written under `key` ends. One that is still good
+ * keeps its end, so the day counts from the first write and writing again never
+ * renews it. `owns` says whether the kept copy is the writer's own.
+ */
+export function draftExpiry(
+  key: string,
+  owns: (kept: { email?: unknown }) => boolean = () => true
+): number {
+  const now = newDate().getTime();
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw !== null && isFresh(raw)) {
+      const kept = JSON.parse(raw) as { email?: unknown; expires: number };
+      if (owns(kept)) return kept.expires;
+    }
+  } catch {
+    /* blocked storage: the write that follows fails too */
+  }
+  return now + SETUP_DRAFT_TTL_MS;
+}
+
+/**
  * Deletes copies that are too old to be used, or unreadable. Without it a
  * person who never opened the setup again kept their name and tasks in the
  * browser for good. Signed in, the visitor's copy has no owner any more and

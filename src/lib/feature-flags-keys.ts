@@ -295,6 +295,15 @@ export const ONBOARDING_FREE_EXIT = "onboarding_free_exit";
 export const HOME_EVENING_TOMORROW = "home_evening_tomorrow";
 
 /**
+ * A habit holds its place in the plan (`src/services/habits/slots.ts`): its
+ * coming seven days are tasks, fixed at the habit's own time or placed by the
+ * scheduler on that day, and a worker job keeps them going. Off until the owner
+ * turns it on. Off: no task is made for a habit outside the setup's first week,
+ * and the job only closes days that are over from when it was on.
+ */
+export const HABIT_SLOTS = "habit_slots";
+
+/**
  * Flags whose reads may be served from the 30 s in-process cache
  * (`isFeatureEnabled`): plain rollout flags where a lag of 30 s is harmless.
  * It is an allowlist: a flag that is not listed here is read from the database
@@ -350,6 +359,7 @@ export const UNCACHED_FLAGS: ReadonlySet<string> = new Set([
   CONNECT_AI_OFFER,
   ONBOARDING_FREE_EXIT,
   HOME_EVENING_TOMORROW,
+  HABIT_SLOTS,
 ]);
 
 export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
@@ -402,6 +412,8 @@ export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
     "Onboarding plans screen: the way on without a subscription is a full button (on for everybody; kill switch).",
   [HOME_EVENING_TOMORROW]:
     "Home after 18:00 with nothing open today shows the first task of tomorrow (on for everybody; kill switch).",
+  [HABIT_SLOTS]:
+    "A habit holds its place in the plan, seven days ahead: at its own time, or where the scheduler finds room that day (off until the owner turns it on; per-user override for testing).",
   [WHATS_NEW_V2]:
     "What's new pop-ups v2: feature pop-ups, notification card, Remind me menu and the What's new settings block (off until the owner turns it on).",
   [PERSONAL_PRESETS_VISIBLE]:

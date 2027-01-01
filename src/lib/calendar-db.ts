@@ -42,6 +42,8 @@ export interface CalendarEventSyncInput {
   transparent?: boolean;
   /** The account owner declined the invitation. */
   selfDeclined?: boolean;
+  /** "SYNCED" settles a row the app wrote before the provider answered. */
+  syncStatus?: string;
 }
 
 export interface CalendarWebhookInput {
@@ -214,6 +216,7 @@ export async function recordCalendarFeedSyncFailure(
   }
 }
 
+/** Writes a provider's answer (Google and Outlook) over the feed's rows. */
 export async function persistGoogleCalendarEvents(options: {
   feedId: string;
   events: CalendarEventSyncInput[];
@@ -292,7 +295,11 @@ export async function persistGoogleCalendarEvents(options: {
         await tx.calendarEvent.update({
           where: { id: existing.id },
           data: existing.archivedAt
-            ? { ...data, archivedAt: null, syncStatus: null }
+            ? {
+                ...data,
+                archivedAt: null,
+                syncStatus: data.syncStatus ?? null,
+              }
             : data,
         });
       }

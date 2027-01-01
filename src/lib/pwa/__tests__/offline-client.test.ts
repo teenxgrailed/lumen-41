@@ -3,6 +3,7 @@ import {
   clearIfSignedOut,
   clearUserScopedStorage,
   prepareNeedtSignOut,
+  sendSavedChanges,
 } from "../offline-client";
 
 class MemoryStorage implements Storage {
@@ -86,10 +87,12 @@ describe("sign-out storage cleanup", () => {
 describe("sign-out offline sync", () => {
   const messages: { type: string; scope?: unknown }[] = [];
   let answerSync = true;
+  let left = 0;
 
   beforeEach(() => {
     messages.length = 0;
     answerSync = true;
+    left = 0;
     const worker = {
       postMessage: (
         message: { type: string; scope?: unknown },
@@ -97,7 +100,7 @@ describe("sign-out offline sync", () => {
       ) => {
         messages.push(message);
         if (message.type === "NEEDT_SYNC_NOW" && !answerSync) return;
-        ports[0].postMessage({ ok: true });
+        ports[0].postMessage({ ok: true, left });
       },
     };
     Object.assign(globalThis, {
@@ -157,6 +160,16 @@ describe("sign-out offline sync", () => {
     await expect(
       clearIfSignedOut(() => Promise.reject(new Error("offline")))
     ).resolves.toBe(false);
+    // A maintenance page, or anything else that is not the session's answer.
+    await expect(
+      clearIfSignedOut(() =>
+        Promise.resolve(new Response("<html>Back soon</html>"))
+      )
+    ).resolves.toBe(false);
+    for (const other of [{ error: "maintenance" }, [], "ok"])
+      await expect(clearIfSignedOut(() => response(other))).resolves.toBe(
+        false
+      );
     expect(messages).toEqual([]);
 
     await expect(clearIfSignedOut(() => response({}))).resolves.toBe(true);
@@ -174,5 +187,42 @@ describe("sign-out offline sync", () => {
       "NEEDT_SYNC_NOW",
       "NEEDT_CLEAR_OFFLINE_DATA",
     ]);
+  });
+
+  it("keeps an unfinished setup when a page is opened without a session", async () => {
+    const draft = JSON.stringify({ a: { own: ["Call the landlord"] } });
+    localStorage.setItem("ob3-draft-visitor", draft);
+    localStorage.setItem("needt.push.native.release", "token");
+    localStorage.setItem("someone's", "data");
+    await clearIfSignedOut(async () => new Response("{}"));
+    expect(localStorage.getItem("ob3-draft-visitor")).toBe(draft);
+    expect(localStorage.getItem("needt.push.native.release")).toBe("token");
+    expect(localStorage.getItem("someone's")).toBeNull();
+  });
+
+  it("says when changes are still only on the device", async () => {
+    await expect(sendSavedChanges(50)).resolves.toBe(true);
+    left = 2;
+    await expect(sendSavedChanges(50)).resolves.toBe(false);
+    answerSync = false;
+    await expect(sendSavedChanges(20)).resolves.toBe(false);
+  });
+
+  it("counts a page draft the server has not confirmed", async () => {
+    localStorage.setItem("needt-page-draft:v2:page-1", "draft");
+    await expect(sendSavedChanges(50)).resolves.toBe(false);
+    localStorage.removeItem("needt-page-draft:v2:page-1");
+    await expect(sendSavedChanges(50)).resolves.toBe(true);
+  });
+
+  it("counts a page draft where there is no worker", async () => {
+    Object.assign(globalThis, { navigator: {} });
+    localStorage.setItem("needt-page-draft:v2:page-1", "draft");
+    await expect(sendSavedChanges(50)).resolves.toBe(false);
+  });
+
+  it("does not count a draft that was set aside for good", async () => {
+    localStorage.setItem("needt-page-draft:v2:page-1:held", "old");
+    await expect(sendSavedChanges(50)).resolves.toBe(true);
   });
 });

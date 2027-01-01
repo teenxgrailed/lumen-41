@@ -1,0 +1,1 @@
+- Needt no longer reshuffles your upcoming tasks on its own: after a new task, an edit or a calendar sync, whatever still fits stays where it is. "Plan my day" and "Schedule all" still plan everything afresh.

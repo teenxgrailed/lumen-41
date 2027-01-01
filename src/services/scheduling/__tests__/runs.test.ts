@@ -86,6 +86,7 @@ describe("executeSchedulingRun", () => {
     );
     expect(scheduleAllTasksForUserDetailed).toHaveBeenCalledWith("user-1", {
       workspaceId: "workspace-1",
+      keepPlaced: false,
     });
     expect(repushDirtyBlocks).toHaveBeenCalledWith("user-1", "workspace-1");
   });

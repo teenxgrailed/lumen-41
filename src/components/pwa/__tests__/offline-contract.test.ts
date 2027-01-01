@@ -27,6 +27,9 @@ describe("offline privacy and replay contract", () => {
       "src/components/settings/AccountSettings.tsx",
       "src/components/needt3/settings/sign-out-everywhere.ts",
       "src/components/needt/shell/NeedtAppShell.tsx",
+      "src/components/needt3/shell/AccountMenu.tsx",
+      "src/components/needt3/settings/AccountSection.tsx",
+      "src/components/needt3/phone/settings/AccountPage.tsx",
     ]) {
       const source = readFileSync(path, "utf8");
       expect(source).toContain("signOutOfNeedt()");
@@ -41,7 +44,7 @@ describe("offline privacy and replay contract", () => {
     );
     expect(serviceWorker).toContain("workspaceId: nextScope.workspaceId,");
     expect(serviceWorker).toMatch(
-      /async function flushQueue\(\) \{\n  await restoreActiveScope\(\);/
+      /async function sendQueue\(signal\) \{\n  await restoreActiveScope\(\);/
     );
     expect(serviceWorker).toMatch(
       /NEEDT_SYNC_NOW[\s\S]*?flushQueue\(\)[\s\S]*?event\.ports\[0\]\?\.postMessage/
@@ -106,7 +109,9 @@ describe("offline privacy and replay contract", () => {
       nav.indexOf("fallback()")
     );
     // Only HTML is kept, and only a good answer; a 5xx falls back to the copy.
-    expect(nav).toContain("response.ok && cacheName && isHtml(response)");
+    expect(nav).toMatch(
+      /response\.ok &&\s+cacheName &&[\s\S]*?isHtml\(response\)/
+    );
     expect(nav).toContain("response.status >= 500");
     expect(nav).toContain("response.status >= 502 && response.status <= 504");
   });

@@ -78,7 +78,6 @@ export const PRO_ADDS = [
   ],
   ["mail", "Mail inside Needt", "Up to 3 mailboxes, email to task"],
   ["ai", "Ask Needt", "Needt's AI knows your day and can change it"],
-  ["booking", "Booking pages", "People book time that fits your plan"],
   ["stats", "Focus stats", "See where the week went"],
 ] as const;
 

@@ -1,3 +1,4 @@
+import { habitFollowsOccurrence } from "@/services/habits/slots";
 import { recomputeTaskActuals } from "@/services/time-tracking/timeEntries";
 import {
   FocusSession,
@@ -343,10 +344,11 @@ export async function finalizeSession(input: {
   }
 
   if (taskId && input.markTaskDone) {
-    await prisma.task.update({
+    const done = await prisma.task.update({
       where: { id: taskId },
       data: { status: TaskStatus.COMPLETED, completedAt: endedAt },
     });
+    await habitFollowsOccurrence(input.userId, done);
   }
 
   await recomputeFocusStats(input.userId);

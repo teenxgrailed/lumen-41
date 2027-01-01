@@ -1,0 +1,1 @@
+- A short Microsoft outage no longer asks you to reconnect Outlook, and is retried.

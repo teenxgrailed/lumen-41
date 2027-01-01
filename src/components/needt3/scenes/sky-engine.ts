@@ -47,6 +47,7 @@ import {
   framePeriod,
   joinRest,
   mayAnimate,
+  styleHidden,
 } from "./sky-rest";
 
 export type SkyHorizon = "cloudsea" | "haze" | "none";
@@ -1855,11 +1856,13 @@ export function startSky(
     /* A scroll is moving the page: no frame (the last one stays) until it has
        been quiet for SCROLL_QUIET_MS; the end-of-scroll timer kicks the loop. */
     if (scrolling) return;
+    /* Nothing of this sky shows (sky-rest.ts): tick, but paint nothing. */
+    const away = styleHidden(root);
     /* Rest: the page is idle, the drift has eased to 0 and every hover / calm
        easing has settled: paint one full frame and stop scheduling. The next
        input wakes it (the shared detector calls kick). */
     if (atRest({ idle: pageRest.idle, drift: fl, settled: settled() })) {
-      if (!restDrawn) {
+      if (!restDrawn && !away) {
         restDrawn = true;
         draw(ts, true);
       }
@@ -1867,6 +1870,7 @@ export function startSky(
     }
     restDrawn = false;
     raf = requestAnimationFrame(loop);
+    if (away) return;
     /* While the pointer is in the sky (or a hover is easing) small skies run at
        display rate and full skies at 30 fps with a full field each frame. */
     const hv = busyHover();
@@ -1922,6 +1926,8 @@ export function startSky(
      this sky that is painted opaque. Translucent overlays, popovers over a
      part of the sky, or pointer-events quirks all count as visible. */
   function opaqueHit(el: Element): boolean {
+    // what cannot be seen covers nothing
+    if (styleHidden(el)) return false;
     let n: Element | null = el;
     for (let i = 0; n && i < 6 && !n.contains(root); n = n.parentElement, i++) {
       const cs = window.getComputedStyle(n);

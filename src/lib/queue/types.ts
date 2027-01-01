@@ -60,6 +60,8 @@ export type ReminderJobData =
   | { kind: "habits" }
   /** The 20:00 "habits left today" push (flag `habit_evening_push`). */
   | { kind: "habit-evening" }
+  /** The next seven days of every habit (flag `habit_slots`). */
+  | { kind: "habit-slots" }
   /** The nightly Someday sweep (flags `day_plan` and `someday_sweep`). */
   | { kind: "someday-sweep" }
   | { kind: "channel-update-cleanup" }
@@ -116,7 +118,9 @@ export type AccountLifecycleJobData =
   | { kind: "cancel-billing"; creemSubscriptionId: string }
   | { kind: "sweep" }
   /** Nightly: wipe and reseed sandbox accounts (docs/sandbox-accounts.md). */
-  | { kind: "sandbox-reset" };
+  | { kind: "sandbox-reset" }
+  /** Daily: expired logs, idempotency records and old scheduling runs. */
+  | { kind: "cleanup" };
 
 /**
  * A run carries only its id: the source token is read from the run row,

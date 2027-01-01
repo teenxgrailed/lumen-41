@@ -139,18 +139,15 @@ export function PWARegister() {
   useEffect(() => {
     const userId = session?.user?.id;
     if (status === "unauthenticated" || !userId) {
-      /* Offline, the session check fails the same way a signed-out one
-         does, and clearing then would throw away changes saved offline. */
+      /* A session check that could not reach the server looks the same as a
+         signed-out one, and the browser says "online" on a train's Wi-Fi with
+         no internet behind it. Clearing then would throw away changes saved on
+         this device, so only the server's own "nobody is signed in" clears. */
       if (status !== "unauthenticated") return;
-      if (navigator.onLine) {
-        void clearNeedtOfflineData();
-        return;
-      }
-      /* Back online, the cleanup runs once the server confirms there is no
-         session; a session that only looked absent offline keeps its data. */
       const retryCleanup = () => {
         void clearIfSignedOut();
       };
+      if (navigator.onLine) retryCleanup();
       window.addEventListener("online", retryCleanup, { once: true });
       return () => window.removeEventListener("online", retryCleanup);
     }

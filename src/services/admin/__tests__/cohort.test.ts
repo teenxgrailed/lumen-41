@@ -211,7 +211,11 @@ describe("getAdminCohort", () => {
         {
           OR: [
             { source: null },
-            { source: { notIn: ["onboarding", "needt-first-replan-demo"] } },
+            {
+              source: {
+                notIn: ["onboarding", "needt-first-replan-demo", "habit"],
+              },
+            },
           ],
         },
         // imported and two-way synced tasks carry an external id too

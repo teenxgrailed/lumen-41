@@ -71,3 +71,9 @@ export const headerCopy = {
       ? `Disconnected since ${since} — reconnect below`
       : "Disconnected — reconnect below",
 } as const;
+
+/** An opened message that did not arrive, on both faces. */
+export const openFailed = {
+  text: "Couldn’t load this message.",
+  reconnect: "Reconnect",
+};

@@ -1,3 +1,5 @@
+import { MICROSOFT_UNAVAILABLE_PREFIX } from "@/lib/microsoft-unavailable";
+
 /**
  * True when a calendar account has synced calendars and every one of them
  * failed on its last run: the sign-in was revoked or expired, the one thing a
@@ -8,5 +10,10 @@ export function accountNeedsReconnect(
   calendars: readonly { enabled: boolean; error: string | null }[]
 ) {
   const synced = calendars.filter((c) => c.enabled);
-  return synced.length > 0 && synced.every((c) => Boolean(c.error));
+  return (
+    synced.length > 0 &&
+    synced.every(
+      (c) => c.error && !c.error.startsWith(MICROSOFT_UNAVAILABLE_PREFIX)
+    )
+  );
 }

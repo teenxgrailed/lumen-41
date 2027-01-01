@@ -5,6 +5,7 @@ import { authenticateRequest } from "@/lib/auth/api-auth";
 import { registerCalendarWebhookBestEffort } from "@/lib/calendar-webhooks/register";
 import { newDate } from "@/lib/date-utils";
 import { logger } from "@/lib/logger";
+import { microsoftUnavailableResponse } from "@/lib/microsoft-unavailable-response";
 import { getOutlookClient } from "@/lib/outlook-calendar";
 import { syncOutlookCalendar } from "@/lib/outlook-sync";
 import { prisma } from "@/lib/prisma";
@@ -109,6 +110,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(feed);
   } catch (error) {
+    const unavailable = microsoftUnavailableResponse(error);
+    if (unavailable) return unavailable;
     logger.error(
       "Failed to add Outlook calendar",
       {
@@ -208,6 +211,8 @@ export async function PUT(req: NextRequest) {
 
     return NextResponse.json({ success: true });
   } catch (error) {
+    const unavailable = microsoftUnavailableResponse(error);
+    if (unavailable) return unavailable;
     logger.error(
       "Failed to sync Outlook calendar",
       {
