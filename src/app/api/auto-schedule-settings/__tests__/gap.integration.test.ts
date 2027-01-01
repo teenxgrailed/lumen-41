@@ -5,6 +5,7 @@ import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingSer
 
 import { authenticateRequest } from "@/lib/auth/api-auth";
 import { ensureNewAccountDefaults } from "@/lib/auth/new-account-defaults";
+import { newDate } from "@/lib/date-utils";
 import { prisma } from "@/lib/prisma";
 
 /**
@@ -24,6 +25,23 @@ describeIntegration.each([
   let userId: string;
 
   beforeAll(async () => {
+    // A Monday morning: run near the end of a day, the second task goes to
+    // the next one and the "gap" is a night.
+    jest.useFakeTimers({
+      now: newDate("2027-01-04T07:00:00Z"),
+      doNotFake: [
+        "hrtime",
+        "nextTick",
+        "performance",
+        "queueMicrotask",
+        "setImmediate",
+        "clearImmediate",
+        "setInterval",
+        "clearInterval",
+        "setTimeout",
+        "clearTimeout",
+      ],
+    });
     const user = await prisma.user.create({
       data: { email: `gap.${process.pid}.${Math.random()}@example.test` },
       select: { id: true },
@@ -51,6 +69,7 @@ describeIntegration.each([
     });
   });
   afterAll(async () => {
+    jest.useRealTimers();
     await prisma.task.deleteMany({ where: { userId } });
     await prisma.user.deleteMany({ where: { id: userId } });
   });
