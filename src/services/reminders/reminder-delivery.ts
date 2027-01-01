@@ -228,6 +228,7 @@ export async function deliverTaskReminder(
           dueDate: true,
           status: true,
           kind: true,
+          trashedAt: true,
         },
       },
       event: { select: { start: true } },
@@ -251,8 +252,8 @@ export async function deliverTaskReminder(
   if (!target || target.getTime() > now.getTime() + EARLY_MS) {
     return { delivered: false, skipped: true };
   }
-  // Done tasks are not reminded about; the reminder is closed with them.
-  if (peek.task?.status === "completed") {
+  // Nor are done tasks, or ones in Trash; the reminder is closed with them.
+  if (peek.task?.status === "completed" || peek.task?.trashedAt) {
     await prisma.taskReminder.update({
       where: { id: reminderId },
       data: { canceledAt: now },
