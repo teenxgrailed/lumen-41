@@ -121,35 +121,29 @@ export function ApiWebhook() {
       noValidate
       data-cn-webhook=""
     >
-      <div className="nt-form">
-        <div className="nt-row">
-          <label className="nt-row-label" htmlFor="cn-webhook-url">
-            {strings.webhookLabel}
-          </label>
-          <div className="nt-row-control">
-            <input
-              id="cn-webhook-url"
-              className="nt-input"
-              name="webhook-url"
-              type="url"
-              inputMode="url"
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              maxLength={2000}
-              placeholder="https://example.com/needt-hook"
-              value={draft}
-              disabled={!saved}
-              aria-invalid={error ? true : undefined}
-              aria-describedby="cn-webhook-note"
-              onChange={(e) => {
-                setDraft(e.target.value);
-                setError(null);
-              }}
-            />
-          </div>
-        </div>
-      </div>
+      <label className="cn-c-name" htmlFor="cn-webhook-url">
+        {strings.webhookLabel}
+      </label>
+      <input
+        id="cn-webhook-url"
+        className="nt-input"
+        name="webhook-url"
+        type="url"
+        inputMode="url"
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        maxLength={2000}
+        placeholder="https://example.com/needt-hook"
+        value={draft}
+        disabled={!saved}
+        aria-invalid={error ? true : undefined}
+        aria-describedby="cn-webhook-note"
+        onChange={(e) => {
+          setDraft(e.target.value);
+          setError(null);
+        }}
+      />
       {error ? (
         <span className="cn-caldav-note is-bad" role="alert">
           <FiAlertCircle size={14} aria-hidden />

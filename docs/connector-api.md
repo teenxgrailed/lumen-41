@@ -2388,7 +2388,10 @@ with no user name or password in it, otherwise the answer is `400`
 
 These requests are not signed.
 
-Payload (`task.completed` carries `{ "taskId", "title" }`):
+Payload (`task.completed` carries `{ "taskId", "title" }`; `schedule.changed`
+carries `{ "taskCount" }` after `POST /api/connect/reschedule` and
+`{ "changedTaskCount", "unscheduledCount", "atRiskTaskIds" }` after a
+scheduling run in the app). Each event is sent once, with no retry:
 
 ```json
 {
