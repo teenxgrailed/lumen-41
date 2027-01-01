@@ -1,0 +1,114 @@
+/**
+ * @jest-environment jsdom
+ *
+ * Without a network an edit of a task goes to the offline worker, which keeps
+ * it and answers 202. The change stays on screen; nothing is put back and
+ * nothing is said to have failed.
+ */
+import { act, createElement as h } from "react";
+
+import {
+  QueryClient,
+  QueryClientProvider,
+  onlineManager,
+} from "@tanstack/react-query";
+import { type Root, createRoot } from "react-dom/client";
+
+import type { V3Task } from "@/lib/needt3/map";
+import { qk } from "@/lib/needt3/query-keys";
+import { notify } from "@/lib/notifications";
+
+import { useUpdateTask } from "../tasks";
+
+(
+  globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
+
+jest.mock("@/lib/notifications", () => ({
+  notify: { error: jest.fn(), success: jest.fn(), info: jest.fn() },
+}));
+
+let client: QueryClient;
+let root: Root;
+let update: ReturnType<typeof useUpdateTask>;
+const answer = jest.fn();
+
+function mount(worker: boolean) {
+  Object.defineProperty(navigator, "serviceWorker", {
+    configurable: true,
+    value: worker ? { controller: {} } : undefined,
+  });
+  client = new QueryClient();
+  client.setQueryData(qk.tasks(), [
+    { id: "t1", title: "Tick me", done: false, status: "todo" } as V3Task,
+  ]);
+  root = createRoot(document.createElement("div"));
+  const Probe = () => {
+    update = useUpdateTask();
+    return null;
+  };
+  act(() => root.render(h(QueryClientProvider, { client }, h(Probe))));
+}
+const row = () => client.getQueryData<V3Task[]>(qk.tasks())![0];
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  onlineManager.setOnline(false);
+  answer.mockReturnValue({
+    status: 202,
+    body: { queued: true, offline: true, code: "SAVED_LOCALLY" },
+  });
+  global.fetch = jest.fn(async () => {
+    const { status, body } = answer();
+    return {
+      ok: status < 300,
+      status,
+      statusText: "",
+      headers: new Headers(),
+      text: async () => JSON.stringify(body),
+    };
+  }) as unknown as typeof fetch;
+});
+afterEach(() => {
+  act(() => root.unmount());
+  onlineManager.setOnline(true);
+});
+
+it("reaches the worker and stays on screen", async () => {
+  mount(true);
+  let result!: V3Task;
+  await act(async () => {
+    ({ result } = await update.mutateAsync({
+      id: "t1",
+      patch: { done: true },
+    }));
+  });
+  expect(global.fetch).toHaveBeenCalledTimes(1);
+  expect(row()).toMatchObject({ id: "t1", title: "Tick me", done: true });
+  expect(result).toMatchObject({ id: "t1", done: true });
+  expect(notify.error).not.toHaveBeenCalled();
+});
+
+it("a refusal still puts the row back and says so", async () => {
+  answer.mockReturnValue({
+    status: 503,
+    body: { queued: false, offline: true },
+  });
+  mount(true);
+  await act(async () => {
+    await update
+      .mutateAsync({ id: "t1", patch: { done: true } })
+      .catch(() => undefined);
+  });
+  expect(row().done).toBe(false);
+  expect(notify.error).toHaveBeenCalledTimes(1);
+});
+
+it("without the worker it waits for the network, as before", async () => {
+  mount(false);
+  await act(async () => {
+    void update.mutateAsync({ id: "t1", patch: { done: true } });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
+  expect(global.fetch).not.toHaveBeenCalled();
+});

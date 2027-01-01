@@ -159,6 +159,7 @@ export function useUpdateTask() {
     scope: [TASKS, [...qk.task("")].slice(0, 2)],
     label: "update the task",
     quiet: (error) => error instanceof RecurringAlreadyDoneError,
+    offline: (qc, { id }) => cachedTask(qc, id)!,
     inverse: (qc, { id, patch }) => {
       const cur = findListItem<V3Task>(qc, TASKS, id);
       return cur ? { id, patch: previousFields(cur, patch) } : null;

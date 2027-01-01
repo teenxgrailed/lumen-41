@@ -1,0 +1,1 @@
+- What you tick or change in a task without a network is now kept and sent later, also when you close or reload Needt. It used to be lost.
