@@ -1,5 +1,6 @@
+import { replanAfterEdit } from "@/services/scheduling/auto-reschedule";
+
 import { logger } from "@/lib/logger";
-import { enqueueEditReplan } from "@/lib/queue/enqueue";
 
 const LOG_SOURCE = "TaskReplan";
 
@@ -53,7 +54,7 @@ export function changesPlan(before: Row, after: Row): boolean {
  */
 export function replanAfter(userId: string, taskId: string) {
   const ask = async () => {
-    await enqueueEditReplan(userId, [taskId]);
+    await replanAfterEdit(userId, [taskId]);
   };
   // Async, so that even a failure to start the call cannot fail the write.
   void ask().catch((error: unknown) =>

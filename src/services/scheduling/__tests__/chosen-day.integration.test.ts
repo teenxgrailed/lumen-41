@@ -53,6 +53,14 @@ import { enqueueEditReplan } from "@/lib/queue/enqueue";
  * task without a time stays without one.
  * Run with SCHEDULING_INTEGRATION=1 and a migrated database.
  */
+/** The replan is asked for behind the write: wait until it was. */
+async function waitFor(count: () => number, wanted: number) {
+  for (let i = 0; i < 100 && count() < wanted; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  expect(count()).toBe(wanted);
+}
+
 const describeIntegration =
   process.env.SCHEDULING_INTEGRATION === "1" ? describe : describe.skip;
 
@@ -427,12 +435,20 @@ describeIntegration.each([
     const task = await typers[0][1]("Call Anna tomorrow");
     await run();
     jest.mocked(enqueueEditReplan).mockClear();
+    // Without the flag's row an edit queues nothing.
+    await change(task, { estimatedMinutes: 90 });
+    expect(enqueueEditReplan).not.toHaveBeenCalled();
+    await prisma.featureFlag.create({
+      data: { key: "auto_reschedule", enabled: true, rolloutPercentage: 100 },
+    });
     await change(task, { title: "Call Bob" });
     expect(enqueueEditReplan).not.toHaveBeenCalled();
     await change(task, { estimatedMinutes: 180 });
+    await waitFor(() => jest.mocked(enqueueEditReplan).mock.calls.length, 1);
     expect(enqueueEditReplan).toHaveBeenCalledWith(userId, [task.id]);
     await change(task, { done: true });
-    expect(enqueueEditReplan).toHaveBeenCalledTimes(2);
+    await waitFor(() => jest.mocked(enqueueEditReplan).mock.calls.length, 2);
+    await prisma.featureFlag.delete({ where: { key: "auto_reschedule" } });
   });
 
   it("an event in the person's own calendar follows a task the run moved", async () => {
