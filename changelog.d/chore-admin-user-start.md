@@ -1,0 +1,1 @@
+- Admin: `needt_admin_users` with a userId also says whether the person has a task of their own and an AI connected.
