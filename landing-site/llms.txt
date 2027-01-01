@@ -3,6 +3,7 @@
 > AI day planner: tasks, calendar, docs, moodboards and an AI agent in one place. Tasks get slots in your free time and the day rebuilds when plans move. Free plan; Pro $7/month or $59/year; Lifetime $149. Remote MCP server for your planner (every plan, Free included) at https://mcp.needt.app/mcp; a second address, https://use.needt.app/api/mcp, is the Agents hub.
 
 ## Product
+- Features: https://needt.app/features/ — tasks, calendar and docs on one screen, a tour of the app, devices, the agents board.
 - [Home](https://needt.app/)
 - [Pricing](https://needt.app/pricing/)
 - [Connect AI over MCP](https://needt.app/resources/mcp/)
