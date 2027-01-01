@@ -186,6 +186,14 @@ jobs:
           cp ../tools/.github/design-shots/seed-rich.ts .github/design-shots/seed-rich.ts
           npx tsx .github/design-shots/seed-rich.ts
 
+      - name: Finished setup and one task done today (throwaway database)
+        run: |
+          set -euo pipefail
+          U="(SELECT id FROM \"User\" WHERE email = '$PROBE_EMAIL')"
+          PGPASSWORD=needt psql -h localhost -U needt -d needt_test -v ON_ERROR_STOP=1 \
+            -c "UPDATE \"User\" SET \"onboardingCompletedAt\" = now() WHERE email = '$PROBE_EMAIL';" \
+            -c "UPDATE \"Task\" SET status = 'completed', \"completedAt\" = now() WHERE \"userId\" = $U AND title = 'Order boxes';"
+
       - name: Shots
         working-directory: app
         env:
