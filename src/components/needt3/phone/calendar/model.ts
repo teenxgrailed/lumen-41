@@ -8,7 +8,7 @@
  */
 import { type DaySummary, daySummary } from "@/lib/needt3/day-set";
 import { addDays, cvDur, dayLabel, daysBetween } from "@/lib/needt3/derive";
-import { isOverdue, standsOff } from "@/lib/needt3/task-day";
+import { isOverdue, overdueWithHour, standsOff } from "@/lib/needt3/task-day";
 
 import type { CalItem, CalTimed } from "../../calendar/blocks";
 import { c2Time, calDay, weekStart } from "../../calendar/layout";
@@ -205,7 +205,7 @@ export function itemLabel(b: CalItem) {
 /**
  * The day's tasks as this calendar draws them, counted: open ones on the day
  * of their hour, whatever day they were due, and the day's own without an hour.
- * Overdue ones are left out, as `calendarItems` leaves them.
+ * An overdue one counts when Needt gave it an hour, as `calendarItems` draws it.
  */
 export function standingOn<T extends Parameters<typeof daySummary>[0][number]>(
   tasks: readonly T[],
@@ -215,7 +215,10 @@ export function standingOn<T extends Parameters<typeof daySummary>[0][number]>(
 ): DaySummary<T> {
   const here = tasks.filter((t) => t.done || !standsOff(t, day));
   const byHour = here.filter(
-    (t) => !t.done && t.scheduledStart && !isOverdue(t, today)
+    (t) =>
+      !t.done &&
+      t.scheduledStart &&
+      (!isOverdue(t, today) || overdueWithHour(t, today))
   );
   return daySummary(
     here,
