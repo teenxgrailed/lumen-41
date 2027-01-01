@@ -5,6 +5,7 @@ import { getPage } from "@/services/pages/page-service";
 import { rescheduleRemindersSoon } from "@/services/reminders/reminders";
 import { checkStageLink, freeStageSteps } from "@/services/roadmap/stage-link";
 import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
+import { pairForPatch } from "@/services/scheduling/day-floor";
 import { deadlineForPatch } from "@/services/tasks/deadline";
 import { findTaskProjectMoveConflict } from "@/services/tasks/dependencies";
 import {
@@ -217,6 +218,9 @@ export async function updateTaskFields(input: {
   if (patch.dueDate !== undefined) updates.dueDate = patch.dueDate;
   const nextDeadline = deadlineForPatch(task, patch);
   if (nextDeadline !== undefined) updates.deadline = nextDeadline;
+  // Here a due date is a limit, also on a task typed in the app for a day.
+  const pair = pairForPatch(task, patch.dueDate, "limit");
+  if (pair !== undefined) updates.availableFrom = pair;
   if (patch.estimatedMinutes !== undefined) {
     updates.estimatedMinutes = patch.estimatedMinutes;
     updates.duration = patch.estimatedMinutes;
@@ -316,7 +320,11 @@ export async function updateTaskFields(input: {
     Object.assign(updates, placed);
     // The placed day becomes the due day, as in the app; an explicit dueDate
     // in the same write wins and the deadline is left alone.
-    if (dueDate && patch.dueDate === undefined) updates.dueDate = dueDate;
+    if (dueDate && patch.dueDate === undefined) {
+      updates.dueDate = dueDate;
+      const pair = pairForPatch(task, dueDate, "limit");
+      if (pair !== undefined) updates.availableFrom = pair;
+    }
   }
 
   const wasCompleted = task.status === TaskStatus.COMPLETED;

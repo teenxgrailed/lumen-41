@@ -2,6 +2,7 @@ import { sendConnectorWebhook } from "@/services/connectors/webhooks";
 import { movedToLaterDay } from "@/services/easy-start/moves";
 import { queueEasyStart } from "@/services/easy-start/queue";
 import { ideaPatchRefused } from "@/services/ideas/rules";
+import { pairForPatch } from "@/services/scheduling/day-floor";
 import {
   SPREAD_DEFAULT_DAYS,
   spreadAcrossDays,
@@ -465,6 +466,11 @@ export const taskUpdate = defineOp({
       if (due !== undefined) {
         data.dueDate = due;
         keys.push("dueDate");
+        const pair = pairForPatch(task, due, "limit");
+        if (pair !== undefined) {
+          data.availableFrom = pair;
+          keys.push("availableFrom");
+        }
       }
       // An explicit deadline wins; a moved due date drags an equal one along.
       const nextDeadline = deadlineForPatch(task, {
@@ -553,6 +559,11 @@ export const taskUpdate = defineOp({
         if (dueDate && input.dueDate === undefined) {
           data.dueDate = dueDate;
           keys.push("dueDate");
+          const pair = pairForPatch(task, dueDate, "limit");
+          if (pair !== undefined) {
+            data.availableFrom = pair;
+            keys.push("availableFrom");
+          }
         }
         frozen = plan.frozen;
       }
@@ -959,6 +970,7 @@ export const taskMoveToDay = defineOp({
       data.scheduledEnd = newDate(task.scheduledEnd.getTime() + shiftMs);
     } else {
       data.dueDate = startOfZonedDay(input.date, timeZone);
+      data.availableFrom = pairForPatch(task, data.dueDate as Date, "day");
     }
     // Always easy start: a move to a later day counts.
     const later = movedToLaterDay(
@@ -974,6 +986,7 @@ export const taskMoveToDay = defineOp({
       "scheduledStart",
       "scheduledEnd",
       "dueDate",
+      "availableFrom",
       ...(later ? (["rescheduleCount"] as const) : []),
     ]);
 
@@ -1445,6 +1458,7 @@ export const taskSpread = defineOp({
       const data: Prisma.TaskUncheckedUpdateInput = {};
       if (!input.notBefore || task.dueDate) {
         data.dueDate = dueDate;
+        data.availableFrom = pairForPatch(task, dueDate, "day");
         const deadline = deadlineForPatch(task, { dueDate });
         if (deadline !== undefined) data.deadline = deadline;
       }
@@ -1473,6 +1487,7 @@ export const taskSpread = defineOp({
       if (later) data.rescheduleCount = { increment: 1 };
       const fields = pickRestorable(task, [
         "dueDate",
+        "availableFrom",
         "deadline",
         "scheduledStart",
         "scheduledEnd",

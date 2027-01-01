@@ -11,6 +11,17 @@ import { act, createElement as h } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type Root, createRoot } from "react-dom/client";
 
+import {
+  composerDraft,
+  composerParse,
+} from "@/components/needt3/composer/parse";
+import {
+  datePatch,
+  timePatch,
+} from "@/components/needt3/dialogs/TaskDialogModel";
+import { mailTaskDraft } from "@/components/needt3/phone/mail/model";
+import { composeFromLine } from "@/components/needt3/phone/overlays/compose";
+
 import { discardBlankDoc, useCreateDoc } from "../docs";
 import { useCreateTask } from "../tasks";
 
@@ -100,6 +111,87 @@ describe("a task made in the app", () => {
       priorityLevel: "HIGH",
       priority: null,
       defaultReminders: false,
+    });
+  });
+});
+
+describe("who finds the time for a task made in the app", () => {
+  const sent = async (draft: Record<string, unknown>) => {
+    calls.length = 0;
+    await act(async () => {
+      await api.task!.mutateAsync({ draft: { title: "Call Anna", ...draft } });
+    });
+    return calls.find((c) => c.url === "/api/tasks")!.body!;
+  };
+  const line = (text: string) => {
+    const now = new Date(2027, 0, 4, 9);
+    const draft = composerDraft(composerParse(text, now), now, "task");
+    return draft.kind === "task" ? draft.task : {};
+  };
+
+  it("Needt, when it has a day and no clock: the card says Auto", async () => {
+    expect(await sent(line("call Anna"))).toMatchObject({
+      isAutoScheduled: true,
+    });
+    expect(await sent(line("call Anna friday 15 min"))).toMatchObject({
+      isAutoScheduled: true,
+    });
+    const mail = { id: "m1", subject: "Invoice", suggestedTask: null };
+    expect(
+      await sent(mailTaskDraft(mail, "today", "2027-01-04"))
+    ).toMatchObject({ isAutoScheduled: true });
+  });
+
+  it("Needt, for a line typed on the phone", async () => {
+    const now = new Date(2027, 0, 4, 9);
+    const typed = (text: string) =>
+      composeFromLine(text, now, "2027-01-04", [])!.draft;
+    expect(await sent(typed("call Anna"))).toMatchObject({
+      isAutoScheduled: true,
+    });
+    expect(await sent(typed("call Anna 15:00"))).toMatchObject({
+      scheduleLocked: true,
+    });
+    expect(calls.at(-1)?.body?.isAutoScheduled).not.toBe(true);
+  });
+
+  it("the person, when the line names a clock", async () => {
+    expect(await sent(line("call Anna 15:00"))).toMatchObject({
+      isAutoScheduled: false,
+      scheduleLocked: true,
+    });
+  });
+
+  it("nobody yet, for a task with no day", async () => {
+    expect(await sent({})).not.toHaveProperty("isAutoScheduled");
+    const mail = { id: "m1", subject: "Invoice", suggestedTask: null };
+    expect(
+      await sent(mailTaskDraft(mail, "later", "2027-01-04"))
+    ).not.toHaveProperty("isAutoScheduled");
+  });
+
+  it("nobody, after Someday or No time in the task window", async () => {
+    const today = "2027-01-04";
+    const timed = {
+      dueDate: today,
+      scheduledStart: `${today}T15:00`,
+      scheduledEnd: `${today}T15:30`,
+      estimatedMinutes: 30,
+      isFixed: true,
+      auto: false,
+    };
+    const someday = { ...timed, ...datePatch(timed, null, today) };
+    expect((await sent(someday)).isAutoScheduled).toBe(false);
+    const noTime = { ...timed, ...timePatch(timed, null, today) };
+    expect((await sent(noTime)).isAutoScheduled).toBe(false);
+    expect(await sent({ dueDate: today, noSlot: true })).not.toHaveProperty(
+      "isAutoScheduled"
+    );
+  });
+
+  it("whoever the caller names", async () => {
+    expect(await sent({ dueDate: "2027-01-04", auto: false })).toMatchObject({
+      isAutoScheduled: false,
     });
   });
 });

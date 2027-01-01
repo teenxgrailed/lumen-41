@@ -632,10 +632,18 @@ export function composerDraft(
     title: p.title,
     projectId,
     estimatedMinutes: est,
-    // The prototype files a deadline as the due day (App.jsx composerCreate).
-    dueDate: p.deadline?.day ?? day,
+    dueDate: day,
   };
-  if (p.deadline) task.deadline = p.deadline.day;
+  if (p.deadline) {
+    task.deadline = p.deadline.day;
+    /* "report by jan 8" names a limit and no day to do it on. The prototype
+       files it as the due day (App.jsx composerCreate); it is not one Needt
+       has to wait for. */
+    if (!pickedDay && !p.date) {
+      task.dueDate = p.deadline.day;
+      task.notBefore = null;
+    }
+  }
   if (timed) {
     const start = `${day}T${timed}`;
     task.scheduledStart = start;
