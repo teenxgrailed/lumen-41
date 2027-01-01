@@ -37,8 +37,20 @@ async function json<T>(res: Response): Promise<T> {
   return body as T;
 }
 
+export const NO_NETWORK_MESSAGE =
+  "No connection. Check your network and try again.";
+
+/** fetch, with words a person can use when the network is gone. */
+async function send(url: string, init?: RequestInit) {
+  try {
+    return await fetch(url, init);
+  } catch {
+    throw new Error(NO_NETWORK_MESSAGE);
+  }
+}
+
 const post = (url: string, body: unknown) =>
-  fetch(url, {
+  send(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -153,23 +165,16 @@ export async function startCheckout(
   return (await json<{ url: string }>(res)).url;
 }
 
+/** Throws when there was no answer: that is not "no way to sign in". */
 export async function signInProviders(): Promise<string[]> {
-  try {
-    const res = await fetch("/api/auth/providers");
-    if (!res.ok) return [];
-    return Object.keys((await res.json()) as Record<string, unknown>);
-  } catch {
-    return [];
-  }
+  const res = await send("/api/auth/providers");
+  return Object.keys(await json<Record<string, unknown>>(res));
 }
 
+/** Throws when there was no answer: that is not "sign-up is closed". */
 export async function publicSignupOpen(): Promise<boolean> {
-  try {
-    const res = await fetch("/api/auth/public-signup");
-    return Boolean(((await res.json()) as { enabled?: boolean }).enabled);
-  } catch {
-    return false;
-  }
+  const res = await send("/api/auth/public-signup");
+  return Boolean((await json<{ enabled?: boolean }>(res)).enabled);
 }
 
 export async function registerEmail(
