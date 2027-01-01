@@ -90,6 +90,7 @@ import {
   WeekLoad,
   WeekStats,
 } from "./HomeParts";
+import { HomeSetupCard } from "./HomeSetupCard";
 import {
   DayCount,
   MissedLine,
@@ -1151,6 +1152,8 @@ function DesktopHome({
                   )}
                 </div>
               ) : null}
+
+              {tab === "day" ? <HomeSetupCard className="hd-setup" /> : null}
 
               {dayFocus && blocks.weekByProject && tab === "day" ? (
                 <div className="hd-wp" data-hd-wp="">

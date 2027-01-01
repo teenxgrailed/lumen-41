@@ -1,0 +1,1 @@
+- Home shows a new account what is left to set up in one card: calendar, reminders, your AI and the Pro trial. A finished row disappears.

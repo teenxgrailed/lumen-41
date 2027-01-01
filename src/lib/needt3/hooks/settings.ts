@@ -34,6 +34,8 @@ export interface V3Settings {
   prefs: Record<string, unknown>;
   /** When the settings row was made (read-only): the account's age. */
   createdAt?: string | null;
+  /** When the account finished onboarding (read-only), or null: not yet. */
+  onboardingCompletedAt?: string | null;
   /** The owner of the row (read-only). */
   userId?: string;
 }
@@ -71,6 +73,10 @@ export function useSettings() {
             ? (row.prefs as Record<string, unknown>)
             : {},
         createdAt: typeof row.createdAt === "string" ? row.createdAt : null,
+        onboardingCompletedAt:
+          typeof row.onboardingCompletedAt === "string"
+            ? row.onboardingCompletedAt
+            : null,
         userId: typeof row.userId === "string" ? row.userId : undefined,
       } satisfies V3Settings;
     },
