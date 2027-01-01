@@ -1056,6 +1056,7 @@ export function PhoneHome({
               />
             </OverdueRow>
           ) : null}
+          <FoundUsRow blocked={reviewShown || nudge.show || finish.open} />
           {!folded && inboxRows.length ? (
             <PkSection title={copy.V2pHome.inbox}>
               <CappedRows list={inboxRows} render={(t) => row(t)} />
@@ -1076,7 +1077,6 @@ export function PhoneHome({
               </PkSection>
             </div>
           ) : null}
-          <FoundUsRow blocked={reviewShown || nudge.show || finish.open} />
           {v.doneToday.length ? (
             <PkSection
               title={copy.V2pHome.done_today}
