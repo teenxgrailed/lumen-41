@@ -102,6 +102,26 @@ describeIntegration("the onboarding commit on Postgres", () => {
     await prisma.$disconnect();
   });
 
+  it("the typed name becomes the account's, unless it has its own", async () => {
+    const nameAfter = async (label: string, before: string | null) => {
+      const a = await account(label);
+      await prisma.user.update({
+        where: { id: a.userId },
+        data: { name: before },
+      });
+      await commit(a, answers);
+      return (await prisma.user.findUnique({ where: { id: a.userId } }))?.name;
+    };
+    // Sign-up by email fills in the part before the "@".
+    await expect(
+      nameAfter("name-mail", `onboarding.${run}.name-mail`)
+    ).resolves.toBe("Sam");
+    await expect(nameAfter("name-none", null)).resolves.toBe("Sam");
+    await expect(nameAfter("name-own", "Samuel Berg")).resolves.toBe(
+      "Samuel Berg"
+    );
+  });
+
   it("writes once, keeps other preferences and replaces only its own rows", async () => {
     const a = await account("repeat");
 

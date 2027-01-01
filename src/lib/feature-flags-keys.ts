@@ -275,6 +275,26 @@ export const TRIAL_END_NOTICE = "trial_end_notice";
 export const PERSONAL_PRESETS_VISIBLE = "personal_presets_visible";
 
 /**
+ * "Connect your AI" offered once after onboarding (`/start/ai`): right away,
+ * or after the calendar step when one was picked. On for everybody since
+ * 01.01.2027; a kill switch. Off: onboarding ends as before.
+ */
+export const CONNECT_AI_OFFER = "connect_ai_offer";
+
+/**
+ * The plans screen of onboarding draws "Continue without a subscription" as a
+ * button the size of the main one instead of a small link. On for everybody
+ * since 01.01.2027; a kill switch.
+ */
+export const ONBOARDING_FREE_EXIT = "onboarding_free_exit";
+
+/**
+ * Home in the evening: with nothing open today, "Nothing open" gives way to
+ * the first task of tomorrow. On for everybody since 01.01.2027; a kill switch.
+ */
+export const HOME_EVENING_TOMORROW = "home_evening_tomorrow";
+
+/**
  * Flags whose reads may be served from the 30 s in-process cache
  * (`isFeatureEnabled`): plain rollout flags where a lag of 30 s is harmless.
  * It is an allowlist: a flag that is not listed here is read from the database
@@ -327,6 +347,9 @@ export const UNCACHED_FLAGS: ReadonlySet<string> = new Set([
   TRIAL_END_NOTICE,
   PERSONAL_PRESETS_VISIBLE,
   PROJECT_ROADMAP,
+  CONNECT_AI_OFFER,
+  ONBOARDING_FREE_EXIT,
+  HOME_EVENING_TOMORROW,
 ]);
 
 export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
@@ -373,6 +396,12 @@ export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
     "Roadmap: stage timeline (project, projects, goals), sidebar item, project tab and needt_roadmap_* tools (off until the owner turns it on).",
   [TRIAL_END_NOTICE]:
     "Mails each person once, 3 days before their trial ends: the date, then Free, nothing charged (on for everybody; kill switch).",
+  [CONNECT_AI_OFFER]:
+    "Offer to connect your AI once after onboarding, and no starter-game card for the first week (on for everybody; kill switch).",
+  [ONBOARDING_FREE_EXIT]:
+    "Onboarding plans screen: the way on without a subscription is a full button (on for everybody; kill switch).",
+  [HOME_EVENING_TOMORROW]:
+    "Home after 18:00 with nothing open today shows the first task of tomorrow (on for everybody; kill switch).",
   [WHATS_NEW_V2]:
     "What's new pop-ups v2: feature pop-ups, notification card, Remind me menu and the What's new settings block (off until the owner turns it on).",
   [PERSONAL_PRESETS_VISIBLE]:

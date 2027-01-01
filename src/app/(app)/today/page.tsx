@@ -6,7 +6,11 @@ import { HomeScreen } from "@/components/needt3/home/HomeScreen";
 import { OnboardingResumeProvider } from "@/components/needt3/home/OnboardingResumeBanner";
 
 import { getAuthOptions } from "@/lib/auth/auth-options";
-import { dayFocusEnabled, homeV2Enabled } from "@/lib/feature-flags";
+import {
+  dayFocusEnabled,
+  homeEveningEnabled,
+  homeV2Enabled,
+} from "@/lib/feature-flags";
 import { logger } from "@/lib/logger";
 import { sectionMetadata } from "@/lib/needt3/section-titles";
 import {
@@ -71,12 +75,28 @@ async function dayFocusFor(userId: string | undefined): Promise<boolean> {
   }
 }
 
+/** Tomorrow on an empty evening; a failed read keeps "Nothing open". */
+async function eveningFor(userId: string | undefined): Promise<boolean> {
+  if (!userId) return false;
+  try {
+    return await homeEveningEnabled(userId);
+  } catch (error) {
+    logger.warn(
+      "home_evening_tomorrow flag read failed",
+      { error: error instanceof Error ? error.message : String(error) },
+      LOG_SOURCE
+    );
+    return false;
+  }
+}
+
 export default async function TodayPage() {
   const session = await getServerSession(await getAuthOptions());
-  const [guard, v2, dayFocus] = await Promise.all([
+  const [guard, v2, dayFocus, evening] = await Promise.all([
     guardFor(session?.user?.id),
     homeV2For(session?.user?.id),
     dayFocusFor(session?.user?.id),
+    eveningFor(session?.user?.id),
   ]);
   // Once: the resolver leaves a cookie, and the next visit gets the banner.
   if (guard.kind === "redirect") redirect(guard.to);
@@ -84,7 +104,7 @@ export default async function TodayPage() {
     <OnboardingResumeProvider
       href={guard.kind === "banner" ? guard.href : null}
     >
-      <HomeScreen v2={v2} dayFocus={dayFocus} />
+      <HomeScreen v2={v2} dayFocus={dayFocus} evening={evening} />
     </OnboardingResumeProvider>
   );
 }

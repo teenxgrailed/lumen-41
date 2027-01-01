@@ -1,0 +1,1 @@
+- Privacy Notice: what an AI app you connect to Needt, such as Claude or ChatGPT, can read and change, who receives the data and how to stop it.

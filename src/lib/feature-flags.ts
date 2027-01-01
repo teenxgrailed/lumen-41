@@ -16,6 +16,7 @@ import {
   HABITS_CARDS_V1,
   HABITS_QUIT,
   HABIT_EVENING_PUSH,
+  HOME_EVENING_TOMORROW,
   HOME_V2,
   IDEA_CARDS,
   PERSONAL_PRESETS_VISIBLE,
@@ -353,4 +354,9 @@ export async function ideaCardsEnabled(
     );
     return false;
   }
+}
+
+/** Tomorrow's first task on an empty evening Home (`HOME_EVENING_TOMORROW`). */
+export async function homeEveningEnabled(userId: string) {
+  return isFeatureEnabled(HOME_EVENING_TOMORROW, userId);
 }

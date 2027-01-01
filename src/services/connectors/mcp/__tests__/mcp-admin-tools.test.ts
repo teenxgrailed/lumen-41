@@ -74,6 +74,9 @@ jest.mock("@/services/admin/cohort", () => ({
     to: "2026-12-31",
     signups: 22,
   }),
+  getAdminUserStart: jest
+    .fn()
+    .mockResolvedValue({ hasOwnTask: true, aiConnected: false }),
 }));
 jest.mock("@/services/admin/hidden-calendar-events", () => ({
   getAdminHiddenCalendarEvents: jest.fn().mockResolvedValue({ events: {} }),
