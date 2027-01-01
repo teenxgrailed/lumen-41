@@ -282,8 +282,7 @@ export function FocusControl({
               textWrap: "pretty",
             }}
           >
-            The scheduler will not place anything inside the session, and the
-            mark up there stops breathing until it ends.
+            The mark up there stops breathing until the session ends.
           </p>
         </div>
       </div>

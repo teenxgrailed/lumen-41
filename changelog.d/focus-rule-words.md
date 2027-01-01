@@ -1,0 +1,1 @@
+- Focus: the window no longer says that the scheduler keeps clear of a session; it does not.
