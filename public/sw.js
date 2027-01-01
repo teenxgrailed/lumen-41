@@ -654,6 +654,7 @@ async function dropRefused() {
     if (item.scopeKey === key && isRefusedEdit(item))
       await deleteItem(db, STORE_QUEUE, item.id);
   await broadcastQueueState();
+}
 
 /** How many changes of the person who is signed in have not been sent. */
 async function waitingCount() {
