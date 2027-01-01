@@ -132,6 +132,7 @@ type DbTaskWithRelations = {
   scheduleId: string | null;
   noSlot?: boolean;
   scheduleScore: number | null;
+  placedEstimate?: number | null;
   lastScheduled: Date | null;
   scheduleLocked: boolean;
   availableFrom: Date | null;
@@ -204,6 +205,35 @@ function convertDbTaskToTaskWithRelations(
         }
       : null,
   };
+}
+
+/** The person's estimate of a row, as the engine reads it. */
+function estimateOf(task: DbTaskWithRelations): number {
+  return task.estLikely ?? task.estimatedMinutes ?? task.duration ?? 30;
+}
+
+/** The blocks the row holds; the row's own times when the blocks disagree. */
+function placedSpans(task: DbTaskWithRelations) {
+  const { scheduledStart, scheduledEnd } = task;
+  if (!scheduledStart || !scheduledEnd) return [];
+  const blocks = [...(task.scheduledBlocks ?? [])].sort(
+    (a, b) => a.start.getTime() - b.start.getTime()
+  );
+  return blocks[0]?.start.getTime() === scheduledStart.getTime()
+    ? blocks.map(({ start, end, chunkIndex, chunkCount }) => ({
+        start,
+        end,
+        chunkIndex,
+        chunkCount,
+      }))
+    : [
+        {
+          start: scheduledStart,
+          end: scheduledEnd,
+          chunkIndex: 0,
+          chunkCount: 1,
+        },
+      ];
 }
 
 /** The limit a task has beside the day chosen for it; a repeat and a habit have none. */
@@ -359,7 +389,7 @@ function summarizeSchedule(result: ScheduleResult) {
  */
 export function scheduleAllTasksForUserDetailed(
   userId: string,
-  options: { workspaceId?: string } = {}
+  options: { workspaceId?: string; keepPlaced?: boolean } = {}
 ): Promise<{ tasks: TaskWithRelations[]; scheduleResult: ScheduleResult }> {
   return withUserScheduleLock(userId, () =>
     scheduleAllTasksForUserLocked(userId, options)
@@ -374,6 +404,8 @@ export interface SchedulePlan {
   movableIds: string[];
   /** Tasks the plan's limit cuts: they lose the time they have. */
   cutIds: string[];
+  /** With `keepPlaced`: tasks left where they are. */
+  keptIds?: string[];
   result: ScheduleResult;
 }
 
@@ -388,6 +420,12 @@ export interface AssumedRun {
 
 export interface PlanOptions {
   workspaceId?: string;
+  /**
+   * A run the person did not ask for: future places that still hold stay
+   * (engine `keepPlaced`). "Plan my day" and schedule-all pressed by hand do
+   * not set it.
+   */
+  keepPlaced?: boolean;
   /** Plan as of this moment instead of the clock. Previews only. */
   now?: Date;
   /** Plan as if this run had been written. Previews only. */
@@ -410,6 +448,7 @@ function asWritten(
       ...task,
       scheduledStart: first?.start ?? null,
       scheduledEnd: first?.end ?? null,
+      placedEstimate: first ? estimateOf(task) : task.placedEstimate,
       lastScheduled: first ? run.at : task.lastScheduled,
       scheduledBlocks: blocks.map((block) => ({
         ...block,
@@ -675,7 +714,14 @@ async function computePlan(userId: string, options: PlanOptions) {
         timeZone
       ),
       wholeDayScheduleId: wholeDayOf(task),
+      ...(options.keepPlaced
+        ? {
+            placed: placedSpans(task),
+            placedEstimate: task.placedEstimate,
+          }
+        : {}),
     })),
+    keepPlaced: options.keepPlaced,
     busyBlocks: [
       ...busyEvents.map(
         (event): CalendarBusyBlock => ({
@@ -762,10 +808,22 @@ async function computePlan(userId: string, options: PlanOptions) {
       }
     : guarded;
 
+  // A task left where it is is not the run's to write.
+  const kept = new Set(engineResult.keptIds);
   const movableIds = dbTasks
-    .filter((task) => !task.scheduleLocked && !task.isFrozen)
+    .filter(
+      (task) => !task.scheduleLocked && !task.isFrozen && !kept.has(task.id)
+    )
     .map((task) => task.id);
-  return { now, timeZone, dbTasks, movableIds, cutIds, result };
+  return {
+    now,
+    timeZone,
+    dbTasks,
+    movableIds,
+    cutIds,
+    keptIds: engineResult.keptIds,
+    result,
+  };
 }
 
 /** The run `scheduleAllTasksForUser` would make now, returned not written. */
@@ -773,22 +831,21 @@ export async function planScheduleForUser(
   userId: string,
   options: PlanOptions = {}
 ): Promise<SchedulePlan> {
-  const { now, timeZone, movableIds, cutIds, result } = await computePlan(
-    userId,
-    options
-  );
-  return { now, timeZone, movableIds, cutIds, result };
+  const { now, timeZone, movableIds, cutIds, keptIds, result } =
+    await computePlan(userId, options);
+  return { now, timeZone, movableIds, cutIds, keptIds, result };
 }
 
 async function scheduleAllTasksForUserLocked(
   userId: string,
-  options: { workspaceId?: string }
+  options: { workspaceId?: string; keepPlaced?: boolean }
 ): Promise<{ tasks: TaskWithRelations[]; scheduleResult: ScheduleResult }> {
   try {
     logger.info("Starting task scheduling for user", { userId }, LOG_SOURCE);
 
-    const { now, timeZone, dbTasks, movableIds, cutIds, result } =
+    const { now, timeZone, dbTasks, movableIds, cutIds, keptIds, result } =
       await computePlan(userId, options);
+    const kept = new Set(keptIds);
 
     if (cutIds.length > 0) {
       await prisma.task.updateMany({
@@ -847,6 +904,8 @@ async function scheduleAllTasksForUserLocked(
             task.source === HABIT_TASK_SOURCE &&
             !task.scheduleLocked &&
             !task.isFrozen &&
+            // Left where it is (`keepPlaced`): it has its hour, and no block here.
+            !kept.has(task.id) &&
             task.noSlot !== noSlot &&
             firstBlockByTask.has(task.id) !== noSlot
         )
@@ -869,6 +928,9 @@ async function scheduleAllTasksForUserLocked(
         )
         .map((task) => [task.id, task.scheduledStart as Date])
     );
+    const estimates = new Map(
+      dbTasks.map((task) => [task.id, estimateOf(task)])
+    );
     const written = await Promise.all(
       [...firstBlockByTask.values()].map(async (block) => {
         const before = previousStart.get(block.taskId);
@@ -882,6 +944,7 @@ async function scheduleAllTasksForUserLocked(
             isAutoScheduled: true,
             autoScheduled: true,
             scheduleScore: 1,
+            placedEstimate: estimates.get(block.taskId),
             scheduleAtRisk: atRiskIds.has(block.taskId),
             lastScheduled: now,
             ...(movedDay ? { rescheduleCount: { increment: 1 } } : {}),
@@ -988,7 +1051,7 @@ async function scheduleAllTasksForUserLocked(
 
 export async function scheduleAllTasksForUser(
   userId: string,
-  options: { workspaceId?: string } = {}
+  options: { workspaceId?: string; keepPlaced?: boolean } = {}
 ): Promise<TaskWithRelations[]> {
   const { tasks } = await scheduleAllTasksForUserDetailed(userId, options);
   return tasks;
