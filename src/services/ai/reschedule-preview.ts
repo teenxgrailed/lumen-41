@@ -4,7 +4,6 @@ import {
   blockingEventWhere,
   resolveBusyFeedIds,
 } from "@/services/scheduling/busy-feeds";
-import "@/services/scheduling/held-busy";
 import {
   type ScopedReplanSkipReason,
   overlaps,
