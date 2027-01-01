@@ -459,7 +459,10 @@ describeIntegration.each([
 
     await patch(id, { isActive: false });
     expect(await days()).toEqual([]);
-    expect((await run()).tasks.filter((t) => t.habitId)).toEqual([]);
+    await run();
+    expect(
+      await rows({ isArchived: true, scheduledStart: { not: null } })
+    ).toEqual([]);
     // Renamed while paused: the day with the person's own name keeps it.
     await patch(id, { title: "Weights", at: "19:00" });
     expect(await days()).toEqual([]);
