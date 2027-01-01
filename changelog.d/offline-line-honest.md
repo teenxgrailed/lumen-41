@@ -1,0 +1,1 @@
+- Without a network Needt no longer says "changes kept" about changes that only the open page holds. It asks you to keep Needt open until you are back online.

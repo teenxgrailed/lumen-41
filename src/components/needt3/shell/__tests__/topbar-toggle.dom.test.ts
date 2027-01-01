@@ -39,6 +39,7 @@ jest.mock("../../sync/useMutationHealth", () => ({
     failedMutations: 0,
     retry: jest.fn(),
   }),
+  useHeldInTab: () => 0,
 }));
 jest.mock("../../document/DocTopRight", () => ({
   DocTopRight: () => null,

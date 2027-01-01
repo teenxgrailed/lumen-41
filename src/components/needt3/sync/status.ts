@@ -8,6 +8,8 @@ export interface SyncInput {
   queued: number | null;
   /** Mutations in flight. */
   mutating: number;
+  /** Mutations waiting for the network in this tab alone; a reload loses them. */
+  held?: number;
   /** Mutations whose last run failed and that nothing newer has replaced. */
   failedMutations: number;
   source: SyncSource | null;
@@ -33,17 +35,30 @@ export function changesLabel(n: number) {
 /** One answer from the global queue and the open document's provider. */
 export function deriveSyncStatus(input: SyncInput): SyncView {
   const { online, queued, mutating, failedMutations, source } = input;
+  const held = input.held ?? 0;
   const queuedN = queued && queued > 0 ? queued : 0;
   if (!online) {
     const drafted = source?.save === "offline" || source?.save === "failed";
+    // "Kept" is true of the worker's queue and of a document's own draft. A
+    // write held by the open tab is neither.
+    const kept = queuedN > 0 || Boolean(source?.save || source?.collab);
+    const waiting = queuedN + held;
     return {
       kind: "offline",
-      label: "Offline — changes kept",
+      label: held
+        ? "Offline — keep this tab open"
+        : kept
+          ? "Offline — changes kept"
+          : "Offline",
       title: "Offline",
-      waiting: queuedN ? `${changesLabel(queuedN)} waiting` : null,
-      detail: drafted
-        ? "Draft kept on this device. It syncs when you are back online."
-        : "You can keep working. Edits sync when you are back online.",
+      waiting: waiting ? `${changesLabel(waiting)} waiting` : null,
+      detail: held
+        ? "Keep this tab open until you are back online, or changes are lost."
+        : drafted
+          ? "Draft kept on this device. It syncs when you are back online."
+          : kept
+            ? "You can keep working. Edits sync when you are back online."
+            : "Changes sync when you are back online. Keep this tab open until then.",
       retryable: false,
     };
   }
