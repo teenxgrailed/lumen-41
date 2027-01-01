@@ -1,3 +1,5 @@
+import type { Prisma } from "@prisma/client";
+
 import { prisma } from "@/lib/prisma";
 import { openTaskWhere } from "@/lib/tasks/open-task";
 
@@ -21,10 +23,11 @@ export function parseFeedIdList(value: string | null | undefined): string[] {
  */
 export async function resolveBusyFeedIds(
   userId: string,
-  excludedCalendars?: string | null
+  excludedCalendars?: string | null,
+  client: typeof prisma | Prisma.TransactionClient = prisma
 ): Promise<string[]> {
   const excluded = new Set(parseFeedIdList(excludedCalendars));
-  const feeds = await prisma.calendarFeed.findMany({
+  const feeds = await client.calendarFeed.findMany({
     where: { userId, enabled: true },
     select: { id: true, type: true },
   });
@@ -47,9 +50,10 @@ export const blockingEventWhere = {
  * The synced copy of such an event is an echo of the task, not a commitment.
  */
 export async function pushedBlockExternalIds(
-  userId: string
+  userId: string,
+  client: typeof prisma | Prisma.TransactionClient = prisma
 ): Promise<Set<string>> {
-  const pushed = await prisma.task.findMany({
+  const pushed = await client.task.findMany({
     where: { userId, ...openTaskWhere(), blockEventId: { not: null } },
     select: { blockEventId: true },
   });
