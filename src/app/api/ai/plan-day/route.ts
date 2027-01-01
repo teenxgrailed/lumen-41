@@ -46,6 +46,7 @@ export async function POST(request: NextRequest) {
         userId: auth.userId,
         workspace: auth.workspace!,
         actor: "user",
+        takeDue: true,
       })
     );
   } catch (error) {

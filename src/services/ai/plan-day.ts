@@ -60,6 +60,8 @@ function plural(n: number, one: string, many: string) {
 export function summarizePlan(input: {
   changes: PlanChange[];
   unplaced: Array<{ taskId: string; title: string }>;
+  /** Due tasks this run did not take on, because it takes a few at a time. */
+  left?: number;
   timeZone: string;
   now?: Date;
 }): PlanSummary {
@@ -103,11 +105,12 @@ export function summarizePlan(input: {
   if (!headline) {
     headline = input.unplaced.length
       ? "Nothing new fit"
-      : "Nothing to place. Tasks with Auto-schedule on get a time here";
+      : "Nothing to place. Every task Needt plans has a time";
   }
   if (input.unplaced.length) {
     headline += `. ${plural(input.unplaced.length, "task", "tasks")} did not fit`;
   }
+  if (input.left) headline += `. ${input.left} more to plan, press again`;
   return {
     placed,
     moved,
@@ -140,17 +143,19 @@ export async function planMyDay(input: {
   workspace: WorkspaceAccess;
   actor: "user" | "agent";
   runId?: string | null;
+  /** The person pressed the button: also take their due tasks nobody planned. */
+  takeDue?: boolean;
 }): Promise<PlanDayResult> {
-  const run = await runOp<{ changes: PlanChange[] }>(
-    "schedule.auto",
-    {},
-    {
-      userId: input.userId,
-      workspace: input.workspace,
-      actor: input.actor,
-      runId: input.runId ?? null,
-    }
-  );
+  const run = await runOp<{
+    changes: PlanChange[];
+    takenTaskIds: string[];
+    leftWithoutPlanning: number;
+  }>("schedule.auto", input.takeDue ? { takeDue: true } : {}, {
+    userId: input.userId,
+    workspace: input.workspace,
+    actor: input.actor,
+    runId: input.runId ?? null,
+  });
   const [unplaced, timeZone] = await Promise.all([
     unplacedTasks(input.userId, input.workspace),
     userTimeZone(prisma, input.userId),
@@ -158,9 +163,12 @@ export async function planMyDay(input: {
   const summary = summarizePlan({
     changes: run.result.changes,
     unplaced,
+    left: run.result.leftWithoutPlanning,
     timeZone,
   });
-  const changedAnything = summary.items.length > 0;
+  // A task taken on that found no room is a change too: Undo lets go of it.
+  const changedAnything =
+    summary.items.length > 0 || run.result.takenTaskIds.length > 0;
   return {
     ...summary,
     actionId: changedAnything ? run.actionId : null,

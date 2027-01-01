@@ -1,0 +1,1 @@
+- Plan my day now also takes your tasks for today and earlier days that had no time, up to ten at a press. Undo puts them back.
