@@ -177,6 +177,14 @@ export const PERIODIC_JOBS: readonly PeriodicJob[] = [
   job("oauth-cleanup-sweep", "oauthCleanup", every(HOUR), "sweep-oauth", {
     kind: "sweep",
   }),
+  // 02:30 UTC: expired logs, idempotency records and old scheduling runs.
+  job(
+    "daily-cleanup",
+    "accountLifecycle",
+    daily("30 2 * * *"),
+    "cleanup-expired-rows",
+    { kind: "cleanup" }
+  ),
   job(
     "account-lifecycle-sweep",
     "accountLifecycle",

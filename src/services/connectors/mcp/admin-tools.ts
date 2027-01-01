@@ -4,7 +4,7 @@ import { getAdminDelivery } from "@/services/admin/delivery";
 import { listAdminFeatureFlags } from "@/services/admin/feature-flags";
 import { getAdminGrowth } from "@/services/admin/growth";
 import { getAdminHiddenCalendarEvents } from "@/services/admin/hidden-calendar-events";
-import { queryAdminLogs } from "@/services/admin/logs";
+import { queryAdminLogs, queryLogSummary } from "@/services/admin/logs";
 import { getAdminOperations } from "@/services/admin/operations";
 import {
   getAdminOverview,
@@ -515,7 +515,7 @@ export const ADMIN_TOOLS: McpTool[] = [
   defineAdminTool({
     name: "needt_admin_logs",
     description:
-      "Admin only, read only. kind app (default): the application log the admin log viewer shows, newest first, filter by level (ERROR, WARN, INFO, DEBUG), source, text and from/to (ISO time); secret-looking metadata keys are dropped. kind audit: the admin audit log (who changed which account, and MCP admin reads). kind jobs: what Operations shows — queue depth, cron state, last good run per source, recent failed scheduling runs, which services are configured. Paged, at most 50 rows. Needs needt.admin.read.",
+      "Admin only, read only. kind app (default): the application log the admin log viewer shows, newest first, filter by level (ERROR, WARN, INFO, DEBUG), source, text and from/to (ISO time); secret-looking metadata keys are dropped. kind audit: the admin audit log (who changed which account, and MCP admin reads). kind jobs: what Operations shows — queue depth, cron state, last good run per source, recent failed scheduling runs, which services are configured. kind summary: what the daily cleanup has removed from the application log, as counts by day, level, source and kind of message (no text about anyone), filter by level, source, from/to. Paged, at most 50 rows. Needs needt.admin.read.",
     annotations: {
       title: "Admin logs",
       readOnlyHint: true,
@@ -525,7 +525,7 @@ export const ADMIN_TOOLS: McpTool[] = [
     scopes: adminScopes,
     input: z
       .object({
-        kind: z.enum(["app", "audit", "jobs"]).optional(),
+        kind: z.enum(["app", "audit", "jobs", "summary"]).optional(),
         level: z.enum(["ERROR", "WARN", "INFO", "DEBUG"]).optional(),
         source: z.string().max(120).optional(),
         search: z.string().max(200).optional(),
@@ -543,6 +543,19 @@ export const ADMIN_TOOLS: McpTool[] = [
         "needt_admin_logs",
         { kind, level: args.level ?? null, page },
         async () => {
+          if (kind === "summary") {
+            return {
+              kind,
+              ...(await queryLogSummary({
+                level: args.level,
+                source: args.source,
+                from: args.from ? newDate(args.from) : undefined,
+                to: args.to ? newDate(args.to) : undefined,
+                page,
+                limit,
+              })),
+            };
+          }
           if (kind === "jobs") {
             const ops = await getAdminOperations();
             return {
