@@ -87,7 +87,7 @@ function SetupRows({ className }: { className?: string }) {
     turnOn && {
       id: "reminders",
       title: "Reminders",
-      line: "Five minutes before each task",
+      line: "A nudge before a task starts",
       button: "Turn on",
       label: "Turn on reminders",
       run: turnOn.onClick,
