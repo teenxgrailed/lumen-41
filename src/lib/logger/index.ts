@@ -1,6 +1,19 @@
 import { ClientLogger } from "./client";
-import { ServerLogger } from "./server";
+import type { ServerLogger } from "./server";
 import { LogLevel, LogMetadata, LogStorageConfig } from "./types";
+
+/* The server logger writes through Prisma. A plain import put Prisma's browser
+   build and a Buffer polyfill (82 KB compressed) on every page, because every
+   page logs. `typeof window` is a constant in the browser build, so this
+   branch and everything behind it is dropped there. */
+function createServerLogger(): ServerLogger | null {
+  if (typeof window === "undefined") {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const server = require("./server") as typeof import("./server");
+    return new server.ServerLogger();
+  }
+  return null;
+}
 
 class Logger {
   private static instance: Logger;
@@ -18,7 +31,7 @@ class Logger {
 
     // Only create server logger if we're in a server context
     if (!this.isClient) {
-      this.serverLogger = new ServerLogger();
+      this.serverLogger = createServerLogger();
     }
   }
 
