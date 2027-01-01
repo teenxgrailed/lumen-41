@@ -864,7 +864,7 @@ describe("focus modes", () => {
       await pick(mode);
       expect(usePaywallStore.getState()).toMatchObject({
         open: true,
-        feature: "Focus modes",
+        feature: mode === "TIMEOUT" ? "Timeout" : "Deep Focus",
       });
       expect(q(`[data-fc-seg='${mode}']`)?.getAttribute("aria-checked")).toBe(
         "false"

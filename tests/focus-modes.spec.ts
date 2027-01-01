@@ -64,7 +64,10 @@ test("on Free the strict modes open the paywall", async ({ page }) => {
   await expect(page.locator("[data-fc-mode] [data-pro-badge]")).toBeVisible();
   await mode(page, "Deep Focus").click();
   await expect(
-    page.getByRole("dialog").filter({ hasText: "Focus modes" }).last()
+    page
+      .getByRole("dialog")
+      .filter({ hasText: "Deep Focus is part of Pro" })
+      .last()
   ).toBeVisible();
   await expect(mode(page, "Normal")).toHaveAttribute("aria-checked", "true");
 });

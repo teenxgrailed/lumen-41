@@ -305,7 +305,11 @@ function FcSetup({ ctl }: { ctl: FocusController }) {
           <span className="fc-label">
             {copy.modeLabel}{" "}
             {pro ? null : (
-              <ProBadge size="sm" locked feature={copy.PRO_MODES} />
+              <ProBadge
+                size="sm"
+                locked
+                feature={copy.modeName("DEEP_FOCUS")}
+              />
             )}
           </span>
           {/* The row keeps the switch its own width, as Length's does. */}
@@ -316,7 +320,7 @@ function FcSetup({ ctl }: { ctl: FocusController }) {
               onChange={(strictness) => {
                 const pick = () => setDraft({ strictness });
                 if (strictness === "NORMAL") pick();
-                else proGuard(pro, copy.PRO_MODES, pick);
+                else proGuard(pro, copy.modeName(strictness), pick);
               }}
               label={copy.modeLabel}
             />

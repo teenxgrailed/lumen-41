@@ -42,12 +42,14 @@ export const focusedSoFar = (dur: string | null) =>
 
 /* How hard the session is to leave (Pro: Timeout and Deep Focus). */
 export const modeLabel = "Mode";
-export const PRO_MODES = "Focus modes";
 export const modes: readonly (readonly [FocusStrictness, string])[] = [
   ["NORMAL", "Normal"],
   ["TIMEOUT", "Timeout"],
   ["DEEP_FOCUS", "Deep Focus"],
 ];
+/** The name the paywall unlocks: "Deep Focus is part of Pro". */
+export const modeName = (mode: FocusStrictness) =>
+  modes.find(([v]) => v === mode)![1];
 export const modeNotes: Record<FocusStrictness, string> = {
   NORMAL: "End it whenever you like.",
   TIMEOUT: "Ending early takes a short wait.",
@@ -56,9 +58,7 @@ export const modeNotes: Record<FocusStrictness, string> = {
 export const LOCKED = "Deep Focus: locked until the time runs out.";
 /** "In focus · Timeout"; a Normal session reads as it always has. */
 export const withMode = (kicker: string, mode: FocusStrictness) =>
-  mode === "NORMAL"
-    ? kicker
-    : `${kicker} · ${modes.find(([v]) => v === mode)![1]}`;
+  mode === "NORMAL" ? kicker : `${kicker} · ${modeName(mode)}`;
 export const endSessionIn = (seconds: number) => `${endSession} · ${seconds} s`;
 
 /* The Done ask after a session on a task. */
