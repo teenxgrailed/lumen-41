@@ -5,6 +5,7 @@ import { FiExternalLink } from "react-icons/fi";
 import { useStoreDistribution } from "@/lib/use-store-distribution";
 
 import { CopyRow, TokenStep } from "./AiSetup";
+import { ApiWebhook } from "./ApiWebhook";
 import { strings } from "./strings";
 import type { McpConnect } from "./useMcpConnect";
 
@@ -13,8 +14,9 @@ export const API_DOCS_URL = "https://needt.app/resources/api/";
 
 /**
  * What the "Needt API" tile opens: where a person makes a personal access
- * token (`POST /api/connector-settings`), the MCP address to point a client at,
- * and the connector API docs. Shared by the desktop sheet and the phone sheet.
+ * token (`POST /api/personal-tokens`), the MCP address to point a client at,
+ * the webhook address, and the connector API docs. Shared by the desktop sheet
+ * and the phone sheet.
  */
 export function ApiAccess({ mcp }: { mcp: McpConnect }) {
   const store = useStoreDistribution();
@@ -50,6 +52,7 @@ export function ApiAccess({ mcp }: { mcp: McpConnect }) {
           </div>
         </li>
       </ol>
+      <ApiWebhook />
       {/* The docs live on the website: a store build links nowhere off the app. */}
       {store ? null : (
         <a
