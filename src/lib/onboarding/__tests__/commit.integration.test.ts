@@ -1,3 +1,7 @@
+import {
+  claimConnectAiOffer,
+  planConnectAiOffer,
+} from "@/services/onboarding/connect-ai-offer";
 import { WorkspaceKind, WorkspaceRole } from "@prisma/client";
 
 import type { WorkspaceAccess } from "@/lib/auth/workspace-auth";
@@ -120,7 +124,7 @@ describeIntegration("the onboarding commit on Postgres", () => {
     await expect(nameAfter("name-own", "Samuel Berg")).resolves.toBe(
       "Samuel Berg"
     );
-  });
+  }, 120_000);
 
   it("writes once, keeps other preferences and replaces only its own rows", async () => {
     const a = await account("repeat");
@@ -159,6 +163,33 @@ describeIntegration("the onboarding commit on Postgres", () => {
     expect(again.tasks).toBeGreaterThan(0);
     expect(await taskIds(a.userId)).toHaveLength(again.tasks);
     expect(await habitIds(a.userId)).toEqual(habits);
+  }, 120_000);
+
+  it("offers the AI screen at the end though the week was written on the gift", async () => {
+    /* What the commit route does with every write. */
+    const write = async (a: Account, value: OnboardingAnswers) => {
+      const result = await commit(a, value);
+      await prisma.user.updateMany({
+        where: { id: a.userId, onboardingCompletedAt: null },
+        data: { onboardingCompletedAt: now },
+      });
+      return planConnectAiOffer(a.userId, {
+        calendarChosen: value.calendars.length > 0,
+        firstWeek: result.firstWeek,
+      });
+    };
+    for (const [label, last] of [
+      ["offer-same", answers],
+      ["offer-changed", other],
+    ] as const) {
+      const a = await account(label);
+      await expect(write(a, answers)).resolves.toBe(true);
+      await expect(write(a, last)).resolves.toBe(true);
+      await expect(claimConnectAiOffer(a.userId)).resolves.toBe(true);
+      // Shown once: writing again never brings it back.
+      await expect(write(a, last)).resolves.toBe(false);
+      await expect(claimConnectAiOffer(a.userId)).resolves.toBe(false);
+    }
   }, 120_000);
 
   it("writes one week for two commits at the same moment", async () => {
