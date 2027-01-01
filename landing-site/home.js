@@ -7,10 +7,15 @@
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+  /* The app's Inter for the rebuilt screens (and the sky picture) only after everything above has loaded. */
+  const late = () => setTimeout(() => document.documentElement.classList.add("app-font"), 200);
+  if (document.readyState === "complete") late(); else addEventListener("load", late);
+
   /* ── Motion ─────────────────────────────────────────── */
   const press = async (s) => { await wait(1500); s.classList.add("is-press"); await wait(260); s.classList.remove("is-press"); s.classList.add("is-done"); };
   const play = {
     top: (s) => s.classList.add("is-in"),
+    claude: () => {},
     planner: async (s) => { await wait(900); s.classList.add("is-done"); },
     agents: press,
     mail: press,
@@ -37,11 +42,11 @@
   /* ── Copy the connector address ─────────────────────── */
   $$("[data-copy]").forEach((b) => {
     if (!navigator.clipboard) return; b.hidden = false;
-    b.addEventListener("click", async () => { try { await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent); b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1600); } catch (_) {} });
+    b.addEventListener("click", async () => { try { await navigator.clipboard.writeText(document.getElementById(b.dataset.copy).textContent); const t = $("span", b); t.textContent = "Copied"; setTimeout(() => (t.textContent = "Copy"), 1600); } catch (_) {} });
   });
 
   /* ── Section switcher: every name is visible, the current one is filled ── */
-  const items = [["top", "Top"], ["planner", "Planner"], ["agents", "Agents"], ["mail", "Mail"], ["memory", "Memory"], ["focus", "Focus"], ["budget", "Budget"], ["integrations", "Integrations"], ["start", "Start"]]
+  const items = [["top", "Top"], ["claude", "Claude"], ["planner", "Planner"], ["agents", "Agents"], ["mail", "Mail"], ["memory", "Memory"], ["focus", "Focus"], ["budget", "Budget"], ["integrations", "Integrations"], ["start", "Start"]]
     .map(([id, label]) => ({ id, label, el: document.getElementById(id) })).filter((x) => x.el);
   if (items.length < 3 || !("IntersectionObserver" in window)) return;
   const nav = document.createElement("nav");

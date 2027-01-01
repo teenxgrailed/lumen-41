@@ -50,6 +50,6 @@ for (const file of ["index.html"]) {
     // no visually hidden copy of the sentence: the hero shows its own subtitle, which says what Needt is for
     assert.ok(!/hf-lead/.test(html), "no hidden hero paragraph");
     assert.match(html, /<h1 id="hero-h" class="hf-h1">Your chats forget/);
-    assert.match(html, /<p class="hf-sub">Keep your tasks, calendar and notes in one place/);
+    assert.match(html, /<p class="hf-sub">Needt is a day planner that works with Claude/);
   });
 }
