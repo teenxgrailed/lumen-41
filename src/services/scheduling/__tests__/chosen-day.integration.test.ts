@@ -45,6 +45,7 @@ import {
   withoutPlacement,
 } from "@/lib/needt3/placement";
 import { prisma } from "@/lib/prisma";
+import { enqueueReschedule } from "@/lib/queue/enqueue";
 
 /**
  * The promise behind a typed day, on real Postgres with the real scheduler and
@@ -419,6 +420,18 @@ describeIntegration.each([
     await sendToSomeday(userId, [task.id]);
     await run();
     expect((await stands(task)).on).toBeNull();
+  });
+
+  it("a change to a planned task starts planning again, a new name does not", async () => {
+    const task = await typers[0][1]("Call Anna tomorrow");
+    await run();
+    jest.mocked(enqueueReschedule).mockClear();
+    await change(task, { title: "Call Bob" });
+    expect(enqueueReschedule).not.toHaveBeenCalled();
+    await change(task, { estimatedMinutes: 180 });
+    expect(enqueueReschedule).toHaveBeenCalledWith(userId);
+    await change(task, { done: true });
+    expect(enqueueReschedule).toHaveBeenCalledTimes(2);
   });
 
   it("an event in the person's own calendar follows a task the run moved", async () => {

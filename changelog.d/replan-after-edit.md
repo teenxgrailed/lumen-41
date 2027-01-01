@@ -1,0 +1,1 @@
+- Changing a planned task (its length, day, priority), finishing it or putting it in Trash now plans the rest of your day again. Before, the plan stayed as it was.

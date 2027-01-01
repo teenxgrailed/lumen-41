@@ -18,6 +18,7 @@ import {
   recurringAlreadyDone,
   upsertRecurringOccurrence,
 } from "@/services/tasks/recurring-completion";
+import { changesPlan, replanAfter } from "@/services/tasks/replan";
 import {
   isForeignDependency,
   parseTaskUpdate,
@@ -650,6 +651,9 @@ export async function PUT(
       schedulePushTaskBlock(schedulingUserId, id);
     }
 
+    // The rest of the day makes room for the change, or takes what it freed.
+    if (changesPlan(oldTask, updatedTask)) replanAfter(schedulingUserId);
+
     if (
       updates.status === TaskStatus.COMPLETED &&
       task.status !== TaskStatus.COMPLETED
@@ -792,6 +796,7 @@ export async function DELETE(
         where: { taskId: id, userId: schedulingUserId },
       });
       schedulePushTaskBlock(schedulingUserId, id);
+      if (task.scheduledStart) replanAfter(schedulingUserId);
     }
 
     await completeOfflineMutation(offlineRecordId);
