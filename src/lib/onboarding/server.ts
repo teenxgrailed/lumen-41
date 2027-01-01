@@ -18,7 +18,12 @@ import { weekStart as weekOf } from "@/components/needt3/calendar/layout";
 
 import { recordActivation } from "@/lib/activation-events";
 import type { WorkspaceAccess } from "@/lib/auth/workspace-auth";
-import { addCalendarDays, formatInTimeZone, newDate } from "@/lib/date-utils";
+import {
+  addCalendarDays,
+  formatInTimeZone,
+  fromZonedTime,
+  newDate,
+} from "@/lib/date-utils";
 import { canCreateHabit } from "@/lib/entitlements";
 import { normalizeUserTimeZone } from "@/lib/habit-completion-date";
 import { logger } from "@/lib/logger";
@@ -32,7 +37,9 @@ import { type OnboardingAnswers, onboardingAnswersSchema } from "./answers";
 import { areaById } from "./catalog";
 import { hhmm } from "./format";
 import {
+  type OwnPlace,
   type PlanEvent,
+  type PlannedTask,
   type WeekPlan,
   firstPlanDay,
   nextWeekStart,
@@ -213,7 +220,8 @@ export async function previewWeek(input: {
     : null;
   return planWeek({
     answers: input.answers,
-    events: real?.events ?? null,
+    /* Nobody's calendar yet: an empty one, never made-up meetings. */
+    events: real?.events ?? [],
     calendarName: real?.calendarName ?? null,
     timeZone,
     seed: input.seed ?? input.answers.seed,
@@ -380,6 +388,46 @@ async function onboardingHabitIds(userId: string): Promise<string[]> {
   return Array.isArray(ids)
     ? ids.filter((id): id is string => typeof id === "string")
     : [];
+}
+
+/**
+ * What the setup showed about a task's day and hour, as the columns of the
+ * row. Nothing for a task the scheduler places freely.
+ *
+ * - a time the person wrote: it stands there, pinned;
+ * - "Just the day": the day shown and no hour, and the scheduler leaves it;
+ * - a day the person wrote: not before that day, the hour is the scheduler's.
+ */
+export function placeOf(
+  t: Pick<PlannedTask, "said" | "minutes">,
+  shown: Pick<OwnPlace, "date"> | undefined,
+  justTheDay: boolean,
+  start: Date,
+  timeZone: string
+): Partial<Prisma.TaskUncheckedCreateInput> {
+  const off = { autoScheduled: false, isAutoScheduled: false };
+  const midnight = (day: string) => fromZonedTime(`${day}T00:00:00`, timeZone);
+  if (t.said?.time) {
+    const day = midnight(t.said.day);
+    const at = fromZonedTime(`${t.said.day}T${t.said.time}:00`, timeZone);
+    return {
+      ...off,
+      dueDate: day,
+      availableFrom: day,
+      scheduledStart: at,
+      scheduledEnd: newDate(at.getTime() + t.minutes * 60_000),
+      scheduleLocked: true,
+    };
+  }
+  if (justTheDay) {
+    const day = shown ? midnight(shown.date) : start;
+    return { ...off, dueDate: day, availableFrom: day };
+  }
+  if (t.said) {
+    const day = midnight(t.said.day);
+    return { dueDate: day, availableFrom: day };
+  }
+  return {};
 }
 
 async function writeWeek(input: CommitInput): Promise<CommitResult> {
@@ -623,6 +671,7 @@ async function writeWeek(input: CommitInput): Promise<CommitResult> {
     } else if (t.habit) habitsAsTasks += 1;
     if (habitId) usedHabits.add(habitId);
 
+    const where = plan.own.find((o) => o.id === t.id);
     for (const { offset, part } of t.slots) {
       const start = addCalendarDays(weekStart, offset, timeZone);
       /* A day of that habit already ticked (or still open elsewhere) stays. */
@@ -639,6 +688,8 @@ async function writeWeek(input: CommitInput): Promise<CommitResult> {
           ...common,
           scheduleId: await ensureSchedule(t.kind, part),
           availableFrom: start,
+          ...(a.examples.includes(t.id) ? { isSample: true } : {}),
+          ...placeOf(t, where, a.timing === "day", start, timeZone),
           ...(t.habit
             ? { deadline: addCalendarDays(weekStart, offset + 1, timeZone) }
             : {}),
@@ -647,7 +698,10 @@ async function writeWeek(input: CommitInput): Promise<CommitResult> {
         select: { id: true },
       });
       tasks += 1;
-      if (a.reminders === "5" || a.reminders === "0") {
+      if (
+        (a.reminders === "5" || a.reminders === "0") &&
+        (a.timing === "time" || t.said?.time)
+      ) {
         reminderRows.push({
           userId,
           taskId: created.id,
@@ -669,6 +723,9 @@ async function writeWeek(input: CommitInput): Promise<CommitResult> {
     data: { onboardingUses: a.areas, onboardingCompletedAt: now },
   });
   await keepGivenName(userId, a.name);
+  /* The choice on the second screen holds for the next tasks too; Settings,
+     Your day shows it. */
+  if (a.timing === "day") await mergePref(userId, "newTasks", "day");
   /* Once, after the commit has written: the week's tasks are the account's
      first. Not per task, and not before the write succeeded. */
   if (tasks > 0) {

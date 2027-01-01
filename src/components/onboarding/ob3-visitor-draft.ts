@@ -17,6 +17,8 @@ import {
 export interface VisitorDraft {
   a: OnboardingAnswers;
   step: string;
+  /** What stands in the first field, placed or not. */
+  line?: string;
 }
 
 export function writeVisitorDraft(draft: VisitorDraft) {
@@ -48,7 +50,11 @@ export function readVisitorDraft(): VisitorDraft | null {
       clearVisitorDraft();
       return null;
     }
-    return { a: a.data, step: typeof d.step === "string" ? d.step : "" };
+    return {
+      a: a.data,
+      step: typeof d.step === "string" ? d.step : "",
+      line: typeof d.line === "string" ? d.line.slice(0, 200) : "",
+    };
   } catch {
     return null;
   }

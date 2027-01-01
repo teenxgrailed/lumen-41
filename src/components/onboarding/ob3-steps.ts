@@ -1,53 +1,37 @@
-import { NEEDT_PRICING, formatBillingPriceExact } from "@/lib/creem/config";
-import { PLAN_LIMITS } from "@/lib/plan-limits";
+import { NEEDT_PRICING } from "@/lib/creem/config";
 
-/** The 16 screens, in order. */
+/** The six screens, in order, and the one that writes the week. */
 export const STEPS3 = [
-  "welcome",
-  "name",
-  "cats",
   "tasks",
-  "repeats",
-  "priority",
-  "days",
-  "rhythm",
-  "calendar",
   "week",
-  "notify",
+  "cats",
+  "days",
   "account",
   "verify",
-  "plans",
-  "card",
   "opening",
 ] as const;
 export type Step3 = (typeof STEPS3)[number];
 
-/**
- * Screens that count towards "n of 13" on the phone: all but the welcome,
- * the card (it hands over to checkout) and the opening.
- */
-export const COUNTED3: readonly Step3[] = STEPS3.filter(
-  (s) => s !== "welcome" && s !== "card" && s !== "opening"
-);
+/** Screens that count towards "n of 6": all but the opening. */
+export const COUNTED3: readonly Step3[] = STEPS3.filter((s) => s !== "opening");
 
-/** The header groups the steps into four parts people can read. */
+/** The header groups the steps into parts people can read. */
 export const PHASES: ReadonlyArray<readonly [string, readonly Step3[]]> = [
-  ["About you", ["name", "cats", "tasks", "repeats", "priority"]],
-  ["Your time", ["days", "rhythm", "calendar"]],
-  ["Your week", ["week", "notify"]],
-  ["Account", ["account", "verify", "plans", "card"]],
+  ["Your task", ["tasks", "week"]],
+  ["Your week", ["cats", "days"]],
+  ["Account", ["account", "verify"]],
 ];
 
-/** Dark screens; the week is dark too while Needt plans it (Ob3Flow `building`). */
+/** Dark screens. */
 export const DARK_STEPS: readonly Step3[] = ["opening"];
 
 /** They move on by themselves, so the browser's Back never stops on them. */
 export const PASSING_STEPS: readonly Step3[] = ["verify"];
 
 /**
- * Everything after "account" belongs to an account: confirming it, the
- * plan, the card and writing the week. Without a session the flow stops
- * on "account" (the page redirects there, the client clamps to it).
+ * Everything after "account" belongs to an account: confirming it and writing
+ * the week. Without a session the flow stops on "account" (the page redirects
+ * there, the client clamps to it).
  */
 export const ACCOUNT_STEP_INDEX = STEPS3.indexOf("account");
 
@@ -58,42 +42,6 @@ export const clampStepForSession = (index: number, signedIn: boolean) =>
 export const isStep = (v: unknown): v is Step3 =>
   typeof v === "string" && (STEPS3 as readonly string[]).includes(v);
 
-/** What Pro adds: same list and order as needt.app/pricing. */
-export const PRO_ADDS = [
-  ["planday", "Plan my day", "The agent puts your tasks into real hours"],
-  [
-    "rebuild",
-    "Rebuilds when plans move",
-    "A meeting moves, the rest of the day shifts",
-  ],
-  ["calendar", "All your calendars", "Google, Outlook and iCloud on one grid"],
-  [
-    "tasks",
-    "Unlimited auto-scheduling",
-    `Every task gets a slot, not ${PLAN_LIMITS.FREE.autoScheduledTasks} a month`,
-  ],
-  ["mail", "Mail inside Needt", "Up to 3 mailboxes, email to task"],
-  ["ai", "Ask Needt", "Needt's AI knows your day and can change it"],
-  ["stats", "Focus stats", "See where the week went"],
-] as const;
-
-/** Prices come from src/lib/creem/config.ts and nowhere else. */
-export const PRICES = (() => {
-  const month = NEEDT_PRICING.pro.month.amountCents;
-  const year = NEEDT_PRICING.pro.year.amountCents;
-  return {
-    month: formatBillingPriceExact(month),
-    year: formatBillingPriceExact(year),
-    yearPerMonth: formatBillingPriceExact(Math.round(year / 12)),
-    save: Math.round((1 - year / (month * 12)) * 100),
-    lifetime: formatBillingPriceExact(NEEDT_PRICING.lifetime.amountCents),
-    seats: NEEDT_PRICING.lifetime.cap,
-    freeTasks: PLAN_LIMITS.FREE.autoScheduledTasks ?? 0,
-    freeCalendars: PLAN_LIMITS.FREE.calendars ?? 1,
-    trialDays: NEEDT_PRICING.trialDays,
-  };
-})();
-
 export const longDate = (d: Date) =>
   d.toLocaleDateString("en", {
     weekday: "short",
@@ -103,20 +51,30 @@ export const longDate = (d: Date) =>
 
 export const giftEndFromNow = () => {
   const d = new Date();
-  d.setDate(d.getDate() + PRICES.trialDays);
+  d.setDate(d.getDate() + NEEDT_PRICING.trialDays);
   return d;
 };
 
 /**
- * The step an address names. Three screens are gone, and their addresses are
- * still out there: in confirmation mails ("gift") and in checkouts that were
- * open when the flow changed ("bar"); planning is now part of the week.
+ * Screens the setup used to have. Their addresses are still out there, in
+ * confirmation mails ("plans", "gift"), in open tabs and in checkouts that
+ * were under way when the flow changed ("card", "bar").
  */
+const GONE: Readonly<Record<string, Step3>> = {
+  welcome: "tasks",
+  name: "tasks",
+  repeats: "cats",
+  priority: "cats",
+  rhythm: "days",
+  calendar: "days",
+  thinking: "week",
+  notify: "days",
+  gift: "opening",
+  plans: "opening",
+  card: "opening",
+  bar: "opening",
+};
+
+/** The step an address names. */
 export const stepFromAddress = (v: string | undefined): string | undefined =>
-  v === "gift"
-    ? "plans"
-    : v === "bar"
-      ? "opening"
-      : v === "thinking"
-        ? "week"
-        : v;
+  v === undefined ? v : (GONE[v] ?? v);

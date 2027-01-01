@@ -35,7 +35,22 @@ const ownTask = z.object({
   title: z.string().trim().min(1).max(120),
   minutes: z.number().int().min(5).max(240),
   rep: z.number().int().min(0).max(7),
+  /** What the line itself said: "tomorrow", "at 5". It wins over the plan. */
+  day: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullish(),
+  time: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .nullish(),
+  /** The line as it was typed, for going back to it. */
+  line: z.string().max(200).nullish(),
 });
+
+/** The area of a task typed before any area was picked: any day will do. */
+export const OWN_AREA = "home";
+export type OwnTask = z.infer<typeof ownTask>;
 
 export const onboardingAnswersSchema = z.object({
   name: z.string().trim().max(30).default(""),
@@ -50,6 +65,10 @@ export const onboardingAnswersSchema = z.object({
     .default([]),
   /** Tasks the person typed ("Call the landlord 15 min", "3×"). */
   own: z.array(ownTask).max(40).default([]),
+  /** Ready-made picks nobody made theirs: shown, and written, as examples. */
+  examples: z.array(z.string().max(40)).max(80).default([]),
+  /** "day": tasks get a day and no hour. */
+  timing: z.enum(["time", "day"]).default("time"),
   /** Times a week per task id, overriding the suggestion. 0 = off. */
   reps: z.record(z.string(), z.number().int().min(0).max(7)).default({}),
   rituals: z
@@ -106,16 +125,20 @@ export function startingAnswers(): OnboardingAnswers {
 }
 
 /**
- * What a new person sees: the same start with no ready-made task ticked, so
- * the week is built from what they typed or chose themselves.
+ * What a new person starts with: nothing chosen for them, and no reminders
+ * until they turn them on.
  */
 export function openingAnswers(): OnboardingAnswers {
-  return { ...startingAnswers(), picks: [] };
+  return { ...defaultAnswers(), reminders: "off" };
 }
+
+/** A one-off from three parts of life, for somebody with no idea. */
+export const EXAMPLE_PICKS: readonly string[] = ["work1", "home3", "people2"];
 
 /** Why an answers object is not good enough to plan with, or null. */
 export function planBlocker(a: OnboardingAnswers): string | null {
-  if (a.areas.length === 0) return "Pick at least one area.";
+  if (a.areas.length === 0 && a.own.length === 0)
+    return "Pick at least one area.";
   if (a.workdays.length === 0) return "Pick at least one workday.";
   if (a.hours.end - a.hours.start < 3)
     return "A workday needs at least three hours.";
@@ -136,6 +159,9 @@ export interface PlanTask {
   rep: number;
   when: "m" | "a" | "e" | "";
   ritual: boolean;
+  /** yyyy-MM-dd and HH:mm the person wrote. */
+  day?: string | null;
+  time?: string | null;
 }
 
 export function planTasks(a: OnboardingAnswers): PlanTask[] {
@@ -153,7 +179,6 @@ export function planTasks(a: OnboardingAnswers): PlanTask[] {
     });
   }
   for (const o of a.own) {
-    if (!a.areas.includes(o.area)) continue;
     out.push({
       id: o.id,
       area: o.area,
@@ -162,6 +187,8 @@ export function planTasks(a: OnboardingAnswers): PlanTask[] {
       rep: a.reps[o.id] ?? o.rep,
       when: "",
       ritual: false,
+      day: o.day ?? null,
+      time: o.time ?? null,
     });
   }
   const home = a.areas.includes("work") ? "work" : (a.areas[0] ?? "work");

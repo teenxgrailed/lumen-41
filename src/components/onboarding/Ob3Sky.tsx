@@ -6,34 +6,23 @@ import { PxSky } from "@/components/needt3/scenes/PxSky";
 export const OB3_SKY_REST_MS = 120_000;
 
 /**
- * The app's own printed sky, twice: a day sky and a night sky stacked, the
- * night one fading in (0.8 s, CSS) while Needt plans, for the gift and while
- * it opens. Both drift; both stop after two idle minutes.
+ * The app's own printed sky: the day's, or the night's while the week opens.
+ * One at a time: the other one used to drift unseen underneath, which took
+ * half of a slow phone's processor.
  */
-export function Ob3Sky() {
+export function Ob3Sky({ dark }: { dark: boolean }) {
   const small = typeof window !== "undefined" && window.innerWidth < 760;
-  const fps = small ? 24 : 30;
   return (
     <div className="ob3-sky has-engine" aria-hidden="true">
-      <div className="ob3-px day">
+      <div className={dark ? "ob3-px night" : "ob3-px day"}>
         <PxSky
+          key={dark ? "night" : "day"}
           variant="a"
           horizon="cloudsea"
           interactive
-          mood="lavender"
-          dark={false}
-          fps={fps}
-          restMs={OB3_SKY_REST_MS}
-        />
-      </div>
-      <div className="ob3-px night">
-        <PxSky
-          variant="a"
-          horizon="cloudsea"
-          interactive
-          mood="night"
-          dark
-          fps={fps}
+          mood={dark ? "night" : "lavender"}
+          dark={dark}
+          fps={small ? 24 : 30}
           restMs={OB3_SKY_REST_MS}
         />
       </div>

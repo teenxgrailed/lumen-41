@@ -49,15 +49,12 @@
   .look-desk .ob3-foot > .ob3-back-sp, .look-desk .ob3-foot > span:last-child:empty { display: none; }
   .look-desk .ob3-foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 10px; }
   .look-desk .ob3-foot-info { flex: 1 1 100%; text-align: center; margin: 0 0 2px; }
-  .look-desk .ob3-back { width: auto; height: 52px; padding: 0 22px; border-radius: 26px; display: inline-flex; align-items: center; gap: 6px; background: transparent; border: 1.5px solid var(--ink); color: var(--ink); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; font-weight: 600; }
-  .look-desk .ob3-back svg { display: none; } .look-desk .ob3-back-t { display: inline; }
-  .look-desk .ob3-back:hover { background: var(--ink); color: var(--card-solid); transform: none; }
+  .look-desk .ob3-back svg { display: none; } .ob3.look-desk .ob3-back { width: auto; padding: 0 22px; } .look-desk .ob3-back-t { display: inline; }
   .look-desk .ob3-foot-c { width: auto; }
   .look-desk .ob3-foot-row { width: auto; }
   .look-desk .ob3-sec { display: inline-flex; }
   .look-desk .ob3-pill { height: 52px; }
-  .look-desk .ob3-cta { height: 52px; min-width: 150px; padding: 0 26px; }
-  .look-desk .ob3-cta svg { display: none; }
+  .look-desk .ob3-cta { min-width: 150px; }
   .look-desk .ob3-alt-reshuffle { display: none; }
 
   /* priority: tiles in a row, tap order shows as the number */
