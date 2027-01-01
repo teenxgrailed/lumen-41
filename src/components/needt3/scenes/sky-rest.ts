@@ -8,6 +8,10 @@
  *      opaque element covers it, it is parked, or reduced motion is on
  *      (reduced motion paints one still frame, redrawn only when the words or
  *      the palette change).
+ *      A sky nobody can see through its own styles (opacity 0 on it or on a
+ *      parent, or visibility hidden: a night sky stacked under the day one)
+ *      is not drawn either. The loop keeps ticking while the page is awake, so
+ *      the first frame of a fade-in is drawn at once.
  *   2. Idle: no pointer / key / wheel / touch input for REST_MS. The drift
  *      eases to 0 over REST_DOWN_S and the sky then stops scheduling frames
  *      with its last frame still painted.
@@ -43,6 +47,27 @@ export interface GateInput {
 /** May the sky schedule another frame at all? (rules 1) */
 export function mayAnimate(g: GateInput): boolean {
   return !g.hidden && g.inView && !g.reduced && !g.covered && !g.parked;
+}
+
+/**
+ * Is this element painted with nothing to show: opacity 0 on it or on a
+ * parent, or visibility hidden? `checkVisibility` answers it where there is
+ * one (both spellings of the two options); the walk is for older Safari.
+ */
+export function styleHidden(el: Element): boolean {
+  if (typeof el.checkVisibility === "function") {
+    return !el.checkVisibility({
+      opacityProperty: true,
+      visibilityProperty: true,
+      checkOpacity: true,
+      checkVisibilityCSS: true,
+    } as CheckVisibilityOptions);
+  }
+  if (window.getComputedStyle(el).visibility === "hidden") return true;
+  for (let n: Element | null = el; n; n = n.parentElement) {
+    if (window.getComputedStyle(n).opacity === "0") return true;
+  }
+  return false;
 }
 
 export interface RestInput {
