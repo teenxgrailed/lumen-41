@@ -8,18 +8,26 @@ import {
   POST as schedulePost,
 } from "@/app/api/connect/schedule/route";
 import { GET, POST } from "@/app/api/mcp/claude/route";
+import { authorizeConnectorWorkspace } from "@/services/connectors/auth";
 import {
   type BearerAuth,
   authenticateBearer,
 } from "@/services/connectors/bearer";
 
 import { isMcpResource } from "@/lib/mcp-config";
+import { prisma } from "@/lib/prisma";
 import { enforceRateLimits } from "@/lib/security/rate-limit";
 
 import { SHORT_SURFACE, SHORT_TOOLS } from "../short-list";
 import { MCP_TOOLS, isWriteCall, requiredScopes } from "../tools";
 
-jest.mock("@/lib/prisma", () => ({ prisma: {} }));
+jest.mock("@/lib/prisma", () => ({
+  prisma: { habit: { findMany: jest.fn(), findFirst: jest.fn() } },
+}));
+jest.mock("@/services/connectors/auth", () => ({
+  ...jest.requireActual("@/services/connectors/auth"),
+  authorizeConnectorWorkspace: jest.fn(),
+}));
 jest.mock("@/lib/feature-flags", () => ({
   agentHubEnabled: async () => true,
   dayFocusEnabled: async () => true,
@@ -219,5 +227,33 @@ describe("tools made from one action of a larger one", () => {
     });
     expect(other.body.result.isError).toBe(true);
     expect(controlPost).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("habits a person is quitting", () => {
+  it("are left out of lists, reads and search", async () => {
+    jest.mocked(authorizeConnectorWorkspace).mockResolvedValue({
+      userId: "u1",
+      workspace: {
+        workspaceId: "w1",
+        workspaceKind: "PERSONAL",
+        role: "OWNER",
+        dataScope: { mode: "workspace", workspaceId: "w1" },
+      },
+    } as never);
+    jest.mocked(prisma.habit.findMany).mockResolvedValue([]);
+    jest.mocked(prisma.habit.findFirst).mockResolvedValue(null);
+
+    await call("needt_list", { type: "habit" });
+    await call("needt_search", { query: "smoking", types: ["habit"] });
+    const read = await call("needt_get", { type: "habit", id: "h1" });
+    expect(read.body.result.isError).toBe(true);
+
+    const asked = [
+      ...jest.mocked(prisma.habit.findMany).mock.calls,
+      ...jest.mocked(prisma.habit.findFirst).mock.calls,
+    ];
+    expect(asked).toHaveLength(3);
+    for (const [query] of asked) expect(query?.where?.kind).toBe("BUILD");
   });
 });

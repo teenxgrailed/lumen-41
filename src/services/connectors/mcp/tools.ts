@@ -165,7 +165,13 @@ import {
   taskIconField,
   taskUpdateFields,
 } from "@/services/tasks/task-update-input";
-import { PageAuthor, WorkspaceKind, WorkspaceRole } from "@prisma/client";
+import {
+  HabitKind,
+  PageAuthor,
+  type Prisma,
+  WorkspaceKind,
+  WorkspaceRole,
+} from "@prisma/client";
 import { z } from "zod";
 
 import {
@@ -233,6 +239,13 @@ export interface McpToolContext {
    * cannot send the X-Workspace-Id header, so every tool takes it.
    */
   workspaceId?: string;
+  /** This address shows no QUIT habits (see `McpSurface`). */
+  withoutQuitHabits?: boolean;
+}
+
+/** Which habits this connection is shown. */
+function habitsShown(ctx: McpToolContext): Prisma.HabitWhereInput {
+  return ctx.withoutQuitHabits ? { kind: HabitKind.BUILD } : {};
 }
 
 export interface McpToolResult {
@@ -679,6 +692,7 @@ async function listRows(
           where: {
             ...scope,
             userId,
+            ...habitsShown(ctx),
             ...(args.includeArchived ? {} : { archivedAt: null }),
           },
           orderBy: order,
@@ -749,7 +763,9 @@ async function getRow(
     case "page":
       return getPage(mcpPageActor(ctx, workspace), id);
     case "habit":
-      return prisma.habit.findFirst({ where: { id, ...scope, userId } });
+      return prisma.habit.findFirst({
+        where: { id, ...scope, userId, ...habitsShown(ctx) },
+      });
     case "goal":
       try {
         const read = await runOp(
@@ -972,6 +988,7 @@ export const MCP_TOOLS: McpTool[] = [
         take: args.limit,
         types,
         ai: true,
+        withoutQuitHabits: ctx.withoutQuitHabits,
       });
       return toolResult({ results: args.verbose ? results : compact(results) });
     },

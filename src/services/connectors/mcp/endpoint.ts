@@ -215,7 +215,12 @@ export async function handleMcpRequest(
   }
 
   const response = await handleMcpMessage(
-    { request, userId: auth.userId, auth },
+    {
+      request,
+      userId: auth.userId,
+      auth,
+      withoutQuitHabits: surface.withoutQuitHabits,
+    },
     body,
     surface
   );

@@ -156,7 +156,7 @@ tools, for people who add Needt from the Claude directory: no tool both reads
 and writes, and everything that changes or removes something is marked
 `destructiveHint`. It is a protected resource of its own (its metadata is at
 `/.well-known/oauth-protected-resource/claude`); accounts, tokens and limits are
-shared with `/mcp`.
+shared with `/mcp`. Habits of the QUIT kind are not shown there.
 
 One answer holds about 80,000 characters. A longer one has the ends of its
 lists left out and says so in `truncated` (`list`, `shown`, `total`) and `note`:

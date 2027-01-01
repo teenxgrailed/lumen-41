@@ -7,6 +7,8 @@ export interface McpSurface {
   /** The protected resource a token is asked for at this address. */
   resource: () => string;
   instructions: string;
+  /** Habits of the QUIT kind (something a person is stopping) are not shown. */
+  withoutQuitHabits?: boolean;
   find: (name: unknown) => McpTool | undefined;
   list: typeof listMcpTools;
 }
