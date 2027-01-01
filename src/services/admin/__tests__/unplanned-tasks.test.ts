@@ -1,5 +1,6 @@
 import {
   type UnplannedTaskRow,
+  computePlanned,
   computeUnplannedTasks,
 } from "@/services/admin/unplanned-tasks";
 
@@ -47,6 +48,40 @@ describe("computeUnplannedTasks", () => {
       total: 0,
       withNeverPlaced: 0,
       onlyNeverPlaced: 0,
+    });
+  });
+});
+
+describe("computePlanned", () => {
+  it("counts tasks and people per kind of day", () => {
+    const row = {
+      assigneeId: "a",
+      isAutoScheduled: true,
+      dueDate: null as Date | null,
+      availableFrom: null as Date | null,
+      recurrenceRule: null as string | null,
+      habitId: null as string | null,
+    };
+    const local = newDate("2027-01-03T23:00:00Z");
+    const utc = newDate("2027-01-04T00:00:00Z");
+    expect(
+      computePlanned([
+        row,
+        { ...row, dueDate: utc },
+        { ...row, dueDate: local },
+        { ...row, dueDate: local, availableFrom: local },
+        { ...row, dueDate: local, recurrenceRule: "FREQ=WEEKLY" },
+        { ...row, assigneeId: "b", isAutoScheduled: false },
+        { ...row, assigneeId: "b", habitId: "h" },
+      ])
+    ).toEqual({
+      total: { tasks: 7, people: 2 },
+      repeatLocalDay: { tasks: 1, people: 1 },
+      localDay: { tasks: 2, people: 1 },
+      utcDay: { tasks: 1, people: 1 },
+      chosenDay: { tasks: 1, people: 1 },
+      switchedOff: { tasks: 1, people: 1 },
+      habitDays: { tasks: 1, people: 1 },
     });
   });
 });
