@@ -140,7 +140,7 @@ it("undo of a create on Google deletes the event at the provider", async () => {
   });
   const del = calls().filter(([m]) => m === "DELETE");
   expect(del).toEqual([
-    ["DELETE", "/api/calendar/google/events", { eventId: "ev1" }],
+    ["DELETE", "/api/calendar/google/events", { eventId: "ev1", defer: true }],
   ]);
 });
 

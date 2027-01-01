@@ -283,21 +283,55 @@ function writeTimes(
   setProp(block, "DTEND", timeLine("DTEND", end, form), eol);
 }
 
-/** EXDATE / RECURRENCE-ID values moved along with their series. */
-function shiftValues(block: Line[], name: string, by: number, eol: string) {
+/**
+ * One date or date-time moved by `by` (wall-clock ms). An instant (`Z`) is
+ * moved on the series' wall clock, so a clock change between the two dates
+ * does not shift it by an hour. Anything else (a `PT1H` period) is kept.
+ */
+function moveValue(value: string, by: number, zone: string): string {
+  if (!/^\d{8}(T\d{6}Z?)?$/i.test(value)) return value;
+  const utc = /Z$/i.test(value);
+  const read = wallOfValue(value);
+  const wall = utc ? wallClockAsUtc(read, zone) : read;
+  const moved = newDate(wall.getTime() + by);
+  if (!utc) return stamp(moved, /^\d{8}$/.test(value));
+  return `${stamp(zonedWallToDate(moved, zone), false)}Z`;
+}
+
+/** EXDATE / RDATE / RECURRENCE-ID values moved along with their series. */
+function shiftValues(
+  block: Line[],
+  name: string,
+  by: number,
+  zone: string,
+  eol: string
+) {
   for (const { at, prop } of ownProps(block)) {
     if (prop.name !== name) continue;
+    // A list, each entry a value or a `start/end` period.
     const moved = prop.value
       .split(",")
-      .map((v) => {
-        const dateOnly = /^\d{8}$/.test(v);
-        const wall = newDate(wallOfValue(v).getTime() + by);
-        return `${stamp(wall, dateOnly)}${/Z$/i.test(v) ? "Z" : ""}`;
-      })
+      .map((entry) =>
+        entry
+          .split("/")
+          .map((v) => moveValue(v, by, zone))
+          .join("/")
+      )
       .join(",");
     const text = [prop.name, ...prop.params].join(";") + `:${moved}`;
     block[at] = { raw: fold(text, eol), text };
   }
+}
+
+/** The rule's last date moves too, or the last occurrence would drop off. */
+function shiftUntil(block: Line[], by: number, zone: string, eol: string) {
+  const rule = find(block, "RRULE")?.prop.value;
+  if (!rule) return;
+  const moved = rule.replace(
+    /UNTIL=([0-9TZ]+)/i,
+    (_, until: string) => `UNTIL=${moveValue(until, by, zone)}`
+  );
+  if (moved !== rule) setProp(block, "RRULE", `RRULE:${moved}`, eol);
 }
 
 /* ---------- the change ---------- */
@@ -412,6 +446,7 @@ export function patchEvent(
 
   const series = !options.occurrence && !!find(target, "RRULE");
   let shift = 0;
+  let seriesZone = userZone;
   if (changes.start || changes.end || changes.allDay !== undefined) {
     const { form, start, length } = timesOf(target);
     if (form.kind === "utc" && form.foreign)
@@ -446,7 +481,12 @@ export function patchEvent(
           );
       }
       writeTimes(target, moved, newLength, next, eol);
-      if (series && shift !== 0) shiftValues(target, "EXDATE", shift, eol);
+      if (series && shift !== 0) {
+        seriesZone = zoneOf(form, userZone);
+        shiftValues(target, "EXDATE", shift, seriesZone, eol);
+        shiftValues(target, "RDATE", shift, seriesZone, eol);
+        shiftUntil(target, shift, seriesZone, eol);
+      }
       changed = true;
     }
   }
@@ -474,7 +514,7 @@ export function patchEvent(
       lines.splice(range.begin, range.end - range.begin + 1, ...target);
     } else {
       const moved = block(lines, other);
-      shiftValues(moved, "RECURRENCE-ID", shift, eol);
+      shiftValues(moved, "RECURRENCE-ID", shift, seriesZone, eol);
       lines.splice(other.begin, other.end - other.begin + 1, ...moved);
     }
   }
