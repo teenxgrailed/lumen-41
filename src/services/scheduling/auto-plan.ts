@@ -5,11 +5,10 @@ import { movesOf } from "@/services/scheduling/planned-moves";
 import { resolveWorkspaceAccess } from "@/lib/auth/workspace-auth";
 import { newDate } from "@/lib/date-utils";
 import { prisma } from "@/lib/prisma";
+import { EDITING_MS } from "@/lib/queue/intervals";
 import { publishRealtimeEvent } from "@/lib/realtime/publish";
 import { repushDirtyBlocks } from "@/lib/task-block-push";
 
-/** A task changed this recently: the person may still be at it. */
-const EDITING_MS = 2 * 60 * 1_000;
 /** After a person undoes one of these runs, none for this long. */
 const UNDONE_PAUSE_MS = 24 * 60 * 60 * 1_000;
 
@@ -33,7 +32,11 @@ export type AutoPlanOutcome =
  * respected, because the next hour must not put back what the person took
  * back; and while a task is being edited the run is left to the next hour.
  */
-export async function runAutoPlan(userId: string): Promise<AutoPlanOutcome> {
+export async function runAutoPlan(
+  userId: string,
+  /** Tasks the person just changed: placed too, but not "moved by Needt". */
+  edited: string[] = []
+): Promise<AutoPlanOutcome> {
   const last = await prisma.agentAction.findFirst({
     where: automaticRuns(userId),
     orderBy: { createdAt: "desc" },
@@ -47,14 +50,14 @@ export async function runAutoPlan(userId: string): Promise<AutoPlanOutcome> {
   }
 
   // idea-exempt: any edit at all means the person is at their tasks.
-  const edited = await prisma.task.findFirst({
+  const editing = await prisma.task.findFirst({
     where: {
       OR: [{ userId }, { assigneeId: userId }],
       updatedAt: { gt: newDate(newDate().getTime() - EDITING_MS) },
     },
     select: { id: true },
   });
-  if (edited) return { ran: false, reason: "editing" };
+  if (editing) return { ran: false, reason: "editing" };
 
   // The personal workspace only, in this version.
   const workspace = await resolveWorkspaceAccess({ userId });
@@ -67,21 +70,31 @@ export async function runAutoPlan(userId: string): Promise<AutoPlanOutcome> {
         : undefined,
   });
   const moves = await movesOf(plan);
-  if (moves.every((move) => move.before?.getTime() === move.after?.getTime())) {
+  // After an edit an end alone counts: a longer task keeps its start.
+  const stays = (move: (typeof moves)[number]) =>
+    move.before?.getTime() === move.after?.getTime() &&
+    (!edited.length ||
+      move.beforeEnd?.getTime() === (move.afterEnd ?? null)?.getTime());
+  if (moves.every(stays)) {
     return { ran: false, reason: "nothing-to-move" };
   }
 
   const run = await runOp<{
-    changes: { fromStart: string | null; toStart: string | null }[];
+    changes: {
+      taskId: string;
+      fromStart: string | null;
+      toStart: string | null;
+    }[];
   }>(
     "schedule.auto",
-    { automatic: true },
+    { automatic: true, ...(edited.length ? { edited } : {}) },
     { userId, workspace, actor: "agent", runId: null }
   );
   await repushDirtyBlocks(userId);
 
   const moved = run.result.changes.filter(
-    (change) => change.fromStart !== change.toStart
+    (change) =>
+      change.fromStart !== change.toStart && !edited.includes(change.taskId)
   ).length;
   if (moved > 0 && run.actionId && run.undoable) {
     // An open app says so at once; a closed one asks when it opens.

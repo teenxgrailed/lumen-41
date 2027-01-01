@@ -39,6 +39,8 @@ export interface RescheduleJobData {
   runId?: string;
   /** The hourly replan: with Undo, and only if something would move. */
   automatic?: boolean;
+  /** A replan after edits: the tasks the person changed themselves. */
+  edited?: string[];
 }
 
 export interface WebhookRenewJobData {

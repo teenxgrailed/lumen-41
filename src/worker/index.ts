@@ -126,6 +126,7 @@ import {
   getRedisConnection,
 } from "@/lib/queue/connection";
 import {
+  enqueueEditReplan,
   enqueueReminderDelivery,
   enqueueReschedule,
   enqueueWebhookRenew,
@@ -295,7 +296,11 @@ async function processCalendarSync(
 async function processReschedule(job: Job<RescheduleJobData>, token?: string) {
   await deferTrailingJob(job, token, getRescheduleQueue());
   if (job.data.automatic) {
-    await runAutoPlan(job.data.userId);
+    const outcome = await runAutoPlan(job.data.userId, job.data.edited);
+    // Something else was changed meanwhile: the edit's replan waits again.
+    if (job.data.edited && !outcome.ran && outcome.reason === "editing") {
+      await enqueueEditReplan(job.data.userId, job.data.edited);
+    }
     return;
   }
   if (job.data.runId) {

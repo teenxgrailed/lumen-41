@@ -28,6 +28,7 @@ export async function GET(request: NextRequest) {
       id: true,
       status: true,
       before: true,
+      input: true,
       undoableUntil: true,
     },
   });
@@ -51,8 +52,14 @@ export async function GET(request: NextRequest) {
     where: { id: { in: [...was.keys()] } },
     select: { id: true, scheduledStart: true },
   });
+  // What the person changed themselves is not Needt's move.
+  const edited = new Set(
+    (action.input as { edited?: string[] } | null)?.edited ?? []
+  );
   const moved = rows.filter(
-    (row) => (row.scheduledStart?.toISOString() ?? null) !== was.get(row.id)
+    (row) =>
+      !edited.has(row.id) &&
+      (row.scheduledStart?.toISOString() ?? null) !== was.get(row.id)
   ).length;
   if (!moved) return nothing();
   return NextResponse.json({ actionId: action.id, message: movedLine(moved) });
