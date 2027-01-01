@@ -3,7 +3,8 @@ import { APPLE_LINKS, CREEM_LINKS } from "./terms";
 
 /** The subprocessor list, as Markdown. Rendered by `src/app/subprocessors/page.tsx`. */
 export function subprocessorsMarkdown(): string {
-  const date = formatLegalDate();
+  /* Last changed 1 January 2027: Google and Microsoft mail is only read. */
+  const date = formatLegalDate("2027-01-01");
   return `# Needt Subprocessors
 
 Last updated: ${date}
@@ -37,7 +38,7 @@ These are not our subprocessors. When you connect them, Needt exchanges your dat
 
 | Provider | What is exchanged | Their privacy policy |
 | --- | --- | --- |
-| Google (Sign-in, Calendar, Gmail) | Sign-in identity, calendar events, email messages; Needt can write events and change the read and archive state of messages | [Google Privacy Policy](https://policies.google.com/privacy) |
+| Google (Sign-in, Calendar, Gmail) | Sign-in identity, calendar events, email messages; Needt can write events; mail is only read | [Google Privacy Policy](https://policies.google.com/privacy) |
 | Microsoft (Sign-in, Outlook calendar, To Do, Outlook mail) | The same as Google, plus task lists | [Microsoft Privacy Statement](https://privacy.microsoft.com/privacystatement) |
 | Apple iCloud and other CalDAV servers | Calendar events | [Apple Privacy Policy](https://www.apple.com/legal/privacy/) for iCloud |
 | IMAP mail servers | Email messages and flags | Your mail provider's policy |
