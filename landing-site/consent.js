@@ -2,15 +2,15 @@
    the first-party cookie needt_consent=accepted|declined, scoped to .needt.app, 180 days.
    The one-line banner asks one thing, whether to remember the ad the visitor came
    from, and opens by itself only for a visit with campaign tags (utm_*). Yes keeps
-   this tab's copy of the tags and turns on nothing else. Visit counting is off
-   (COUNT_VISITS): the banner does not ask about it.
+   this tab's copy of the tags and turns on nothing else. The cookieless visit count
+   runs without asking (COUNT_VISITS), except after No; the banner is not about it.
    The app (use.needt.app) reads the same cookie. */
 (function () {
   "use strict";
   var COOKIE = "needt_consent";
   var MAX_AGE = 15552000; /* 180 days */
   var UMAMI_SRC = "https://stats.needt.app/script.js";
-  var COUNT_VISITS = false; /* the owner decides; never tied to Yes */
+  var COUNT_VISITS = true; /* without asking; never tied to Yes */
   var PRIVACY = "https://use.needt.app/privacy";
   var me = document.currentScript;
   var umamiId = (me && me.getAttribute("data-umami-id")) || "";
