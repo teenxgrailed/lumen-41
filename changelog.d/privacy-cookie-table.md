@@ -1,0 +1,1 @@
+- Privacy Notice: the cookie table now lists every cookie Needt sets, with how long each one lasts.
