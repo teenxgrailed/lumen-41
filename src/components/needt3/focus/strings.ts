@@ -20,9 +20,8 @@ export const run = f.FcRun;
 export const taskCard = f.FcTaskCard;
 export const end = f.FcEnd;
 
-/** focus.jsx FC_RULE. */
-export const RULE =
-  "The scheduler will not place anything inside the session, and the mark up there stops breathing until it ends.";
+/** focus.jsx FC_RULE, without its promise about the scheduler: no code keeps it. */
+export const RULE = "The mark up there stops breathing until the session ends.";
 export const CLOSE = "Close";
 export const MINIMISE = "Minimise (Esc)";
 export const CUSTOM_MIN = "min";
