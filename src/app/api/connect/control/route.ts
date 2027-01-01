@@ -224,6 +224,7 @@ async function handleControl(
       }
     }
     await scheduleAllTasksForUser(userId, {
+      keepPlaced: true,
       workspaceId:
         workspace.dataScope.mode === "workspace"
           ? workspace.workspaceId
@@ -488,6 +489,7 @@ async function handleControl(
     }
     if (action === "restore_task") {
       await scheduleAllTasksForUser(userId, {
+        keepPlaced: true,
         workspaceId:
           workspace.dataScope.mode === "workspace"
             ? workspace.workspaceId

@@ -97,6 +97,8 @@ it("stops after the time budget and goes on from the cursor", async () => {
     "b",
     "b",
     "b",
+    "b",
+    "b",
     "c",
   ]);
   expect(first.byActivity.active.people).toBe(1);

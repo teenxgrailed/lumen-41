@@ -982,6 +982,8 @@ model Task {
   scheduleId      String?
   schedule        WorkSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
   scheduleScore   Float?
+  /// The person's estimate the place was given for (`keepPlaced`).
+  placedEstimate  Int?
   // True while the scheduler had to place the task after its due date because
   // nothing fit before it (DEADLINE_AT_RISK). Rewritten on every run.
   scheduleAtRisk  Boolean       @default(false)

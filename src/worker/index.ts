@@ -295,7 +295,8 @@ async function processReschedule(job: Job<RescheduleJobData>, token?: string) {
   if (job.data.runId) {
     await executeSchedulingRun(job.data.runId);
   } else {
-    await scheduleAllTasksForUser(job.data.userId);
+    // Nobody asked: a new task or a calendar sync started it.
+    await scheduleAllTasksForUser(job.data.userId, { keepPlaced: true });
     // A run started from the API does this itself (`executeSchedulingRun`).
     await repushDirtyBlocks(job.data.userId);
   }

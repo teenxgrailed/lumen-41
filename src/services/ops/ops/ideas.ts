@@ -479,6 +479,7 @@ export const ideaTake = defineOp({
     // next run places it; the Take itself stands.
     try {
       await scheduleAllTasksForUser(ctx.userId, {
+        keepPlaced: true,
         workspaceId:
           ctx.workspace.dataScope.mode === "workspace"
             ? ctx.workspaceId

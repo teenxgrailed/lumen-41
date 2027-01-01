@@ -75,16 +75,23 @@ export interface Rerun {
   movedAgain: number;
 }
 
-export interface StabilitySums {
-  /** Active people planned twice. */
-  people: number;
-  failed: number;
+export interface RerunSums {
   /** The first plan taken as written, planned again at the same moment. */
   sameNow: Rerun;
   /** The same, one hour later. */
   hourLater: Rerun;
   /** Of `hourLater`: tasks whose first-plan start had not come yet. */
   hourLaterStillAhead: Rerun;
+}
+
+export interface StabilitySums {
+  /** Active people planned again. */
+  people: number;
+  failed: number;
+  /** The second run is the person's press: everything is laid out again. */
+  button: RerunSums;
+  /** The second run is one nobody asked for: places that hold stay. */
+  auto: RerunSums;
 }
 
 export interface AdminReschedulePreview {
@@ -145,6 +152,12 @@ export function countMove(
   return true;
 }
 
+const emptyRerunSums = (): RerunSums => ({
+  sameNow: { checked: 0, movedAgain: 0 },
+  hourLater: { checked: 0, movedAgain: 0 },
+  hourLaterStillAhead: { checked: 0, movedAgain: 0 },
+});
+
 const emptyGroup = (): GroupSums => ({
   people: 0,
   withChanges: 0,
@@ -192,10 +205,14 @@ export function countRerun(
   from: Date | null = null
 ): void {
   const again = spans(second);
+  const kept = new Set(second.keptIds);
   for (const [id, span] of spans(first)) {
     if (from && span.start < from) continue;
     sums.checked += 1;
-    if (again.get(id)?.start.getTime() !== span.start.getTime()) {
+    if (
+      !kept.has(id) &&
+      again.get(id)?.start.getTime() !== span.start.getTime()
+    ) {
       sums.movedAgain += 1;
     }
   }
@@ -228,7 +245,7 @@ async function movesOf(plan: SchedulePlan): Promise<TaskMove[]> {
   }));
 }
 
-/** Plans twice more, each time as if the first plan had been written. */
+/** Plans four times more, each time as if the first plan had been written. */
 async function replan(
   userId: string,
   first: SchedulePlan,
@@ -242,12 +259,35 @@ async function replan(
   };
   const later = new Date(first.now.getTime() + HOUR_MS);
   try {
-    const same = await planScheduleForUser(userId, { now: first.now, assume });
-    const after = await planScheduleForUser(userId, { now: later, assume });
+    const sums = { button: emptyRerunSums(), auto: emptyRerunSums() };
+    for (const mode of ["button", "auto"] as const) {
+      const keepPlaced = mode === "auto";
+      const same = await planScheduleForUser(userId, {
+        now: first.now,
+        assume,
+        keepPlaced,
+      });
+      const after = await planScheduleForUser(userId, {
+        now: later,
+        assume,
+        keepPlaced,
+      });
+      countRerun(sums[mode].sameNow, first, same);
+      countRerun(sums[mode].hourLater, first, after);
+      countRerun(sums[mode].hourLaterStillAhead, first, after, later);
+    }
+    // Added only when every plan was made, so the modes compare.
+    for (const mode of ["button", "auto"] as const) {
+      for (const key of [
+        "sameNow",
+        "hourLater",
+        "hourLaterStillAhead",
+      ] as const) {
+        stability[mode][key].checked += sums[mode][key].checked;
+        stability[mode][key].movedAgain += sums[mode][key].movedAgain;
+      }
+    }
     stability.people += 1;
-    countRerun(stability.sameNow, first, same);
-    countRerun(stability.hourLater, first, after);
-    countRerun(stability.hourLaterStillAhead, first, after, later);
   } catch (error) {
     // The first plan is already in the sums; only the second is missing.
     stability.failed += 1;
@@ -303,13 +343,11 @@ export async function getAdminReschedulePreview(
   const byActivity = { active: emptyGroup(), other: emptyGroup() };
   const ahead: AheadSums = { earlier: 0, later: 0, laterPastDeadline: 0 };
   const lostBecause: Record<string, number> = {};
-  const rerun = (): Rerun => ({ checked: 0, movedAgain: 0 });
   const stability: StabilitySums = {
     people: 0,
     failed: 0,
-    sameNow: rerun(),
-    hourLater: rerun(),
-    hourLaterStillAhead: rerun(),
+    button: emptyRerunSums(),
+    auto: emptyRerunSums(),
   };
   let planned = 0;
   let withChanges = 0;
@@ -379,7 +417,7 @@ export async function getAdminReschedulePreview(
       "moved: withinHour is an hour or less either way; sameDay and otherDay are further, by the person's own day.",
       "Only a task's first start is compared.",
       `active: used Needt in the last ${ACTIVE_DAYS} days. past and ahead: the start the task has now, against the moment of the plan.`,
-      "stability (active people only): the first plan is taken as written, nothing is, and planned again.",
+      "stability (active people only): the first plan is taken as written, nothing is, and planned again: button lays everything out, auto keeps the places that hold.",
     ],
     generatedAt: started.toISOString(),
   };
