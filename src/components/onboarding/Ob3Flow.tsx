@@ -73,6 +73,7 @@ import {
   readOwnedDraft,
   writeOwnedDraft,
 } from "./ob3-owned-draft";
+import { untilAnswered, worthAsking } from "./ob3-retry";
 import {
   ACCOUNT_STEP_INDEX,
   COUNTED3,
@@ -412,16 +413,26 @@ export function Ob3Flow({
   }, [step, a.areas, tab]);
 
   /* ── planning: the engine runs while the lines are revealed ── */
+  const stopPlan = useRef(() => {});
   const runPlan = useCallback(() => {
-    let alive = true;
+    stopPlan.current();
     setPlan(null);
     setPlanErr(null);
-    fetchPlan(a, seed)
-      .then((p) => alive && setPlan(p))
-      .catch((e: Error) => alive && setPlanErr(e.message));
-    return () => {
-      alive = false;
-    };
+    stopPlan.current = untilAnswered(
+      () => fetchPlan(a, seed),
+      (p) => {
+        setPlanErr(null);
+        setPlan(p);
+      },
+      {
+        again: worthAsking,
+        /* One lost request is made good before anyone reads about it. */
+        failed: (e, tries) => {
+          if (tries > 1 || !worthAsking(e)) setPlanErr(e.message);
+        },
+      }
+    );
+    return () => stopPlan.current();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [seed, step === "thinking"]);
   useEffect(() => {
@@ -446,13 +457,9 @@ export function Ob3Flow({
   /* Landing straight on a later screen: plan once, quietly. */
   useEffect(() => {
     if (!["week", "notify", "account", "plans"].includes(step) || plan) return;
-    let alive = true;
-    fetchPlan(a, seed)
-      .then((p) => alive && setPlan(p))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
+    return untilAnswered(() => fetchPlan(a, seed), setPlan, {
+      again: worthAsking,
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, plan]);
 
@@ -464,12 +471,11 @@ export function Ob3Flow({
       goTo(session.verified ? "gift" : "verify");
       return;
     }
-    let alive = true;
-    void signInProviders().then((p) => alive && setProviders(p));
-    void publicSignupOpen().then((o) => alive && setSignupOpen(o));
-    return () => {
-      alive = false;
-    };
+    const stops = [
+      untilAnswered(signInProviders, setProviders),
+      untilAnswered(publicSignupOpen, setSignupOpen),
+    ];
+    return () => stops.forEach((stop) => stop());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 

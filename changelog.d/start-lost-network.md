@@ -1,0 +1,1 @@
+- Setup: when the connection drops for a moment, Needt tries again by itself. It no longer says that new accounts are closed when it only could not ask.
