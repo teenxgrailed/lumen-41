@@ -232,6 +232,9 @@ export function PWARegister() {
   }, [activeWorkspace?.workspace.id, session?.user?.id, status]);
 
   if (!isOffline && queueState === "idle") return null;
+  // Inside the app its own line says "offline" and counts what waits. This one
+  // would lie over the Undo of a change just made, and over the phone's bar.
+  if (isOffline && document.querySelector(".needt-v3")) return null;
 
   const message = isOffline
     ? queueCount > 0

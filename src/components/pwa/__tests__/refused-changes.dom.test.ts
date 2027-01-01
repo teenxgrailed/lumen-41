@@ -28,6 +28,7 @@ jest.mock("@/components/providers/WorkspaceProvider", () => ({
 }));
 
 let root: Root;
+let host: HTMLDivElement;
 let sent: string[];
 let fromWorker: (data: object) => void;
 const shown = (state: "visible" | "hidden") =>
@@ -57,7 +58,8 @@ beforeEach(async () => {
       removeEventListener: jest.fn(),
     },
   });
-  root = createRoot(document.createElement("div"));
+  host = document.createElement("div");
+  root = createRoot(host);
   await act(async () => root.render(h(PWARegister)));
   sent.length = 0;
 });
@@ -94,4 +96,24 @@ it("sends what waits again, and nothing when the queue is empty", () => {
   act(() => void jest.advanceTimersByTime(61_000));
   expect(sent).toEqual(["NEEDT_SYNC_NOW"]);
   expect(mockWarning).not.toHaveBeenCalled();
+});
+
+it("leaves the offline line to the app's own screens", () => {
+  Object.defineProperty(navigator, "onLine", {
+    configurable: true,
+    value: false,
+  });
+  act(() => void window.dispatchEvent(new Event("offline")));
+  state({ state: "pending", refused: 0 });
+  expect(host.textContent).toBe("1 change saved locally.");
+  const app = document.createElement("div");
+  app.className = "needt-v3";
+  document.body.appendChild(app);
+  state({ state: "pending", count: 2, refused: 0 });
+  expect(host.textContent).toBe("");
+  app.remove();
+  Object.defineProperty(navigator, "onLine", {
+    configurable: true,
+    value: true,
+  });
 });
