@@ -29,6 +29,12 @@ export interface SchedulableTask {
   deadline?: Date | null;
   /** Earliest instant this task may be placed. */
   availableFrom?: Date | null;
+  /**
+   * The deadline is the day the person picked to do the task on, not a limit:
+   * with no room left that day it takes the next working hour, and that is not
+   * a missed deadline.
+   */
+  plannedDay?: boolean;
   /** May use free time outside Work Schedule, but never end after deadline. */
   hardDeadline?: boolean;
   priority: SchedulingTaskPriority;
@@ -218,15 +224,29 @@ function nextDayStart(date: Date, timeZone?: string): Date {
 }
 
 /**
- * The instant a task must finish by. A date-only due date is stored as UTC
- * midnight and means the whole day in the person's zone, so it ends when that
- * day does; reading it as the instant would cut the due day itself off in any
- * zone ahead of UTC. A date with a time of day is used as it is.
+ * The day ("YYYY-MM-DD") a stored date stands for when it names a whole day,
+ * else null. Two writers, two forms: the API, connected AI and task sync store
+ * UTC midnight; the app stores midnight in the person's zone (`localToIso`).
+ */
+export function wholeDay(date: Date, timeZone?: string): string | null {
+  const iso = date.toISOString();
+  if (iso.endsWith("T00:00:00.000Z")) return iso.slice(0, 10);
+  if (!timeZone) return null;
+  const day = formatInTimeZone(date, timeZone, "yyyy-MM-dd");
+  // The day's own first instant: 01:00 where the clocks skip midnight.
+  return fromZonedTime(`${day}T00:00:00`, timeZone).getTime() === date.getTime()
+    ? day
+    : null;
+}
+
+/**
+ * The instant a task must finish by. A whole day ends when that day does in
+ * the person's zone; reading it as an instant would cut the due day itself
+ * off. A date with a time of day is used as it is.
  */
 export function effectiveDeadline(deadline: Date, timeZone?: string): Date {
-  const iso = deadline.toISOString();
-  if (!iso.endsWith("T00:00:00.000Z")) return deadline;
-  const day = iso.slice(0, 10);
+  const day = wholeDay(deadline, timeZone);
+  if (!day) return deadline;
   if (!timeZone) return new Date(deadline.getTime() + 24 * 60 * 60_000);
   return nextDayStart(fromZonedTime(`${day}T00:00:00`, timeZone), timeZone);
 }
@@ -242,10 +262,10 @@ function recurringOccurrenceStart(
   timeZone?: string
 ): Date | null | undefined {
   if (!task.isRecurring || !task.deadline) return task.availableFrom;
-  const iso = task.deadline.toISOString();
-  if (!iso.endsWith("T00:00:00.000Z")) return task.availableFrom;
+  const day = wholeDay(task.deadline, timeZone);
+  if (!day) return task.availableFrom;
   const dayStart = timeZone
-    ? fromZonedTime(`${iso.slice(0, 10)}T00:00:00`, timeZone)
+    ? fromZonedTime(`${day}T00:00:00`, timeZone)
     : task.deadline;
   return task.availableFrom && task.availableFrom > dayStart
     ? task.availableFrom
@@ -1148,7 +1168,7 @@ export function scheduleTasks(input: {
     }
 
     blocks.push(...taskBlocks);
-    if (placedAfterDeadline && task.deadline) {
+    if (placedAfterDeadline && task.deadline && !task.plannedDay) {
       atRisk.push({
         taskId: task.id,
         title: task.title,

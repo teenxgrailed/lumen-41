@@ -243,6 +243,12 @@ export function reconcile(input: {
   return actions;
 }
 
+/** A day on an item is the day to do it on, as in the app (`taskPatchToApi`). */
+const dayFields = (day: string | null) => ({
+  dueDate: day,
+  availableFrom: day,
+});
+
 /**
  * The body that makes the task for an item (`POST /api/tasks`), without the
  * page and project the caller adds. An item with a day gets its time from
@@ -257,7 +263,7 @@ export function taskCreateBody(
     id: action.taskId,
     title: action.title,
     status: action.checked ? "completed" : "todo",
-    ...(action.due ? { dueDate: toIso(action.due) } : {}),
+    ...(action.due ? dayFields(toIso(action.due)) : {}),
     ...(auto ? { isAutoScheduled: true } : {}),
   };
 }
@@ -273,7 +279,7 @@ export function taskWriteBody(
     body.status = patch.checked ? "completed" : "todo";
   }
   if (patch.due !== undefined) {
-    body.dueDate = patch.due ? toIso(patch.due) : null;
+    Object.assign(body, dayFields(patch.due ? toIso(patch.due) : null));
   }
   return body;
 }
