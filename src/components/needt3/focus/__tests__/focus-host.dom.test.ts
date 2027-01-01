@@ -916,6 +916,37 @@ describe("focus modes", () => {
     expect(posts("stop")[0].body).toMatchObject({ completed: true });
   });
 
+  it("promises that finishing ends Deep Focus only when a task is picked", async () => {
+    plan("monthly");
+    await mount();
+    await open();
+    await pick("DEEP_FOCUS");
+    const note = () => q("[data-fc-mode-note]")?.textContent;
+    expect(note()).toBe("No ending early. Finishing the task still ends it.");
+    await click("[data-fc-task='t1']");
+    expect(note()).toBe("No ending early.");
+  });
+
+  it.each(["desktop", "phone"] as const)(
+    "pauses and folds away a Deep Focus session with no task (%s)",
+    async (ui) => {
+      plan("monthly");
+      await mount(ui);
+      await open();
+      await click("[data-fc-task='t1']");
+      await pick("DEEP_FOCUS");
+      await click("[data-fc-start]");
+      expect(posts("start")[0].body).toMatchObject({ taskId: null });
+      await click("[data-fc-pause]");
+      expect(posts("pause")).toHaveLength(1);
+      await click("[data-fc-pause]");
+      expect(posts("resume")).toHaveLength(1);
+      await click("[data-fc-action='minimise']");
+      expect(useNeedt3Ui.getState().focusOpen).toBe(false);
+      expect(posts("stop")).toHaveLength(0);
+    }
+  );
+
   it("completes the task from a locked phone session without a stop", async () => {
     await running("DEEP_FOCUS", "phone");
     expect(q("[data-fc-stop]")).toBeNull();

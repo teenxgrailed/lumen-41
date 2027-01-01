@@ -53,8 +53,10 @@ export const modeName = (mode: FocusStrictness) =>
 export const modeNotes: Record<FocusStrictness, string> = {
   NORMAL: "End it whenever you like.",
   TIMEOUT: "Ending early takes a short wait.",
-  DEEP_FOCUS: "No ending early. Finishing the task still ends it.",
+  DEEP_FOCUS: "No ending early.",
 };
+/** Said when finishing the chosen task would end a Deep Focus session. */
+export const DEEP_WITH_TASK = `${modeNotes.DEEP_FOCUS} Finishing the task still ends it.`;
 export const LOCKED = "Deep Focus: locked until the time runs out.";
 /** "In focus · Timeout"; a Normal session reads as it always has. */
 export const withMode = (kicker: string, mode: FocusStrictness) =>

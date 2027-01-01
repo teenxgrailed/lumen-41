@@ -9,10 +9,10 @@
 import { formatInTimeZone, newDate } from "@/lib/date-utils";
 import { effectiveElapsedSeconds, formatClock } from "@/lib/focus-timer";
 
-/** The slice of the server's FocusSession row the window reads. */
 /** How hard a running session is to leave; the server's `strictness`. */
 export type FocusStrictness = "NORMAL" | "TIMEOUT" | "DEEP_FOCUS";
 
+/** The slice of the server's FocusSession row the window reads. */
 export interface FocusRow {
   id: string;
   taskId: string | null;

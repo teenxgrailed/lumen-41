@@ -326,7 +326,9 @@ function FcSetup({ ctl }: { ctl: FocusController }) {
             />
           </div>
           <span className="fc-note" data-fc-mode-note="">
-            {copy.modeNotes[draft.strictness]}
+            {draft.strictness === "DEEP_FOCUS" && chosen && !chosen.fullTimeOn
+              ? copy.DEEP_WITH_TASK
+              : copy.modeNotes[draft.strictness]}
           </span>
         </div>
       </GlassCard>
