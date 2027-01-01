@@ -44,6 +44,12 @@ export interface SchedulableTask {
   scheduledStart?: Date | null;
   scheduledEnd?: Date | null;
   scheduleId?: string | null;
+  /**
+   * The whole day `scheduleId` is a part of, when that part is a hint and not
+   * hours the person chose. With no room left in the part, the task takes
+   * another hour of the same day before it takes another day.
+   */
+  wholeDayScheduleId?: string | null;
   isRecurring?: boolean;
   recurrenceRule?: string | null;
 }
@@ -964,7 +970,7 @@ export function scheduleTasks(input: {
         deepWorkByDay,
         true
       );
-      const firstFitSlot =
+      const inOwnHours =
         strictSlot ??
         findSlot(
           chunk,
@@ -976,6 +982,28 @@ export function scheduleTasks(input: {
           deepWorkByDay,
           false
         );
+      const inWholeDay = task.wholeDayScheduleId
+        ? findSlot(
+            {
+              ...chunk,
+              task: { ...task, scheduleId: task.wholeDayScheduleId },
+            },
+            occupied,
+            input.energyProfile,
+            input.prefs,
+            cursor,
+            planningHorizonEnd,
+            deepWorkByDay,
+            false
+          )
+        : null;
+      const firstFitSlot =
+        inWholeDay &&
+        (!inOwnHours ||
+          localDateKey(inWholeDay.start, input.prefs.timeZone) <
+            localDateKey(inOwnHours.start, input.prefs.timeZone))
+          ? inWholeDay
+          : inOwnHours;
       const workScheduleSlot = leanTowardFocus(
         firstFitSlot,
         task,

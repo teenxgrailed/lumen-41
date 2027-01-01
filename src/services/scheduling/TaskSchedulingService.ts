@@ -17,6 +17,7 @@ import {
   heldTasksWhere,
 } from "@/services/scheduling/held-busy";
 import { loadSchedulingChronotype } from "@/services/scheduling/load-chronotype";
+import { wholeDayOfHints } from "@/services/scheduling/part-of-day-hint";
 import { withUserScheduleLock } from "@/services/scheduling/user-schedule-lock";
 import { getCalibrationContext } from "@/services/time-tracking/calibration";
 
@@ -59,6 +60,7 @@ const DEFAULT_WORK_HOURS: SchedulingPreferences["workHours"] = {
 };
 
 type DbTaskWithRelations = {
+  source: string | null;
   id: string;
   title: string;
   assigneeId: string | null;
@@ -544,8 +546,12 @@ async function scheduleAllTasksForUserLocked(
         ? null
         : await loadSchedulingChronotype(options.entitlementUserId || userId);
 
+    const wholeDayOf = wholeDayOfHints(workSchedules);
     const engineResult = scheduleTasks({
-      tasks: dbTasks.map(toSchedulableTask),
+      tasks: dbTasks.map((task) => ({
+        ...toSchedulableTask(task),
+        wholeDayScheduleId: wholeDayOf(task),
+      })),
       busyBlocks: [
         ...busyEvents.map(
           (event): CalendarBusyBlock => ({

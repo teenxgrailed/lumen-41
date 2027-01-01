@@ -31,6 +31,7 @@ import { type OnboardingAnswers, onboardingAnswersSchema } from "./answers";
 import { areaById } from "./catalog";
 import { hhmm } from "./format";
 import {
+  ONBOARDING_SOURCE,
   type PlanEvent,
   type WeekPlan,
   firstPlanDay,
@@ -43,7 +44,7 @@ import {
 } from "./plan";
 
 const LOG_SOURCE = "OnboardingService";
-export const ONBOARDING_SOURCE = "onboarding";
+export { ONBOARDING_SOURCE };
 
 const FEED_NAMES: Record<string, string> = {
   GOOGLE: "Google Calendar",
