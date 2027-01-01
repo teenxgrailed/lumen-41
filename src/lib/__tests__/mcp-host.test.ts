@@ -80,6 +80,7 @@ describe("protected resource metadata (RFC 9728)", () => {
   });
 
   it("describes the short-list address as a resource of its own", async () => {
+    process.env.NEXTAUTH_URL = "https://use.needt.app";
     const body = await (await metadata(["claude"])).json();
     expect(body.resource).toBe("https://mcp.needt.app/claude");
     expect(body.authorization_servers).toEqual(["https://use.needt.app"]);

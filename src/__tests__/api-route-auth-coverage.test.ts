@@ -13,9 +13,12 @@ import { join, relative, sep } from "path";
 
 const API_ROOT = join(__dirname, "..", "app", "api");
 
-/** Helpers that reject an unauthenticated request. */
+/**
+ * Helpers that reject an unauthenticated request. `handleMcpRequest` is the
+ * whole MCP endpoint: it runs `authenticateBearer` before it reads the body.
+ */
 const AUTH_CALL =
-  /\b(authenticateRequest|authenticateAccountRequest|authenticateAddEmailRequest|authenticateBlockingRequest|authenticateAgentRequest|authenticateConnectorRequest|authenticateConnectorToken|authenticateBearer|authenticateHubAgent|authenticateHubOwner|authenticateTableCaller|learnAuth|requireAuth|requireAdmin|requireCronSecret|getServerSession|getToken)\s*\(/;
+  /\b(authenticateRequest|authenticateAccountRequest|authenticateAddEmailRequest|authenticateBlockingRequest|authenticateAgentRequest|authenticateConnectorRequest|authenticateConnectorToken|authenticateBearer|authenticateHubAgent|authenticateHubOwner|authenticateTableCaller|learnAuth|requireAuth|requireAdmin|requireCronSecret|handleMcpRequest|getServerSession|getToken)\s*\(/;
 
 const HANDLER =
   /^export\s+(?:(?:async\s+)?function\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b|const\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b)/gm;
@@ -92,6 +95,8 @@ const PUBLIC_ROUTES: Record<string, string> = {
   "calendar/outlook/sync/route.ts GET": "answers 405, reads nothing",
   "mcp/route.ts GET": "answers 405, reads nothing",
   "mcp/route.ts DELETE": "answers 405, reads nothing",
+  "mcp/claude/route.ts GET": "answers 405, reads nothing",
+  "mcp/claude/route.ts DELETE": "answers 405, reads nothing",
   "boards/route.ts": "legacy stub that answers 410 and touches no data",
   "boards/[id]/route.ts": "legacy stub that answers 410",
   "boards/[id]/cards/route.ts": "legacy stub that answers 410",
