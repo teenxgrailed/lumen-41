@@ -1,0 +1,1 @@
+- A task card says "Auto" only when Needt is really going to place the task; otherwise it says "Not planned".

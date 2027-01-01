@@ -87,6 +87,7 @@ import {
   useUpdateTask,
 } from "@/lib/needt3/hooks/tasks";
 import type { V3Task, V3TaskPatch } from "@/lib/needt3/map";
+import { placementOf } from "@/lib/needt3/placement";
 import { projectColor } from "@/lib/needt3/project-color";
 import { qk } from "@/lib/needt3/query-keys";
 import {
@@ -1551,14 +1552,14 @@ export function TaskDialog({
                     >
                       <button
                         type="button"
-                        aria-pressed={!t.isFixed}
+                        aria-pressed={placementOf(t) === "auto"}
                         onClick={() => emit(fixedPatch(false))}
                       >
                         Auto
                       </button>
                       <button
                         type="button"
-                        aria-pressed={t.isFixed}
+                        aria-pressed={placementOf(t) === "fixed"}
                         onClick={() => emit(fixedPatch(true))}
                       >
                         Fixed
