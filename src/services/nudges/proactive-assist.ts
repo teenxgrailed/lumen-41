@@ -6,6 +6,7 @@ import {
   startOfDayInTimeZone,
 } from "@/lib/date-utils";
 import { canUseAdvancedNudges } from "@/lib/entitlements";
+import { HABIT_TASK_SOURCE } from "@/lib/plan-limits";
 import { prisma } from "@/lib/prisma";
 import { isAgentTitle } from "@/lib/tasks/agent-owned";
 import { openTaskWhere } from "@/lib/tasks/open-task";
@@ -66,6 +67,11 @@ export function remainingWorkWindows(
     .filter((window) => window.end > window.start);
 }
 
+/** The days a habit holds: the habit has reminders of its own. */
+const NOT_A_HABIT_DAY = {
+  AND: [{ OR: [{ source: null }, { source: { not: HABIT_TASK_SOURCE } }] }],
+} satisfies Prisma.TaskWhereInput;
+
 /**
  * "2 hours opened up": the longest stretch of what is left of today's work
  * hours that no calendar event or placed task touches, while open tasks still
@@ -96,6 +102,7 @@ async function freeTimeDraft(
     where: {
       userId,
       ...openTaskWhere(),
+      ...NOT_A_HABIT_DAY,
       isArchived: false,
       status: { not: "completed" },
       scheduledStart: null,
@@ -256,6 +263,7 @@ export async function generateProactiveNudges(now = new Date()) {
         where: {
           userId: user.id,
           ...openTaskWhere(),
+          ...NOT_A_HABIT_DAY,
           isArchived: false,
           status: { not: "completed" },
           OR: [

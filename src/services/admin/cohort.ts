@@ -4,6 +4,7 @@ import { newDate } from "@/lib/date-utils";
 import { onboardingAnswersSchema } from "@/lib/onboarding/answers";
 import { FIRST_REPLAN_DEMO_SOURCE } from "@/lib/onboarding/first-replan";
 import { ONBOARDING_SOURCE } from "@/lib/onboarding/server";
+import { HABIT_TASK_SOURCE } from "@/lib/plan-limits";
 import { prisma } from "@/lib/prisma";
 
 import {
@@ -178,7 +179,11 @@ export function ownTaskWhere(ids: string[]): Prisma.TaskWhereInput {
           { source: null },
           {
             source: {
-              notIn: [ONBOARDING_SOURCE, FIRST_REPLAN_DEMO_SOURCE],
+              notIn: [
+                ONBOARDING_SOURCE,
+                FIRST_REPLAN_DEMO_SOURCE,
+                HABIT_TASK_SOURCE,
+              ],
             },
           },
         ],

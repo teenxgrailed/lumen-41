@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { quitGate, quitGateResponse } from "@/services/habits/quit-service";
+import { syncHabitSlots } from "@/services/habits/slots";
 import { HabitKind, WorkspaceRole } from "@prisma/client";
 
 import { authenticateRequest } from "@/lib/auth/api-auth";
@@ -89,5 +90,6 @@ export async function POST(request: NextRequest) {
       { status: 403 }
     );
   }
+  await syncHabitSlots(auth.userId, created.value.id);
   return NextResponse.json({ habit: created.value }, { status: 201 });
 }

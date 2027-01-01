@@ -30,6 +30,7 @@ import { deliverFocusEnded } from "@/services/focus/focus-end-notification";
 import { expireProGifts } from "@/services/gifts/gifts";
 import { runHabitEveningPush } from "@/services/habits/evening-push";
 import { runHabitPresenceSweep } from "@/services/habits/presence-sweep";
+import { runHabitSlotSweep } from "@/services/habits/slots";
 import { runIdeaSweep } from "@/services/ideas/sweep";
 import {
   processImportRun,
@@ -311,6 +312,10 @@ async function processReminder(job: Job<ReminderJobData>) {
   }
   if (job.data.kind === "habit-evening") {
     await runHabitEveningPush();
+    return;
+  }
+  if (job.data.kind === "habit-slots") {
+    await runHabitSlotSweep();
     return;
   }
   if (job.data.kind === "day-plan-touch") {

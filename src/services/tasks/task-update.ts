@@ -1,5 +1,6 @@
 import { sendConnectorWebhook } from "@/services/connectors/webhooks";
 import { endFocusForCompletedTask } from "@/services/focus/completion-ends-focus";
+import { habitFollowsOccurrence } from "@/services/habits/slots";
 import { IDEA_NO_DATES, ideaPatchRefused } from "@/services/ideas/rules";
 import { getPage } from "@/services/pages/page-service";
 import { rescheduleRemindersSoon } from "@/services/reminders/reminders";
@@ -413,6 +414,9 @@ export async function updateTaskFields(input: {
   }
 
   if (task.assigneeId) schedulePushTaskBlock(task.assigneeId, taskId);
+
+  if (updated.status !== task.status)
+    await habitFollowsOccurrence(userId, updated);
 
   if (completing) {
     await recomputeTaskActuals(updated.id);
