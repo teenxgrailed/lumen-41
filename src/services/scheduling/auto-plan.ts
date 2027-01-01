@@ -1,4 +1,4 @@
-import { runOp } from "@/services/ops";
+import { runOp } from "@/services/ops/registry";
 import { planScheduleForUser } from "@/services/scheduling/TaskSchedulingService";
 import { movesOf } from "@/services/scheduling/planned-moves";
 
