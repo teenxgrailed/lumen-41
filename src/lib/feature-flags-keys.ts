@@ -289,6 +289,12 @@ export const CONNECT_AI_OFFER = "connect_ai_offer";
 export const ONBOARDING_FREE_EXIT = "onboarding_free_exit";
 
 /**
+ * Home in the evening: with nothing open today, "Nothing open" gives way to
+ * the first task of tomorrow. Off until the owner turns it on.
+ */
+export const HOME_EVENING_TOMORROW = "home_evening_tomorrow";
+
+/**
  * Flags whose reads may be served from the 30 s in-process cache
  * (`isFeatureEnabled`): plain rollout flags where a lag of 30 s is harmless.
  * It is an allowlist: a flag that is not listed here is read from the database
@@ -343,6 +349,7 @@ export const UNCACHED_FLAGS: ReadonlySet<string> = new Set([
   PROJECT_ROADMAP,
   CONNECT_AI_OFFER,
   ONBOARDING_FREE_EXIT,
+  HOME_EVENING_TOMORROW,
 ]);
 
 export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
@@ -393,6 +400,8 @@ export const KNOWN_FEATURE_FLAGS: Readonly<Record<string, string>> = {
     "Offer to connect your AI once after onboarding, and no starter-game card for the first week (off until the owner turns it on).",
   [ONBOARDING_FREE_EXIT]:
     "Onboarding plans screen: the way on without a subscription is a full button (off until the owner turns it on).",
+  [HOME_EVENING_TOMORROW]:
+    "Home after 18:00 with nothing open today shows the first task of tomorrow (off until the owner turns it on).",
   [WHATS_NEW_V2]:
     "What's new pop-ups v2: feature pop-ups, notification card, Remind me menu and the What's new settings block (off until the owner turns it on).",
   [PERSONAL_PRESETS_VISIBLE]:

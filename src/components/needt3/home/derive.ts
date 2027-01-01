@@ -431,6 +431,32 @@ export function weekAhead(
   });
 }
 
+/** From this hour an empty Home looks at tomorrow. */
+export const EVENING_HOUR = 18;
+
+/**
+ * Tomorrow's first open task, for an evening with nothing open today: the
+ * earliest timed one, else the first without a time.
+ */
+export function tomorrowFirst(
+  tasks: readonly V3Task[],
+  today: string
+): { title: string; when: string; at: string | null } | null {
+  const date = addDays(today, 1);
+  const task = tasks
+    .filter(
+      (t) => !t.done && !t.trashedAt && !t.noSlot && dayOf(t, today) === date
+    )
+    .sort((x, y) => (hourAt(x, date) ?? 99) - (hourAt(y, date) ?? 99))[0];
+  if (!task) return null;
+  const at = hourAt(task, date);
+  return {
+    title: task.title,
+    when: at == null ? "Tomorrow" : `Tomorrow · ${hhmm(at)}`,
+    at: at == null ? null : hhmm(at),
+  };
+}
+
 export interface WeekTotals {
   tasks: number;
   done: number;

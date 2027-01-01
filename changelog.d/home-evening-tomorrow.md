@@ -1,0 +1,1 @@
+- Home: in the evening, with nothing open today, the first task of tomorrow shows instead of "Nothing open" (behind the `home_evening_tomorrow` flag, off).

@@ -17,17 +17,20 @@ export function HomeFaces({
   desktop,
   v2 = false,
   dayFocus = false,
+  evening = false,
 }: {
   desktop: (ctl: HomeController) => ReactNode;
   /** Home v2 (flag `home_v2`): the phone's three-block order. */
   v2?: boolean;
   /** Flag `day_focus`: "Week by project" (the phone's Home too). */
   dayFocus?: boolean;
+  /** Flag `home_evening_tomorrow`. */
+  evening?: boolean;
 }) {
   const phone = usePhoneUi() === "phone";
   const ctl = useHomeController();
   return phone ? (
-    <PhoneHome ctl={ctl} v2={v2} dayFocus={dayFocus} />
+    <PhoneHome ctl={ctl} v2={v2} dayFocus={dayFocus} evening={evening} />
   ) : (
     desktop(ctl)
   );
