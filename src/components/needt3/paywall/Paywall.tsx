@@ -1,6 +1,6 @@
 "use client";
 
-/* THE PAYWALL, worn as "Keep Pro" (owner 20.11): one frosted card on the sky,
+/* THE PAYWALL, worn as "Keep Pro": an ordinary dialog over the dimmed app,
    see KeepProCard. Prices come from `priceStrings()` (the one NEEDT_PRICING
    module); nothing here is a literal.
 
@@ -270,47 +270,45 @@ function PurchasePaywall({
   ) : null;
   return (
     <div
-      className={"kp-scrim kp-sky" + (leaving ? " is-leaving" : "")}
+      className={"kp-scrim" + (leaving ? " is-leaving" : "")}
       data-pw-open="1"
     >
-      <div className="kp-col">
-        <KeepProCard
-          title={copy.title}
-          line={copy.line}
-          feature={feature}
-          pick={pick}
-          onPick={setPick}
-          cycle={lastPro.current}
-          prices={D}
-          lifetimeLeft={plan?.lifetimeLeft}
-          lifetimeOpen={plan ? plan.lifetimeAvailable !== false : true}
-          items={ITEMS}
-          status={status}
-          waiver={
-            needsWaiver ? (
-              <WithdrawalWaiver
-                checked={waiver}
-                onChange={setWaiver}
-                nudge={nudge}
-                product={pick === "lifetime" ? "Lifetime" : "Pro"}
-                className="auth-age kp-waiver"
-              />
-            ) : null
-          }
-          cta={{
-            label: busy
-              ? cta.action === "trial"
-                ? "Starting your trial…"
-                : "Opening checkout…"
-              : cta.label,
-            disabled: off,
-            onClick: go,
-            sub: cta.blocked ?? (status ? null : cta.sub),
-            terms: cta.terms && cta.blocked === null ? cta.terms : null,
-          }}
-          onClose={onClose}
-        />
-      </div>
+      <KeepProCard
+        title={copy.title}
+        line={copy.line}
+        feature={feature}
+        pick={pick}
+        onPick={setPick}
+        cycle={lastPro.current}
+        prices={D}
+        lifetimeLeft={plan?.lifetimeLeft}
+        lifetimeOpen={plan ? plan.lifetimeAvailable !== false : true}
+        items={ITEMS}
+        status={status}
+        waiver={
+          needsWaiver ? (
+            <WithdrawalWaiver
+              checked={waiver}
+              onChange={setWaiver}
+              nudge={nudge}
+              product={pick === "lifetime" ? "Lifetime" : "Pro"}
+              className="auth-age kp-waiver"
+            />
+          ) : null
+        }
+        cta={{
+          label: busy
+            ? cta.action === "trial"
+              ? "Starting your trial…"
+              : "Opening checkout…"
+            : cta.label,
+          disabled: off,
+          onClick: go,
+          sub: cta.blocked ?? (status ? null : cta.sub),
+          terms: cta.terms && cta.blocked === null ? cta.terms : null,
+        }}
+        onClose={onClose}
+      />
     </div>
   );
 }

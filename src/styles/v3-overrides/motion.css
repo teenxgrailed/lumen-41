@@ -1183,7 +1183,7 @@
   [role="menuitemcheckbox"]:is([aria-checked="true"], [data-state="checked"]),
 .needt-v3 [role="option"]:is([aria-checked="true"], [data-state="checked"]),
 .needt-v3
-  :is(.fc-snd-row, .docs-share-role, .kp-seg-b, .pw-apple-opt):is(
+  :is(.fc-snd-row, .docs-share-role, .ds-seg-item, .pw-apple-opt):is(
     [aria-checked="true"],
     [data-state="checked"]
   ) {

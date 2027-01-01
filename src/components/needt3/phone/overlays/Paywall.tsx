@@ -43,10 +43,8 @@ import { pkPaywall, pwScene, pwStatus } from "./strings";
 /* The list comes from PLAN_LIMITS, the numbers the server enforces. */
 const ITEMS = keepProItems();
 
-/* The sheet is the prototype's `Paywall phone` as a full PkSheet (phone-
-   overlays.jsx `PkPaywall`). The painted sky is PxSky (variant b), mounted
-   while the sheet is open or settling, as the desktop paywall does; the sheet
-   keeps `data-px-scope` so the engine can write the sky's ink on it. */
+/* The app's ordinary sheet (PkSheet, its own body scroll and drag) around the
+   card the desktop dialog wears. */
 
 function subscribeOnline(cb: () => void) {
   window.addEventListener("online", cb);
@@ -188,9 +186,6 @@ function PkPurchasePaywall({ open, onClose, feature, cycle }: PkPaywallProps) {
   const checkout = useCheckout();
   const qc = useQueryClient();
   const [picked, setPicked] = useState<PwPick>(pickOf(cycle));
-  // the sky runs while the sheet is open or sliding away, not while it is put away
-  const [sky, setSky] = useState(open);
-  if (open && !sky) setSky(true);
   const lastPro = useRef<"monthly" | "annual">(
     picked === "monthly" ? "monthly" : "annual"
   );
@@ -218,23 +213,6 @@ function PkPurchasePaywall({ open, onClose, feature, cycle }: PkPaywallProps) {
     setNudge(0);
     clear();
   }, [open, cycle, clear]);
-
-  // A drag that starts in a scrolled body stays a scroll, not a sheet drag.
-  const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = root.current;
-    if (!el) return undefined;
-    const guard = (e: TouchEvent) => {
-      const b = (e.target as HTMLElement | null)?.closest?.(".pw-body");
-      if (b && b.scrollTop > 0) e.stopPropagation();
-    };
-    el.addEventListener("touchstart", guard, { passive: true });
-    return () => el.removeEventListener("touchstart", guard);
-  }, []);
-  const guardPointer = (e: React.PointerEvent) => {
-    const b = (e.target as HTMLElement).closest?.(".pw-body");
-    if (b && b.scrollTop > 0) e.stopPropagation();
-  };
 
   const go = () => {
     if (off) return;
@@ -271,62 +249,50 @@ function PkPurchasePaywall({ open, onClose, feature, cycle }: PkPaywallProps) {
     <PkSheet
       open={open}
       onClose={onClose}
-      onShut={() => setSky(false)}
       detents={[0.95]}
       label={pkPaywall.needt_pro}
-      className="pov-paywall"
-      bodyClass="pov-paywall-body"
+      className="pov-pro"
+      bodyClass="pov-pro-body"
     >
-      <div
-        ref={root}
-        className="pov-paywall-in"
-        onPointerDown={guardPointer}
-        data-pov-paywall=""
-      >
-        <div
-          className="pw-phone kp-sky kp-phone"
-          data-pw-open={open ? "1" : "0"}
-        >
-          <div className="pw-body kp-phone-body">
-            <KeepProCard
-              title={copy.title}
-              line={copy.line}
-              feature={feature ?? null}
-              pick={pick}
-              onPick={setPicked}
-              cycle={cyc}
-              prices={p}
-              lifetimeLeft={plan?.lifetimeLeft}
-              lifetimeOpen={plan ? plan.lifetimeAvailable !== false : true}
-              items={ITEMS}
-              status={status}
-              waiver={
-                needsWaiver ? (
-                  <WithdrawalWaiver
-                    checked={waiver}
-                    onChange={setWaiver}
-                    nudge={nudge}
-                    product={pick === "lifetime" ? "Lifetime" : "Pro"}
-                    className="auth-age kp-waiver"
-                  />
-                ) : null
-              }
-              cta={{
-                label: checkout.busy
-                  ? cta.action === "trial"
-                    ? "Starting your trial…"
-                    : "Opening checkout…"
-                  : cta.label,
-                disabled: off,
-                onClick: go,
-                sub: cta.blocked ?? cta.sub,
-                terms: cta.terms && cta.blocked === null ? cta.terms : null,
-              }}
-              onClose={onClose}
-              closeLabel={pwScene.close}
-            />
-          </div>
-        </div>
+      <div data-pov-paywall="" data-pw-open={open ? "1" : "0"}>
+        <KeepProCard
+          phone
+          title={copy.title}
+          line={copy.line}
+          feature={feature ?? null}
+          pick={pick}
+          onPick={setPicked}
+          cycle={cyc}
+          prices={p}
+          lifetimeLeft={plan?.lifetimeLeft}
+          lifetimeOpen={plan ? plan.lifetimeAvailable !== false : true}
+          items={ITEMS}
+          status={status}
+          waiver={
+            needsWaiver ? (
+              <WithdrawalWaiver
+                checked={waiver}
+                onChange={setWaiver}
+                nudge={nudge}
+                product={pick === "lifetime" ? "Lifetime" : "Pro"}
+                className="auth-age kp-waiver"
+              />
+            ) : null
+          }
+          cta={{
+            label: checkout.busy
+              ? cta.action === "trial"
+                ? "Starting your trial…"
+                : "Opening checkout…"
+              : cta.label,
+            disabled: off,
+            onClick: go,
+            sub: cta.blocked ?? cta.sub,
+            terms: cta.terms && cta.blocked === null ? cta.terms : null,
+          }}
+          onClose={onClose}
+          closeLabel={pwScene.close}
+        />
       </div>
     </PkSheet>
   );

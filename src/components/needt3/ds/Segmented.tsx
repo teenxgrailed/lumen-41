@@ -100,6 +100,10 @@ export function Segmented({
       onKeyDown={move}
     >
       {items.map((item) => {
+        // nothing picked: the first item that can be is the one Tab reaches
+        const tabbed = items.some((other) => other.value === value)
+          ? item.value === value
+          : item === items.find((other) => !other.disabled);
         const on = item.value === value;
         const forced = force?.value === item.value ? force.state : undefined;
         return (
@@ -111,7 +115,7 @@ export function Segmented({
             data-value={item.value}
             data-force={forced}
             disabled={item.disabled}
-            tabIndex={on ? 0 : -1}
+            tabIndex={tabbed ? 0 : -1}
             onClick={() => onChange(item.value)}
             {...selectedAttrs(isTabs ? "selected" : "checked", on)}
           >

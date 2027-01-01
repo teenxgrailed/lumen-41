@@ -1,0 +1,1 @@
+- The upgrade window is now an ordinary Needt dialog (a sheet on a phone) over the dimmed app, in the theme's own colours, instead of a card on a blue sky.

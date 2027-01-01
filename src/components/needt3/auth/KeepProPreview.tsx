@@ -38,52 +38,50 @@ export function KeepProPreview({ state }: { state?: string }) {
   );
   return (
     <AuthScope>
-      <div className="kp-scrim kp-sky" data-keep-pro-preview={state ?? "trial"}>
-        <div className="kp-col">
-          <KeepProCard
-            title={copy.title}
-            line={copy.line}
-            pick={pick}
-            onPick={setPick}
-            cycle={cycle}
-            prices={D}
-            lifetimeLeft={212}
-            lifetimeOpen
-            items={keepProItems()}
-            waiver={
-              <label className="auth-age kp-waiver">
-                <input
-                  type="checkbox"
-                  checked={waiver}
-                  onChange={(e) => setWaiver(e.target.checked)}
-                />
-                <span>
-                  Start {pick === "lifetime" ? "Lifetime" : "Pro"} now. I
-                  understand the statutory withdrawal right ends once it starts.
-                  Our 14-day refund still applies. Terms
-                </span>
-              </label>
-            }
-            cta={{
-              label:
-                pick === "lifetime"
-                  ? `Get Lifetime · ${D.lifetime}`
-                  : cycle === "monthly"
-                    ? `Choose Pro · ${D.monthly} / month`
-                    : `Choose Pro · ${D.yearly} / year`,
-              disabled: !waiver,
-              onClick: () => undefined,
-              sub: null,
-              terms:
-                pick === "lifetime"
-                  ? D.renewalLifetime
-                  : cycle === "monthly"
-                    ? D.renewalMonthly
-                    : D.renewalYearly,
-            }}
-            onClose={() => undefined}
-          />
-        </div>
+      <div className="kp-scrim" data-keep-pro-preview={state ?? "trial"}>
+        <KeepProCard
+          title={copy.title}
+          line={copy.line}
+          pick={pick}
+          onPick={setPick}
+          cycle={cycle}
+          prices={D}
+          lifetimeLeft={212}
+          lifetimeOpen
+          items={keepProItems()}
+          waiver={
+            <label className="auth-age kp-waiver">
+              <input
+                type="checkbox"
+                checked={waiver}
+                onChange={(e) => setWaiver(e.target.checked)}
+              />
+              <span>
+                Start {pick === "lifetime" ? "Lifetime" : "Pro"} now. I
+                understand the statutory withdrawal right ends once it starts.
+                Our 14-day refund still applies. Terms
+              </span>
+            </label>
+          }
+          cta={{
+            label:
+              pick === "lifetime"
+                ? `Get Lifetime · ${D.lifetime}`
+                : cycle === "monthly"
+                  ? `Choose Pro · ${D.monthly} / month`
+                  : `Choose Pro · ${D.yearly} / year`,
+            disabled: !waiver,
+            onClick: () => undefined,
+            sub: null,
+            terms:
+              pick === "lifetime"
+                ? D.renewalLifetime
+                : cycle === "monthly"
+                  ? D.renewalMonthly
+                  : D.renewalYearly,
+          }}
+          onClose={() => undefined}
+        />
       </div>
     </AuthScope>
   );

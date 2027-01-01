@@ -1,20 +1,21 @@
 "use client";
 
-/* KEEP PRO (owner 20.11, "в стиле крафт ток"): one frosted card on the sky,
-   the usage card of the Craft reference. Title, one grey line, a Monthly /
-   Yearly switch, the price, one neutral button, the withdrawal box (Terms
-   5.5), a short list of what Pro includes, Lifetime as a small row while seats
-   remain, one footer line. Both paywalls (desktop sheet, phone sheet) wear
-   this one card; they bring the logic (`paywallCta`, checkout, trial) and
-   pass it in. Nothing here is a literal price. */
+/* KEEP PRO: the upgrade window, in the app's own dialog shell (owner
+   01.01.27: "too blue, an odd window, not our style"). A header with the title
+   and the close button, a scrolling body: a Monthly / Yearly switch, the price,
+   one ink button, the withdrawal box (Terms 5.5), a short list of what Pro
+   includes, Lifetime as a small row while seats remain, one footer line. Both
+   paywalls (desktop dialog, phone sheet) wear this one card; they bring the
+   logic (`paywallCta`, checkout, trial) and pass it in. Nothing here is a
+   literal price. */
 import type { ReactNode } from "react";
 
-import { LuCheck } from "react-icons/lu";
+import { LuCheck, LuX } from "react-icons/lu";
 
 import { KEEP_PRO_FOOT, type PaywallPick } from "@/lib/needt3/paywall";
 import { type PriceStrings, lifetimeLeftLine } from "@/lib/needt3/pricing";
 
-import { NeedtAppIcon } from "../wordmark";
+import { Button, IconButton, Segmented, cx } from "../ds";
 
 export interface KeepProCardProps {
   title: string;
@@ -45,8 +46,9 @@ export interface KeepProCardProps {
   /** Offline / error line. */
   status?: ReactNode;
   onClose?: () => void;
-  /** A phone sheet has its own grabber and Close; the card draws none. */
   closeLabel?: string;
+  /** Inside the phone sheet: no shell of its own, and the touch sizes. */
+  phone?: boolean;
 }
 
 export function KeepProCard({
@@ -65,21 +67,9 @@ export function KeepProCard({
   status,
   onClose,
   closeLabel = "Close",
+  phone = false,
 }: KeepProCardProps) {
   const life = pick === "lifetime";
-  const seg = (id: "monthly" | "annual", label: string, save?: ReactNode) => (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={!life && cycle === id}
-      data-pw-cycle={id}
-      className="kp-seg-b"
-      onClick={() => onPick(id)}
-    >
-      {label}
-      {save}
-    </button>
-  );
   const price = life ? D.lifetime : cycle === "monthly" ? D.monthly : D.yearly;
   const per = life ? "once" : cycle === "monthly" ? "/ month" : "/ year";
   const sub = life
@@ -88,48 +78,54 @@ export function KeepProCard({
       ? "Cancel any time"
       : `${D.yearlyPerMonth} / month · save ${D.saveAmount}`;
   return (
-    <div className="ac-card kp-card" role="dialog" aria-label={title}>
-      <span className="ac-icon">
-        <NeedtAppIcon size={56} />
-      </span>
-      {onClose ? (
-        <button
-          type="button"
-          className="kp-x"
-          aria-label={closeLabel}
-          data-pw-close=""
-          onClick={onClose}
-        >
-          <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-            <path
-              d="M2 2l8 8M10 2l-8 8"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              fill="none"
-            />
-          </svg>
-        </button>
-      ) : null}
-      <div className="kp-in">
-        <h2 className="ac-title">{title}</h2>
-        {feature ? (
-          <p className="kp-line" data-pw-feature={feature}>
-            {feature} is part of Pro
-          </p>
-        ) : line ? (
-          <p className="kp-line">{line}</p>
-        ) : null}
-        <div className="kp-seg" role="radiogroup" aria-label="Billing">
-          {seg("monthly", "Monthly")}
-          {seg(
-            "annual",
-            "Yearly",
-            <span className="kp-seg-save" data-pw-save="">
-              −{D.savePct}%
-            </span>
-          )}
+    <div
+      className={cx("kp-card", phone && "is-phone")}
+      role="dialog"
+      aria-label={title}
+    >
+      <header className="kp-head">
+        <div className="kp-head-text">
+          <h2 className="kp-title">{title}</h2>
+          {feature ? (
+            <p className="kp-line" data-pw-feature={feature}>
+              {feature} is part of Pro
+            </p>
+          ) : line ? (
+            <p className="kp-line">{line}</p>
+          ) : null}
         </div>
+        {onClose ? (
+          <IconButton
+            className="kp-close"
+            label={closeLabel}
+            icon={<LuX aria-hidden="true" />}
+            data-pw-close=""
+            onClick={onClose}
+          />
+        ) : null}
+      </header>
+      <div className="kp-body">
+        <Segmented
+          aria-label="Billing"
+          fill
+          size={phone ? "md" : "sm"}
+          value={life ? "" : cycle}
+          onChange={(v) => onPick(v as "monthly" | "annual")}
+          items={[
+            { value: "monthly", label: "Monthly" },
+            {
+              value: "annual",
+              label: (
+                <>
+                  Yearly
+                  <span className="kp-save" data-pw-save="">
+                    −{D.savePct}%
+                  </span>
+                </>
+              ),
+            },
+          ]}
+        />
         <div className="kp-price">
           <b data-pw-price={life ? "lifetime" : cycle}>{price}</b>
           <span>{per}</span>
@@ -137,15 +133,17 @@ export function KeepProCard({
         <p className="kp-sub">{sub}</p>
         {status}
         {waiver}
-        <button
-          type="button"
-          className="nx-btn nx-btn-primary kp-cta"
+        <Button
+          variant="primary"
+          size={phone ? "lg" : "md"}
+          block
+          className="kp-cta"
           data-pw-cta={pick}
           disabled={cta.disabled}
           onClick={cta.onClick}
         >
           {cta.label}
-        </button>
+        </Button>
         {cta.sub ? (
           <p className="kp-note" data-pw-cta-sub="">
             {cta.sub}

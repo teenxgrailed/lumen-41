@@ -1,140 +1,100 @@
-/* KEEP PRO (owner 20.11, Craft only): the paywall as one frosted card on the
- * static sky of the sign-in (`.ac-card`, `.ac-icon`, `.ac-title` come from
- * auth-redo.css). 13 / 12px chrome, one text colour at ladder alphas, a solid
- * neutral button, no accent fill. Nothing animates. */
-
-.needt-v3 .kp-sky {
-  --kp-sky-flat: #bfe0f4;
-  --kp-sky-img: url("/auth/sky-light-wide.webp");
-  background: var(--kp-sky-img) center / cover no-repeat var(--kp-sky-flat);
-}
-.needt-v3:is([data-theme="dark"], [data-theme="dim"]) .kp-sky {
-  --kp-sky-flat: #1a2244;
-  --kp-sky-img: url("/auth/sky-dark-wide.webp");
-}
-@media (max-aspect-ratio: 1 / 1) {
-  .needt-v3 .kp-sky {
-    --kp-sky-img: url("/auth/sky-light-tall.webp");
-  }
-  .needt-v3:is([data-theme="dark"], [data-theme="dim"]) .kp-sky {
-    --kp-sky-img: url("/auth/sky-dark-tall.webp");
-  }
-}
+/* KEEP PRO: the upgrade window in the app's own dialog shell (owner 01.01.27),
+ * the task dialog's scrim, card, head and entrance (v3/tasks.css `.tdc-*`,
+ * repeated here because the review page loads no task sheet). The switch and
+ * the buttons are the design system's. 13 / 12px chrome, one text colour at
+ * ladder alphas, no accent fill. */
 
 .needt-v3 .kp-scrim {
   position: fixed;
   inset: 0;
   z-index: 1100;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 52px 16px 32px;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  padding: 24px;
   box-sizing: border-box;
+  background: var(--overlay-scrim);
+  animation: v3-tdc-fade 160ms ease backwards;
 }
 .needt-v3 .kp-scrim.is-leaving {
   opacity: 0;
   transition: opacity 170ms ease;
 }
-.needt-v3 .kp-col {
-  margin: auto 0;
-  width: 100%;
-  max-width: 420px;
-}
-.needt-v3 .kp-phone {
-  min-height: 100%;
-}
-.needt-v3 .kp-phone-body {
-  padding: 52px 16px 32px;
-  box-sizing: border-box;
-}
-
-.needt-v3 .kp-card .kp-in {
-  padding: 40px 32px 24px;
+.needt-v3 .kp-card {
+  width: min(420px, 100%);
+  max-height: 100%;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  text-align: center;
-}
-@media (max-width: 440px) {
-  .needt-v3 .kp-card .kp-in {
-    padding: 40px 20px 24px;
-  }
-}
-.needt-v3 .kp-x {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 9999px;
-  background: transparent;
-  color: var(--text-tertiary);
-  cursor: default;
-}
-.needt-v3 .kp-x:hover {
-  background: var(--white-a40);
+  border-radius: 16px;
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-floating);
   color: var(--text-primary);
+  animation: v3-tdc-in 160ms var(--nx-ease) backwards;
+}
+.needt-v3[data-theme="dark"] .kp-card {
+  background: var(--surface-floating);
+}
+
+.needt-v3 .kp-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 12px 0 20px;
+}
+.needt-v3 .kp-head-text {
+  flex: 1;
+  min-width: 0;
+}
+.needt-v3 .kp-title {
+  margin: 0;
+  font: 600 20px/28px var(--font-sans);
+  letter-spacing: -0.01em;
 }
 .needt-v3 .kp-line {
-  margin: 8px 0 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--text-secondary);
-}
-
-/* The Monthly / Yearly switch: one outlined pair, the picked one inked. */
-.needt-v3 .kp-seg {
-  margin: 24px 0 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 12px;
-  background: var(--white-a40);
-  box-shadow: inset 0 0 0 1px var(--border);
-}
-.needt-v3:is([data-theme="dark"], [data-theme="dim"]) .kp-seg {
-  background: transparent;
-}
-.needt-v3 .kp-seg-b {
-  height: 32px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  font: 500 13px / 1 var(--font-sans);
-  color: var(--text-secondary);
-  cursor: default;
-}
-.needt-v3 .kp-seg-b[aria-checked="true"] {
-  background: var(--white-a70);
-  color: var(--text-primary);
-  box-shadow: 0 1px 2px var(--black-a6);
-}
-.needt-v3:is([data-theme="dark"], [data-theme="dim"])
-  .kp-seg-b[aria-checked="true"] {
-  background: var(--white-a8);
-}
-.needt-v3 .kp-seg-save {
-  font-size: 12px;
+  margin: 2px 0 0;
+  font: var(--type-ui);
   color: var(--text-tertiary);
 }
+.needt-v3 .kp-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 20px 20px;
+}
 
+/* In the phone sheet: the sheet is the shell, and it scrolls. */
+.needt-v3 .pov-pro-body.pk-sheet-body {
+  padding: 6px 16px calc(28px + env(safe-area-inset-bottom, 0px));
+}
+.needt-v3 .kp-card.is-phone {
+  width: 100%;
+  max-height: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  animation: none;
+}
+.needt-v3 .kp-card.is-phone .kp-head {
+  padding: 8px 0 0;
+}
+.needt-v3 .kp-card.is-phone .kp-title {
+  font: var(--ds-type-sheet-title);
+  letter-spacing: var(--ds-tracking-sheet-title);
+}
+.needt-v3 .kp-card.is-phone .kp-body {
+  overflow: visible;
+  padding: 16px 0 0;
+}
+
+.needt-v3 .kp-save {
+  font: var(--type-meta);
+  color: var(--text-tertiary);
+}
 .needt-v3 .kp-price {
-  margin: 24px 0 0;
+  margin: 20px 0 0;
   display: flex;
   align-items: baseline;
-  justify-content: center;
   gap: 6px;
-  color: var(--text-primary);
 }
 .needt-v3 .kp-price b {
   font: 600 32px / 1.1 var(--font-sans);
@@ -142,74 +102,68 @@
 }
 .needt-v3 .kp-price span {
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--text-tertiary);
 }
 .needt-v3 .kp-sub {
-  margin: 8px 0 24px;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--text-secondary);
+  margin: 4px 0 16px;
+  font: var(--type-ui);
+  color: var(--text-tertiary);
 }
-
 .needt-v3 .kp-waiver {
-  margin: 0 0 16px;
-  text-align: left;
+  margin: 0 0 12px;
   align-items: flex-start;
 }
 .needt-v3 .kp-card .pw-state {
-  margin: 0 0 16px;
-  text-align: left;
-}
-.needt-v3 .kp-cta {
-  width: 100%;
-  height: 44px;
+  margin: 0 0 12px;
 }
 .needt-v3 .kp-note {
   margin: 8px 0 0;
   font-size: 12px;
   line-height: 1.5;
   color: var(--text-tertiary);
+  text-align: center;
   text-wrap: pretty;
 }
 
 /* What Pro includes: a plain list, a tick and a line each. */
 .needt-v3 .kp-list {
-  margin: 24px 0 0;
+  margin: 16px 0 0;
   padding: 16px 0 0;
   list-style: none;
   display: grid;
   gap: 8px;
-  text-align: left;
   border-top: 1px solid var(--border);
 }
 .needt-v3 .kp-list li {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--text-primary);
+  font: var(--type-ui);
 }
 .needt-v3 .kp-list li svg {
   flex: none;
-  color: var(--text-tertiary);
+  color: var(--text-quaternary);
 }
 
-/* Lifetime: a small secondary row, outlined. */
+/* Lifetime: a small secondary row. */
 .needt-v3 .kp-life {
+  width: 100%;
   margin: 16px 0 0;
-  height: 40px;
-  padding: 0 14px;
+  min-height: 44px;
+  padding: 0 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   border: 0;
   border-radius: 12px;
-  background: var(--white-a40);
-  box-shadow: inset 0 0 0 1px var(--border);
+  background: var(--fill-2);
   font: 500 13px / 1 var(--font-sans);
   color: var(--text-secondary);
   cursor: default;
+}
+.needt-v3 .kp-life:hover {
+  background: var(--fill-3);
 }
 .needt-v3 .kp-life i {
   font-style: normal;
@@ -218,19 +172,23 @@
 }
 .needt-v3 .kp-life span:last-child {
   font-size: 12px;
-  color: var(--text-tertiary);
+  color: var(--text-quaternary);
 }
 .needt-v3 .kp-life[aria-pressed="true"] {
   box-shadow: inset 0 0 0 1.5px var(--text-secondary);
   color: var(--text-primary);
 }
-.needt-v3:is([data-theme="dark"], [data-theme="dim"]) .kp-life {
-  background: transparent;
-}
 .needt-v3 .kp-foot {
-  margin: 24px 0 0;
+  margin: 16px 0 0;
   font-size: 12px;
   line-height: 1.5;
   color: var(--text-tertiary);
+  text-align: center;
   text-wrap: pretty;
+}
+@media (prefers-reduced-motion: reduce) {
+  .needt-v3 .kp-scrim,
+  .needt-v3 .kp-card {
+    animation: none;
+  }
 }

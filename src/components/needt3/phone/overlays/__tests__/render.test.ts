@@ -350,8 +350,10 @@ describe("PkPaywall", () => {
     expect(out).toContain("Plan my day is part of Pro");
     expect(out).toContain("AI included");
   });
-  it("is a sheet, a close button and a bar with the call to action", () => {
-    expect(out).toContain("pov-paywall");
+  it("is a sheet, a close button and the call to action", () => {
+    expect(out).toContain("pov-pro");
+    // an ordinary sheet: no painted ground of its own
+    expect(out).not.toContain("kp-sky");
     expect(out).toContain("data-pw-close");
     expect(out).toContain('data-pw-cta="annual"');
   });

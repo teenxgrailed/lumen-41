@@ -55,7 +55,7 @@ describe("the check tick", () => {
       '<div role="option" aria-checked="true"></div>',
       '<button role="radio" aria-checked="true" class="fc-snd-row"></button>',
       '<button role="radio" aria-checked="true" class="docs-share-role"></button>',
-      '<button role="radio" aria-checked="true" class="kp-seg-b"></button>',
+      '<button role="radio" aria-checked="true" class="ds-seg-item"></button>',
       '<button role="radio" aria-checked="true" class="pw-apple-opt"></button>',
     ]) {
       expect(animationOf(html)).not.toMatch(TICK);
