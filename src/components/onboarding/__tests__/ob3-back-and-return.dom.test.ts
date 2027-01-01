@@ -140,9 +140,10 @@ it("the week plans for two seconds on its own screen, once", async () => {
     expect(window.location.search).toBe("?step=week");
     expect(step()).toBe("thinking");
     expect(host.querySelector(".ob3-cta")).toBeNull();
-    await act(async () => {
-      await jest.advanceTimersByTimeAsync(2100);
-    });
+    for (const ms of [1750, 250])
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(ms);
+      });
     expect(step()).toBe("week");
     // On to the reminders and back: the plan is still there.
     await forward();
