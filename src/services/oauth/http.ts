@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 
-import { PUBLIC_MCP_SCOPES, oauthIssuer } from "@/lib/mcp-config";
+import {
+  MCP_DOCUMENTATION_URL,
+  PUBLIC_MCP_SCOPES,
+  oauthIssuer,
+} from "@/lib/mcp-config";
 
 /** Public endpoints: called by servers and by browser-based MCP clients. */
 export const CORS_HEADERS = {
@@ -65,6 +69,6 @@ export function authorizationServerMetadata() {
     revocation_endpoint_auth_methods_supported: ["none"],
     client_id_metadata_document_supported: true,
     authorization_response_iss_parameter_supported: true,
-    service_documentation: `${issuer}/docs/connector-api`,
+    service_documentation: MCP_DOCUMENTATION_URL,
   };
 }

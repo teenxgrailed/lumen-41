@@ -113,7 +113,7 @@ describe("needt_project_prompt", () => {
       readOnlyHint: true,
       destructiveHint: false,
     });
-    expect(tool?.description).toMatch(/list_resale_items/);
+    expect(tool?.description).toMatch(/other connected tools/);
   });
 
   it("returns the project's prompt with a read-only token", async () => {

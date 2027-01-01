@@ -96,7 +96,7 @@ export function buildHubMailTools(hubTool: HubToolBuilder): McpTool[] {
         name: "needt_agent_reserve",
         title: "Reserve a resource",
         description:
-          'Reserve a shared resource before you act on it, for 30 minutes by default (up to 240; reserve again to renew): "instagram:@needt.app", "account:hello@needt.app", "file:src/app/**" (file globs are overlap-checked). Exclusive by default. If another agent holds an overlapping one you get CONFLICT with the holder and when it expires: wait, pick something else or message the holder. It is advisory: the hub cannot stop an action outside Needt, so release it (needt_agent_release) when you are done. Agent hub only.',
+          'Reserve a shared resource before you act on it, for 30 minutes by default (up to 240; reserve again to renew): "account:team@example.com", "site:example.com", "file:src/app/**" (file globs are overlap-checked). Exclusive by default. If another agent holds an overlapping one you get CONFLICT with the holder and when it expires: wait, pick something else or message the holder. It is advisory: the hub cannot stop an action outside Needt, so release it (needt_agent_release) when you are done. Agent hub only.',
         input: reserveInput,
         write: true,
       },
