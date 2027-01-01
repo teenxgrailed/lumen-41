@@ -46,6 +46,7 @@ beforeEach(() => {
       id: "t1",
       title: "Call Anna",
       dueDate: "2027-03-09",
+      notBefore: null,
       scheduledStart: "2027-03-09T09:00",
       scheduledEnd: "2027-03-09T09:30",
       isFixed: false,
@@ -76,6 +77,22 @@ it("sends planning off with the time, and Undo sends both back", async () => {
   await act(async () => undo());
   expect(sent[1]).toMatchObject({ isAutoScheduled: true });
   expect(sent[1].scheduledStart).not.toBeNull();
+});
+
+it("a move sends the day twice, and Undo takes back what was there", async () => {
+  // The task in the cache has a limit from a connected AI: no "not before".
+  let undo!: () => Promise<void>;
+  await act(async () => {
+    ({ undo } = await update.mutateAsync({
+      id: "t1",
+      patch: { dueDate: "2027-03-10" },
+    }));
+  });
+  expect(sent[0].dueDate).toBeTruthy();
+  expect(sent[0].availableFrom).toBe(sent[0].dueDate);
+  await act(async () => undo());
+  expect(sent[1]).toMatchObject({ availableFrom: null });
+  expect(sent[1].dueDate).not.toBe(sent[0].dueDate);
 });
 
 it.each<[string, V3TaskPatch, boolean | undefined]>([

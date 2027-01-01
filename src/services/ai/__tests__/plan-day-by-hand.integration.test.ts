@@ -13,7 +13,7 @@ import { ensureNewAccountDefaults } from "@/lib/auth/new-account-defaults";
 import type { WorkspaceAccess } from "@/lib/auth/workspace-auth";
 import { addDays, newDate } from "@/lib/date-utils";
 import { taskPatchToApi } from "@/lib/needt3/map";
-import { withPlacement } from "@/lib/needt3/placement";
+import { withChosenDay, withPlacement } from "@/lib/needt3/placement";
 import { prisma } from "@/lib/prisma";
 
 import { planMyDay } from "../plan-day";
@@ -98,7 +98,7 @@ describeIntegration("a task typed in the app on Postgres", () => {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           priority: "none",
-          ...taskPatchToApi(withPlacement(draft.task), TZ),
+          ...taskPatchToApi(withPlacement(withChosenDay(draft.task)), TZ),
           defaultReminders: false,
         }),
       })
