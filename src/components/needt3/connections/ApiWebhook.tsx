@@ -116,7 +116,7 @@ export function ApiWebhook() {
 
   return (
     <form
-      className="cn-key-col"
+      className="cn-key-col cn-webhook"
       onSubmit={submit}
       noValidate
       data-cn-webhook=""
