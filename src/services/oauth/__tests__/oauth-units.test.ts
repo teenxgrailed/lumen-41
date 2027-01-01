@@ -7,6 +7,7 @@ import {
 import { grantedScopes } from "@/services/oauth/consent";
 import { parseScopes } from "@/services/oauth/constants";
 import { isCodeChallenge, verifyPkce } from "@/services/oauth/crypto";
+import { authorizationServerMetadata } from "@/services/oauth/http";
 import {
   isAllowedRedirectUri,
   matchesRegisteredRedirect,
@@ -19,6 +20,8 @@ import {
   safeFetchJson,
 } from "@/services/oauth/safe-fetch";
 import crypto from "crypto";
+
+import { mcpResourceMetadata } from "@/lib/mcp-config";
 
 const verifier = "a".repeat(20) + "-._~" + "B".repeat(25);
 const challenge = crypto
@@ -222,6 +225,26 @@ describe("what the consent page says about the caller", () => {
         "https://chatgpt.com/connector/oauth/abc"
       )
     ).toEqual({ kind: "known", name: "ChatGPT", host: "chatgpt.com" });
+  });
+});
+
+describe("offline_access", () => {
+  it("is taken with the other scopes and leaves no trace", () => {
+    expect(parseScopes("needt.read offline_access needt.write")).toEqual([
+      "needt.read",
+      "needt.write",
+    ]);
+    expect(parseScopes("offline_access")).toEqual([]);
+    expect(parseScopes("offline_access admin")).toBeNull();
+  });
+
+  it("is advertised by the authorization server, not by the resource", () => {
+    expect(authorizationServerMetadata().scopes_supported).toContain(
+      "offline_access"
+    );
+    expect(mcpResourceMetadata().scopes_supported).not.toContain(
+      "offline_access"
+    );
   });
 });
 

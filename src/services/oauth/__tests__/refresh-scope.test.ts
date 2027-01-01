@@ -6,6 +6,7 @@ jest.mock("@/lib/prisma", () => {
   const prismaMock = {
     $transaction: jest.fn(),
     oAuthAuthorizationCode: { updateMany: jest.fn() },
+    oAuthClient: { update: jest.fn() },
     oAuthToken: {
       findUnique: jest.fn(),
       createMany: jest.fn(),
@@ -58,6 +59,17 @@ describe("refreshTokens scope check", () => {
       })
     ).rejects.toMatchObject({ error: "invalid_scope" });
     expect(token.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("keeps the granted scope when a refresh names only offline_access", async () => {
+    token.findUnique.mockResolvedValue(stored());
+    const result = await refreshTokens({
+      refreshToken: "ndt_ort_x",
+      clientDbId: "c1",
+      resource: null,
+      scope: "offline_access",
+    });
+    expect(result.scope).toBe(stored().scope);
   });
 
   it("still treats an already rotated token as reuse", async () => {

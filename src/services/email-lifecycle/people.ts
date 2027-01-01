@@ -1,6 +1,5 @@
 import { SubscriptionPlan } from "@prisma/client";
 
-import { newDate } from "@/lib/date-utils";
 import { OPTIONAL_CATEGORIES } from "@/lib/email/categories";
 import { resolveCategories } from "@/lib/email/preferences";
 import { normalizeMailbox, suppressionKey } from "@/lib/email/suppression";
@@ -10,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { openTaskWhere } from "@/lib/tasks/open-task";
 
 import type { Person } from "./types";
-import { minutesOfDay } from "./zone";
+import { lastMonthRange, minutesOfDay } from "./zone";
 
 /** The flag that gates every optional mail of the programme. */
 export const EMAIL_PROGRAM_FLAG = "email_program";
@@ -52,15 +51,6 @@ export async function flagStates(
     }
   }
   return states;
-}
-
-/** The start of last calendar month and of this one, in UTC. */
-export function lastMonthRange(now: Date): { from: Date; to: Date } {
-  const to = newDate(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const from = newDate(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)
-  );
-  return { from, to };
 }
 
 /**
@@ -120,6 +110,16 @@ export async function loadPeople(
   });
 
   const ids = users.map((user) => user.id);
+  /* At a month's edge people in different zones have a different last month. */
+  const months = new Map<number, { from: Date; to: Date; ids: string[] }>();
+  if (options.withRecapStats) {
+    for (const user of users) {
+      const range = lastMonthRange(now, user.userSettings?.timeZone);
+      const group = months.get(range.from.getTime()) ?? { ...range, ids: [] };
+      group.ids.push(user.id);
+      months.set(range.from.getTime(), group);
+    }
+  }
   const emails = users
     .map((user) => user.email)
     .filter((email): email is string => Boolean(email));
@@ -168,30 +168,31 @@ export async function loadPeople(
       },
       _max: { sentAt: true },
     }),
-    options.withRecapStats
-      ? prisma.task.groupBy({
+    Promise.all(
+      [...months.values()].map((month) =>
+        prisma.task.groupBy({
           by: ["userId"],
           where: {
-            userId: { in: ids },
+            userId: { in: month.ids },
             ...openTaskWhere(),
             isSample: false,
-            completedAt: {
-              gte: lastMonthRange(now).from,
-              lt: lastMonthRange(now).to,
-            },
+            completedAt: { gte: month.from, lt: month.to },
           },
           _count: { _all: true },
         })
-      : Promise.resolve([]),
-    options.withRecapStats
-      ? prisma.habitCompletion.findMany({
+      )
+    ).then((groups) => groups.flat()),
+    Promise.all(
+      [...months.values()].map((month) =>
+        prisma.habitCompletion.findMany({
           where: {
-            habit: { userId: { in: ids } },
-            date: { gte: lastMonthRange(now).from, lt: lastMonthRange(now).to },
+            habit: { userId: { in: month.ids } },
+            date: { gte: month.from, lt: month.to },
           },
           select: { habit: { select: { userId: true } } },
         })
-      : Promise.resolve([]),
+      )
+    ).then((groups) => groups.flat()),
   ]);
 
   const suppressedHashes = new Set(suppressed.map((row) => row.emailHash));

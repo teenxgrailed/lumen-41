@@ -1,0 +1,1 @@
+- Security: a password reset and "Sign out of all devices" also stop notifications on those devices; a browser you sign in on again gets them back by itself.

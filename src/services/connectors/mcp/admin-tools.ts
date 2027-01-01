@@ -2,6 +2,7 @@ import { recordAdminAudit } from "@/services/admin/audit";
 import { getAdminCohort } from "@/services/admin/cohort";
 import { listAdminFeatureFlags } from "@/services/admin/feature-flags";
 import { getAdminGrowth } from "@/services/admin/growth";
+import { getAdminHiddenCalendarEvents } from "@/services/admin/hidden-calendar-events";
 import { queryAdminLogs } from "@/services/admin/logs";
 import { getAdminOperations } from "@/services/admin/operations";
 import {
@@ -262,6 +263,23 @@ export const ADMIN_TOOLS: McpTool[] = [
     invoke: (ctx) =>
       audited(ctx, "needt_admin_sign_in_methods", {}, () =>
         getAdminSignInMethods()
+      ),
+  }),
+  defineAdminTool({
+    name: "needt_admin_hidden_calendar_events",
+    description:
+      "Admin only, read only. Google calendar events that Needt holds but does not show, as sums only: hidden by the sync with its mark, hidden by the old one-calendar-year window (`hiddenByYear`, which falls as calendars are read again), and hidden for another reason (deleted by a person or at Google); how many are shown, also from 2027 on; and how many Google calendars there are, were read again in full, were synced within a day or have an error. No titles, names, emails or ids. Needs needt.admin.read.",
+    annotations: {
+      title: "Admin hidden calendar events",
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    },
+    scopes: adminScopes,
+    input: z.object({}).strict(),
+    invoke: (ctx) =>
+      audited(ctx, "needt_admin_hidden_calendar_events", {}, () =>
+        getAdminHiddenCalendarEvents()
       ),
   }),
   defineAdminTool({

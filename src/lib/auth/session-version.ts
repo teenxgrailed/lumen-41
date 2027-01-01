@@ -179,7 +179,7 @@ export function forgetSessionState(userId: string) {
  * Everything "sign out of all devices" and a password reset revoke: every
  * session (by version) and every connector token external tools use (the
  * Default one, then the named ones), which would otherwise keep working with
- * the old credentials. Returned unawaited so the writes can join an array
+ * the old credentials, and every address pushes go to. Returned unawaited so the writes can join an array
  * `prisma.$transaction([...])` next to the change that caused them.
  */
 export function revokeAllAccess(userId: string) {
@@ -188,6 +188,19 @@ export function revokeAllAccess(userId: string) {
     revokeConnectorTokens(userId),
     revokeNamedPersonalTokens(userId),
     ...revokeDelegatedTokens(userId),
+    ...forgetPushDevices(userId),
+  ] as const;
+}
+
+/**
+ * Pushes carry task titles, so a device that was signed out gets none. A device
+ * the person signs in on again saves its own address when the app opens
+ * (`resumeWebPush`, `syncNativePushToken`), without a new question.
+ */
+export function forgetPushDevices(userId: string) {
+  return [
+    prisma.pushSubscription.deleteMany({ where: { userId } }),
+    prisma.nativePushToken.deleteMany({ where: { userId } }),
   ] as const;
 }
 

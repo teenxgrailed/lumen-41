@@ -6,6 +6,8 @@ import {
   oauthIssuer,
 } from "@/lib/mcp-config";
 
+import { OFFLINE_ACCESS } from "./constants";
+
 /** Public endpoints: called by servers and by browser-based MCP clients. */
 export const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -60,7 +62,7 @@ export function authorizationServerMetadata() {
     registration_endpoint: `${issuer}/oauth/register`,
     revocation_endpoint: `${issuer}/oauth/revoke`,
     jwks_uri: `${issuer}/oauth/jwks`,
-    scopes_supported: [...PUBLIC_MCP_SCOPES],
+    scopes_supported: [...PUBLIC_MCP_SCOPES, OFFLINE_ACCESS],
     response_types_supported: ["code"],
     response_modes_supported: ["query"],
     grant_types_supported: ["authorization_code", "refresh_token"],

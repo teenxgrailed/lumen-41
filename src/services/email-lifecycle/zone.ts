@@ -214,3 +214,21 @@ export function localMonthKey(at: Date, zone: string): string {
   const p = localParts(at, zone);
   return `${p.year}-${String(p.month).padStart(2, "0")}`;
 }
+
+/**
+ * The person's last calendar month: its start and the start of this one, at
+ * 00:00 UTC. Which month it is comes from their own date: at 10:00 on 1 January
+ * in Auckland it is still December in UTC.
+ */
+export function lastMonthRange(
+  now: Date,
+  timeZone: string | null | undefined
+): { from: Date; to: Date } {
+  const [year, month] = localMonthKey(now, safeTimeZone(timeZone).zone)
+    .split("-")
+    .map(Number);
+  return {
+    from: newDate(Date.UTC(year, month - 2, 1)),
+    to: newDate(Date.UTC(year, month - 1, 1)),
+  };
+}

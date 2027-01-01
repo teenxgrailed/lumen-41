@@ -1,0 +1,2 @@
+- Connections: the ChatGPT steps match its current menu (Plugins → + → Add custom MCP server; no developer mode).
+- Connecting an AI: an app that asks to stay connected (`offline_access`) is no longer refused.

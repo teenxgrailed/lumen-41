@@ -187,6 +187,15 @@ async function fetchMetadataDocument(
     .and(z.object({ client_id: z.string() }))
     .safeParse(doc);
   if (!parsed.success) {
+    // An app's own document was refused: nobody at Needt hears of it otherwise.
+    await logger.warn(
+      "Client metadata document refused",
+      {
+        host: new URL(clientId).host,
+        fields: parsed.error.issues.map((issue) => issue.path.join(".")),
+      },
+      LOG_SOURCE
+    );
     throw new ClientError(
       "invalid_client_metadata",
       "The client metadata document is not valid."

@@ -4,7 +4,10 @@ import { hash as hashPassword } from "bcryptjs";
 import { createHash, randomBytes } from "node:crypto";
 
 import { revokeDelegatedTokens } from "@/lib/auth/revoke-delegated-tokens";
-import { forgetSessionState } from "@/lib/auth/session-version";
+import {
+  forgetPushDevices,
+  forgetSessionState,
+} from "@/lib/auth/session-version";
 import {
   dropUnprovenProviders,
   isUnprovenPasswordAccount,
@@ -174,6 +177,7 @@ export async function confirmEmailVerification(input: {
     await revokeConnectorTokens(result.userId);
     await revokeNamedPersonalTokens(result.userId);
     await Promise.all(revokeDelegatedTokens(result.userId));
+    await Promise.all(forgetPushDevices(result.userId));
   }
   if (result.status === "verified" && result.trialCreated) {
     void sendUmamiTrialStarted("email_confirm");

@@ -3,6 +3,7 @@ import {
   firstWeekdayOfMonth,
   isInWindow,
   isValidTimeZone,
+  lastMonthRange,
   localMonthKey,
   localParts,
   minutesOfDay,
@@ -189,6 +190,25 @@ describe("month helpers", () => {
     );
     expect(localMonthKey(iso("2026-11-30T23:30:00.000Z"), "Asia/Tokyo")).toBe(
       "2026-12"
+    );
+  });
+});
+
+describe("last month, for the recap", () => {
+  it.each([
+    // 10:00 on 1 January there, still December in UTC.
+    ["2026-12-31T21:00:00.000Z", "Pacific/Auckland", "2026-12-01"],
+    ["2026-12-31T23:00:00.000Z", "Australia/Sydney", "2026-12-01"],
+    ["2027-01-01T10:00:00.000Z", "UTC", "2026-12-01"],
+    ["2027-01-01T18:00:00.000Z", "America/Los_Angeles", "2026-12-01"],
+    ["2027-01-01T06:00:00.000Z", "America/Los_Angeles", "2026-11-01"],
+    ["2027-03-01T09:00:00.000Z", null, "2027-02-01"],
+  ])("at %s in %s starts on %s", (now, zone, from) => {
+    const range = lastMonthRange(iso(now), zone);
+    expect(range.from.toISOString().slice(0, 10)).toBe(from);
+    expect(range.to.getUTCDate()).toBe(1);
+    expect(range.to.getTime() - range.from.getTime()).toBeGreaterThan(
+      27 * 86_400_000
     );
   });
 });

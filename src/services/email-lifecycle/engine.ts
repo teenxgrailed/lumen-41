@@ -38,7 +38,7 @@ import { byPriority, decide } from "./decide";
 import { loadPeople } from "./people";
 import { GIFT_RULE, OPTIONAL_RULE_KEYS, RULES } from "./rules";
 import type { ExistingSend, Person, Rule, RuleContext, RuleKey } from "./types";
-import { safeTimeZone } from "./zone";
+import { lastMonthRange, safeTimeZone } from "./zone";
 
 const LOG_SOURCE = "EmailLifecycle";
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -130,15 +130,14 @@ function monthName(date: Date): string {
 }
 
 /** Last month's two numbers and the month before, for the recap. */
-async function recapNumbers(userId: string, now: Date) {
-  const thisMonth = newDate(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)
-  );
-  const lastMonth = newDate(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)
-  );
+async function recapNumbers(
+  userId: string,
+  now: Date,
+  timeZone: string | null | undefined
+) {
+  const { from: lastMonth, to: thisMonth } = lastMonthRange(now, timeZone);
   const before = newDate(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 2, 1)
+    Date.UTC(lastMonth.getUTCFullYear(), lastMonth.getUTCMonth() - 1, 1)
   );
   const [tasks, previous, habits] = await Promise.all([
     prisma.task.count({
@@ -217,7 +216,7 @@ export async function renderForRule(
     case "recap-monthly":
       return getRecapTemplate({
         ...base,
-        ...(await recapNumbers(person.userId, now)),
+        ...(await recapNumbers(person.userId, now, person.timeZone)),
       });
   }
 }
