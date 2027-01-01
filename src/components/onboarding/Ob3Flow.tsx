@@ -582,7 +582,7 @@ export function Ob3Flow({
       })
       .catch(() => undefined)
       /* After the gift: Free holds fewer habits than a week may have. */
-      .then(() => (untouched(a) ? undefined : commitWeek(a)))
+      .then(() => (untouched(a) ? undefined : commitWeek(a, { early: true })))
       .catch(() => undefined);
     const t = setTimeout(() => setGift(true), 900);
     return () => {
