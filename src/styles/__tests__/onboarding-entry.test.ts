@@ -13,6 +13,13 @@ const imports = (f: string) =>
 const whole = imports("v3-entry.css").flatMap((f) =>
   f === "v3/index.css" ? imports(f).map((x) => `v3/${x}`) : [f]
 );
+/** Every class a set of sheets names. */
+const named = (files: string[]) =>
+  new Set(
+    files.flatMap((f) =>
+      [...read(f).matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1])
+    )
+  );
 const part = imports("onboarding-entry.css");
 
 it("is a part of v3-entry.css in the same order", () => {
@@ -21,7 +28,6 @@ it("is a part of v3-entry.css in the same order", () => {
 });
 
 it("holds every sheet that styles a shared class of the flow", () => {
-  const css = part.map(read).join("\n");
   const files = [
     "needt3/auth/AgeConfirm.tsx",
     "needt3/paywall/WithdrawalWaiver.tsx",
@@ -38,12 +44,9 @@ it("holds every sheet that styles a shared class of the flow", () => {
       ].flatMap((m) => (m[1] ?? m[2]).trim().split(/\s+/))
     )
   );
-  const everywhere = whole.map(read).join("\n");
-  const missing = [...classes].filter(
-    (c) =>
-      new RegExp(`\\.${c}(?![\\w-])`).test(everywhere) &&
-      !new RegExp(`\\.${c}(?![\\w-])`).test(css)
-  );
+  const everywhere = named(whole);
+  const here = named(part);
+  const missing = [...classes].filter((c) => everywhere.has(c) && !here.has(c));
   expect(classes.size).toBeGreaterThan(10);
   expect(missing).toEqual([]);
 });
