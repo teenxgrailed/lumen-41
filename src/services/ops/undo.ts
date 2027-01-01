@@ -142,6 +142,25 @@ async function findConflicts(
       .filter((row) => marks.get(row.id) === row.planMark)
       .map((row) => row.id)
   );
+  // A later action (Ask Needt moved it to another day) can leave the same mark
+  // and is still the person's own change.
+  if (onlyReplanned.size) {
+    const later = await tx.agentAction.findMany({
+      where: {
+        workspaceId: action.workspaceId,
+        id: { not: action.id },
+        createdAt: { gte: action.createdAt },
+        status: { in: ["applied", "undo_conflict"] },
+        op: { not: action.op },
+      },
+      select: { targetVersions: true },
+    });
+    for (const { targetVersions } of later)
+      for (const row of asTouched(targetVersions)) {
+        onlyReplanned.delete(row.id);
+        if (row.blockOf) onlyReplanned.delete(row.blockOf);
+      }
+  }
 
   const conflicts: UndoConflict[] = [];
   for (const target of targets) {

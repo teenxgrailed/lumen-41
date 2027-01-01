@@ -1,4 +1,4 @@
-import { undoAction } from "@/services/ops";
+import { runOp, undoAction } from "@/services/ops";
 import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
 import { WorkspaceKind, WorkspaceRole } from "@prisma/client";
 
@@ -113,5 +113,19 @@ describeIntegration("Undo of Plan my day on Postgres", () => {
     const { task, actionId } = await planned();
     await prisma.task.update({ where: { id: task.id }, data: patch });
     expect((await undoAction(actionId, userId)).status).toBe("undo_conflict");
+  });
+
+  it("refuses when the person moved it through Ask Needt since", async () => {
+    const { task, actionId } = await planned();
+    const moved = await runOp(
+      "task.move_to_day",
+      { taskId: task.id, date: "2030-01-02" },
+      { userId, workspace, actor: "agent" }
+    );
+    const at = (await row(task.id)).scheduledStart;
+    expect((await undoAction(actionId, userId)).status).toBe("undo_conflict");
+    expect((await row(task.id)).scheduledStart).toEqual(at);
+    // Their own move taken back, the plan can be taken back too.
+    expect((await undoAction(moved.actionId!, userId)).status).toBe("undone");
   });
 });
