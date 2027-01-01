@@ -1,3 +1,5 @@
+import { hasChosenDay, pairAfterSync } from "@/services/scheduling/day-floor";
+
 /**
  * TaskSyncManager
  *
@@ -17,6 +19,7 @@ import {
 
 import { calendarProviderNeedsReconnect } from "@/lib/calendar-connection-status";
 import { newDate } from "@/lib/date-utils";
+import { normalizeUserTimeZone } from "@/lib/habit-completion-date";
 import { logger } from "@/lib/logger";
 // Import utility to get Microsoft Graph client
 import { getMsGraphClient } from "@/lib/outlook-utils";
@@ -91,6 +94,29 @@ function incomingFields(
         key !== "projectId" && merged[key as keyof Task] === value
     )
   );
+}
+
+/** A date moved by the provider also moves a day chosen in the app (`day-floor`). */
+async function incomingDay(
+  local: { dueDate?: Date | null; availableFrom?: Date | null },
+  incoming: Partial<Task>,
+  userId: string
+): Promise<Prisma.TaskUncheckedUpdateInput> {
+  const current = {
+    dueDate: local.dueDate ?? null,
+    availableFrom: local.availableFrom ?? null,
+  };
+  if (incoming.dueDate === undefined || !hasChosenDay(current)) return {};
+  const settings = await prisma.userSettings.findUnique({
+    where: { userId },
+    select: { timeZone: true },
+  });
+  const pair = pairAfterSync(
+    current,
+    incoming.dueDate,
+    normalizeUserTimeZone(settings?.timeZone)
+  );
+  return pair === undefined ? {} : { availableFrom: pair };
 }
 
 /**
@@ -502,6 +528,11 @@ export class TaskSyncManager {
             where: { id: localTask.id },
             data: {
               ...incomingFields(mergedData, mappedExternalTask),
+              ...(await incomingDay(
+                localTask,
+                mappedExternalTask,
+                mapping.provider.userId
+              )),
               externalUpdatedAt: externalTask.lastModified
                 ? newDate(externalTask.lastModified)
                 : externalTask.lastModifiedDateTime
@@ -1281,6 +1312,11 @@ export class TaskSyncManager {
         where: { id: localTask.id },
         data: {
           ...incomingFields(mergedData, mappedExternalTask),
+          ...(await incomingDay(
+            localTask,
+            mappedExternalTask,
+            mapping.provider.userId
+          )),
           externalUpdatedAt: externalUpdatedAt,
           lastSyncedAt: newDate(),
           syncStatus: "SYNCED",

@@ -559,6 +559,11 @@ export const taskUpdate = defineOp({
         if (dueDate && input.dueDate === undefined) {
           data.dueDate = dueDate;
           keys.push("dueDate");
+          const pair = pairForPatch(task, dueDate, "limit");
+          if (pair !== undefined) {
+            data.availableFrom = pair;
+            keys.push("availableFrom");
+          }
         }
         frozen = plan.frozen;
       }
