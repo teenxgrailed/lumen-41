@@ -117,6 +117,23 @@ describe("coParse — the duration", () => {
   });
 });
 
+describe("coParse — a length without the for", () => {
+  const length = (line: string) => coParse(line, NOW).found.duration;
+
+  it("reads it the way the setup teaches it", () => {
+    expect(length("Call the landlord 15 min")?.minutes).toBe(15);
+    expect(length("Call the landlord 20m tomorrow")?.minutes).toBe(20);
+    expect(length("Gym 1h")).toMatchObject({ minutes: 60, label: "1 h" });
+  });
+
+  it("takes the one with a for first, and nothing a day or a clock has", () => {
+    expect(length("Watch the 10 min intro for 30 min")?.minutes).toBe(30);
+    expect(length("Call mum tomorrow 15:00")).toBeNull();
+    expect(length("Write 2 pages")).toBeNull();
+    expect(length("Rest 0 min")).toBeNull();
+  });
+});
+
 describe("coParse — the project", () => {
   it("reads a project by name", () => {
     const parsed = coParse("Fix the pipeline Operations", NOW);
