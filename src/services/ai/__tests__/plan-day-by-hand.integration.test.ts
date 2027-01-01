@@ -12,8 +12,8 @@ import { authenticateRequest } from "@/lib/auth/api-auth";
 import { ensureNewAccountDefaults } from "@/lib/auth/new-account-defaults";
 import type { WorkspaceAccess } from "@/lib/auth/workspace-auth";
 import { addDays, newDate } from "@/lib/date-utils";
-import { withPlacement } from "@/lib/needt3/hooks/tasks";
 import { taskPatchToApi } from "@/lib/needt3/map";
+import { withPlacement } from "@/lib/needt3/placement";
 import { prisma } from "@/lib/prisma";
 
 import { planMyDay } from "../plan-day";

@@ -30,6 +30,7 @@ describe("the dialog's Created line and provider names", () => {
 describe("hours and duplicates", () => {
   const base = {
     isFixed: false,
+    auto: false,
     chunk: null,
     splitAllowed: true,
     deadline: null,
