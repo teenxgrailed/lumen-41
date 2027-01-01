@@ -1,0 +1,1 @@
+- A painted sky that is not visible is no longer drawn, which makes the screens that stack two of them faster on a phone.

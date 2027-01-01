@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import Link from "next/link";
 
+import { serializeUtm, utmFromSearch } from "@/lib/attribution";
 import {
   COOKIE_SETTINGS_EVENT,
   type ConsentChoice,
@@ -14,7 +15,9 @@ import {
 } from "@/lib/cookie-consent";
 
 /**
- * First-visit cookie banner, mounted once in the root layout. It also loads
+ * One-line cookie banner, mounted once in the root layout. It asks only a
+ * visitor who arrived through a link with campaign tags (`utm_*`) and has not
+ * answered yet: without tags there is no cookie to ask about. It also loads
  * the Umami counter on every visit: Umami is cookieless and sends no personal
  * data, so it needs no choice. The choice covers the one optional cookie, the
  * campaign tags (`needt_utm`); Decline keeps only strictly necessary storage. "Cookie settings" (Settings → Data & privacy) reopens it.
@@ -33,7 +36,9 @@ export function CookieConsent({ umamiWebsiteId }: { umamiWebsiteId?: string }) {
     setSaved(current);
     clearLegacyAnalyticsFlag();
     loadAnalytics(umamiWebsiteId);
-    if (!current) setOpen(true);
+    if (!current && serializeUtm(utmFromSearch(window.location.search))) {
+      setOpen(true);
+    }
   }, [umamiWebsiteId]);
 
   useEffect(() => {
@@ -94,9 +99,7 @@ export function CookieConsent({ umamiWebsiteId }: { umamiWebsiteId?: string }) {
       }}
     >
       <p className="needt-consent__text">
-        Our analytics is cookieless and counts aggregate visits only. Accept to
-        also let us remember which campaign brought you here (one cookie). If
-        you decline, Needt only uses what it needs to work.{" "}
+        Remember which ad sent you?{" "}
         <Link href="/privacy" className="needt-consent__link">
           Privacy
         </Link>
@@ -107,14 +110,14 @@ export function CookieConsent({ umamiWebsiteId }: { umamiWebsiteId?: string }) {
           className="needt-consent__btn"
           onClick={() => choose("declined")}
         >
-          Decline
+          No
         </button>
         <button
           type="button"
           className="needt-consent__btn"
           onClick={() => choose("accepted")}
         >
-          Accept
+          Yes
         </button>
       </div>
     </section>

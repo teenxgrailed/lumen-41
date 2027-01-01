@@ -6,6 +6,7 @@ import { v4 as uuidv4 } from "uuid";
 
 import { recordActivation } from "@/lib/activation-events";
 import { authenticateRequest } from "@/lib/auth/api-auth";
+import { connectProviderCalendars } from "@/lib/calendar-connect";
 import { calendarProviderNeedsReconnect } from "@/lib/calendar-connection-status";
 import {
   calendarOAuthStateCookie,
@@ -20,53 +21,11 @@ import { getGoogleCalendarClient } from "@/lib/google-calendar";
 import { syncGoogleCalendar } from "@/lib/google-sync";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
-import { enqueueCalendarSync, isQueueConfigured } from "@/lib/queue/enqueue";
 import { TokenManager } from "@/lib/token-manager";
 
 const LOG_SOURCE = "GoogleCalendarAPI";
 
 const settingsRedirect = calendarSettingsRedirect;
-
-/**
- * Webhooks only fire on changes, so a freshly connected calendar stayed empty.
- * Queue a full sync per feed; without Redis run them in the background so the
- * redirect is not held up. Failures are logged and the stale-feed sweep retries.
- */
-async function startFirstGoogleSyncs(feedIds: string[]) {
-  await Promise.all(
-    feedIds.map(async (feedId) => {
-      try {
-        if (isQueueConfigured()) {
-          await enqueueCalendarSync(feedId);
-          return;
-        }
-        const feed = await prisma.calendarFeed.findUnique({
-          where: { id: feedId },
-        });
-        if (!feed) return;
-        void syncGoogleCalendar(feed, { forceFullSync: true }).catch((error) =>
-          logger.error(
-            "First sync of a Google calendar failed",
-            {
-              feedId,
-              error: error instanceof Error ? error.message : String(error),
-            },
-            LOG_SOURCE
-          )
-        );
-      } catch (error) {
-        await logger.error(
-          "Could not start the first sync of a Google calendar",
-          {
-            feedId,
-            error: error instanceof Error ? error.message : String(error),
-          },
-          LOG_SOURCE
-        );
-      }
-    })
-  );
-}
 
 export async function GET(request: NextRequest) {
   try {
@@ -135,46 +94,22 @@ export async function GET(request: NextRequest) {
 
     const calendar = google.calendar({ version: "v3", auth: oauth2Client });
     const calendarList = await calendar.calendarList.list();
-    const feedIds: string[] = [];
-
-    for (const googleCalendar of calendarList.data.items ?? []) {
-      if (!googleCalendar.id || !googleCalendar.summary) continue;
-      const existingFeed = await prisma.calendarFeed.findFirst({
-        where: {
-          type: "GOOGLE",
-          url: googleCalendar.id,
-          accountId,
-          userId: auth.userId,
-        },
-      });
-      const feed =
-        existingFeed ??
-        (await prisma.calendarFeed.create({
-          data: {
-            id: uuidv4(),
-            name: googleCalendar.summary,
-            url: googleCalendar.id,
-            type: "GOOGLE",
-            color: googleCalendar.backgroundColor ?? undefined,
-            accountId,
-            userId: auth.userId,
-          },
-        }));
-      /* Also on re-auth (the feed already exists): the event is once-keyed
-         per account, so a repeat is a no-op and a reconnect still counts. */
-      recordActivation("calendar_connected", auth.userId, {
-        provider: "google",
-      });
-      feedIds.push(feed.id);
-    }
-
-    await Promise.all(
-      feedIds.map((feedId) =>
-        registerCalendarWebhookBestEffort(feedId, "GOOGLE")
-      )
-    );
-
-    await startFirstGoogleSyncs(feedIds);
+    await connectProviderCalendars({
+      userId: auth.userId,
+      accountId,
+      provider: "GOOGLE",
+      calendars: (calendarList.data.items ?? []).flatMap((item) =>
+        item.id && item.summary
+          ? [
+              {
+                id: item.id,
+                name: item.summary,
+                color: item.backgroundColor ?? undefined,
+              },
+            ]
+          : []
+      ),
+    });
 
     return settingsRedirect(request, "google", { success: "connected" });
   } catch (error) {

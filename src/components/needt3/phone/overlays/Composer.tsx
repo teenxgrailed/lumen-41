@@ -20,6 +20,7 @@ import {
 
 import { newDate } from "@/lib/date-utils";
 import { addedLabel } from "@/lib/needt3/day";
+import { useTellWhereItLanded } from "@/lib/needt3/hooks/landed";
 import { useProjects } from "@/lib/needt3/hooks/projects";
 import { useCreateTask, useTaskParts } from "@/lib/needt3/hooks/tasks";
 import type { V3Project } from "@/lib/needt3/map";
@@ -227,6 +228,7 @@ export function PkComposer({ open, onClose }: PkComposerProps) {
     setIconPick(undefined);
   };
 
+  const tellWhere = useTellWhereItLanded();
   const commit = useCallback(
     async (andClose: boolean) => {
       const composed = composeFromParse(parse, today, note);
@@ -252,13 +254,15 @@ export function PkComposer({ open, onClose }: PkComposerProps) {
         } catch {
           // The task exists; the parts hook has said what it could not add.
         }
-        snack(addedLabel(result, today), undo);
+        const key = `added-${result.id}`;
+        snack(addedLabel(result, today), undo, key);
+        tellWhere(result, today, (label) => snack(label, undo, key));
       } finally {
         inflight.current = false;
         setSending(false);
       }
     },
-    [parse, today, note, iconPick, onClose, create, partsApi]
+    [parse, today, note, iconPick, onClose, create, partsApi, tellWhere]
   );
 
   /* The sheet has shut: forget the line, unless a send is still running, in

@@ -95,7 +95,6 @@ export class OutlookCalendarService {
         }
       },
       defaultVersion: "v1.0",
-      debugLogging: true,
     });
   }
 
@@ -381,11 +380,33 @@ export async function getOutlookClient(accountId: string, userId: string) {
   });
 }
 
+/** Every calendar of the account; Graph answers ten at a time by default. */
+export async function listAllOutlookCalendars(client: Client) {
+  const calendars: { id: string; name: string; color?: string }[] = [];
+  let next: string | undefined = "/me/calendars?$top=100";
+  while (next) {
+    const response: {
+      value?: { id?: string; name?: string; hexColor?: string }[];
+      "@odata.nextLink"?: string;
+    } = await client.api(next).get();
+    for (const calendar of response.value ?? []) {
+      if (!calendar.id || !calendar.name) continue;
+      calendars.push({
+        id: calendar.id,
+        name: calendar.name,
+        // `color` is a preset's name; only `hexColor` is a colour.
+        color: calendar.hexColor || undefined,
+      });
+    }
+    next = response["@odata.nextLink"];
+  }
+  return calendars;
+}
+
 export async function listOutlookCalendars(accountId: string, userId: string) {
   const client = await getOutlookClient(accountId, userId);
   try {
-    const response = await client.api("/me/calendars").get();
-    return response.value;
+    return await listAllOutlookCalendars(client);
   } catch (error) {
     logger.error(
       "Failed to list calendars",
@@ -778,92 +799,4 @@ function convertRRuleToOutlookRecurrence(rrule: RRule) {
   }
 
   return { pattern, range };
-}
-
-export function convertOutlookRecurrenceToRRule(recurrence: {
-  pattern: {
-    type: string;
-    interval: number;
-    daysOfWeek?: string[];
-    dayOfMonth?: number;
-    month?: number;
-    firstDayOfWeek?: string;
-    index?: string;
-  };
-  range: {
-    type: string;
-    startDate: string;
-    endDate?: string;
-    numberOfOccurrences?: number;
-    recurrenceTimeZone?: string;
-  };
-}): string {
-  // Convert Outlook's relativemonthly to standard monthly with BYDAY
-  let freq = recurrence.pattern.type.toUpperCase();
-  if (freq === "RELATIVEMONTHLY") {
-    freq = "MONTHLY";
-  }
-
-  const interval = recurrence.pattern.interval;
-  const parts = [`FREQ=${freq}`, `INTERVAL=${interval}`];
-
-  // Add BYDAY for weekly recurrence or relativemonthly
-  if (
-    recurrence.pattern.daysOfWeek &&
-    recurrence.pattern.daysOfWeek.length > 0
-  ) {
-    // For relativemonthly, we need to add the week index (e.g., -1 for last, 1 for first)
-    if (
-      recurrence.pattern.type === "relativemonthly" &&
-      recurrence.pattern.index
-    ) {
-      const weekIndex =
-        {
-          first: 1,
-          second: 2,
-          third: 3,
-          fourth: 4,
-          last: -1,
-        }[recurrence.pattern.index.toLowerCase()] || 1;
-
-      const days = recurrence.pattern.daysOfWeek
-        .map((day) => `${weekIndex}${day.slice(0, 2).toUpperCase()}`)
-        .join(",");
-      parts.push(`BYDAY=${days}`);
-    } else {
-      // Regular weekly recurrence
-      const days = recurrence.pattern.daysOfWeek
-        .map((day) => day.slice(0, 2).toUpperCase())
-        .join(",");
-      parts.push(`BYDAY=${days}`);
-    }
-  }
-
-  // Add BYMONTHDAY for monthly recurrence
-  if (recurrence.pattern.dayOfMonth) {
-    parts.push(`BYMONTHDAY=${recurrence.pattern.dayOfMonth}`);
-  }
-
-  // Add BYMONTH for yearly recurrence
-  if (recurrence.pattern.month) {
-    parts.push(`BYMONTH=${recurrence.pattern.month}`);
-  }
-
-  // Add COUNT or UNTIL for end date
-  if (
-    recurrence.range.type === "numbered" &&
-    recurrence.range.numberOfOccurrences
-  ) {
-    parts.push(`COUNT=${recurrence.range.numberOfOccurrences}`);
-  } else if (recurrence.range.type === "endDate" && recurrence.range.endDate) {
-    // Convert the date to YYYYMMDD format without hyphens
-    const untilDate = recurrence.range.endDate.replace(/-/g, "");
-    parts.push(`UNTIL=${untilDate}T235959Z`);
-  }
-
-  // Add DTSTART
-  const dtstart = recurrence.range.startDate.replace(/-/g, "");
-  parts.push(`DTSTART=${dtstart}T000000Z`);
-
-  return `RRULE:${parts.join(";")}`;
 }

@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { authenticateRequest } from "@/lib/auth/api-auth";
 import { calendarProviderNeedsReconnect } from "@/lib/calendar-connection-status";
 import { logger } from "@/lib/logger";
-import { OutlookCalendarService } from "@/lib/outlook-calendar";
+import { microsoftUnavailableResponse } from "@/lib/microsoft-unavailable-response";
+import { listOutlookCalendars } from "@/lib/outlook-calendar";
 import { prisma } from "@/lib/prisma";
 
 const LOG_SOURCE = "OutlookAvailableCalendarsAPI";
@@ -54,28 +55,21 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // Initialize service and fetch calendars
-    const outlookService = new OutlookCalendarService(account);
-    const calendars = await outlookService.listCalendars();
+    const calendars = await listOutlookCalendars(accountId, userId);
 
-    // Transform calendars to match the expected format
+    // Only those not connected yet
     const availableCalendars = calendars
-      .map((calendar) => ({
-        id: calendar.id,
-        name: calendar.name,
-        color: calendar.color || "#6366F1",
-        canEdit: calendar.canEdit ?? true,
-      }))
-      .filter((cal) => {
-        // Only include calendars that:
-        // 1. Have an ID and name
-        // 2. Are not already connected
-        // 3. User has write access
-        return cal.id && !account.calendars.some((f) => f.url === cal.id);
-      });
+      .filter((cal) => !account.calendars.some((f) => f.url === cal.id))
+      .map((cal) => ({
+        id: cal.id,
+        name: cal.name,
+        color: cal.color || "#6366F1",
+      }));
 
     return NextResponse.json(availableCalendars);
   } catch (error) {
+    const unavailable = microsoftUnavailableResponse(error);
+    if (unavailable) return unavailable;
     logger.error(
       "Failed to list available calendars",
       {
@@ -92,6 +86,9 @@ export async function GET(req: NextRequest) {
         { status: 401 }
       );
     }
-    return NextResponse.json({ error: "Failed to list calendars" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to list calendars" },
+      { status: 500 }
+    );
   }
 }

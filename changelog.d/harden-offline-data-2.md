@@ -1,0 +1,4 @@
+- Unfinished setup answers kept in the browser now last 24 hours from the first time they were saved, and no longer.
+- Signing out now covers changes saved offline in all your workspaces, not only the open one: they are sent, or you are asked first.
+- Signing out now also asks first when a page has edits that are not saved yet.
+- When a sign-out does not go through, the button is ready again, and the confirm-your-email screen says so.

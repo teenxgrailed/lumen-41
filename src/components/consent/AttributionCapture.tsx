@@ -13,6 +13,9 @@ import { CONSENT_CHANGED_EVENT, readConsent } from "@/lib/cookie-consent";
  */
 export function AttributionCapture() {
   useEffect(() => {
+    /* Held in memory only: the visitor may move to a page without the tags
+       before answering the banner. */
+    const arrived = utmFromSearch(window.location.search);
     const keep = () => {
       if (readConsent() !== "accepted") {
         // consent withdrawn or never given: forget any tags kept earlier
@@ -22,7 +25,7 @@ export function AttributionCapture() {
         return;
       }
       const cookie = utmCookie(
-        utmFromSearch(window.location.search),
+        { ...arrived, ...utmFromSearch(window.location.search) },
         window.location.protocol === "https:"
       );
       if (cookie) document.cookie = cookie;

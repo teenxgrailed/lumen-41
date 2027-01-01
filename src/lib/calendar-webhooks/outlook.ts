@@ -59,6 +59,8 @@ export async function registerOutlookSubscription(feedId: string) {
   const subscription = (await client.api("/subscriptions").post({
     changeType: "created,updated,deleted",
     notificationUrl: `${getWebhookBaseUrl()}/api/webhooks/outlook`,
+    // Graph says here when it drops, pauses or loses notifications.
+    lifecycleNotificationUrl: `${getWebhookBaseUrl()}/api/webhooks/outlook`,
     resource: `/me/calendars/${encodeURIComponent(feed.url)}/events`,
     expirationDateTime: requestedExpiration.toISOString(),
     clientState,

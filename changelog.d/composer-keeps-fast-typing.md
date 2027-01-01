@@ -1,0 +1,1 @@
+- Typing straight on after switching between Task, Event and Doc, or after picking a date, no longer drops the first letters.

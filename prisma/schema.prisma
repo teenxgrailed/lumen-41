@@ -3202,6 +3202,19 @@ model Log {
   @@index([source, level])
 }
 
+/// What the cleanup removed from `Log`, counted: no text a person wrote and
+/// nothing that names one (see `services/operations/log-kind.ts`).
+model LogSummary {
+  /// The UTC day the log rows were written.
+  day    DateTime @db.Date
+  level  String
+  source String
+  kind   String
+  count  Int
+
+  @@id([day, level, source, kind])
+}
+
 /// One person's choice for one optional email category (tips, offers, updates,
 /// recap). No row means the category default. `source` records how it came to
 /// be, for consent history.

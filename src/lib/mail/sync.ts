@@ -6,6 +6,7 @@ import {
   setMailAccountError,
 } from "@/lib/mail-db";
 import { syncGmail, syncImap, syncOutlookMail } from "@/lib/mail/providers";
+import { MicrosoftSignInUnavailableError } from "@/lib/microsoft-unavailable";
 
 export async function syncMailAccount(accountId: string): Promise<void> {
   const account = await getMailAccountForSync(accountId);
@@ -24,7 +25,10 @@ export async function syncMailAccount(accountId: string): Promise<void> {
       ...result,
     });
   } catch (error) {
-    await setMailAccountError(accountId);
+    // A passing Microsoft failure is retried; it must not ask for a reconnect.
+    if (!(error instanceof MicrosoftSignInUnavailableError)) {
+      await setMailAccountError(accountId);
+    }
     throw error;
   }
 }

@@ -1,72 +1,71 @@
-import { currentSyncToken } from "@/lib/calendar-sync-window";
+import { persistGoogleCalendarEvents } from "@/lib/calendar-db";
+import { currentSyncToken, packSyncToken } from "@/lib/calendar-sync-window";
 import { syncOutlookCalendar } from "@/lib/outlook-sync";
 
-const findFirst = jest.fn();
-const create = jest.fn();
-const update = jest.fn();
-const updateMany = jest.fn();
-
 jest.mock("@/lib/logger", () => ({
-  logger: {
-    debug: jest.fn(),
-    info: jest.fn(),
-    warn: jest.fn(),
-    error: jest.fn(),
-  },
+  logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+}));
+jest.mock("@/lib/calendar-db", () => ({
+  persistGoogleCalendarEvents: jest.fn(),
 }));
 jest.mock("@/lib/prisma", () => ({
-  prisma: {
-    calendarEvent: {
-      findFirst: (...a: unknown[]) => findFirst(...a),
-      create: (...a: unknown[]) => create(...a),
-      update: (...a: unknown[]) => update(...a),
-      updateMany: (...a: unknown[]) => updateMany(...a),
-    },
-  },
+  prisma: { calendarEvent: { updateMany: jest.fn() } },
 }));
 
-function clientReturning(value: object[]) {
-  const request = {
-    header: () => request,
-    get: async () => ({
-      value,
-      "@odata.deltaLink": "https://graph/delta?$deltatoken=new",
-    }),
+const DELTA = "https://graph.microsoft.com/v1.0/delta?$deltatoken=";
+
+/** A Graph client with one event and one change to report. */
+function graph() {
+  const asked: string[] = [];
+  const api = (path: string) => {
+    asked.push(path);
+    const request = {
+      header: () => request,
+      get: async () =>
+        path.includes("delta")
+          ? { value: [{ id: "e1" }], "@odata.deltaLink": `${DELTA}new` }
+          : {
+              value: [
+                {
+                  id: "e1",
+                  start: { dateTime: "2027-01-05T09:00:00", timeZone: "UTC" },
+                  end: { dateTime: "2027-01-05T09:30:00", timeZone: "UTC" },
+                },
+              ],
+            },
+    };
+    return request;
   };
-  return { api: () => request } as never;
+  return { asked, client: { api } as never };
 }
 
-const event = {
-  id: "e1",
-  subject: "Standup",
-  start: { dateTime: "2026-11-10T09:00:00", timeZone: "UTC" },
-  end: { dateTime: "2026-11-10T09:30:00", timeZone: "UTC" },
-};
+const feed = { id: "f", url: "cal" };
+const save = jest.mocked(persistGoogleCalendarEvents);
 
-describe("Outlook delta sync save failures", () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    findFirst.mockResolvedValue(null);
-  });
+describe("Outlook sync", () => {
+  beforeEach(() => jest.clearAllMocks());
 
-  it("throws when an event cannot be saved, so the new delta token is not stored", async () => {
-    create.mockRejectedValue(new Error("db timeout"));
+  it("fails when the events cannot be saved, so no new token is stored", async () => {
+    save.mockRejectedValueOnce(new Error("db timeout"));
     await expect(
-      syncOutlookCalendar(
-        clientReturning([event]),
-        { id: "f", url: "cal" },
-        "old-token"
-      )
-    ).rejects.toThrow(/could not save 1/);
+      syncOutlookCalendar(graph().client, feed, packSyncToken(`${DELTA}old`))
+    ).rejects.toThrow("db timeout");
   });
 
-  it("returns the new token when every save works", async () => {
-    create.mockResolvedValue({});
+  it("asks the stored delta link whole and returns the next one", async () => {
+    const { asked, client } = graph();
     const result = await syncOutlookCalendar(
-      clientReturning([event]),
-      { id: "f", url: "cal" },
-      "old-token"
+      client,
+      feed,
+      packSyncToken(`${DELTA}old`)
     );
-    expect(currentSyncToken(result.nextSyncToken)).toBe("new");
+    expect(asked[0]).toBe(`${DELTA}old`);
+    expect(currentSyncToken(result.nextSyncToken)).toBe(`${DELTA}new`);
+  });
+
+  it("starts over from a token the earlier importer stored", async () => {
+    const { asked, client } = graph();
+    await syncOutlookCalendar(client, feed, packSyncToken("opaque"));
+    expect(asked[0]).toContain("/me/calendars/cal/calendarView/delta?start");
   });
 });

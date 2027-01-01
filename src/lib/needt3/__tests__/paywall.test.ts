@@ -270,6 +270,7 @@ describe("what each plan includes", () => {
       "Document themes",
       "moodboards",
       "Every connection",
+      "booking page",
     ])
       expect(all).not.toContain(gone);
   });

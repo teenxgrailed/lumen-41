@@ -154,7 +154,7 @@ it("writes nothing for an account that is never asked", async () => {
 
 it("leaves accounts that existed before the migration unasked", () => {
   const sql = readFileSync(
-    "prisma/migrations/20270101120000_found_us/migration.sql",
+    "prisma/migrations/20270101150000_found_us/migration.sql",
     "utf8"
   );
   expect(sql).toMatch(/"sourceAsk" BOOLEAN NOT NULL DEFAULT false/);

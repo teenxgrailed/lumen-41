@@ -15,6 +15,7 @@ import {
   fetchOutlookBody,
 } from "@/lib/mail/providers";
 import { sanitizeMailHtml } from "@/lib/mail/sanitize";
+import { microsoftUnavailableResponse } from "@/lib/microsoft-unavailable-response";
 import {
   mailV3FieldsSchema,
   parseV3Fields,
@@ -59,6 +60,8 @@ export async function GET(
       hasRemoteImages: sanitized.hasRemoteImages,
     });
   } catch (error) {
+    const unavailable = microsoftUnavailableResponse(error);
+    if (unavailable) return unavailable;
     return routeErrorResponse(
       error,
       "Failed to load mail message",

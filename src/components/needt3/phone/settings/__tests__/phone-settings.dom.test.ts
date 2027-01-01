@@ -28,8 +28,6 @@ import { PhoneSettings } from "../PhoneSettings";
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
 const mockPush = jest.fn();
-const mockSignOut = jest.fn();
-const mockClear = jest.fn();
 const mockNotify = jest.fn();
 const mockSignOutAll = jest.fn();
 
@@ -37,16 +35,12 @@ jest.mock("next-auth/react", () => ({
   useSession: () => ({
     data: { user: { name: "Marlon K", email: "m@needt.app", image: null } },
   }),
-  signOut: (...a: unknown[]) => mockSignOut(...a),
 }));
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: (...a: unknown[]) => mockPush(...a) }),
 }));
 jest.mock("@/lib/auth/client-sign-out", () => ({
   signOutOfNeedt: (...a: unknown[]) => mockSignOutAll(...a),
-}));
-jest.mock("@/lib/pwa/offline-client", () => ({
-  clearNeedtOfflineData: () => mockClear(),
 }));
 jest.mock("@/components/settings/AccountSettings", () => ({
   AccountSettings: () =>
@@ -228,8 +222,6 @@ beforeEach(() => {
   onClose.mockClear();
   onMark.mockClear();
   mockPush.mockClear();
-  mockSignOut.mockClear();
-  mockClear.mockReset();
   mockNotify.mockClear();
   usePhoneOverlays.setState({ paywall: false });
   useNeedt3Ui.setState({ theme: "system", accent: "blue" });
@@ -677,19 +669,17 @@ describe("the pill (Menu: pins)", () => {
 });
 
 describe("sign out and the account", () => {
-  it("Sign out clears the offline copy, then ends the session, once", async () => {
+  it("Sign out goes through the one sign-out path, once", async () => {
     let release: () => void = () => undefined;
-    mockClear.mockImplementation(() => new Promise<void>((r) => (release = r)));
+    mockSignOutAll.mockImplementation(
+      () => new Promise<void>((r) => (release = r))
+    );
     await mount();
     const out = q("[data-ps-signout]");
     await tap(out);
     await tap(out);
-    expect(mockClear).toHaveBeenCalledTimes(1);
-    expect(mockSignOut).not.toHaveBeenCalled();
+    expect(mockSignOutAll).toHaveBeenCalledTimes(1);
     await act(async () => release());
-    await flush();
-    expect(mockSignOut).toHaveBeenCalledWith({ callbackUrl: "/auth/signin" });
-    expect(mockSignOut).toHaveBeenCalledTimes(1);
   });
 
   it("Sign out of all devices asks first, then revokes every session and signs out", async () => {

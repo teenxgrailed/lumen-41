@@ -47,7 +47,11 @@ export async function sendAlertMail(
   });
 }
 
-async function claimAlertSlot(key: string, level: AlertLevel) {
+async function claimAlertSlot(
+  key: string,
+  level: AlertLevel,
+  seconds: number = DEDUPE_SECONDS
+) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const acquired = await Promise.race([
@@ -55,7 +59,7 @@ async function claimAlertSlot(key: string, level: AlertLevel) {
         `needt:operations-alert:${key}:${level}`,
         "1",
         "EX",
-        DEDUPE_SECONDS,
+        seconds,
         "NX"
       ),
       new Promise<never>((_, reject) => {
@@ -125,9 +129,13 @@ export async function raiseOperationsAlert(
     fallbackTo?: string;
     requireDelivery?: boolean;
     payment?: PaymentAlert;
+    /** How long the same alert stays quiet after being raised. */
+    repeatAfterSeconds?: number;
   } = {}
 ): Promise<boolean> {
-  if (!(await claimAlertSlot(key, level))) return false;
+  if (!(await claimAlertSlot(key, level, options.repeatAfterSeconds))) {
+    return false;
+  }
 
   const severity = level === "critical" ? "fatal" : "warning";
   Sentry.captureMessage(

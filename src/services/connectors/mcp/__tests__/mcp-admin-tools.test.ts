@@ -250,6 +250,7 @@ const ADMIN_NAMES = [
   "needt_admin_sign_in_methods",
   "needt_admin_found_us",
   "needt_admin_unplanned_tasks",
+  "needt_admin_reschedule_preview",
   "needt_admin_delivery",
   "needt_admin_users",
   "needt_admin_flags",

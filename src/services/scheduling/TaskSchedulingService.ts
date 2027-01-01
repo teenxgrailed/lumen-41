@@ -9,6 +9,7 @@ import {
   resolveBusyFeedIds,
 } from "@/services/scheduling/busy-feeds";
 import { NOT_IN_SOMEDAY } from "@/services/scheduling/candidates";
+import { chosenDay } from "@/services/scheduling/day-floor";
 import { selectTasksWithinAutoScheduleLimit } from "@/services/scheduling/entitlement-selection";
 import { AutoScheduleSettingsMissingError } from "@/services/scheduling/errors";
 import {
@@ -17,6 +18,7 @@ import {
   heldTasksWhere,
 } from "@/services/scheduling/held-busy";
 import { loadSchedulingChronotype } from "@/services/scheduling/load-chronotype";
+import { wholeDayOfHints } from "@/services/scheduling/part-of-day-hint";
 import { withUserScheduleLock } from "@/services/scheduling/user-schedule-lock";
 import { getCalibrationContext } from "@/services/time-tracking/calibration";
 
@@ -24,6 +26,7 @@ import { addCalendarDays, formatInTimeZone } from "@/lib/date-utils";
 import { canAutoScheduleMore } from "@/lib/entitlements";
 import { normalizeUserTimeZone } from "@/lib/habit-completion-date";
 import { logger } from "@/lib/logger";
+import { SETUP_TASK_SOURCE } from "@/lib/plan-limits";
 import { prisma } from "@/lib/prisma";
 import { activeProjectTaskWhere } from "@/lib/projects/archive";
 import { deriveProjectBlockerDependencies } from "@/lib/projects/blockers";
@@ -59,6 +62,9 @@ const DEFAULT_WORK_HOURS: SchedulingPreferences["workHours"] = {
 };
 
 type DbTaskWithRelations = {
+  source: string | null;
+  blockEventId?: string | null;
+  habitId: string | null;
   id: string;
   title: string;
   assigneeId: string | null;
@@ -197,7 +203,17 @@ function convertDbTaskToTaskWithRelations(
   };
 }
 
-function toSchedulableTask(task: DbTaskWithRelations): SchedulableTask {
+/** The limit a task has beside the day chosen for it; a repeat and a habit have none. */
+function limitBesideDay(task: DbTaskWithRelations): Date | null {
+  if (task.habitId || (task.isRecurring && task.recurrenceRule)) return null;
+  return task.deadline ?? (task.hardDeadline ? task.dueDate : null);
+}
+
+function toSchedulableTask(
+  task: DbTaskWithRelations,
+  timeZone: string
+): SchedulableTask {
+  const onDay = chosenDay(task, timeZone);
   const availabilityDates = [
     task.availableFrom,
     task.startDate,
@@ -220,11 +236,13 @@ function toSchedulableTask(task: DbTaskWithRelations): SchedulableTask {
     // A series row's date is its current occurrence: the deadline it was
     // created with is stale after the first completion and would flag it as
     // at risk for ever.
-    deadline:
-      task.isRecurring && task.recurrenceRule && task.dueDate
+    deadline: onDay
+      ? limitBesideDay(task)
+      : task.isRecurring && task.recurrenceRule && task.dueDate
         ? task.dueDate
         : (task.deadline ?? task.dueDate),
     hardDeadline: task.hardDeadline,
+    chosenDay: onDay,
     availableFrom:
       availabilityDates.length > 0
         ? availabilityDates.reduce((latest, value) =>
@@ -313,7 +331,7 @@ function buildPreferences(
     ),
     bufferMinutes: legacySettings.bufferMinutes,
     maxDeepWorkPerDay: 180,
-    minBreakMinutes: 15,
+    minBreakMinutes: Math.min(15, legacySettings.bufferMinutes),
     autoRescheduleOnMiss: true,
     enableBodyDoubling: false,
     enableTaskBatching: true,
@@ -338,174 +356,318 @@ function summarizeSchedule(result: ScheduleResult) {
  */
 export function scheduleAllTasksForUserDetailed(
   userId: string,
-  options: { entitlementUserId?: string; workspaceId?: string } = {}
+  options: { workspaceId?: string } = {}
 ): Promise<{ tasks: TaskWithRelations[]; scheduleResult: ScheduleResult }> {
   return withUserScheduleLock(userId, () =>
     scheduleAllTasksForUserLocked(userId, options)
   );
 }
 
+/** What one run would do, before anything is written. */
+export interface SchedulePlan {
+  now: Date;
+  timeZone: string;
+  /** Tasks the run may move. */
+  movableIds: string[];
+  /** Tasks the plan's limit cuts: they lose the time they have. */
+  cutIds: string[];
+  result: ScheduleResult;
+}
+
+/**
+ * Everything a run reads and decides, writing nothing. The run itself and every
+ * preview of it go through here, so what is shown is what would be done.
+ */
+async function computePlan(userId: string, options: { workspaceId?: string }) {
+  const legacySettings = await prisma.autoScheduleSettings.findUnique({
+    where: { userId },
+  });
+
+  if (!legacySettings) {
+    throw new AutoScheduleSettingsMissingError();
+  }
+
+  // Hours and days are wall-clock in the person's zone; the server runs UTC.
+  const userSettings = await prisma.userSettings.findUnique({
+    where: { userId },
+    select: { timeZone: true },
+  });
+  const timeZone = normalizeUserTimeZone(userSettings?.timeZone);
+  const [smartPrefs, workSchedules, flexibleHoursOverrides] = await Promise.all(
+    [
+      prisma.schedulingPreferences.findUnique({ where: { userId } }),
+      prisma.workSchedule.findMany({
+        where: { userId },
+        include: {
+          windows: {
+            orderBy: [{ dayOfWeek: "asc" }, { sortOrder: "asc" }],
+          },
+        },
+        orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
+      }),
+      prisma.flexibleHoursOverride.findMany({
+        where: {
+          userId,
+          date: {
+            // The column is a date: today in the person's zone, as UTC midnight.
+            gte: new Date(
+              `${formatInTimeZone(new Date(), timeZone, "yyyy-MM-dd")}T00:00:00.000Z`
+            ),
+            lt: addDays(new Date(), DEFAULT_HORIZON_DAYS + 1),
+          },
+        },
+        orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+      }),
+    ]
+  );
+  const calibration = await getCalibrationContext(userId);
+  // Null unless the person turned "Let Needt learn about me" on.
+  const learnedRatio = await getLearnedDurationRatio(
+    userId,
+    options.workspaceId
+  );
+  const now = new Date();
+  const busyFeedIds = await resolveBusyFeedIds(
+    userId,
+    legacySettings.excludedCalendars
+  );
+  // An event that echoes a task block we pushed to a calendar is not busy
+  // time: the task owns that slot.
+  const pushedBlockIds = await pushedBlockExternalIds(userId);
+  const busyEventRows = await prisma.calendarEvent.findMany({
+    where: {
+      archivedAt: null,
+      // All-day events (holidays, working locations) describe the day, not busy time.
+      allDay: false,
+      ...blockingEventWhere,
+      feedId: { in: busyFeedIds },
+      feed: { userId, enabled: true },
+      start: { lt: addDays(now, DEFAULT_HORIZON_DAYS) },
+      end: { gt: now },
+      OR: [
+        { description: null },
+        { NOT: { description: { startsWith: "[NEEDT_DAY_BLOCK]" } } },
+      ],
+    },
+    select: { id: true, start: true, end: true, externalEventId: true },
+  });
+  const busyEvents = busyEventRows.filter(
+    (event) =>
+      !event.externalEventId || !pushedBlockIds.has(event.externalEventId)
+  );
+
+  const personalBusy: CalendarBusyBlock[] = await personalBusyBlocks(
+    userId,
+    now,
+    addDays(now, DEFAULT_HORIZON_DAYS)
+  );
+
+  let dbTasks = (await prisma.task.findMany({
+    where: {
+      ...(options.workspaceId ? { workspaceId: options.workspaceId } : {}),
+      ...openTaskWhere(),
+      OR: [{ isAutoScheduled: true }, { autoScheduled: true }],
+      ...NOT_IN_SOMEDAY,
+      status: {
+        not: {
+          in: [TaskStatus.COMPLETED, TaskStatus.IN_PROGRESS],
+        },
+      },
+      assigneeId: userId,
+      isArchived: false,
+      trashedAt: null,
+      AND: [activeProjectTaskWhere],
+    },
+    include: {
+      project: true,
+      tags: true,
+      scheduledBlocks: { orderBy: { chunkIndex: "asc" } },
+      dependsOn: { select: { status: true } },
+      blockedByDependencies: {
+        where: { removedAt: null },
+        include: {
+          blocker: { select: { status: true } },
+        },
+      },
+      projectBlockersTargeted: {
+        where: { resolvedAt: null },
+        select: {
+          id: true,
+          blockerTask: { select: { status: true } },
+        },
+      },
+      stage: {
+        select: {
+          blockers: {
+            where: { resolvedAt: null },
+            select: {
+              id: true,
+              blockerTask: { select: { status: true } },
+            },
+          },
+        },
+      },
+    },
+    orderBy: { createdAt: "asc" },
+  })) as DbTaskWithRelations[];
+  const entitlement = await canAutoScheduleMore(userId);
+  const allAutoTasks = dbTasks;
+  // What the setup made is planned beside the limit, as it is counted.
+  const fromSetup = dbTasks.filter((t) => t.source === SETUP_TASK_SOURCE);
+  dbTasks = [
+    ...fromSetup,
+    ...selectTasksWithinAutoScheduleLimit(
+      dbTasks.filter((t) => t.source !== SETUP_TASK_SOURCE),
+      entitlement,
+      (task) =>
+        task.scheduledStart !== null || Boolean(task.scheduledBlocks?.length)
+    ),
+  ];
+
+  // The limit is real: a task it cut loses its slot instead of keeping time
+  // the plan does not honour (pinned and locked ones keep theirs).
+  const selectedIds = new Set(dbTasks.map((task) => task.id));
+  const cutIds = allAutoTasks
+    .filter(
+      (task) =>
+        !selectedIds.has(task.id) &&
+        !task.scheduleLocked &&
+        !task.isFrozen &&
+        (task.scheduledStart !== null || Boolean(task.scheduledBlocks?.length))
+    )
+    .map((task) => task.id);
+  // What holds time outside this run is busy time: a task pinned by hand,
+  // made with a start through MCP or dragged, and an auto-scheduled task
+  // that is not in the run (in progress, locked and cut by the limit, or in
+  // another workspace). The person's time is one calendar across their
+  // workspaces, so this reads every workspace.
+  // //todo: an in-progress task whose timer outlasts its slot
+  // (`scheduledEnd` < now) holds no time here; the stored slot is all we know.
+  const horizon = addDays(now, DEFAULT_HORIZON_DAYS);
+  // idea-exempt: heldTasksWhere() spreads openTaskWhere(), which drops ideas.
+  const heldRows = await prisma.task.findMany({
+    where: heldTasksWhere(userId, now, horizon),
+    select: heldTasksSelect,
+  });
+  // A task the limit cuts holds nothing: the run takes its time away. (A
+  // plan that only looks still sees that time on the row.)
+  const cut = new Set(cutIds);
+  const heldBusy = heldBusyBlocks(
+    heldRows.filter((row) => !cut.has(row.id)),
+    selectedIds,
+    now,
+    horizon
+  );
+
+  // Energy hours set by hand win over the chronotype curve.
+  const chronotype =
+    legacySettings.highEnergyStart != null &&
+    legacySettings.highEnergyEnd != null
+      ? null
+      : await loadSchedulingChronotype(userId);
+
+  const wholeDayOf = wholeDayOfHints(workSchedules);
+  const engineResult = scheduleTasks({
+    tasks: dbTasks.map((task) => ({
+      ...toSchedulableTask(task, timeZone),
+      wholeDayScheduleId: wholeDayOf(task),
+    })),
+    busyBlocks: [
+      ...busyEvents.map(
+        (event): CalendarBusyBlock => ({
+          id: event.id,
+          title: "Busy",
+          start: event.start,
+          end: event.end,
+          source: "calendar",
+        })
+      ),
+      // Personal time (Lunch, Walk, Gym...) is protected: no task is placed
+      // in it, repeats and blocks linked to an event included.
+      ...personalBusy,
+      ...heldBusy,
+    ],
+    // Energy windows no longer constrain placement. They narrowed the day to
+    // a few hours, so tasks either piled into those hours or found no slot at
+    // all, and anything with a hard deadline then fell through to the
+    // overflow path — which ignores work hours entirely and could land a task
+    // at three in the morning. Owner decision 2026-08-31: schedule against
+    // work hours only. `EnergyProfileWindow` rows are left untouched in the
+    // database, so an assistant can still read them as a stated preference;
+    // they simply no longer decide where a block goes.
+    energyProfile: { windows: [] },
+    prefs: {
+      ...buildPreferences(smartPrefs, legacySettings),
+      timeZone,
+      calibrationFactors: calibration.factors,
+      ...(chronotype ? { chronotype } : {}),
+      learnedDurationRatio: learnedRatio ?? undefined,
+      dayFocus: await loadPlannedFocusHorizon(
+        userId,
+        timeZone,
+        now,
+        DEFAULT_HORIZON_DAYS
+      ),
+      defaultScheduleId:
+        workSchedules.find((schedule) => schedule.isDefault)?.id ??
+        workSchedules[0]?.id ??
+        null,
+      workHoursBySchedule: Object.fromEntries(
+        workSchedules.map((schedule) => [
+          schedule.id,
+          schedule.windows.reduce<
+            Record<string, Array<{ start: string; end: string }>>
+          >((days, window) => {
+            const day = String(window.dayOfWeek);
+            (days[day] ??= []).push({
+              start: window.startTime,
+              end: window.endTime,
+            });
+            return days;
+          }, {}),
+        ])
+      ),
+      flexibleHoursOverrides: flexibleHoursOverrides.map((override) => ({
+        date: override.date.toISOString().slice(0, 10),
+        kind: override.kind,
+        startTime: override.startTime,
+        endTime: override.endTime,
+      })),
+    },
+    now,
+  });
+  // Reschedule-on-miss never carries a task of an open day plan to a later
+  // day (openspec finish-today-daily-planner, D4).
+  const result = await guardActiveDayPlans(userId, timeZone, engineResult);
+
+  const movableIds = dbTasks
+    .filter((task) => !task.scheduleLocked && !task.isFrozen)
+    .map((task) => task.id);
+  return { now, timeZone, dbTasks, movableIds, cutIds, result };
+}
+
+/** The run `scheduleAllTasksForUser` would make now, returned not written. */
+export async function planScheduleForUser(
+  userId: string,
+  options: { workspaceId?: string } = {}
+): Promise<SchedulePlan> {
+  const { now, timeZone, movableIds, cutIds, result } = await computePlan(
+    userId,
+    options
+  );
+  return { now, timeZone, movableIds, cutIds, result };
+}
+
 async function scheduleAllTasksForUserLocked(
   userId: string,
-  options: { entitlementUserId?: string; workspaceId?: string }
+  options: { workspaceId?: string }
 ): Promise<{ tasks: TaskWithRelations[]; scheduleResult: ScheduleResult }> {
   try {
     logger.info("Starting task scheduling for user", { userId }, LOG_SOURCE);
 
-    const legacySettings = await prisma.autoScheduleSettings.findUnique({
-      where: { userId },
-    });
+    const { now, timeZone, dbTasks, movableIds, cutIds, result } =
+      await computePlan(userId, options);
 
-    if (!legacySettings) {
-      throw new AutoScheduleSettingsMissingError();
-    }
-
-    // Hours and days are wall-clock in the person's zone; the server runs UTC.
-    const userSettings = await prisma.userSettings.findUnique({
-      where: { userId },
-      select: { timeZone: true },
-    });
-    const timeZone = normalizeUserTimeZone(userSettings?.timeZone);
-    const [smartPrefs, workSchedules, flexibleHoursOverrides] =
-      await Promise.all([
-        prisma.schedulingPreferences.findUnique({ where: { userId } }),
-        prisma.workSchedule.findMany({
-          where: { userId },
-          include: {
-            windows: {
-              orderBy: [{ dayOfWeek: "asc" }, { sortOrder: "asc" }],
-            },
-          },
-          orderBy: [{ isDefault: "desc" }, { createdAt: "asc" }],
-        }),
-        prisma.flexibleHoursOverride.findMany({
-          where: {
-            userId,
-            date: {
-              // The column is a date: today in the person's zone, as UTC midnight.
-              gte: new Date(
-                `${formatInTimeZone(new Date(), timeZone, "yyyy-MM-dd")}T00:00:00.000Z`
-              ),
-              lt: addDays(new Date(), DEFAULT_HORIZON_DAYS + 1),
-            },
-          },
-          orderBy: [{ date: "asc" }, { createdAt: "asc" }],
-        }),
-      ]);
-    const calibration = await getCalibrationContext(userId);
-    // Null unless the person turned "Let Needt learn about me" on.
-    const learnedRatio = await getLearnedDurationRatio(
-      userId,
-      options.workspaceId
-    );
-    const now = new Date();
-    const busyFeedIds = await resolveBusyFeedIds(
-      userId,
-      legacySettings.excludedCalendars
-    );
-    // An event that echoes a task block we pushed to a calendar is not busy
-    // time: the task owns that slot.
-    const pushedBlockIds = await pushedBlockExternalIds(userId);
-    const busyEventRows = await prisma.calendarEvent.findMany({
-      where: {
-        archivedAt: null,
-        // All-day events (holidays, working locations) describe the day, not busy time.
-        allDay: false,
-        ...blockingEventWhere,
-        feedId: { in: busyFeedIds },
-        feed: { userId, enabled: true },
-        start: { lt: addDays(now, DEFAULT_HORIZON_DAYS) },
-        end: { gt: now },
-        OR: [
-          { description: null },
-          { NOT: { description: { startsWith: "[NEEDT_DAY_BLOCK]" } } },
-        ],
-      },
-      select: { id: true, start: true, end: true, externalEventId: true },
-    });
-    const busyEvents = busyEventRows.filter(
-      (event) =>
-        !event.externalEventId || !pushedBlockIds.has(event.externalEventId)
-    );
-
-    const personalBusy: CalendarBusyBlock[] = await personalBusyBlocks(
-      userId,
-      now,
-      addDays(now, DEFAULT_HORIZON_DAYS)
-    );
-
-    let dbTasks = (await prisma.task.findMany({
-      where: {
-        ...(options.workspaceId ? { workspaceId: options.workspaceId } : {}),
-        ...openTaskWhere(),
-        OR: [{ isAutoScheduled: true }, { autoScheduled: true }],
-        ...NOT_IN_SOMEDAY,
-        status: {
-          not: {
-            in: [TaskStatus.COMPLETED, TaskStatus.IN_PROGRESS],
-          },
-        },
-        assigneeId: userId,
-        isArchived: false,
-        trashedAt: null,
-        AND: [activeProjectTaskWhere],
-      },
-      include: {
-        project: true,
-        tags: true,
-        scheduledBlocks: { orderBy: { chunkIndex: "asc" } },
-        dependsOn: { select: { status: true } },
-        blockedByDependencies: {
-          where: { removedAt: null },
-          include: {
-            blocker: { select: { status: true } },
-          },
-        },
-        projectBlockersTargeted: {
-          where: { resolvedAt: null },
-          select: {
-            id: true,
-            blockerTask: { select: { status: true } },
-          },
-        },
-        stage: {
-          select: {
-            blockers: {
-              where: { resolvedAt: null },
-              select: {
-                id: true,
-                blockerTask: { select: { status: true } },
-              },
-            },
-          },
-        },
-      },
-      orderBy: { createdAt: "asc" },
-    })) as DbTaskWithRelations[];
-    const entitlement = await canAutoScheduleMore(
-      options.entitlementUserId || userId
-    );
-    const allAutoTasks = dbTasks;
-    dbTasks = selectTasksWithinAutoScheduleLimit(
-      dbTasks,
-      entitlement,
-      (task) =>
-        task.scheduledStart !== null || Boolean(task.scheduledBlocks?.length)
-    );
-
-    // The limit is real: a task it cut loses its slot instead of keeping time
-    // the plan does not honour (pinned and locked ones keep theirs).
-    const selectedIds = new Set(dbTasks.map((task) => task.id));
-    const cutIds = allAutoTasks
-      .filter(
-        (task) =>
-          !selectedIds.has(task.id) &&
-          !task.scheduleLocked &&
-          !task.isFrozen &&
-          (task.scheduledStart !== null ||
-            Boolean(task.scheduledBlocks?.length))
-      )
-      .map((task) => task.id);
     if (cutIds.length > 0) {
       await prisma.task.updateMany({
         where: { id: { in: cutIds }, assigneeId: userId },
@@ -521,108 +683,21 @@ async function scheduleAllTasksForUserLocked(
       });
     }
 
-    // What holds time outside this run is busy time: a task pinned by hand,
-    // made with a start through MCP or dragged, and an auto-scheduled task
-    // that is not in the run (in progress, locked and cut by the limit, or in
-    // another workspace). The person's time is one calendar across their
-    // workspaces, so this reads every workspace.
-    // //todo: an in-progress task whose timer outlasts its slot
-    // (`scheduledEnd` < now) holds no time here; the stored slot is all we know.
-    const horizon = addDays(now, DEFAULT_HORIZON_DAYS);
-    // idea-exempt: heldTasksWhere() spreads openTaskWhere(), which drops ideas.
-    const heldRows = await prisma.task.findMany({
-      where: heldTasksWhere(userId, now, horizon),
-      select: heldTasksSelect,
-    });
-    const heldBusy = heldBusyBlocks(heldRows, selectedIds, now, horizon);
-
-    // Energy hours set by hand win over the chronotype curve. The plan, flag
-    // and choice are the real person's (a preview schedules a staging copy).
-    const chronotype =
-      legacySettings.highEnergyStart != null &&
-      legacySettings.highEnergyEnd != null
-        ? null
-        : await loadSchedulingChronotype(options.entitlementUserId || userId);
-
-    const engineResult = scheduleTasks({
-      tasks: dbTasks.map(toSchedulableTask),
-      busyBlocks: [
-        ...busyEvents.map(
-          (event): CalendarBusyBlock => ({
-            id: event.id,
-            title: "Busy",
-            start: event.start,
-            end: event.end,
-            source: "calendar",
-          })
-        ),
-        // Personal time (Lunch, Walk, Gym...) is protected: no task is placed
-        // in it, repeats and blocks linked to an event included.
-        ...personalBusy,
-        ...heldBusy,
-      ],
-      // Energy windows no longer constrain placement. They narrowed the day to
-      // a few hours, so tasks either piled into those hours or found no slot at
-      // all, and anything with a hard deadline then fell through to the
-      // overflow path — which ignores work hours entirely and could land a task
-      // at three in the morning. Owner decision 2026-08-31: schedule against
-      // work hours only. `EnergyProfileWindow` rows are left untouched in the
-      // database, so an assistant can still read them as a stated preference;
-      // they simply no longer decide where a block goes.
-      energyProfile: { windows: [] },
-      prefs: {
-        ...buildPreferences(smartPrefs, legacySettings),
-        timeZone,
-        calibrationFactors: calibration.factors,
-        ...(chronotype ? { chronotype } : {}),
-        learnedDurationRatio: learnedRatio ?? undefined,
-        dayFocus: await loadPlannedFocusHorizon(
-          userId,
-          timeZone,
-          now,
-          DEFAULT_HORIZON_DAYS
-        ),
-        defaultScheduleId:
-          workSchedules.find((schedule) => schedule.isDefault)?.id ??
-          workSchedules[0]?.id ??
-          null,
-        workHoursBySchedule: Object.fromEntries(
-          workSchedules.map((schedule) => [
-            schedule.id,
-            schedule.windows.reduce<
-              Record<string, Array<{ start: string; end: string }>>
-            >((days, window) => {
-              const day = String(window.dayOfWeek);
-              (days[day] ??= []).push({
-                start: window.startTime,
-                end: window.endTime,
-              });
-              return days;
-            }, {}),
-          ])
-        ),
-        flexibleHoursOverrides: flexibleHoursOverrides.map((override) => ({
-          date: override.date.toISOString().slice(0, 10),
-          kind: override.kind,
-          startTime: override.startTime,
-          endTime: override.endTime,
-        })),
-      },
-      now,
-    });
-    // Reschedule-on-miss never carries a task of an open day plan to a later
-    // day (openspec finish-today-daily-planner, D4).
-    const result = await guardActiveDayPlans(userId, timeZone, engineResult);
-
+    // What the person did while this run was thinking wins: a task they gave a
+    // time to, took out of planning, closed or threw away since it was read is
+    // not the run's to write any more.
+    const stillOurs = {
+      assigneeId: userId,
+      scheduleLocked: false,
+      isFrozen: false,
+      OR: [{ isAutoScheduled: true }, { autoScheduled: true }],
+      ...NOT_IN_SOMEDAY,
+      status: { notIn: [TaskStatus.COMPLETED, TaskStatus.IN_PROGRESS] },
+      isArchived: false,
+      trashedAt: null,
+    };
     await prisma.task.updateMany({
-      where: {
-        id: {
-          in: dbTasks
-            .filter((task) => !task.scheduleLocked && !task.isFrozen)
-            .map((task) => task.id),
-        },
-        assigneeId: userId,
-      },
+      where: { id: { in: movableIds }, ...stillOurs },
       data: {
         scheduledStart: null,
         scheduledEnd: null,
@@ -631,14 +706,7 @@ async function scheduleAllTasksForUserLocked(
       },
     });
     await prisma.scheduledBlock.deleteMany({
-      where: {
-        userId,
-        taskId: {
-          in: dbTasks
-            .filter((task) => !task.scheduleLocked && !task.isFrozen)
-            .map((task) => task.id),
-        },
-      },
+      where: { userId, taskId: { in: movableIds }, task: stillOurs },
     });
 
     const firstBlockByTask = new Map<string, (typeof result.blocks)[number]>();
@@ -660,13 +728,13 @@ async function scheduleAllTasksForUserLocked(
         )
         .map((task) => [task.id, task.scheduledStart as Date])
     );
-    await Promise.all(
-      [...firstBlockByTask.values()].map((block) => {
+    const written = await Promise.all(
+      [...firstBlockByTask.values()].map(async (block) => {
         const before = previousStart.get(block.taskId);
         const movedDay =
           before !== undefined && placedLater(before, block.start, timeZone);
-        return prisma.task.update({
-          where: { id: block.taskId, assigneeId: userId },
+        const write = prisma.task.update({
+          where: { id: block.taskId, ...stillOurs },
           data: {
             scheduledStart: block.start,
             scheduledEnd: block.end,
@@ -678,11 +746,24 @@ async function scheduleAllTasksForUserLocked(
             ...(movedDay ? { rescheduleCount: { increment: 1 } } : {}),
           },
         });
+        try {
+          await write;
+          return block.taskId;
+        } catch (error) {
+          // Not found under `stillOurs`: the person has it now.
+          if ((error as { code?: string } | null)?.code === "P2025")
+            return null;
+          throw error;
+        }
       })
     );
-    if (result.blocks.length > 0) {
+    const writtenIds = new Set(written);
+    const keptBlocks = result.blocks.filter((block) =>
+      writtenIds.has(block.taskId)
+    );
+    if (keptBlocks.length > 0) {
       await prisma.scheduledBlock.createMany({
-        data: result.blocks.map((block) => ({
+        data: keptBlocks.map((block) => ({
           taskId: block.taskId,
           userId,
           start: block.start,
@@ -692,6 +773,25 @@ async function scheduleAllTasksForUserLocked(
           isFrozen: block.isFrozen,
         })),
         skipDuplicates: true,
+      });
+    }
+
+    // A task with an event in the person's own calendar that now stands
+    // somewhere else: the event has to follow (`repushDirtyBlocks`).
+    const movedEventIds = dbTasks
+      .filter((task) => {
+        if (!task.blockEventId || !movableIds.includes(task.id)) return false;
+        const block = firstBlockByTask.get(task.id);
+        return (
+          block?.start.getTime() !== task.scheduledStart?.getTime() ||
+          block?.end.getTime() !== task.scheduledEnd?.getTime()
+        );
+      })
+      .map((task) => task.id);
+    if (movedEventIds.length > 0) {
+      await prisma.task.updateMany({
+        where: { id: { in: movedEventIds }, ...stillOurs },
+        data: { blockDirty: true },
       });
     }
 
@@ -747,7 +847,7 @@ async function scheduleAllTasksForUserLocked(
 
 export async function scheduleAllTasksForUser(
   userId: string,
-  options: { entitlementUserId?: string; workspaceId?: string } = {}
+  options: { workspaceId?: string } = {}
 ): Promise<TaskWithRelations[]> {
   const { tasks } = await scheduleAllTasksForUserDetailed(userId, options);
   return tasks;

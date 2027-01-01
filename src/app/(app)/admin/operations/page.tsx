@@ -20,6 +20,8 @@ interface OperationsSnapshot {
     lastStartedAt: string | null;
     lastSucceededAt: string | null;
     lastError: string | null;
+    neverRan: boolean;
+    overdue: boolean;
   }>;
   lastSuccessfulBySource: Array<{
     id: string;
@@ -402,17 +404,27 @@ export default function OperationsPage() {
               <h2 className="flex items-center gap-2 font-medium">
                 <Activity className="h-4 w-4" /> Cron health
               </h2>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                {snapshot.cronStates.filter((cron) => cron.overdue).length} late
+                of {snapshot.cronStates.length}
+              </p>
               <div className="mt-4 divide-y divide-[var(--border-subtle)]">
                 {snapshot.cronStates.map((cron) => (
                   <div
                     key={cron.id}
                     className="flex items-center justify-between gap-4 py-3 text-sm"
                   >
-                    <span>{cron.id}</span>
+                    <span className="flex items-center gap-2">
+                      {cron.overdue ? (
+                        <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
+                      ) : null}
+                      {cron.id}
+                      {cron.overdue ? " (late)" : ""}
+                    </span>
                     <span className="text-right text-[var(--text-secondary)]">
                       {cron.lastSucceededAt
                         ? new Date(cron.lastSucceededAt).toLocaleString()
-                        : "Never succeeded"}
+                        : "Never ran"}
                     </span>
                   </div>
                 ))}

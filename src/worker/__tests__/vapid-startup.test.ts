@@ -1,6 +1,8 @@
+import { recordPeriodicRegistration } from "@/services/operations/periodic-runs";
 import { startWorkerHealthServer } from "@/worker/health-server";
 import { runWorkerStartupChecks } from "@/worker/startup";
 
+import { PERIODIC_JOBS } from "@/lib/queue/periodic";
 import { getWebhookRenewQueue } from "@/lib/queue/queues";
 
 jest.mock("@/services/bug-reports/bug-report-service", () => ({
@@ -14,6 +16,11 @@ jest.mock("@/services/nudges/proactive-assist", () => ({
 }));
 jest.mock("@/services/operations/health", () => ({
   collectOperationsHealth: jest.fn().mockResolvedValue(undefined),
+}));
+jest.mock("@/services/operations/periodic-runs", () => ({
+  recordPeriodicFailure: jest.fn(),
+  recordPeriodicRegistration: jest.fn(),
+  recordPeriodicSuccess: jest.fn(),
 }));
 jest.mock("@/services/reminders/reminder-delivery", () => ({
   deliverTaskReminder: jest.fn(),
@@ -115,6 +122,9 @@ jest.mock("@/lib/queue/queues", () => {
     getAccountLifecycleQueue: jest.fn(() => queue),
     getImportQueue: jest.fn(() => queue),
     getWebhookRenewQueue: jest.fn(() => queue),
+    getRescheduleQueue: jest.fn(() => queue),
+    getMailSyncQueue: jest.fn(() => queue),
+    getFocusQueue: jest.fn(() => queue),
   };
 });
 jest.mock("@/lib/realtime/publish", () => ({
@@ -143,6 +153,33 @@ describe("worker VAPID startup warning", () => {
       expect(
         mockRunWorkerStartupChecks.mock.invocationCallOrder[0]
       ).toBeLessThan(mockGetWebhookRenewQueue.mock.invocationCallOrder[0]);
+    } finally {
+      processOnce.mockRestore();
+      jest.clearAllTimers();
+      jest.useRealTimers();
+    }
+  });
+
+  it("registers every periodic job of the list, and records each", async () => {
+    jest.useFakeTimers();
+    const processOnce = jest.spyOn(process, "once").mockReturnValue(process);
+    try {
+      const { start } = await import("@/worker/index");
+      const queue = mockGetWebhookRenewQueue() as unknown as {
+        upsertJobScheduler: jest.Mock;
+      };
+      queue.upsertJobScheduler.mockClear();
+      jest.mocked(recordPeriodicRegistration).mockClear();
+
+      await start();
+
+      const ids = PERIODIC_JOBS.map((job) => job.id);
+      expect(queue.upsertJobScheduler.mock.calls.map(([id]) => id)).toEqual(
+        ids
+      );
+      expect(
+        jest.mocked(recordPeriodicRegistration).mock.calls.map(([id]) => id)
+      ).toEqual(ids);
     } finally {
       processOnce.mockRestore();
       jest.clearAllTimers();

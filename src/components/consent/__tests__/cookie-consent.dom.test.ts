@@ -1,8 +1,8 @@
 /**
  * @jest-environment jsdom
  *
- * The cookie banner: shows on the first visit, Accept and Decline set the
- * shared cookie and hide it, Umami (cookieless) loads without a choice, and
+ * The cookie banner: shows only to a visitor who arrived with campaign tags
+ * and has not answered, Yes and No set the shared cookie and hide it, Umami (cookieless) loads without a choice, and
  * Cookie settings reopens it.
  */
 import { act, createElement as h } from "react";
@@ -44,8 +44,11 @@ const button = (name: string) =>
     (b) => b.textContent === name
   ) as HTMLButtonElement;
 
+const arriveAt = (url: string) => window.history.replaceState(null, "", url);
+
 beforeEach(() => {
   clearCookie();
+  arriveAt("/?utm_source=ad");
   window.localStorage.clear();
   document.head
     .querySelectorAll("script[data-needt-umami]")
@@ -66,15 +69,33 @@ describe("CookieConsent", () => {
       document.documentElement.style.getPropertyValue("--needt-consent-space");
     mount();
     expect(space()).toBe("8px");
-    act(() => button("Decline").click());
+    act(() => button("No").click());
     expect(space()).toBe("");
   });
 
-  it("shows on the first visit with two equal buttons and a privacy link", () => {
+  it("shows to an ad-link visitor with two equal buttons and a privacy link", () => {
     mount();
     expect(banner()).not.toBeNull();
-    expect(button("Accept").className).toBe(button("Decline").className);
+    expect(button("Yes").className).toBe(button("No").className);
     expect(banner()?.querySelector("a")?.getAttribute("href")).toBe("/privacy");
+  });
+
+  it("without campaign tags there is no banner and no cookie", () => {
+    for (const url of ["/", "/?ref=x", "/?utm_source=a%40b.com"]) {
+      arriveAt(url);
+      mount();
+      expect(banner()).toBeNull();
+      expect(document.cookie).toBe("");
+      expect(umami()).not.toBeNull();
+    }
+  });
+
+  it("stores nothing before an answer", () => {
+    mount();
+    expect(banner()).not.toBeNull();
+    expect(document.cookie).toBe("");
+    expect(window.localStorage.length).toBe(0);
+    expect(window.sessionStorage.length).toBe(0);
   });
 
   it("loads Umami without a choice, with Do Not Track and the scrub hook", () => {
@@ -93,9 +114,9 @@ describe("CookieConsent", () => {
     expect(window.localStorage.getItem("umami.disabled")).toBeNull();
   });
 
-  it("Accept sets the cookie, hides the banner, and Umami is loaded once", () => {
+  it("Yes sets the cookie, hides the banner, and Umami is loaded once", () => {
     mount();
-    act(() => button("Accept").click());
+    act(() => button("Yes").click());
     expect(document.cookie).toContain(`${CONSENT_COOKIE}=accepted`);
     expect(banner()).toBeNull();
     expect(document.querySelectorAll("script[data-needt-umami]")).toHaveLength(
@@ -103,9 +124,9 @@ describe("CookieConsent", () => {
     );
   });
 
-  it("Decline sets the cookie and hides the banner; it never writes umami.disabled", () => {
+  it("No sets the cookie and hides the banner; it never writes umami.disabled", () => {
     mount();
-    act(() => button("Decline").click());
+    act(() => button("No").click());
     expect(document.cookie).toContain(`${CONSENT_COOKIE}=declined`);
     expect(banner()).toBeNull();
     expect(window.localStorage.getItem("umami.disabled")).toBeNull();
@@ -141,7 +162,7 @@ describe("CookieConsent", () => {
   it("injects nothing when no Umami website id is configured", () => {
     mount(null);
     expect(umami()).toBeNull();
-    act(() => button("Accept").click());
+    act(() => button("Yes").click());
     expect(umami()).toBeNull();
   });
 
@@ -159,8 +180,15 @@ describe("CookieConsent", () => {
     expect(banner()).toBeNull();
     expect(parseConsent(document.cookie)).toBe("declined");
     act(() => openCookieSettings());
-    act(() => button("Accept").click());
+    act(() => button("Yes").click());
     expect(parseConsent(document.cookie)).toBe("accepted");
+  });
+
+  it("Cookie settings opens the banner without campaign tags too", () => {
+    arriveAt("/");
+    mount();
+    act(() => openCookieSettings());
+    expect(banner()).not.toBeNull();
   });
 
   it("Escape on the first visit leaves the banner open", () => {

@@ -8,6 +8,7 @@ import {
   completeOfflineMutation,
   failOfflineMutation,
   offlineRevisionConflict,
+  replayOfflineMutation,
 } from "@/lib/pwa/offline-mutation";
 
 jest.mock("@/lib/prisma", () => ({
@@ -110,5 +111,26 @@ describe("offline mutation conflict checks", () => {
         status: IdempotencyStatus.IN_PROGRESS,
       },
     });
+  });
+
+  it("refuses a queued write when somebody else is signed in", async () => {
+    jest.clearAllMocks();
+    const request = new NextRequest("http://localhost/api/tasks/task-1", {
+      headers: {
+        "x-needt-offline-scope": "2:user-1:workspace-1",
+        "x-idempotency-key": "retry-1",
+      },
+    });
+    const input = { request, userId: "user-2", operation: "UPDATE_TASK:x" };
+
+    expect((await replayOfflineMutation(input))?.status).toBe(403);
+    expect((await claimOfflineMutation(input)).response?.status).toBe(403);
+    expect(prisma.idempotencyRecord.findUnique).not.toHaveBeenCalled();
+    expect(prisma.idempotencyRecord.create).not.toHaveBeenCalled();
+
+    jest.mocked(prisma.idempotencyRecord.findUnique).mockResolvedValue(null);
+    await expect(
+      replayOfflineMutation({ ...input, userId: "user-1" })
+    ).resolves.toBeNull();
   });
 });

@@ -188,6 +188,8 @@ describe("dropPatch: the gap is a time", () => {
       scheduledStart: null,
       scheduledEnd: null,
       isFixed: false,
+      // no time means no time: planning goes off with it
+      auto: false,
     });
   });
 
