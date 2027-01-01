@@ -207,4 +207,22 @@ describe("sign-out offline sync", () => {
     answerSync = false;
     await expect(sendSavedChanges(20)).resolves.toBe(false);
   });
+
+  it("counts a page draft the server has not confirmed", async () => {
+    localStorage.setItem("needt-page-draft:v2:page-1", "draft");
+    await expect(sendSavedChanges(50)).resolves.toBe(false);
+    localStorage.removeItem("needt-page-draft:v2:page-1");
+    await expect(sendSavedChanges(50)).resolves.toBe(true);
+  });
+
+  it("counts a page draft where there is no worker", async () => {
+    Object.assign(globalThis, { navigator: {} });
+    localStorage.setItem("needt-page-draft:v2:page-1", "draft");
+    await expect(sendSavedChanges(50)).resolves.toBe(false);
+  });
+
+  it("does not count a draft that was set aside for good", async () => {
+    localStorage.setItem("needt-page-draft:v2:page-1:held", "old");
+    await expect(sendSavedChanges(50)).resolves.toBe(true);
+  });
 });

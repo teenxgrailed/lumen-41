@@ -1,0 +1,3 @@
+- The Google one-tap pop-up on the sign-in page is gone. "Continue with Google" works as before.
+- The cookie banner is one line, and shows only if you arrive through a link with campaign tags.
+- Privacy Notice updated to match.

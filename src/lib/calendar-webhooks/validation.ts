@@ -7,6 +7,8 @@ export interface OutlookChangeNotification {
   clientState?: string;
   changeType?: string;
   resource?: string;
+  /** "reauthorizationRequired", "subscriptionRemoved" or "missed". */
+  lifecycleEvent?: string;
 }
 
 export function validateGoogleWebhookHeaders(
@@ -19,10 +21,7 @@ export function validateGoogleWebhookHeaders(
     Boolean(webhook.channelToken) &&
     secretsMatch(headers.get("x-goog-channel-id"), webhook.channelId) &&
     secretsMatch(headers.get("x-goog-resource-id"), webhook.resourceId) &&
-    secretsMatch(
-      headers.get("x-goog-channel-token"),
-      webhook.channelToken
-    )
+    secretsMatch(headers.get("x-goog-channel-token"), webhook.channelToken)
   );
 }
 

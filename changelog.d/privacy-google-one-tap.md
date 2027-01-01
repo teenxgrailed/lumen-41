@@ -1,1 +1,0 @@
-- Privacy Notice: what Google's script on the sign-in page receives and keeps.

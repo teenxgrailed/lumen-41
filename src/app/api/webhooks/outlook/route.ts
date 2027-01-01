@@ -6,7 +6,7 @@ import {
   validateOutlookNotification,
 } from "@/lib/calendar-webhooks/validation";
 import { logger } from "@/lib/logger";
-import { enqueueCalendarSync } from "@/lib/queue/enqueue";
+import { enqueueCalendarSync, enqueueWebhookRenew } from "@/lib/queue/enqueue";
 
 const LOG_SOURCE = "OutlookWebhookAPI";
 
@@ -33,6 +33,7 @@ export async function POST(request: NextRequest) {
   }
 
   const feedIds = new Set<string>();
+  const renewIds = new Set<string>();
   for (const notification of body.value ?? []) {
     if (!notification.subscriptionId) continue;
     const webhook = await findOutlookWebhook(notification.subscriptionId);
@@ -45,9 +46,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid webhook" }, { status: 401 });
     }
     feedIds.add(webhook.feedId);
+    if (
+      notification.lifecycleEvent === "reauthorizationRequired" ||
+      notification.lifecycleEvent === "subscriptionRemoved"
+    ) {
+      renewIds.add(webhook.feedId);
+    }
   }
 
   try {
+    await Promise.all(
+      [...renewIds].map((feedId) =>
+        enqueueWebhookRenew({ provider: "OUTLOOK", feedId })
+      )
+    );
     const jobs = await Promise.all(
       [...feedIds].map((feedId) => enqueueCalendarSync(feedId))
     );
