@@ -141,6 +141,7 @@ export function useFocusController() {
   const setPref = useSetPref();
   const actions = useFocusActions();
   const updateTask = useUpdateTask();
+  const qc = useQueryClient();
   const ui = useFocusWindow();
   const { session, run, nowMs } = useFocusRun();
 
@@ -157,7 +158,7 @@ export function useFocusController() {
       ui.preset && openList.some((t) => t.id === ui.preset)
         ? ui.preset
         : (openList[0]?.id ?? "");
-    return { purpose: "", len, custom, taskId: first };
+    return { purpose: "", len, custom, taskId: first, strictness: "NORMAL" };
   }, [prefs, ui.preset, openList]);
   const draft = ui.draft ?? base;
   const setDraft = (p: Partial<SetupDraft>) =>
@@ -218,7 +219,7 @@ export function useFocusController() {
         useFocusWindow.getState().patch({ summary: null, note: null });
         return false;
       }
-      useFocusWindow.getState().patch({ confirmEnd: false });
+      useFocusWindow.getState().patch({ confirmEnd: false, endReadyAt: null });
       if (quiet)
         notify.success(
           `Focus session ended · ${summary.minutes} min on “${title}”`
@@ -275,11 +276,13 @@ export function useFocusController() {
       taskId: t?.id ?? null,
       intention: intentionOf(d.purpose, t),
       plannedMinutes: minutes,
+      strictness: d.strictness,
     });
     if (row) useFocusWindow.getState().reset();
   };
 
-  const rethink = () => useFocusWindow.getState().patch({ confirmEnd: false });
+  const rethink = () =>
+    useFocusWindow.getState().patch({ confirmEnd: false, endReadyAt: null });
   const togglePause = () => {
     if (!session || !run) return;
     rethink();
@@ -294,17 +297,32 @@ export function useFocusController() {
    * End session: the clock has run out, or it is a break, and it ends at once;
    * a session with time left asks once ("End now? 12 min focused so far") and
    * the confirm ends it. No wait, no second press (the server agrees: a normal
-   * session never holds an early end).
+   * session never holds an early end). A Timeout session's confirm counts the
+   * server's wait down first; a Deep Focus one cannot be ended early.
    */
   const stop = () => {
     if (!session || !run) return undefined;
     if (run.due) return finish("complete");
     if (run.isBreak) return finish("stopped");
-    useFocusWindow.getState().patch({ confirmEnd: true });
+    if (run.strictness === "DEEP_FOCUS") return undefined;
+    // Already asking: asking the server again would lengthen the wait.
+    if (useFocusWindow.getState().confirmEnd) return undefined;
+    useFocusWindow.getState().patch({ confirmEnd: true, endReadyAt: null });
+    if (run.strictness === "TIMEOUT")
+      void actions.requestStop(session).then((wait) => {
+        if (wait == null) return rethink();
+        useFocusWindow
+          .getState()
+          .patch({ endReadyAt: newDate().getTime() + wait * 1000 });
+      });
     return undefined;
   };
   const endNow = () => {
     if (!session || !run) return undefined;
+    if (run.strictness === "TIMEOUT" && !run.due) {
+      const ready = useFocusWindow.getState().endReadyAt;
+      if (ready == null || newDate().getTime() < ready) return undefined;
+    }
     return finish(run.due ? "complete" : "stopped");
   };
   const keepGoing = () => rethink();
@@ -316,6 +334,8 @@ export function useFocusController() {
     run &&
     !run.isBreak &&
     !run.due &&
+    // A locked session has no "End now" to offer.
+    run.strictness !== "DEEP_FOCUS" &&
     run.leftSec != null &&
     task?.done &&
     task.fullTimeOn &&
@@ -333,7 +353,12 @@ export function useFocusController() {
   const keepGoingFullTime = () => {
     if (run) useFocusWindow.getState().patch({ fullTimeKept: run.id });
   };
-  const endFullTimeNow = () => finish("stopped");
+  const endFullTimeNow = () => {
+    if (run?.strictness !== "TIMEOUT") return finish("stopped");
+    // The same wait as End session: put this ask away and start it.
+    keepGoingFullTime();
+    return stop();
+  };
 
   /* ---------- "Done with <task>?" ---------- */
   const askTask = ui.summary?.taskId
@@ -377,6 +402,13 @@ export function useFocusController() {
     const { run: r, tasks: list } = live.current;
     const t = r && !r.isBreak ? taskOf(list, r) : null;
     if (!t) return;
+    // A strict session is not ended from here: completing the task ends it on
+    // the server, with no wait (completion-ends-focus).
+    if (r!.strictness !== "NORMAL" && !r!.due) {
+      if (await completeTask(t))
+        void qc.invalidateQueries({ queryKey: qk.focusSession() });
+      return;
+    }
     const ended = await finish(r!.due ? "complete" : "stopped", false, true);
     if (ended) await completeTask(t);
   };

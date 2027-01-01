@@ -18,7 +18,7 @@ import { V3SignInRoute, configuredSignInProviders } from "../SignInRoute";
 let available: Record<string, unknown> = {};
 const signIn = jest.fn();
 jest.mock("@/lib/needt3/fonts", () => ({ V3_FONT_CLASSES: "" }));
-jest.mock("@/styles/v3-entry.css", () => ({}), { virtual: true });
+jest.mock("@/styles/auth-entry.css", () => ({}), { virtual: true });
 jest.mock("next-auth/react", () => ({
   getProviders: async () => available,
   signIn: (...a: unknown[]) => signIn(...a),
@@ -57,6 +57,7 @@ let root: Root;
 let narrow = false;
 
 beforeEach(() => {
+  window.sessionStorage.clear();
   jest.clearAllMocks();
   available = reported(ALL);
   Object.defineProperty(window, "matchMedia", {
@@ -168,6 +169,41 @@ describe.each([
       callbackUrl: "/calendar",
     });
   });
+});
+
+describe("what the server already knows", () => {
+  it("is on the page from the first byte, and is not asked for again", async () => {
+    const props = {
+      callbackUrl: "/calendar",
+      providerIds: ["google", "credentials"],
+      signupOpen: true,
+    };
+    // The server reports nothing now, so whatever is drawn came with the page.
+    available = reported([]);
+    await act(async () => {
+      root.render(h(V3SignInRoute, props));
+    });
+    expect(shown()).toEqual(["google"]);
+    expect(host.textContent).toContain("Create one");
+    expect(fetch).not.toHaveBeenCalledWith(
+      "/api/auth/public-signup",
+      expect.anything()
+    );
+  });
+});
+
+it("closed sign-up points to the waitlist, and never offers an account", async () => {
+  await act(async () => {
+    root.render(
+      h(V3SignInRoute, {
+        callbackUrl: "/calendar",
+        providerIds: [],
+        signupOpen: false,
+      })
+    );
+  });
+  expect(host.querySelector("[data-auth-waitlist]")).not.toBeNull();
+  expect(host.textContent).not.toContain("Create one");
 });
 
 describe("configuredSignInProviders", () => {

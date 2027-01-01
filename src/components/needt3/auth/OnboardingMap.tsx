@@ -16,6 +16,8 @@
    line on the last screen). */
 import * as React from "react";
 
+import "@/styles/auth-entry.css";
+
 import { addCalendarDays, newDate } from "@/lib/date-utils";
 import { keepProDate } from "@/lib/needt3/paywall";
 

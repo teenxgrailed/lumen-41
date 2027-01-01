@@ -2,6 +2,8 @@ import { getServerSession } from "next-auth";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { missedConnectAiPath } from "@/services/onboarding/connect-ai-offer";
+
 import { HomeScreen } from "@/components/needt3/home/HomeScreen";
 import { OnboardingResumeProvider } from "@/components/needt3/home/OnboardingResumeBanner";
 
@@ -92,14 +94,18 @@ async function eveningFor(userId: string | undefined): Promise<boolean> {
 
 export default async function TodayPage() {
   const session = await getServerSession(await getAuthOptions());
-  const [guard, v2, dayFocus, evening] = await Promise.all([
-    guardFor(session?.user?.id),
+  const userId = session?.user?.id;
+  const [guard, missedOffer, v2, dayFocus, evening] = await Promise.all([
+    guardFor(userId),
+    userId ? missedConnectAiPath(userId, "/today") : null,
     homeV2For(session?.user?.id),
     dayFocusFor(session?.user?.id),
     eveningFor(session?.user?.id),
   ]);
   // Once: the resolver leaves a cookie, and the next visit gets the banner.
   if (guard.kind === "redirect") redirect(guard.to);
+  // Once too: the screen spends the offer.
+  if (missedOffer) redirect(missedOffer);
   return (
     <OnboardingResumeProvider
       href={guard.kind === "banner" ? guard.href : null}

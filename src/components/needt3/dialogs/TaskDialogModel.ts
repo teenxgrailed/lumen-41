@@ -15,6 +15,11 @@ import {
   weekday,
 } from "@/lib/needt3/derive";
 import type { V3Priority, V3Task, V3TaskPatch } from "@/lib/needt3/map";
+import {
+  NOT_PLANNED_HINT,
+  PLACEMENT_WORD,
+  placementOf,
+} from "@/lib/needt3/placement";
 
 export const TD_PRIO: readonly [V3Priority, string][] = [
   ["urgent", "Urgent"],
@@ -186,6 +191,7 @@ export function timePatch(
 type Sched = Pick<
   V3Task,
   | "isFixed"
+  | "auto"
   | "chunk"
   | "splitAllowed"
   | "deadline"
@@ -230,7 +236,7 @@ export function isSchedDefault(t: Sched) {
 export function schedSummary(t: Sched, hoursName?: string | null) {
   const time = timeLabel(t);
   return [
-    (t.isFixed ? "Fixed" : "Auto") + (time ? ` ${time}` : ""),
+    PLACEMENT_WORD[placementOf(t)] + (time ? ` ${time}` : ""),
     !t.splitAllowed
       ? "don’t split"
       : t.chunk
@@ -246,9 +252,14 @@ export function schedSummary(t: Sched, hoursName?: string | null) {
 }
 
 /** The hint beside Placement. */
-export function placementHint(t: Pick<Sched, "isFixed" | "scheduledStart">) {
+export function placementHint(
+  t: Pick<Sched, "isFixed" | "auto" | "scheduledStart">
+) {
   const time = timeLabel(t);
-  if (t.isFixed) return time ? `Stays at ${time}` : "Stays where you put it";
+  const placement = placementOf(t);
+  if (placement === "off") return NOT_PLANNED_HINT;
+  if (placement === "fixed")
+    return time ? `Stays at ${time}` : "Stays where you put it";
   return time ? `Planned ${time} — Needt may move it` : "Needt finds the slot";
 }
 

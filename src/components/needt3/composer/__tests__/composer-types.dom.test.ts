@@ -44,6 +44,10 @@ jest.mock("@/lib/needt3/hooks/tasks", () => ({
   useCreateTask: () => ({ mutateAsync: createTask }),
   useTaskParts: () => ({ add: addPart }),
 }));
+const tellWhere = jest.fn();
+jest.mock("@/lib/needt3/hooks/landed", () => ({
+  useTellWhereItLanded: () => tellWhere,
+}));
 const createReminder = jest.fn();
 jest.mock("@/lib/needt3/hooks/reminders", () => ({
   ...jest.requireActual("@/lib/needt3/hooks/reminders"),
@@ -430,6 +434,41 @@ describe("Composer: Enter makes the current type", () => {
     await act(async () => enter());
     expect(createDoc).toHaveBeenCalledTimes(1);
     expect(createDoc.mock.calls[0][0].draft.title).toBeUndefined();
+  });
+});
+
+describe("Composer: a save that failed", () => {
+  const line = "Write to the tax office about the letter from 12 December";
+
+  it("puts the words back into the line", async () => {
+    createTask.mockRejectedValueOnce(new Error("offline"));
+    mount();
+    type(line);
+    act(() => tab("Task").click());
+    await act(async () => enter());
+    expect(field().value).toBe(line);
+  });
+
+  it("leaves the next words alone", async () => {
+    let fail!: (error: Error) => void;
+    createTask.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject;
+      })
+    );
+    mount();
+    type(line);
+    await act(async () => enter());
+    type("Call Anna");
+    await act(async () => fail(new Error("offline")));
+    expect(field().value).toBe("Call Anna");
+  });
+
+  it("clears the line once it is saved", async () => {
+    mount();
+    type(line);
+    await act(async () => enter());
+    expect(field().value).toBe("");
   });
 });
 

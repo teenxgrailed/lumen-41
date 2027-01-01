@@ -1,0 +1,1 @@
+- The calendar now shows an overdue task at the time Needt gave it. That hour used to look free.

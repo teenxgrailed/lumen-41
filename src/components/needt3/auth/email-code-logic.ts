@@ -32,6 +32,10 @@ export interface EmailCodeApi {
   /** The old email + password form is open instead of the code. */
   usePassword: boolean;
   setUsePassword: (value: boolean) => void;
+  /** When a code was mailed before this page was loaded again (ms). */
+  sentAt?: number | null;
+  /** "Use a different email": that code is not waited for any more. */
+  forget?: () => void;
 }
 
 export function canSendCode(mail: string): boolean {

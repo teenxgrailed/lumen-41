@@ -68,6 +68,7 @@ import {
 } from "@/lib/needt3/hooks/docs";
 import { useCalendars, useCreateEvent } from "@/lib/needt3/hooks/events";
 import { useCreateHabit } from "@/lib/needt3/hooks/habits";
+import { useTellWhereItLanded } from "@/lib/needt3/hooks/landed";
 import {
   useCreateFromBuiltin,
   useCreateFromTemplate,
@@ -587,6 +588,7 @@ export function Composer({ open, onClose }: ComposerProps) {
   const router = useRouter();
   const { data: projects = [] } = useProjects();
   const createTask = useCreateTask();
+  const tellWhere = useTellWhereItLanded();
   const parts = useTaskParts();
   const createDoc = useCreateDoc();
   const createHabit = useCreateHabit();
@@ -667,12 +669,15 @@ export function Composer({ open, onClose }: ComposerProps) {
   const facetOf = (k: Exclude<PickKind, StatePick>): ComposerFacet | null =>
     p[k];
 
-  /** Makes what the line said; for a task, its id (so it can be opened). */
+  /**
+   * Makes what the line said; for a task or a doc, its id (so it can be
+   * opened). False when it was not saved.
+   */
   async function create(
     parse: ComposerParse,
     as: CoKind,
     said: string | null
-  ): Promise<string | null> {
+  ): Promise<string | null | false> {
     const draft = composerDraft(
       parse,
       newDate(),
@@ -680,8 +685,13 @@ export function Composer({ open, onClose }: ComposerProps) {
       said,
       as === "task" ? pickedDay : null
     );
-    const undoable = (msg: string, undo: () => Promise<void>) =>
+    const undoable = (
+      msg: string,
+      undo: () => Promise<void>,
+      dedupeKey?: string
+    ) =>
       notify.success(msg, {
+        dedupeKey,
         action: { label: "Undo", onClick: () => void undo() },
       });
     try {
@@ -731,8 +741,13 @@ export function Composer({ open, onClose }: ComposerProps) {
           !day || day === toLocalDateKey(newDate())
             ? "Added to today"
             : `Added — ${dayLabel(day)}`,
-          undo
+          undo,
+          result ? `added-${result.id}` : undefined
         );
+        if (result)
+          tellWhere(result, toLocalDateKey(newDate()), (label) =>
+            undoable(label, undo, `added-${result.id}`)
+          );
         if (result) {
           try {
             for (const [i, title] of draft.parts.entries())
@@ -750,6 +765,7 @@ export function Composer({ open, onClose }: ComposerProps) {
       }
     } catch {
       // The hook has already told the person and put the cache back.
+      return false;
     }
     return null;
   }
@@ -794,6 +810,16 @@ export function Composer({ open, onClose }: ComposerProps) {
     setPickedDay(null);
     setMenu(null);
     input.current?.focus();
+    /* Not saved: the words go back into the line, unless the next ones are
+       already there. */
+    void made.then((id) => {
+      if (id !== false || input.current?.value) return;
+      setText(line);
+      setType(type);
+      setNote(note);
+      setLocation(location);
+      setPickedDay(pickedDay);
+    });
   }
 
   /** Switch the type; the typed words stay (⌘1/2/3, the tabs, arrows). */

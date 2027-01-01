@@ -273,3 +273,16 @@ describe("the date field's day, written into the line", () => {
     expect(dateWordsMax("2026-09-01")).toBe("2027-08-31");
   });
 });
+
+describe("a length typed on the phone", () => {
+  it("is the task's length, with or without the for", () => {
+    for (const line of [
+      "Call the landlord 15 min",
+      "Call the landlord for 15 min",
+    ])
+      expect(
+        composeFromLine(line, NOW, "2026-09-10", PROJECTS)?.draft
+          .estimatedMinutes
+      ).toBe(15);
+  });
+});

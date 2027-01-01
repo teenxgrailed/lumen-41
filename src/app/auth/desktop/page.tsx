@@ -1,6 +1,9 @@
 import { getServerSession } from "next-auth/next";
 import { redirect } from "next/navigation";
 
+// The part of v3-entry.css these screens need; the app's frame has it all.
+import "@/styles/auth-entry.css";
+
 import { V3DesktopHandoffRoute } from "@/components/needt3/auth/DesktopHandoffRoute";
 import { validChallenge } from "@/components/needt3/auth/desktop-logic";
 
