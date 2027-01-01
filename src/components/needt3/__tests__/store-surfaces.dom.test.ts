@@ -35,6 +35,7 @@ let planData: Record<string, unknown>;
 
 // The stylesheet entry is not something Jest reads.
 jest.mock("@/styles/v3-entry.css", () => ({}));
+jest.mock("@/styles/auth-entry.css", () => ({}));
 jest.mock("@/lib/needt3/fonts", () => ({ V3_FONT_CLASSES: "" }));
 jest.mock("../auth/AuthSky", () => ({
   AuthSky: ({ children }: { children: unknown }) => children,
