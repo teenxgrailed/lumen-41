@@ -19,6 +19,32 @@ import { prisma } from "@/lib/prisma";
 
 const LOG_SOURCE = "BookingService";
 const SLOT_STEP_MINUTES = 15;
+const SERIALIZATION_RETRIES = 3;
+
+const isSerializationFailure = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === "P2034";
+
+/**
+ * A serializable transaction, run again when Postgres cancels it. That also
+ * happens for a free slot, when something else of the owner's is written at
+ * that moment. A retry reads again, so a slot really taken is still refused.
+ */
+async function serializable<T>(
+  work: (tx: Prisma.TransactionClient) => Promise<T>
+): Promise<T> {
+  for (let retry = 0; ; retry += 1) {
+    try {
+      return await prisma.$transaction(work, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      });
+    } catch (error) {
+      if (!isSerializationFailure(error) || retry >= SERIALIZATION_RETRIES) {
+        throw error;
+      }
+    }
+  }
+}
 
 type AvailabilityWindow = { start: string; end: string };
 type Availability = Record<string, AvailabilityWindow[]>;
@@ -288,61 +314,58 @@ export async function createBooking(input: {
     .update(cancelToken)
     .digest("hex");
   try {
-    const booking = await prisma.$transaction(
-      async (tx) => {
-        // Again inside the transaction: two guests may ask at once.
-        const [busy, bookings] = await takenTime(
-          page.userId,
-          input.start,
-          end,
-          page.timeZone,
-          tx
-        );
-        if (!isFree(input.start, end, page, busy, bookings)) {
-          throw new BookingConflictError("SLOT_UNAVAILABLE");
-        }
+    const booking = await serializable(async (tx) => {
+      // Again inside the transaction: two guests may ask at once.
+      const [busy, bookings] = await takenTime(
+        page.userId,
+        input.start,
+        end,
+        page.timeZone,
+        tx
+      );
+      if (!isFree(input.start, end, page, busy, bookings)) {
+        throw new BookingConflictError("SLOT_UNAVAILABLE");
+      }
 
-        const feed =
-          (await tx.calendarFeed.findFirst({
-            where: { userId: page.userId, type: "LOCAL" },
-            orderBy: { createdAt: "asc" },
-          })) ??
-          (await tx.calendarFeed.create({
-            data: {
-              userId: page.userId,
-              name: APP_NAME,
-              type: "LOCAL",
-              color: "#737373",
-              enabled: true,
-            },
-          }));
-        const event = await tx.calendarEvent.create({
+      const feed =
+        (await tx.calendarFeed.findFirst({
+          where: { userId: page.userId, type: "LOCAL" },
+          orderBy: { createdAt: "asc" },
+        })) ??
+        (await tx.calendarFeed.create({
           data: {
-            feedId: feed.id,
-            title: `${page.title} · ${input.guestName}`,
-            description: `Booking with ${input.guestEmail}`,
-            start: input.start,
-            end,
-            attendees: [{ name: input.guestName, email: input.guestEmail }],
-            status: "confirmed",
+            userId: page.userId,
+            name: APP_NAME,
+            type: "LOCAL",
+            color: "#737373",
+            enabled: true,
           },
-        });
-        return tx.booking.create({
-          data: {
-            bookingPageId: page.id,
-            ownerId: page.userId,
-            guestName: input.guestName,
-            guestEmail: input.guestEmail,
-            start: input.start,
-            end,
-            timeZone: input.timeZone,
-            calendarEventId: event.id,
-            cancelTokenHash,
-          },
-        });
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
-    );
+        }));
+      const event = await tx.calendarEvent.create({
+        data: {
+          feedId: feed.id,
+          title: `${page.title} · ${input.guestName}`,
+          description: `Booking with ${input.guestEmail}`,
+          start: input.start,
+          end,
+          attendees: [{ name: input.guestName, email: input.guestEmail }],
+          status: "confirmed",
+        },
+      });
+      return tx.booking.create({
+        data: {
+          bookingPageId: page.id,
+          ownerId: page.userId,
+          guestName: input.guestName,
+          guestEmail: input.guestEmail,
+          start: input.start,
+          end,
+          timeZone: input.timeZone,
+          calendarEventId: event.id,
+          cancelTokenHash,
+        },
+      });
+    });
     const result = {
       commandId: command.id,
       status: "SUCCEEDED",
@@ -373,8 +396,7 @@ export async function createBooking(input: {
     });
     if (
       error instanceof BookingConflictError ||
-      (error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2034")
+      isSerializationFailure(error)
     ) {
       throw new BookingConflictError("SLOT_UNAVAILABLE");
     }

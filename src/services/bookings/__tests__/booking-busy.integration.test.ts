@@ -266,8 +266,39 @@ describeIntegration("booking page busy time with PostgreSQL", () => {
       book(o, at(0, "10:00")),
     ]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const refused = results.find((r) => r.status === "rejected");
+    expect(String((refused as PromiseRejectedResult).reason)).toMatch(
+      /SLOT_UNAVAILABLE|INVALID_SLOT/
+    );
     expect(await prisma.booking.count({ where: { ownerId: o.id } })).toBe(1);
   });
+
+  it("still books a free slot when Postgres cancels the first attempt", async () => {
+    const o = await owner();
+    const task = await prisma.task.create({
+      data: { title: "Elsewhere", status: "todo", userId: o.id },
+    });
+    let booking!: ReturnType<typeof book>;
+    // Another serializable writer, like a scheduler run: it has read the
+    // calendar, changes a task, and commits while the booking is being written.
+    // The row lock on the calendar holds the booking's insert until then.
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT id FROM "CalendarFeed" WHERE id = ${o.feedId} FOR UPDATE`;
+        await tx.calendarEvent.findMany({ where: { feedId: o.feedId } });
+        await tx.task.update({
+          where: { id: task.id },
+          data: { title: "Changed" },
+        });
+        booking = book(o, at(0, "10:00"));
+        booking.catch(() => undefined);
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      },
+      { isolationLevel: "Serializable", timeout: 10_000 }
+    );
+    await expect(booking).resolves.toMatchObject({ status: "SUCCEEDED" });
+    expect(await prisma.booking.count({ where: { ownerId: o.id } })).toBe(1);
+  }, 20_000);
 
   it("holds the Free limit against pages created at once", async () => {
     const o = await owner();
