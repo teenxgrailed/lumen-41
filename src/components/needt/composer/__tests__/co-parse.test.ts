@@ -37,6 +37,15 @@ describe("coParse — the day", () => {
     );
   });
 
+  it("reads a day long gone as the coming one, and a year when it is said", () => {
+    const newYear = newDateFromYMD(2027, 0, 1);
+    const at = (line: string) => coParse(line, newYear).found.date;
+    expect(at("Ship it 31 Dec")?.on.getTime()).toBe(day(2026, 11, 31));
+    expect(at("Ship it 15 Aug")?.on.getTime()).toBe(day(2027, 7, 15));
+    expect(at("Ship it 15 Aug 2028")?.on.getTime()).toBe(day(2028, 7, 15));
+    expect(at("Ship it 15 Aug 2028")?.text).toBe("15 Aug 2028");
+  });
+
   it("reads the relative days against the reference date", () => {
     expect(coParse("Call Anna today", NOW).found.date?.on.getTime()).toBe(
       day(2026, 8, 1)
@@ -123,9 +132,9 @@ describe("coParse — the project", () => {
     expect(coParse("Verbs drill de", NOW).found.project?.project.id).toBe(
       "german"
     );
-    expect(coParse("Book the dentist personal", NOW).found.project?.project.id).toBe(
-      "life"
-    );
+    expect(
+      coParse("Book the dentist personal", NOW).found.project?.project.id
+    ).toBe("life");
   });
 
   it("claims a two-word project whole, and takes only one project", () => {
