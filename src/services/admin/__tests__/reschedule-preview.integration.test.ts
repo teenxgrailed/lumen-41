@@ -118,6 +118,31 @@ describeIntegration("reschedule preview with PostgreSQL", () => {
     });
   });
 
+  it("checks stability inside working hours, whatever the clock says", async () => {
+    const others = (
+      await prisma.user.findMany({
+        where: { id: { not: id } },
+        select: { id: true },
+      })
+    ).map((user) => user.id);
+    await prisma.user.update({
+      where: { id },
+      data: { lastActiveAt: newDate() },
+    });
+    const { stability } = await getAdminReschedulePreview({ exclude: others });
+    for (const later of [
+      stability.afterWorkingHour,
+      stability.afterWorkingDay,
+    ]) {
+      expect(later.people).toBe(1);
+      expect(later.missed).toBeGreaterThan(0);
+      expect(later.auto.movedAgain).toBe(0);
+      expect(later.autoMovedBecause).toEqual({});
+    }
+    // The press lays the one still ahead out again: the check is not empty.
+    expect(stability.afterWorkingHour.button.movedAgain).toBeGreaterThan(0);
+  });
+
   it("writes nothing even when the plan limit cuts tasks", async () => {
     // Free plans a limited number a month; the run takes the rest's time
     // away, the one write it makes before it plans.
