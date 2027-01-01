@@ -17,6 +17,7 @@ describe("file sizes on the phone sheet", () => {
 describe("the folded Scheduling line names the hours", () => {
   const t = {
     isFixed: false,
+    auto: true,
     scheduledStart: null,
     splitAllowed: true,
     chunk: null,

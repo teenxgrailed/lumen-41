@@ -132,6 +132,7 @@ export interface ApiTask {
   icon?: string | null;
   status: string;
   dueDate?: string | null;
+  availableFrom?: string | null;
   estimatedMinutes?: number | null;
   scheduledStart?: string | null;
   scheduledEnd?: string | null;
@@ -300,6 +301,12 @@ export interface V3Task {
   projectId: string | null;
   /** "YYYY-MM-DD", local. */
   dueDate: string | null;
+  /**
+   * "YYYY-MM-DD", local: Needt plans nothing before it. Equal to `dueDate` on a
+   * task whose day the person typed or picked here (`placement.ts`); a date
+   * from a connected AI is a limit and leaves it null.
+   */
+  notBefore?: string | null;
   estimatedMinutes: number | null;
   /** "YYYY-MM-DDTHH:mm", local. */
   scheduledStart: string | null;
@@ -377,6 +384,7 @@ export function taskFromApi(row: ApiTask, tz: string): V3Task {
     status: row.status,
     projectId: row.projectId ?? null,
     dueDate: isoToDay(row.dueDate, tz),
+    notBefore: isoToDay(row.availableFrom, tz),
     estimatedMinutes: row.estimatedMinutes ?? null,
     scheduledStart: isoToStamp(row.scheduledStart, tz),
     scheduledEnd: isoToStamp(row.scheduledEnd, tz),
@@ -470,6 +478,7 @@ export function taskPatchToApi(
   if (has("done")) out.status = patch.done ? "completed" : "todo";
   if (has("projectId")) out.projectId = patch.projectId;
   if (has("dueDate")) out.dueDate = localToIso(patch.dueDate, tz);
+  if (has("notBefore")) out.availableFrom = localToIso(patch.notBefore, tz);
   if (has("estimatedMinutes")) out.estimatedMinutes = patch.estimatedMinutes;
   if (has("scheduledStart"))
     out.scheduledStart = localToIso(patch.scheduledStart, tz);

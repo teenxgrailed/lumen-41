@@ -40,6 +40,9 @@ export interface PlanLimits {
   hubRecurring: boolean;
 }
 
+/** `Task.source` of what the setup wrote; it does not use up `autoScheduledTasks`. */
+export const SETUP_TASK_SOURCE = "onboarding";
+
 export const PLAN_LIMITS = {
   FREE: {
     calendars: 1,
