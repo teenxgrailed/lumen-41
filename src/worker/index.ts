@@ -82,6 +82,7 @@ import {
   processMailSyncJob,
   shouldReportFailure,
 } from "@/worker/mail-sync";
+import { connectOutlookAccountsWithoutCalendars } from "@/worker/outlook-repair";
 import { runWorkerStartupChecks } from "@/worker/startup";
 import {
   STALE_TASK_MAPPING_SWEEP_INTERVAL_MS,
@@ -218,6 +219,14 @@ async function processCalendarSync(
       return;
     }
     if (job.data.kind === "stale-sweep") {
+      const repaired = await connectOutlookAccountsWithoutCalendars();
+      if (repaired > 0) {
+        await logger.info(
+          "Imported missing Outlook calendars",
+          { repaired },
+          LOG_SOURCE
+        );
+      }
       const queued = await sweepStaleFeeds();
       await logger.info("Queued stale feed syncs", { queued }, LOG_SOURCE);
       return;
