@@ -9,9 +9,9 @@ import { APPLE_LINKS } from "./terms";
 
 /** The Privacy Notice, as Markdown. Rendered by `src/app/privacy/page.tsx`. */
 export function privacyMarkdown(): string {
-  /* Last changed 15 November 2026: cookie banner and cookie table (Section 11). The Terms and
+  /* Last changed 1 January 2027: AI apps you connect to Needt (Sections 2, 3.5, 5, 7.3, 7.4, 8). The Terms and
      the subprocessor list keep the shared LEGAL_EFFECTIVE_DATE. */
-  const date = formatLegalDate("2026-11-15");
+  const date = formatLegalDate("2027-01-01");
   return `# Needt Privacy Notice
 
 Last updated and effective: ${date}
@@ -41,6 +41,7 @@ Needt is run by an individual entrepreneur (FOP) registered in Ukraine, not a co
 - Needt keeps the things you put in it, and copies of the calendars, task lists and mailboxes you choose to connect, in **our own database on a server in Helsinki, Finland (EU)**.
 - We do not sell your data, we show no ads, and we use no advertising or tracking cookies. The only analytics is a cookieless, self-hosted Umami on needt.app and in the app, plus a few product events about your account (Section 3).
 - When you use the AI assistant, the text needed to answer your request is sent to an AI model through OpenRouter, restricted to hosts in the United States and the EU that do not keep or train on it (Section 6).
+- If you connect an outside AI app such as Claude or ChatGPT to Needt, that app can read your Needt data, and its provider receives what it reads (Section 7.4).
 - Payments are handled by **Creem** (on the website) or by **Apple** (App Store purchases in the iOS app), each as the seller. We never see your card number.
 - You can export your data and delete your account from Settings. Deletion takes effect after a 7-day grace period.
 
@@ -93,6 +94,7 @@ Needt connects to another service only when you ask it to.
 
 - If you create a personal API token, we store only a hash of it and a short preview so you can recognise it.
 - If you set a webhook URL, we store it and send the events you chose to it.
+- If you connect an AI app or another client by signing in to Needt, we store its name and web address, what you allowed it to do, and when it was last used. We store its access and refresh tokens only as hashes. We do not receive your conversation with that app, only the requests it sends to Needt.
 
 ### 3.6 Payments
 
@@ -175,6 +177,7 @@ Needt's use and transfer to any other app of information received from Google AP
 
 - Only to provide the features you can see in Needt: showing and syncing your calendar, tasks and mail, scheduling around your events, turning an email into a task, and letting the AI assistant answer questions about them when you ask.
 - We transfer it only as needed to provide those features (for example to the AI model handling your request, Section 6), to comply with the law, for security, or in a merger or acquisition with notice to you.
+- If you connect an outside AI app to Needt (Section 7.4), it can read the calendar events Needt has synced from Google, and your mail's senders, subjects and previews only if you allow mail separately. This happens only after you approve that app.
 - We do not use it for advertising, and we do not sell it.
 - We do not use it to train or improve general AI or machine-learning models, and the AI routing we use excludes hosts that would.
 - No person at Needt reads it unless you ask us to for a specific item, it is needed for security or to comply with the law, or it has been aggregated and anonymised for internal operations.
@@ -236,8 +239,18 @@ Google, Microsoft, Apple iCloud, your CalDAV server, your mail provider and any 
 ### 7.3 Others
 
 - **People you choose:** workspace members, people you share a page or moodboard with, anyone you give a published-page link to, and the webhook URLs and API clients you configure.
+- **AI apps you connect to Needt** and their providers, as Section 7.4 describes.
 - **When the law requires it**, after we check that the request is lawful, or to protect someone's safety or the security of Needt.
 - **In a sale or reorganisation** of Needt, in which case the new operator must honour this notice and we will tell you in advance.
+
+### 7.4 AI apps you connect to Needt
+
+You can let an outside AI app, such as Claude (Anthropic) or ChatGPT (OpenAI), work with your Needt account. Nothing is shared until you sign in to Needt and approve that app.
+
+- **What it can read:** your tasks, projects, calendar events (including those synced from calendars you connected), pages, habits, goals, reminders and Memories. If you allow mail separately: senders, subjects and previews, not the full text of a message.
+- **What it can change:** if you allow changes, it can create, edit and delete these items in Needt. It cannot send email.
+- **Who receives the data:** the provider of that app receives what the app reads. It handles it under your own agreement and settings with that provider, including whether it is kept or used for training. That provider is not our processor.
+- **How to stop it:** remove the app in Needt under Connections, and it loses access to Needt. Data the provider already received stays with it under its terms.
 
 ---
 
@@ -249,6 +262,7 @@ Google, Microsoft, Apple iCloud, your CalDAV server, your mail provider and any 
 | Copies of connected calendars, tasks and mail | While the connection exists, and as Section 3.3 describes after you disconnect; deleted with your account |
 | AI conversations and Memories | Until you delete them or your account |
 | Log of changes the assistant made | 30 days after the 7-day undo window ends |
+| Connected AI apps and clients | Access lasts one hour at a time and is renewed while the app is in use; it ends after 30 days without use, or when you remove the app. Records of ended access are deleted 30 days later |
 | Data export archive | 24 hours after it is ready |
 | Database backups | Up to 30 days. Deleted data leaves the backups when they expire |
 | Application logs | 3 to 30 days depending on severity |
