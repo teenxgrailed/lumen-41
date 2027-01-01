@@ -243,7 +243,7 @@
   .hs .wrap, .hs-hero > .wrap { padding-left: 24px; padding-right: 24px; }
   .hs .h2, .hs-split .h2 { font-size: clamp(33px, 9.8vw, 52px) !important; } .hs-mail .h2 { font-size: clamp(27px, 8.5vw, 52px) !important; } .hs .lead { font-size: 17px; }
   .hs-hero > .wrap { padding-top: 116px; padding-bottom: 72px; gap: 40px; } .hf-h1 { font-size: clamp(31px, 9.74vw, 56px); } .hf-sub { margin-top: 18px; font-size: 17px; } .he-cta { margin-top: 26px; }
-  .he-stage { height: 776px; } .chat.is-week { display: none; } .chat.is-day { display: block; } .he-shot { left: 50%; width: 290px; height: 512px; margin-left: -145px; border-radius: 0; overflow: visible; background: none; box-shadow: none; -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); }
+  .he-stage { height: 696px; } .chat.is-week { display: none; } .chat.is-day { display: block; } .he-shot { left: 50%; width: 290px; height: 512px; margin-left: -145px; border-radius: 0; overflow: visible; background: none; box-shadow: none; -webkit-mask-image: linear-gradient(#000 88%, transparent); mask-image: linear-gradient(#000 88%, transparent); }
   .chat { left: 50%; bottom: 0; width: min(342px, 100%); translate: -50% 0; padding: 16px 18px 20px; } .chat .chat-u { margin-left: 20px; font-size: 16px; } .chat .chat-a { font-size: 17px; } 
   .cl-sky { min-height: 0; margin: 0 -8px; padding: 26px 12px; border-radius: 26px; } .cl { padding: 22px 18px 24px; } .cl-top img { width: 46px; height: 46px; border-radius: 11px; } .cl-top strong { font-size: 21px; } .cl ol { font-size: 16.5px; gap: 17px; } .cl li { padding-left: 41px; } .cl-url { margin-left: -41px; padding-left: 13px; } .cl-url code { font-size: 15.5px; }
 
