@@ -194,6 +194,11 @@ export function EventEditSheet({
         meta={event.title}
         className="pov-pick"
       >
+        {scope === "delete" ? (
+          <p className="pov-hint">
+            &quot;All events&quot; also deletes the past ones.
+          </p>
+        ) : null}
         <PovPickRow onClick={pick} data={{ "data-pov-scope": "one" }}>
           This event
         </PovPickRow>
