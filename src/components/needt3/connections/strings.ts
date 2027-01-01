@@ -43,6 +43,12 @@ export const strings = {
   calendarsRetry: "Try again",
   calendarsNone: "No calendars from this account yet.",
   calendarShow: (name: string) => `Show ${name}`,
+  pushLabel: "Show tasks in Google Calendar",
+  pushNote: "Needt writes your planned tasks there as events.",
+  pushTargetLabel: "Calendar for tasks",
+  pushOffAsk: "Remove Needt's task blocks from Google Calendar?",
+  pushKeep: "Keep",
+  pushRemove: "Remove",
 
   // Google Tasks: the lists to import
   tasksTitle: "Google Tasks lists",

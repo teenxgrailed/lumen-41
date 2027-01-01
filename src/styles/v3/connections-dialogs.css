@@ -130,6 +130,16 @@
   font: var(--type-ui);
   color: var(--text-primary);
 }
+.needt-v3 .cn-cal-push {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  box-shadow: inset 0 1px 0 var(--fill-4);
+}
+.needt-v3 .cn-cal-push .cn-cal-row > .cn-cal-name {
+  text-wrap: pretty;
+}
 /* In the phone's account sheet it sits on the inset of the text above it. */
 .needt-v3 .ppl-acct-body > .cn-cals {
   padding: 0 4px;
