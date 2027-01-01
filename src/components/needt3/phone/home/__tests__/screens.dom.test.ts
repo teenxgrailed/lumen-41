@@ -1535,7 +1535,11 @@ it.each([
     expect(row.compareDocumentPosition(q("[data-hv2-list]"))).toBe(
       Node.DOCUMENT_POSITION_PRECEDING
     );
-    const after = row.nextElementSibling!;
-    expect(after.textContent).toContain("Done today");
+    const done = Array.from(list.children).find((el) =>
+      el.textContent?.startsWith("Done today")
+    )!;
+    expect(row.compareDocumentPosition(done)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
   }
 );
