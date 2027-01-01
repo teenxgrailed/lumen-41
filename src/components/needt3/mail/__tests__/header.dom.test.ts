@@ -23,8 +23,12 @@ jest.mock("@/components/needt3/root/V3Root", () => ({
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
+let mockThread: Record<string, unknown> = {
+  isSuccess: false,
+  data: undefined,
+};
 jest.mock("@/lib/needt3/hooks/mail", () => ({
-  useThread: () => ({ isSuccess: false, data: undefined }),
+  useThread: () => mockThread,
 }));
 jest.mock("@/lib/needt3/hooks/mail-accounts", () => ({
   useMailRef: () => ({ data: undefined }),
@@ -330,5 +334,26 @@ describe("accounts still loading, or failed", () => {
       })
     );
     expect(q("[data-ml-new]")!.title).toBe("Couldn't load your mail accounts");
+  });
+});
+
+describe("a message that does not open", () => {
+  afterEach(() => {
+    mockThread = { isSuccess: false, data: undefined };
+  });
+
+  it("says so and offers Reconnect, never the cut-off beginning", () => {
+    const refetch = jest.fn();
+    mockThread = { isError: true, data: undefined, refetch };
+    mount(fakeBox({ live: [thread("m1", { preview: "Hi, about the" })] }));
+    expect(q("[data-st-error]")?.textContent).toContain(
+      "Couldn’t load this message."
+    );
+    expect(q("[data-ml-reconnect]")?.getAttribute("href")).toBe(
+      "/api/mail/oauth/google/auth"
+    );
+    expect(q("article .ml-body")).toBeNull();
+    act(() => q("[data-st-retry]")!.click());
+    expect(refetch).toHaveBeenCalled();
   });
 });

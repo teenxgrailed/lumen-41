@@ -1,0 +1,1 @@
+- The replan preview now shows the times the planner will really give: your time zone, work schedules, blocked days and personal time count. Keep is refused if personal time was added meanwhile.

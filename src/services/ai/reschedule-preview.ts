@@ -1,15 +1,9 @@
-import { STAGING_USER_NAME } from "@/services/admin/internal-accounts";
 import { personalBusyBlocks } from "@/services/personal-time/service";
-import { scheduleAllTasksForUserDetailed } from "@/services/scheduling/TaskSchedulingService";
+import { planScheduleForUser } from "@/services/scheduling/TaskSchedulingService";
 import {
   blockingEventWhere,
   resolveBusyFeedIds,
 } from "@/services/scheduling/busy-feeds";
-import {
-  heldBusyEvents,
-  heldTasksSelect,
-  heldTasksWhere,
-} from "@/services/scheduling/held-busy";
 import {
   type ScopedReplanSkipReason,
   overlaps,
@@ -157,7 +151,11 @@ export async function captureSnapshot(
   };
 }
 
-async function computeStagedSnapshot(
+/**
+ * The schedule as the scheduler's next run would leave it, from the run's own
+ * plan: same reads, same engine, nothing written.
+ */
+async function computePlannedSnapshot(
   userId: string,
   workspace: WorkspaceAccess,
   before: ScheduleSnapshot
@@ -165,291 +163,65 @@ async function computeStagedSnapshot(
   snapshot: ScheduleSnapshot;
   unscheduled: Array<{ taskId: string; title: string; reason: string }>;
 }> {
-  const now = newDate();
-  const horizon = addCalendarDays(now, 21);
-  const [legacy, preferences, energyWindows, sourceTasks, heldRows] =
-    await Promise.all([
-      prisma.autoScheduleSettings.findUnique({ where: { userId } }),
-      prisma.schedulingPreferences.findUnique({ where: { userId } }),
-      prisma.energyProfileWindow.findMany({ where: { userId } }),
-      prisma.task.findMany({
-        where: {
-          ...workspaceDataScopeWhere(workspace, userId),
-          ...openTaskWhere(),
-          isArchived: false,
-          OR: [{ isAutoScheduled: true }, { autoScheduled: true }],
-          status: { notIn: ["completed", "in_progress"] },
-        },
-        select: {
-          id: true,
-          title: true,
-          description: true,
-          status: true,
-          dueDate: true,
-          startDate: true,
-          availableFrom: true,
-          duration: true,
-          priority: true,
-          energyLevel: true,
-          preferredTime: true,
-          energyRequired: true,
-          estimatedMinutes: true,
-          estLikely: true,
-          minChunkMinutes: true,
-          maxChunkMinutes: true,
-          deadline: true,
-          priorityLevel: true,
-          contextTag: true,
-          isFrozen: true,
-          dependsOnId: true,
-          autoScheduled: true,
-          isAutoScheduled: true,
-          scheduleLocked: true,
-          scheduledStart: true,
-          scheduledEnd: true,
-          scheduleScore: true,
-          lastScheduled: true,
-          postponedUntil: true,
-          isRecurring: true,
-          recurrenceRule: true,
-          lastCompletedDate: true,
-          completedAt: true,
-        },
-      }),
-      prisma.task.findMany({
-        where: heldTasksWhere(userId, now, horizon),
-        select: heldTasksSelect,
-      }),
-    ]);
-  if (!legacy) {
-    throw new Error("Auto-schedule settings not found for user");
-  }
-
-  const busyFeedIds = await resolveBusyFeedIds(
+  const { now, movableIds, cutIds, result } = await planScheduleForUser(
     userId,
-    legacy.excludedCalendars
+    {
+      workspaceId:
+        workspace.dataScope.mode === "workspace"
+          ? workspace.workspaceId
+          : undefined,
+    }
   );
-  const sourceFeeds = await prisma.calendarFeed.findMany({
-    where: { id: { in: busyFeedIds }, userId, enabled: true },
-    select: {
-      id: true,
-      events: {
-        where: {
-          archivedAt: null,
-          allDay: false,
-          ...blockingEventWhere,
-          start: { lt: addCalendarDays(now, 21) },
-          end: { gt: now },
-        },
-        select: { start: true, end: true, description: true },
-      },
-    },
-  });
-
-  const stagingUser = await prisma.user.create({
-    data: { name: STAGING_USER_NAME },
-    select: { id: true },
-  });
-  try {
-    // The real run holds pinned tasks, in-progress tasks and other workspaces'
-    // tasks as busy time; the staging user owns none of them, so they go in as
-    // busy events, and the preview places what the run will.
-    const heldEvents = heldBusyEvents(
-      heldRows,
-      new Set(sourceTasks.map((task) => task.id)),
-      now,
-      horizon
-    );
-    const stagedFeeds = await Promise.all(
-      [
-        ...sourceFeeds,
-        ...(heldEvents.length ? [{ id: "held", events: heldEvents }] : []),
-      ].map((feed) =>
-        prisma.calendarFeed.create({
-          data: {
-            userId: stagingUser.id,
-            name: "Schedule preview busy time",
-            type: "LOCAL",
-            enabled: true,
-            events: {
-              create: feed.events.map((event) => ({
-                title: "Busy",
-                start: event.start,
-                end: event.end,
-                description: event.description,
-              })),
-            },
-          },
-          select: { id: true },
-        })
-      )
-    );
-    await prisma.autoScheduleSettings.create({
-      data: {
-        userId: stagingUser.id,
-        workDays: legacy.workDays,
-        workHourStart: legacy.workHourStart,
-        workHourEnd: legacy.workHourEnd,
-        selectedCalendars: JSON.stringify(stagedFeeds.map((feed) => feed.id)),
-        bufferMinutes: legacy.bufferMinutes,
-        highEnergyStart: legacy.highEnergyStart,
-        highEnergyEnd: legacy.highEnergyEnd,
-        mediumEnergyStart: legacy.mediumEnergyStart,
-        mediumEnergyEnd: legacy.mediumEnergyEnd,
-        lowEnergyStart: legacy.lowEnergyStart,
-        lowEnergyEnd: legacy.lowEnergyEnd,
-        groupByProject: legacy.groupByProject,
-        pushTasksToCalendar: false,
-      },
-    });
-    if (preferences) {
-      await prisma.schedulingPreferences.create({
-        data: {
-          userId: stagingUser.id,
-          workHours:
-            (preferences.workHours as Prisma.InputJsonValue | null) ??
-            undefined,
-          bufferMinutes: preferences.bufferMinutes,
-          maxDeepWorkPerDay: preferences.maxDeepWorkPerDay,
-          minBreakMinutes: preferences.minBreakMinutes,
-          autoRescheduleOnMiss: preferences.autoRescheduleOnMiss,
-          enableBodyDoubling: preferences.enableBodyDoubling,
-          enableTaskBatching: preferences.enableTaskBatching,
-          hardStopTime: preferences.hardStopTime,
-          bufferMultiplier: preferences.bufferMultiplier,
-        },
-      });
-    }
-    if (energyWindows.length) {
-      await prisma.energyProfileWindow.createMany({
-        data: energyWindows.map((window) => ({
-          userId: stagingUser.id,
-          dayOfWeek: window.dayOfWeek,
-          startTime: window.startTime,
-          endTime: window.endTime,
-          energyLevel: window.energyLevel,
-          sortOrder: window.sortOrder,
-        })),
-      });
-    }
-
-    const stagedPairs = await Promise.all(
-      sourceTasks.map(async ({ id, dependsOnId, ...task }) => ({
-        originalId: id,
-        dependsOnId,
-        staged: await prisma.task.create({
-          data: {
-            ...task,
-            userId: stagingUser.id,
-            assigneeId: stagingUser.id,
-          },
-          select: { id: true },
-        }),
-      }))
-    );
-    const stagedIdByOriginal = new Map(
-      stagedPairs.map((pair) => [pair.originalId, pair.staged.id])
-    );
-    await Promise.all(
-      stagedPairs.flatMap((pair) => {
-        const stagedDependency = pair.dependsOnId
-          ? stagedIdByOriginal.get(pair.dependsOnId)
-          : null;
-        return stagedDependency
-          ? [
-              prisma.task.update({
-                where: { id: pair.staged.id },
-                data: { dependsOnId: stagedDependency },
-              }),
-            ]
-          : [];
-      })
-    );
-
-    const { scheduleResult } = await scheduleAllTasksForUserDetailed(
-      stagingUser.id,
-      {
-        entitlementUserId: userId,
-      }
-    );
-    const [stagedTasks, stagedBlocks] = await Promise.all([
-      prisma.task.findMany({
-        where: { userId: stagingUser.id },
-        select: {
-          id: true,
-          scheduledStart: true,
-          scheduledEnd: true,
-          scheduleScore: true,
-          lastScheduled: true,
-          isAutoScheduled: true,
-          autoScheduled: true,
-        },
-      }),
-      prisma.scheduledBlock.findMany({
-        where: { userId: stagingUser.id },
-      }),
-    ]);
-    const originalIdByStaged = new Map(
-      stagedPairs.map((pair) => [pair.staged.id, pair.originalId])
-    );
-    const stagedByOriginal = new Map(
-      stagedTasks.flatMap((task) => {
-        const originalId = originalIdByStaged.get(task.id);
-        return originalId ? [[originalId, task] as const] : [];
-      })
-    );
-    const mutableOriginalIds = new Set(
-      sourceTasks
-        .filter((task) => !task.isFrozen && !task.scheduleLocked)
-        .map((task) => task.id)
-    );
-
-    return {
-      unscheduled: scheduleResult.unscheduled,
-      snapshot: {
-        tasks: before.tasks.map((task) => {
-          const staged = stagedByOriginal.get(task.id);
-          return staged
-            ? {
-                ...task,
-                scheduledStart: staged.scheduledStart?.toISOString() ?? null,
-                scheduledEnd: staged.scheduledEnd?.toISOString() ?? null,
-                scheduleScore: staged.scheduleScore,
-                lastScheduled: staged.lastScheduled?.toISOString() ?? null,
-                isAutoScheduled: staged.isAutoScheduled,
-                autoScheduled: staged.autoScheduled,
-              }
-            : task;
-        }),
-        blocks: [
-          ...before.blocks.filter(
-            (block) => !mutableOriginalIds.has(block.taskId)
-          ),
-          ...stagedBlocks.flatMap((block): SnapshotBlock[] => {
-            const originalId = originalIdByStaged.get(block.taskId);
-            return originalId
-              ? [
-                  {
-                    taskId: originalId,
-                    start: block.start.toISOString(),
-                    end: block.end.toISOString(),
-                    chunkIndex: block.chunkIndex,
-                    chunkCount: block.chunkCount,
-                    isFrozen: block.isFrozen,
-                  },
-                ]
-              : [];
-          }),
-        ],
-      },
-    };
-  } finally {
-    await prisma.calendarFeed.deleteMany({ where: { userId: stagingUser.id } });
-    await prisma.user.delete({ where: { id: stagingUser.id } });
+  const movable = new Set(movableIds);
+  const cut = new Set(cutIds);
+  const blocks = result.blocks.filter((block) => movable.has(block.taskId));
+  const first = new Map<string, (typeof blocks)[number]>();
+  for (const block of blocks) {
+    const known = first.get(block.taskId);
+    if (!known || block.start < known.start) first.set(block.taskId, block);
   }
+
+  return {
+    unscheduled: result.unscheduled,
+    snapshot: {
+      tasks: before.tasks.map((task) => {
+        if (!movable.has(task.id) && !cut.has(task.id)) return task;
+        const block = first.get(task.id);
+        return {
+          ...task,
+          scheduledStart: block?.start.toISOString() ?? null,
+          scheduledEnd: block?.end.toISOString() ?? null,
+          scheduleScore: block ? 1 : null,
+          ...(block
+            ? {
+                lastScheduled: now.toISOString(),
+                isAutoScheduled: true,
+                autoScheduled: true,
+              }
+            : {}),
+        };
+      }),
+      blocks: [
+        ...before.blocks.filter(
+          (block) => !movable.has(block.taskId) && !cut.has(block.taskId)
+        ),
+        ...blocks.map((block) => ({
+          taskId: block.taskId,
+          start: block.start.toISOString(),
+          end: block.end.toISOString(),
+          chunkIndex: block.chunkIndex,
+          chunkCount: block.chunkCount,
+          isFrozen: block.isFrozen,
+        })),
+      ],
+    },
+  };
 }
 
-async function captureContextVersion(userId: string) {
+async function captureContextVersion(
+  userId: string,
+  workspace: WorkspaceAccess
+) {
   const settings = await prisma.autoScheduleSettings.findUnique({
     where: { userId },
     select: { excludedCalendars: true, updatedAt: true },
@@ -458,44 +230,73 @@ async function captureContextVersion(userId: string) {
     userId,
     settings?.excludedCalendars
   );
-  const [preferences, energyWindows, workSchedules, overrides, events] =
-    await Promise.all([
-      prisma.schedulingPreferences.findUnique({
-        where: { userId },
-        select: { updatedAt: true },
-      }),
-      prisma.energyProfileWindow.findMany({
-        where: { userId },
-        select: { id: true, updatedAt: true },
-        orderBy: { id: "asc" },
-      }),
-      prisma.workSchedule.findMany({
-        where: { userId },
-        select: {
-          id: true,
-          updatedAt: true,
-          windows: {
-            select: { id: true, updatedAt: true },
-            orderBy: { id: "asc" },
+  const [
+    preferences,
+    energyWindows,
+    workSchedules,
+    overrides,
+    events,
+    personal,
+    zone,
+    elsewhere,
+  ] = await Promise.all([
+    prisma.schedulingPreferences.findUnique({
+      where: { userId },
+      select: { updatedAt: true },
+    }),
+    prisma.energyProfileWindow.findMany({
+      where: { userId },
+      select: { id: true, updatedAt: true },
+      orderBy: { id: "asc" },
+    }),
+    prisma.workSchedule.findMany({
+      where: { userId },
+      select: {
+        id: true,
+        updatedAt: true,
+        windows: {
+          select: { id: true, updatedAt: true },
+          orderBy: { id: "asc" },
+        },
+      },
+      orderBy: { id: "asc" },
+    }),
+    prisma.flexibleHoursOverride.findMany({
+      where: { userId },
+      select: { id: true, updatedAt: true },
+      orderBy: { id: "asc" },
+    }),
+    prisma.calendarEvent.findMany({
+      where: {
+        feedId: { in: busyFeedIds },
+        feed: { userId, enabled: true },
+        archivedAt: null,
+      },
+      select: { id: true, updatedAt: true },
+      orderBy: { id: "asc" },
+    }),
+    prisma.personalBlock.findMany({
+      where: { userId, archivedAt: null },
+      select: { id: true, updatedAt: true },
+      orderBy: { id: "asc" },
+    }),
+    prisma.userSettings.findUnique({
+      where: { userId },
+      select: { timeZone: true },
+    }),
+    // Time held in another workspace; this one's is in the snapshot.
+    workspace.dataScope.mode === "workspace"
+      ? prisma.task.findMany({
+          where: {
+            assigneeId: userId,
+            scheduledStart: { not: null },
+            NOT: { workspaceId: workspace.workspaceId },
           },
-        },
-        orderBy: { id: "asc" },
-      }),
-      prisma.flexibleHoursOverride.findMany({
-        where: { userId },
-        select: { id: true, updatedAt: true },
-        orderBy: { id: "asc" },
-      }),
-      prisma.calendarEvent.findMany({
-        where: {
-          feedId: { in: busyFeedIds },
-          feed: { userId, enabled: true },
-          archivedAt: null,
-        },
-        select: { id: true, updatedAt: true },
-        orderBy: { id: "asc" },
-      }),
-    ]);
+          select: { id: true, scheduledStart: true, scheduledEnd: true },
+          orderBy: { id: "asc" },
+        })
+      : [],
+  ]);
   return createHash("sha256")
     .update(
       JSON.stringify({
@@ -505,6 +306,9 @@ async function captureContextVersion(userId: string) {
         workSchedules,
         overrides,
         events,
+        personal,
+        zone,
+        elsewhere,
       })
     )
     .digest("hex");
@@ -721,8 +525,8 @@ export async function createReschedulePreview(
     );
   }
   const before = await captureSnapshot(userId, workspace);
-  const contextVersion = await captureContextVersion(userId);
-  const staged = await computeStagedSnapshot(userId, workspace, before);
+  const contextVersion = await captureContextVersion(userId, workspace);
+  const staged = await computePlannedSnapshot(userId, workspace, before);
   const changes = diffScheduleSnapshots(before, staged.snapshot);
   logger.info(
     "Created schedule preview",
@@ -760,7 +564,7 @@ export async function createTargetedReschedulePreview(
   options: ReschedulePreviewOptions = {}
 ) {
   const before = await captureSnapshot(userId, workspace);
-  const contextVersion = await captureContextVersion(userId);
+  const contextVersion = await captureContextVersion(userId, workspace);
   const after: ScheduleSnapshot = {
     ...before,
     tasks: before.tasks.map((task) =>
@@ -828,7 +632,7 @@ export async function createScopedReschedulePreview(
   const week = windowsToWeek(defaultSchedule.windows);
   const [before, contextVersion, settings, hoursRow] = await Promise.all([
     captureSnapshot(userId, workspace),
-    captureContextVersion(userId),
+    captureContextVersion(userId, workspace),
     prisma.userSettings.findUnique({
       where: { userId },
       select: { timeZone: true },
@@ -1131,7 +935,7 @@ export async function applyReschedulePreview(
   const scope = value.scopeTaskIds ? new Set(value.scopeTaskIds) : null;
   const [captured, contextVersion] = await Promise.all([
     captureSnapshot(userId, workspace),
-    captureContextVersion(userId),
+    captureContextVersion(userId, workspace),
   ]);
   // A scoped token compares and writes only its own tasks; whatever else
   // changed meanwhile is not its business.
@@ -1167,7 +971,7 @@ export async function applyReschedulePreview(
       "undo",
       userId,
       workspace.workspaceId,
-      await captureContextVersion(userId),
+      await captureContextVersion(userId, workspace),
       value.before,
       applied,
       value.scopeTaskIds
@@ -1185,7 +989,7 @@ export async function undoReschedulePreview(
   const scope = value.scopeTaskIds ? new Set(value.scopeTaskIds) : null;
   const [captured, contextVersion] = await Promise.all([
     captureSnapshot(userId, workspace),
-    captureContextVersion(userId),
+    captureContextVersion(userId, workspace),
   ]);
   const current = scope ? onlyTasks(captured, scope) : captured;
   if (

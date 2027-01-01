@@ -4,6 +4,7 @@ import { revokeGoogleConnectionOnDisconnect } from "@/services/account/account-e
 
 import { accountNeedsReconnect } from "@/lib/account-reconnect";
 import { authenticateRequest } from "@/lib/auth/api-auth";
+import { disableOutlookSubscription } from "@/lib/calendar-webhooks/outlook";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
 
@@ -36,15 +37,18 @@ export async function GET(request: NextRequest) {
           },
         },
         TaskProvider: { select: { id: true } },
+        mailAccounts: { select: { id: true } },
       },
     });
 
     // A Google account connected only for Tasks has no calendars: it belongs
-    // to the Google Tasks card, and is not a connected Google Calendar.
+    // to the Google Tasks card, and is not a connected Google Calendar. The
+    // same goes for an Outlook row that only a mailbox signed in with.
     const calendarAccounts = accounts.filter(
       (account) =>
         account.calendars.length > 0 ||
-        (account.TaskProvider?.length ?? 0) === 0
+        ((account.TaskProvider?.length ?? 0) === 0 &&
+          (account.mailAccounts?.length ?? 0) === 0)
     );
 
     return NextResponse.json(
@@ -59,7 +63,11 @@ export async function GET(request: NextRequest) {
         // Every calendar the account syncs failed on its last run: the sign-in
         // was revoked or expired, the one thing a retry cannot fix. A single
         // failing calendar is not enough (that is a calendar problem).
-        needsReconnect: accountNeedsReconnect(account.calendars),
+        // An Outlook account with no calendar at all never finished connecting;
+        // the worker imports them if the sign-in still works.
+        needsReconnect:
+          accountNeedsReconnect(account.calendars) ||
+          (account.provider === "OUTLOOK" && account.calendars.length === 0),
         // At least one calendar failed its last sync (the text stays server-side).
         syncFailing: account.calendars.some((c) => c.enabled && c.error),
         lastSync:
@@ -130,6 +138,29 @@ export async function DELETE(request: NextRequest) {
         LOG_SOURCE
       );
     });
+
+    if (account.provider === "OUTLOOK") {
+      const feeds = await prisma.calendarFeed.findMany({
+        where: { accountId, userId },
+        select: { id: true },
+      });
+      // Best-effort, like Google above: a subscription left behind expires.
+      await Promise.all(
+        feeds.map((feed) =>
+          disableOutlookSubscription(feed.id, { timeoutMs: 5_000 }).catch(
+            (error: unknown) => {
+              logger.warn(
+                "Could not stop an Outlook subscription on disconnect",
+                {
+                  error: error instanceof Error ? error.message : String(error),
+                },
+                LOG_SOURCE
+              );
+            }
+          )
+        )
+      );
+    }
 
     // Keep local calendar history recoverable while revoking credentials.
     await prisma.calendarFeed.updateMany({

@@ -19,6 +19,10 @@ import { notify } from "@/lib/notifications";
 /** Seconds before "Send again" works again; the server enforces the same. */
 export const RESEND_COOLDOWN_SECONDS = 60;
 
+/** The blocking screen has no toasts, so a refused sign-out is said on it. */
+export const SIGN_OUT_REFUSED_NOTE =
+  "You are still signed in. Signing out did not go through.";
+
 /** Inbox shortcuts for the common providers; nothing for an unknown domain. */
 export function inboxLinks(
   email: string | null
@@ -61,6 +65,7 @@ export function EmailVerificationGate({
   );
   const [sending, setSending] = useState(false);
   const [cooldown, setCooldown] = useState(0);
+  const [signOutNote, setSignOutNote] = useState<string | null>(null);
   const bannerRef = useRef<HTMLDivElement>(null);
   const showBanner = Boolean(status?.email && !status.verified);
 
@@ -138,13 +143,21 @@ export function EmailVerificationGate({
     }
   }
 
+  async function leave() {
+    setSignOutNote(null);
+    if (!(await signOutOfNeedt("/start"))) {
+      setSignOutNote(SIGN_OUT_REFUSED_NOTE);
+    }
+  }
+
   /* An account with no address at all (X sign-in): there is nothing to
      resend, so it is asked for one first. */
   if (status?.required && !status.verified && !status.email) {
     return (
       <AddEmailScreen
         linksFor={inboxLinks}
-        onSignOut={() => void signOutOfNeedt("/start")}
+        onSignOut={() => void leave()}
+        signOutNote={signOutNote}
         initialUi={ui?.initialUi}
         uiForced={ui?.uiForced}
       />
@@ -159,7 +172,8 @@ export function EmailVerificationGate({
         sending={sending}
         cooldown={cooldown}
         onResend={() => void resend()}
-        onUseAnother={() => void signOutOfNeedt("/start")}
+        onUseAnother={() => void leave()}
+        note={signOutNote}
         initialUi={ui?.initialUi}
         uiForced={ui?.uiForced}
       />

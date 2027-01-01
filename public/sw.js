@@ -569,8 +569,8 @@ function flushQueue() {
 async function sendQueue(signal) {
   await restoreActiveScope();
   if (!activeScope || signal.aborted) return;
-  const db = await openDb();
   const { userId } = activeScope;
+  const db = await openDb();
   // Read anew for every send: more may have been kept meanwhile. A refused
   // write does not hold up the others, only later writes to the same address.
   // Each round removes its item, sets its address aside or ends.
@@ -688,9 +688,9 @@ async function dropRefused() {
 /** How many changes of the person who is signed in have not been sent. */
 async function waitingCount() {
   if (!activeScope) return 0;
-  const { key } = activeScope;
+  const { userId } = activeScope;
   const items = await getAll(await openDb(), STORE_QUEUE).catch(() => []);
-  return items.filter((item) => item.scopeKey === key).length;
+  return items.filter((item) => item.userId === userId).length;
 }
 
 async function broadcastQueueState() {

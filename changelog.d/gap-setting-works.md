@@ -1,0 +1,1 @@
+- The gap between tasks you set in Settings now works. It had no effect on accounts made through the setup.

@@ -101,21 +101,23 @@ export function bootWorker(
 
   const say = async (data: Row) => {
     const waits: Promise<unknown>[] = [];
+    let answer: Row | null = null;
     handlers.message({
       data,
-      ports: [],
+      ports: [{ postMessage: (message: Row) => (answer = message) }],
       waitUntil: (p: Promise<unknown>) => waits.push(p),
     });
     await Promise.all(waits);
+    return answer as Row | null;
   };
   return {
     storage,
     saved,
     queue: () => [...storage.rows("mutationQueue").values()],
-    signIn: (userId = "u1") =>
+    signIn: (userId = "u1", workspaceId = "w1") =>
       say({
         type: "NEEDT_SET_OFFLINE_SCOPE",
-        scope: { userId, workspaceId: "w1", schemaVersion: 2 },
+        scope: { userId, workspaceId, schemaVersion: 2 },
       }),
     sync: () => say({ type: "NEEDT_SYNC_NOW" }),
     clear: () => say({ type: "NEEDT_CLEAR_OFFLINE_DATA" }),

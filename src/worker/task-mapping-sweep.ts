@@ -1,8 +1,9 @@
 import { newDate } from "@/lib/date-utils";
 import { prisma } from "@/lib/prisma";
 import { enqueueTaskListSync } from "@/lib/queue/enqueue";
+import { STALE_TASK_MAPPING_SWEEP_INTERVAL_MS } from "@/lib/queue/intervals";
 
-export const STALE_TASK_MAPPING_SWEEP_INTERVAL_MS = 30 * 60_000;
+export { STALE_TASK_MAPPING_SWEEP_INTERVAL_MS };
 export const STALE_TASK_MAPPING_AFTER_MS = 6 * 60 * 60_000;
 export const STALE_TASK_MAPPING_BATCH = 25;
 

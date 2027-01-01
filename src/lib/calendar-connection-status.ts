@@ -38,10 +38,22 @@ export function calendarConnectionNotice(
 
   if (!errorCode) return null;
 
+  if (errorCode === "admin_approval") {
+    return {
+      title: `${providerName} needs your admin`,
+      description:
+        "Your organization must approve Needt first. Ask your IT admin, then connect again.",
+      provider: safeProvider,
+      tone: "error",
+    };
+  }
   if (errorCode === "consent_denied") {
     return {
       title: `${providerName} wasn’t connected`,
-      description: "Permission was not granted. You can try connecting again.",
+      description:
+        safeProvider === "outlook"
+          ? "Permission was not granted. If Microsoft asked for admin approval, ask your IT admin to approve Needt."
+          : "Permission was not granted. You can try connecting again.",
       provider: safeProvider,
       tone: "error",
     };
