@@ -320,7 +320,11 @@ export async function updateTaskFields(input: {
     Object.assign(updates, placed);
     // The placed day becomes the due day, as in the app; an explicit dueDate
     // in the same write wins and the deadline is left alone.
-    if (dueDate && patch.dueDate === undefined) updates.dueDate = dueDate;
+    if (dueDate && patch.dueDate === undefined) {
+      updates.dueDate = dueDate;
+      const pair = pairForPatch(task, dueDate, "limit");
+      if (pair !== undefined) updates.availableFrom = pair;
+    }
   }
 
   const wasCompleted = task.status === TaskStatus.COMPLETED;

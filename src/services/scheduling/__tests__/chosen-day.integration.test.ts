@@ -4,7 +4,11 @@ import { PUT } from "@/app/api/tasks/[id]/route";
 import { POST } from "@/app/api/tasks/route";
 import { sendToSomeday } from "@/services/day-plan/someday";
 import { scheduleAllTasksForUser } from "@/services/scheduling/TaskSchedulingService";
-import { updateTaskFields } from "@/services/tasks/task-update";
+import { hasChosenDay, pairAfterSync } from "@/services/scheduling/day-floor";
+import {
+  type TaskFieldPatch,
+  updateTaskFields,
+} from "@/services/tasks/task-update";
 import { WorkspaceKind, WorkspaceRole } from "@prisma/client";
 
 import {
@@ -332,6 +336,41 @@ describeIntegration.each([
     expect(result.ok).toBe(true);
     await run();
     expect((await stands(task)).on).toBe(MONDAY);
+  });
+
+  it("placed by a connected AI on another day, it does not jump back", async () => {
+    const task = await typers[0][1]("Call Anna friday");
+    const put = (patch: TaskFieldPatch) =>
+      updateTaskFields({ userId, workspace, taskId: task.id, patch });
+    expect((await put({ start: `${TUESDAY}T11:00` })).ok).toBe(true);
+    expect((await stands(task)).on).toBe(TUESDAY);
+
+    // Handed back to planning: Tuesday is the limit now, not Friday the day.
+    expect((await put({ pinned: false })).ok).toBe(true);
+    await run();
+    const after = await stands(task);
+    expect(after.risk).toBe(false);
+    expect([MONDAY, TUESDAY]).toContain(after.on);
+
+    // On its own day it stays a chosen day.
+    const same = await typers[0][1]("Call Bob friday");
+    await updateTaskFields({
+      userId,
+      workspace,
+      taskId: same.id,
+      patch: { start: `${FRIDAY}T11:00` },
+    });
+    expect(hasChosenDay(await row(same))).toBe(true);
+  });
+
+  it("a date from task sync counts by its calendar day", async () => {
+    const task = await row(await typers[0][1]("Call Anna friday"));
+    const synced = (day: string) =>
+      pairAfterSync(task, new Date(`${day}T00:00:00.000Z`), tz);
+    expect(synced(FRIDAY)).toBeUndefined();
+    expect(synced(TUESDAY)).toBeNull();
+    expect(synced(NEXT_MONDAY)).toBeNull();
+    expect(pairAfterSync(task, undefined, tz)).toBeUndefined();
   });
 
   it("a copy means what the task meant", async () => {
