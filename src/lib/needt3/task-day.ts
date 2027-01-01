@@ -31,6 +31,10 @@ export interface DayFields {
 export const scheduledDay = (t: Pick<DayFields, "scheduledStart">) =>
   t.scheduledStart ? t.scheduledStart.slice(0, 10) : null;
 
+/** It has a time, and that time is on another day than `day`. */
+export const standsOff = (t: Pick<DayFields, "scheduledStart">, day: string) =>
+  !!t.scheduledStart && scheduledDay(t) !== day;
+
 /** Open, placeable, not in Trash, and due before today. */
 export function isOverdue(t: DayFields, today: string): boolean {
   return (
