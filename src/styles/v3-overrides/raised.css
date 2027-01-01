@@ -79,6 +79,12 @@
     inset 0 0 0 1px rgba(18, 18, 20, 0.04), inset 0 1px 0 var(--v3-raised-hi),
     0 1px 1px rgba(18, 16, 40, 0.14), 0 3px 6px -2px rgba(18, 16, 40, 0.28);
   --v3-raised-pick-shadow: var(--v3-raised-ink-shadow);
+  /* the same material for a 44-54px phone button, whose own shadow reads
+     flatter at that height: one wider ambient layer under it */
+  --v3-raised-disc-shadow-lg:
+    var(--v3-raised-disc-shadow), 0 9px 18px -7px rgba(0, 0, 0, 0.12);
+  --v3-raised-ink-shadow-lg:
+    var(--v3-raised-ink-shadow), 0 12px 24px -8px rgba(0, 0, 0, 0.25);
 }
 .needt-v3:is([data-theme="dark"], [data-theme="dim"]),
 .needt-v3 .dark,
@@ -116,6 +122,10 @@
     inset 0 1px 0 rgba(246, 245, 250, 0.4), 0 1px 1px rgba(0, 0, 0, 0.5),
     0 3px 6px -2px rgba(0, 0, 0, 0.6);
   --v3-raised-pick-shadow: var(--v3-raised-disc-shadow);
+  --v3-raised-disc-shadow-lg:
+    var(--v3-raised-disc-shadow), 0 9px 18px -7px rgba(0, 0, 0, 0.55);
+  --v3-raised-ink-shadow-lg:
+    var(--v3-raised-ink-shadow), 0 12px 24px -8px rgba(0, 0, 0, 0.55);
 }
 
 .needt-v3 .v3-raised {

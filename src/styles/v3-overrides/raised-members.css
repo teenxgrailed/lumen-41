@@ -442,3 +442,32 @@
   );
   box-shadow: var(--v3-raised-disc-shadow);
 }
+
+/* ── phone: the tall buttons ──────────────────────────────────────────────
+ * 44-54px against the desktop's 32: the same shadow reads flatter on them, so
+ * they wear the scaled one (raised.css, `-lg`). */
+.needt-v3[data-ui="phone"]
+  .pk-btn:not(.is-primary):not(.is-ghost):not(.is-chip):not(.is-inline):not(
+    .ptk-add-go
+  ):not(.pk-skyplate .pk-btn),
+.needt-v3[data-ui="phone"] .ha-btn.is-lg:not(.is-primary):not(.is-text),
+.needt-v3[data-ui="phone"]
+  .hq-phone
+  .hq-btn:not(.is-primary):not(.is-text):not(.is-sm) {
+  box-shadow: var(--v3-raised-disc-shadow-lg);
+}
+.needt-v3[data-ui="phone"]
+  .pk-btn.is-primary:not(.is-chip):not(.is-inline):not(
+    .pk-skyplate .pk-btn
+  ):not(:disabled),
+.needt-v3[data-ui="phone"] .ha-btn.is-lg.is-primary,
+.needt-v3[data-ui="phone"] .hq-phone .hq-btn.is-primary:not(.is-sm) {
+  box-shadow: var(--v3-raised-ink-shadow-lg);
+}
+.needt-v3[data-ui="phone"]
+  .pk-btn:not(.is-primary):not(.is-ghost):not(.is-chip):not(.is-inline):not(
+    .ptk-add-go
+  ):not(.pk-skyplate .pk-btn):not(:disabled):active,
+.needt-v3[data-ui="phone"] .ha-btn.is-lg:not(.is-primary):not(.is-text):active {
+  box-shadow: var(--v3-raised-disc-press);
+}
