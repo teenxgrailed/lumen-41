@@ -202,3 +202,10 @@ export function messageFromSearch(
   const id = new URLSearchParams(search).get("message");
   return id && threads.some((t) => t.id === id) ? id : null;
 }
+
+/** Where a mailbox signs in again. */
+export function mailReconnectHref(provider: string | null | undefined) {
+  if (provider === "GMAIL") return "/api/mail/oauth/google/auth";
+  if (provider === "OUTLOOK") return "/api/mail/oauth/outlook/auth";
+  return "/settings#integrations";
+}

@@ -14,7 +14,12 @@ import { useThread } from "@/lib/needt3/hooks/mail";
 import { useMailAccounts, useMailRef } from "@/lib/needt3/hooks/mail-accounts";
 import type { V3MailThread } from "@/lib/needt3/map";
 
-import { providerLabel, providerLink } from "../../mail/derive";
+import {
+  mailReconnectHref,
+  providerLabel,
+  providerLink,
+} from "../../mail/derive";
+import { openFailed } from "../../mail/strings";
 import type { Mailbox } from "../../mail/useMailbox";
 import { type PkActs, PkButton, PkSheet } from "../kit";
 import { PmlAvatar } from "./PmlAvatar";
@@ -163,19 +168,24 @@ export function PhoneThread({
           // Sanitized on the server (sanitizeMailHtml) before it is stored and again on read.
           dangerouslySetInnerHTML={{ __html: html }}
         />
+      ) : thread.isError ? (
+        // The preview is the start of the message: alone it would pass for all.
+        <div className="pml-state">
+          <StError text={openFailed.text} onRetry={thread.refetch}>
+            <a
+              className="nx-btn nx-btn-secondary nx-btn-sm"
+              data-pml-reconnect=""
+              href={mailReconnectHref(account?.provider)}
+            >
+              {openFailed.reconnect}
+            </a>
+          </StError>
+        </div>
       ) : (
         <div className="pml-body" data-pml-thread={m.id}>
           <p className="pml-para">{m.preview}</p>
         </div>
       )}
-      {thread.isError && !html ? (
-        <div className="pml-state">
-          <StError
-            text="Couldn’t load the whole message."
-            onRetry={thread.refetch}
-          />
-        </div>
-      ) : null}
       {m.attachments.map((f, i) => (
         <span key={`${f.name}${i}`} className="pml-file">
           <LuPaperclip size={14} aria-hidden />
