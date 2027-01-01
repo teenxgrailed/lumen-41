@@ -138,6 +138,8 @@ export function dropPatch(
           scheduledStart: null,
           scheduledEnd: null,
           isFixed: false,
+          // Dropped among the day's tasks without a time: none for this one.
+          ...(t.dueDate === day ? { auto: false } : {}),
         });
     } else if (hour !== hourAt(t) || day !== t.dueDate) {
       Object.assign(patch, placeAt(t, day, hour, today));

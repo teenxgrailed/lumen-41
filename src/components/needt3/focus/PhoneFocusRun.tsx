@@ -62,11 +62,15 @@ export function PhoneFocusRun({ ctl }: { ctl: FocusController }) {
   const pct = Math.min(1, Math.max(0, run.pct));
   const confirming = ctl.ui.confirmEnd && !run.isBreak;
   const focusedMin = Math.round(run.elapsedSec / 60);
-  const kicker = run.paused
-    ? copy.run.paused
-    : run.isBreak
-      ? copy.run.on_a_break
-      : copy.run.in_focus;
+  const kicker = copy.withMode(
+    run.paused
+      ? copy.run.paused
+      : run.isBreak
+        ? copy.run.on_a_break
+        : copy.run.in_focus,
+    run.strictness
+  );
+  const locked = run.strictness === "DEEP_FOCUS" && !run.isBreak && !run.due;
 
   return (
     <div
@@ -175,6 +179,8 @@ export function PhoneFocusRun({ ctl }: { ctl: FocusController }) {
             <FcEndConfirm
               onEnd={() => void ctl.endNow()}
               onKeep={ctl.keepGoing}
+              waits={run.strictness === "TIMEOUT"}
+              readyAt={ctl.ui.endReadyAt}
             />
           </span>
         </GlassCard>
@@ -232,7 +238,11 @@ export function PhoneFocusRun({ ctl }: { ctl: FocusController }) {
             {copy.phoneRun.more}
           </button>
         </div>
-        {!run.isBreak ? (
+        {locked ? (
+          <span className="fcr-meta px-on-sky" data-fc-locked="">
+            {copy.LOCKED}
+          </span>
+        ) : !run.isBreak ? (
           <button
             type="button"
             className="fcr-end"

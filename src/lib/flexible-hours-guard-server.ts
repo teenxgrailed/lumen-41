@@ -1,8 +1,8 @@
 import { formatInTimeZone } from "@/lib/date-utils";
 import {
+  type BlockingOverride,
   isDateWholeDayBlocked,
   isRangeBlocked,
-  type BlockingOverride,
 } from "@/lib/flexible-hours-guard";
 import { prisma } from "@/lib/prisma";
 
@@ -11,7 +11,7 @@ import { prisma } from "@/lib/prisma";
 // on agrees with the day the override was created for (the browser's local
 // day), instead of silently mis-applying near a midnight boundary or
 // whenever server and user timezones simply differ.
-async function resolveUserTimeZone(userId: string): Promise<string> {
+export async function resolveUserTimeZone(userId: string): Promise<string> {
   const settings = await prisma.userSettings.findUnique({
     where: { userId },
     select: { timeZone: true },

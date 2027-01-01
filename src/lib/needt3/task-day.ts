@@ -31,10 +31,25 @@ export interface DayFields {
 export const scheduledDay = (t: Pick<DayFields, "scheduledStart">) =>
   t.scheduledStart ? t.scheduledStart.slice(0, 10) : null;
 
+/** It has a time, and that time is on another day than `day`. */
+export const standsOff = (t: Pick<DayFields, "scheduledStart">, day: string) =>
+  !!t.scheduledStart && scheduledDay(t) !== day;
+
 /** Open, placeable, not in Trash, and due before today. */
 export function isOverdue(t: DayFields, today: string): boolean {
   return (
     !t.done && !t.noSlot && !t.trashedAt && !!t.dueDate && t.dueDate < today
+  );
+}
+
+/** Overdue, and planned for an hour of today or a later day. */
+export function overdueWithHour(t: DayFields, today: string): boolean {
+  const day = scheduledDay(t);
+  return (
+    isOverdue(t, today) &&
+    day != null &&
+    day >= today &&
+    hourOf(t.scheduledStart) != null
   );
 }
 

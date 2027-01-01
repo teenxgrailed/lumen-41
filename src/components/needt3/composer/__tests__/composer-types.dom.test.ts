@@ -44,6 +44,10 @@ jest.mock("@/lib/needt3/hooks/tasks", () => ({
   useCreateTask: () => ({ mutateAsync: createTask }),
   useTaskParts: () => ({ add: addPart }),
 }));
+const tellWhere = jest.fn();
+jest.mock("@/lib/needt3/hooks/landed", () => ({
+  useTellWhereItLanded: () => tellWhere,
+}));
 const createReminder = jest.fn();
 jest.mock("@/lib/needt3/hooks/reminders", () => ({
   ...jest.requireActual("@/lib/needt3/hooks/reminders"),
@@ -119,6 +123,10 @@ const tab = (name: string) =>
   Array.from(document.querySelectorAll<HTMLButtonElement>('[role="tab"]')).find(
     (b) => b.textContent === name
   )!;
+const footBtn = (name: RegExp) =>
+  Array.from(
+    document.querySelectorAll<HTMLButtonElement>(".cmp-foot .cmp-btn")
+  ).find((b) => name.test(b.textContent ?? ""))!;
 const footLabels = () =>
   Array.from(
     document.querySelectorAll<HTMLButtonElement>(".cmp-foot .cmp-btn")
@@ -233,6 +241,24 @@ describe("Composer: switching and keys", () => {
     expect(field().value).toBe("Quarterly review");
   });
 
+  it("is back in the line at once after a press, so fast typing is not lost", () => {
+    mount();
+    type("Pay the rent tomorrow 15:00");
+    const click = (el: HTMLElement) => {
+      el.focus();
+      act(() => el.click());
+    };
+    click(tab("Task"));
+    expect(document.activeElement).toBe(field());
+    click(footBtn(/Tomorrow/));
+    click(
+      Array.from(
+        document.querySelectorAll<HTMLButtonElement>(".tdc-cal-day")
+      ).find((b) => b.textContent === "20")!
+    );
+    expect(document.activeElement).toBe(field());
+  });
+
   it("⌘1 / ⌘2 / ⌘3 pick Task / Event / Doc", () => {
     mount();
     const sheet = q(".cmp-sheet")!;
@@ -295,11 +321,6 @@ describe("Composer: Enter makes the current type", () => {
     expect(createTask).not.toHaveBeenCalled();
     expect(createDoc).not.toHaveBeenCalled();
   });
-
-  const footBtn = (name: RegExp) =>
-    Array.from(
-      document.querySelectorAll<HTMLButtonElement>(".cmp-foot .cmp-btn")
-    ).find((b) => name.test(b.textContent ?? ""))!;
 
   it("Event: the Calendar picker lists writable Google calendars with their account", () => {
     mount();
@@ -413,6 +434,41 @@ describe("Composer: Enter makes the current type", () => {
     await act(async () => enter());
     expect(createDoc).toHaveBeenCalledTimes(1);
     expect(createDoc.mock.calls[0][0].draft.title).toBeUndefined();
+  });
+});
+
+describe("Composer: a save that failed", () => {
+  const line = "Write to the tax office about the letter from 12 December";
+
+  it("puts the words back into the line", async () => {
+    createTask.mockRejectedValueOnce(new Error("offline"));
+    mount();
+    type(line);
+    act(() => tab("Task").click());
+    await act(async () => enter());
+    expect(field().value).toBe(line);
+  });
+
+  it("leaves the next words alone", async () => {
+    let fail!: (error: Error) => void;
+    createTask.mockReturnValueOnce(
+      new Promise((_, reject) => {
+        fail = reject;
+      })
+    );
+    mount();
+    type(line);
+    await act(async () => enter());
+    type("Call Anna");
+    await act(async () => fail(new Error("offline")));
+    expect(field().value).toBe("Call Anna");
+  });
+
+  it("clears the line once it is saved", async () => {
+    mount();
+    type(line);
+    await act(async () => enter());
+    expect(field().value).toBe("");
   });
 });
 

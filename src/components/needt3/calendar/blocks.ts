@@ -3,7 +3,9 @@
  * Pure. A placed task becomes a timed block on the day of its
  * `scheduledStart`; a task due on a day without an hour (or marked "no slot")
  * and an all-day event become the Agenda's all-day rows. Trashed tasks live
- * on Trash only, overdue ones in Home's overdue list; Hide done takes closed
+ * on Trash only. An overdue one is in Home's overdue list, and here as well
+ * when Needt gave it an hour from today on: that hour is taken, and looked free
+ * without it. Hide done takes closed
  * tasks out (events are never hidden). A task closed on an earlier day than its
  * slot is a done row of the day it was closed, not a block at the stale slot.
  */
@@ -16,7 +18,7 @@ import {
   project,
 } from "@/lib/needt3/derive";
 import type { V3Event, V3Task } from "@/lib/needt3/map";
-import { isOverdue } from "@/lib/needt3/task-day";
+import { isOverdue, overdueWithHour } from "@/lib/needt3/task-day";
 
 import type { TaskEntry } from "../task/view";
 import type { CalBlock } from "./layout";
@@ -150,7 +152,9 @@ export function calendarItems({
   today,
   hideDone,
 }: CalendarInput) {
-  const live = tasks.filter((t) => !t.trashedAt && !isOverdue(t, today));
+  const live = tasks.filter(
+    (t) => !t.trashedAt && (!isOverdue(t, today) || overdueWithHour(t, today))
+  );
   const shown = hideDone ? live.filter((t) => !t.done) : live;
   const timed: CalTimed[] = [];
   const loose: CalItem[] = [];

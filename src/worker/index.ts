@@ -171,6 +171,7 @@ import {
   scrubSentryEvent,
   scrubSentrySpan,
 } from "@/lib/sentry/privacy";
+import { repushDirtyBlocks } from "@/lib/task-block-push";
 import { hashLegacyTrialEmailKeys } from "@/lib/trials/trial-service";
 
 const LOG_SOURCE = "NeedtWorker";
@@ -269,6 +270,8 @@ async function processReschedule(job: Job<RescheduleJobData>, token?: string) {
     await executeSchedulingRun(job.data.runId);
   } else {
     await scheduleAllTasksForUser(job.data.userId);
+    // A run started from the API does this itself (`executeSchedulingRun`).
+    await repushDirtyBlocks(job.data.userId);
   }
   await publishRealtimeEvent(job.data.userId, "tasks-updated");
 }

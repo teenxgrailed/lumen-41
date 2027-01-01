@@ -1,0 +1,1 @@
+- Focus modes are back: choose Normal, Timeout or Deep Focus before a session starts (Timeout and Deep Focus are Pro).
