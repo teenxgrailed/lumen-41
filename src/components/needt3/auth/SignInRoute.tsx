@@ -527,10 +527,7 @@ export function V3SignInRoute({
         age={age}
         providerBusy={providerBusy}
         onProvider={startProvider}
-        notice={
-          localNotice ??
-          (oauthErrorMessage(error, store) || null)
-        }
+        notice={localNotice ?? (oauthErrorMessage(error, store) || null)}
         {...signupFlags(allowSignup)}
         aside={
           <>
