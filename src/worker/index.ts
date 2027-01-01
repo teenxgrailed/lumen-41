@@ -43,6 +43,7 @@ import {
 import { deliverNudgePushes } from "@/services/nudges/nudge-push";
 import { generateProactiveNudges } from "@/services/nudges/proactive-assist";
 import { cleanupOAuth } from "@/services/oauth/cleanup";
+import { runDailyCleanup } from "@/services/operations/cleanup";
 import { collectOperationsHealth } from "@/services/operations/health";
 import {
   pruneAgentActionLog,
@@ -432,6 +433,10 @@ async function processAccountLifecycle(job: Job<AccountLifecycleJobData>) {
     );
     return;
   }
+  if (job.data.kind === "cleanup") {
+    await runDailyCleanup();
+    return;
+  }
   await expireAccountExports();
   await deleteExpiredReauthentications();
   await finalizeDueAccountDeletions();
@@ -770,6 +775,12 @@ export async function start(): Promise<void> {
     "sandbox-nightly-reset",
     { pattern: "0 4 * * *", tz: "UTC" },
     { name: "reset-sandbox-accounts", data: { kind: "sandbox-reset" } }
+  );
+  // Daily at 02:30 UTC: expired logs, idempotency records, old scheduling runs.
+  await getAccountLifecycleQueue().upsertJobScheduler(
+    "daily-cleanup",
+    { pattern: "30 2 * * *", tz: "UTC" },
+    { name: "cleanup-expired-rows", data: { kind: "cleanup" } }
   );
   await getEmailLifecycleQueue().upsertJobScheduler(
     "email-lifecycle-sweep",
