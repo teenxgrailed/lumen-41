@@ -87,7 +87,8 @@ for (const size of SIZES) {
       const choice = page.getByRole("radio", { name: "Just the day" });
       const group = page.getByRole("radiogroup", { name: "New tasks" });
       await expect(group).toBeVisible();
-      await group.scrollIntoViewIfNeeded();
+      // The row in the middle, so the line under it is in the shot too.
+      await group.evaluate((node) => node.scrollIntoView({ block: "center" }));
       await expect(choice).toBeChecked();
       await shot(page, `settings-your-day-${size.name}`);
     });
