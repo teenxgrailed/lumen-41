@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { authenticateRequest } from "@/lib/auth/api-auth";
 import { calendarProviderNeedsReconnect } from "@/lib/calendar-connection-status";
 import { logger } from "@/lib/logger";
+import { microsoftUnavailableResponse } from "@/lib/microsoft-unavailable-response";
 import { listOutlookCalendars } from "@/lib/outlook-calendar";
 import { prisma } from "@/lib/prisma";
 
@@ -67,6 +68,8 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json(availableCalendars);
   } catch (error) {
+    const unavailable = microsoftUnavailableResponse(error);
+    if (unavailable) return unavailable;
     logger.error(
       "Failed to list available calendars",
       {
