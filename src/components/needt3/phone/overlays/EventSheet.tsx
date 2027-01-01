@@ -10,6 +10,7 @@ import { useCreateEvent } from "@/lib/needt3/hooks/events";
 import { useMarkEventPersonal } from "@/lib/needt3/hooks/personal";
 
 import { PkButton, PkField, PkSheet } from "../kit";
+import { EventEditSheet } from "./EventEdit";
 import { PovOpt } from "./parts";
 import { snack } from "./snack";
 import { type EventFacts, type NewEventDraft, usePhoneOverlays } from "./store";
@@ -81,6 +82,24 @@ export function StoreEventSheet() {
   const e = event ?? held.current;
   const markPersonal = useMarkEventPersonal();
   const eventId = e?.eventId;
+  if (e?.edit) {
+    return (
+      <EventEditSheet
+        key={`${e.title}-${e.meta}`}
+        open={!!event}
+        onClose={close}
+        event={e}
+        onKeepPersonal={
+          eventId
+            ? () => {
+                close();
+                void markPersonal({ id: eventId, title: e.title });
+              }
+            : undefined
+        }
+      />
+    );
+  }
   return (
     <PkEventSheet
       open={!!event}

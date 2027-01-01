@@ -13,6 +13,7 @@ import { isOverdue, overdueWithHour, standsOff } from "@/lib/needt3/task-day";
 import type { CalItem, CalTimed } from "../../calendar/blocks";
 import { c2Time, calDay, weekStart } from "../../calendar/layout";
 import type { ScreenQuery } from "../../states/status";
+import type { EventFacts } from "../overlays/store";
 
 export type CalView = "schedule" | "month";
 
@@ -261,6 +262,7 @@ export function eventFacts(
   meta: string;
   facts: [string, string][];
   eventId?: string;
+  edit: NonNullable<EventFacts["edit"]>;
 } {
   const d = calDay(b.date);
   const timed = b.at != null;
@@ -278,6 +280,17 @@ export function eventFacts(
     meta: `${d.long} ${d.n} ${d.mo}`,
     facts,
     ...(b.own ? { eventId: b.id } : {}),
+    edit: {
+      at: b.at,
+      minutes: b.len,
+      location: b.location ?? "",
+      recurring: !!b.recurring,
+      readOnly: !b.own && !b.writable,
+      openUrl:
+        b.source === "google"
+          ? `https://calendar.google.com/calendar/r/day/${b.date.replaceAll("-", "/")}`
+          : null,
+    },
   };
 }
 

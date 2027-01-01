@@ -24,7 +24,12 @@ import type { TaskEntry } from "../task/view";
 import type { CalBlock } from "./layout";
 
 /** A block plus what `<Task>` needs to draw it. */
-export type CalItem = CalBlock & { entry: TaskEntry };
+export type CalItem = CalBlock & {
+  entry: TaskEntry;
+  /** An event's place and the kind of calendar it comes from. */
+  location?: string | null;
+  source?: V3Event["source"];
+};
 export type CalTimed = CalItem & { at: number };
 
 export const SOURCE_NAME: Record<V3Event["source"], string> = {
@@ -107,6 +112,8 @@ function eventItem(
     own,
     writable,
     recurring: !!e.isRecurring,
+    location: e.location,
+    source: e.source,
     entry: {
       kind: "event",
       id: e.id,

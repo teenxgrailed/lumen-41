@@ -21,6 +21,17 @@ export interface EventFacts {
   facts: readonly (readonly [string, string])[];
   /** The person's own event: it can be kept as personal time. */
   eventId?: string;
+  /** What the sheet's fields start from (look only for now). */
+  edit?: {
+    /** Decimal hour; null = all day. */
+    at: number | null;
+    minutes: number;
+    location: string;
+    recurring: boolean;
+    /** The calendar takes no writes: say so instead of fields. */
+    readOnly: boolean;
+    openUrl: string | null;
+  };
 }
 
 /** A new event, from a tapped slot: local "YYYY-MM-DDTHH:mm" stamps. */
