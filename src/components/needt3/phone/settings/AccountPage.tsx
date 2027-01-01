@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 
-import { signOut, useSession } from "next-auth/react";
+import { useSession } from "next-auth/react";
 
 import {
   LuKey,
@@ -13,9 +13,8 @@ import {
 
 import { AccountSettings } from "@/components/settings/AccountSettings";
 
-import { releaseNativePushToken } from "@/lib/needt3/hooks/push";
+import { signOutOfNeedt } from "@/lib/auth/client-sign-out";
 import { notify } from "@/lib/notifications";
-import { clearNeedtOfflineData } from "@/lib/pwa/offline-client";
 
 import { BrandIcon, brandIdFor } from "../../brand";
 import {
@@ -32,9 +31,8 @@ import { PkButton } from "../kit";
 import { PsGlyph, PsGroup, PsRow } from "./parts";
 
 /**
- * Sign out, the one existing flow: the offline copy is cleared first, then
- * the session ends (the same two calls as the desktop's Account section). A
- * second tap while it runs does nothing.
+ * Sign out, the one existing flow (`signOutOfNeedt`). A second tap while it
+ * runs does nothing.
  */
 export function useSignOut() {
   const going = useRef(false);
@@ -42,9 +40,7 @@ export function useSignOut() {
     if (going.current) return;
     going.current = true;
     try {
-      await releaseNativePushToken();
-      await clearNeedtOfflineData();
-      await signOut({ callbackUrl: "/auth/signin" });
+      await signOutOfNeedt();
     } finally {
       going.current = false;
     }

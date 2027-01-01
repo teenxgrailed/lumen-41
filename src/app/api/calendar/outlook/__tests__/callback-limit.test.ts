@@ -12,10 +12,15 @@ jest.mock("@/lib/logger", () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 jest.mock("@/lib/entitlements", () => ({ canAddCalendar: jest.fn() }));
+jest.mock("@/lib/calendar-connect", () => ({
+  connectProviderCalendars: jest.fn(),
+}));
 jest.mock("@/lib/auth", () => ({
   getOutlookCredentials: async () => ({ clientId: "id", clientSecret: "s" }),
 }));
 jest.mock("@/lib/outlook-calendar", () => ({
+  getOutlookClient: jest.fn(),
+  listAllOutlookCalendars: jest.fn(async () => []),
   OutlookCalendarService: jest.fn().mockImplementation(() => ({
     getUserProfile: async () => ({ id: "p", mail: "me@example.com" }),
   })),

@@ -490,8 +490,7 @@ export function AIChatSurface({ compact = false }: AIChatSurfaceProps) {
         <div className="border-t border-[var(--border-subtle)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {settings?.usage?.slowMode && !settings.hasApiKey && (
             <div className="needt-panel-depth mx-auto mb-2 max-w-[760px] rounded-md border border-[var(--border-subtle)] px-3 py-2 text-sm text-[var(--text-secondary)]">
-              AI is busy, so replies may take a little longer. Add your own key
-              for full speed.
+              AI is busy, so replies may take a little longer.
             </div>
           )}
           {!canChat && (
@@ -500,19 +499,20 @@ export function AIChatSurface({ compact = false }: AIChatSurfaceProps) {
                 "The AI agent is available on Needt Pro and Lifetime."
               ) : settings?.usage?.exhausted ? (
                 <Link
-                  href="/settings#ai"
+                  href="/connections#ai"
                   className="text-[var(--color-accent)]"
                 >
-                  AI is resting until the 1st. Add your own key to keep going.
+                  AI is resting until the 1st. You can connect your own AI in
+                  Connections.
                 </Link>
               ) : (
                 <>
                   Hosted AI is not configured.{" "}
                   <Link
-                    href="/settings#ai"
+                    href="/connections#ai"
                     className="text-[var(--color-accent)]"
                   >
-                    Open Settings → AI
+                    Connect your own AI in Connections
                   </Link>
                 </>
               )}

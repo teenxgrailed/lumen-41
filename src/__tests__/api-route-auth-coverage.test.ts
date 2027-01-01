@@ -63,8 +63,6 @@ const PUBLIC_ROUTES: Record<string, string> = {
   "auth/telegram-webapp/route.ts":
     "Telegram Mini App sign-in: initData signed with the bot token (HMAC, at most a day old) is the proof, only for the account that Telegram user already linked; same-origin JSON with a header, rate limited",
   "auth/public-signup/route.ts": "signup availability probe",
-  "auth/google-client/route.ts":
-    "Google One Tap bootstrap: the public OAuth client id (it is in every Google redirect URL) and a random nonce bound to this browser by a signed cookie; no secret, no account data",
   "auth/reset-password/request/route.ts": "rate limited, no account oracle",
   "auth/email-code/request/route.ts":
     "mails a sign-in code; rate limited per IP and address, same answer for every address",

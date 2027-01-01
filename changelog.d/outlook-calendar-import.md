@@ -1,0 +1,2 @@
+- Connecting Outlook Calendar now imports your calendars and meetings, including recurring ones. Accounts connected earlier are picked up automatically, or show "Needs reconnecting".
+- If your organization requires an admin to approve Needt, connecting Outlook now says so.
