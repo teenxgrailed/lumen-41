@@ -75,11 +75,15 @@ describe("purgeExpiredTrash", () => {
       trashedAt: { not: null, lt: cutoff },
     });
     expect(deleteBlock).toHaveBeenCalledWith("u1", "e1", "f1");
-    expect(taskDelete).toHaveBeenCalledWith({ where: { id: "t1" } });
+    expect(taskDelete).toHaveBeenCalledWith({
+      where: { id: "t1", trashedAt: { not: null } },
+    });
     expect(proposalDeleteMany).toHaveBeenCalledWith({
       where: { pageId: "p1" },
     });
-    expect(pageDelete).toHaveBeenCalledWith({ where: { id: "p1" } });
+    expect(pageDelete).toHaveBeenCalledWith({
+      where: { id: "p1", trashedAt: { not: null } },
+    });
     expect(boardDeleteMany).toHaveBeenCalledWith({
       where: { trashedAt: { not: null, lt: cutoff } },
     });
@@ -109,6 +113,23 @@ describe("purgeExpiredTrash", () => {
 
     expect(result).toEqual({ tasks: 1, pages: 1, boards: 0 });
     expect(taskDelete).toHaveBeenCalledTimes(2);
+  });
+
+  it("a task restored since the list was read keeps its calendar block", async () => {
+    taskFindMany.mockResolvedValue([
+      {
+        id: "t1",
+        assigneeId: null,
+        userId: "u1",
+        blockEventId: "e1",
+        blockFeedId: "f1",
+      },
+    ]);
+    // Prisma: no row is in Trash under this id any more.
+    taskDelete.mockRejectedValueOnce(new Error("P2025"));
+
+    await expect(purgeExpiredTrash(now)).resolves.toMatchObject({ tasks: 0 });
+    expect(deleteBlock).not.toHaveBeenCalled();
   });
 
   it("a failing kind is logged and the others still run", async () => {
