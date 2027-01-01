@@ -24,6 +24,23 @@ describeIntegration.each([
   let userId: string;
 
   beforeAll(async () => {
+    // A Monday morning: late on a Friday the second task goes to Monday, and
+    // the gap is the weekend. Only the clock: the database needs real timers.
+    jest.useFakeTimers({
+      now: Date.UTC(2027, 0, 4, 6),
+      doNotFake: [
+        "hrtime",
+        "nextTick",
+        "performance",
+        "queueMicrotask",
+        "setImmediate",
+        "clearImmediate",
+        "setInterval",
+        "clearInterval",
+        "setTimeout",
+        "clearTimeout",
+      ],
+    });
     const user = await prisma.user.create({
       data: { email: `gap.${process.pid}.${Math.random()}@example.test` },
       select: { id: true },
@@ -51,6 +68,7 @@ describeIntegration.each([
     });
   });
   afterAll(async () => {
+    jest.useRealTimers();
     await prisma.task.deleteMany({ where: { userId } });
     await prisma.user.deleteMany({ where: { id: userId } });
   });

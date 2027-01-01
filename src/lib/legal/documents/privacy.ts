@@ -9,7 +9,7 @@ import { APPLE_LINKS } from "./terms";
 
 /** The Privacy Notice, as Markdown. Rendered by `src/app/privacy/page.tsx`. */
 export function privacyMarkdown(): string {
-  /* Last changed 1 January 2027: AI apps you connect to Needt (Sections 2, 3.5, 5, 7.3, 7.4, 8), what the setup and sign-in keep on your device (Section 11); Google's one-tap prompt removed, and the cookie banner shows only after a link with campaign tags (Sections 3 and 11). The Terms and
+  /* Last changed 1 January 2027: AI apps you connect to Needt (Sections 2, 3.5, 5, 7.3, 7.4, 8), what the setup and sign-in keep on your device (Section 11); Google's one-tap prompt removed, and the cookie banner shows only after a link with campaign tags (Sections 3 and 11); mail is read-only at every provider, and disconnecting a mailbox deletes its tokens or password (Section 3.3). The Terms and
      the subprocessor list keep the shared LEGAL_EFFECTIVE_DATE. */
   const date = formatLegalDate("2027-01-01");
   return `# Needt Privacy Notice
@@ -72,15 +72,15 @@ Needt connects to another service only when you ask it to.
 | Google Calendar | Your Google email, OAuth tokens (encrypted), your calendars and their events (title, time, location, description, attendees, as Google provides them) | Reads your calendars; creates, changes and deletes events you manage through Needt |
 | Outlook / Microsoft 365 calendar, To Do | Your Microsoft email, OAuth tokens (encrypted), calendars, events, task lists and tasks | Reads them; creates, changes and deletes events and tasks you manage through Needt |
 | CalDAV or iCloud calendar | Server address, username, the app-specific password you give us (encrypted), calendars and events | Reads and writes events |
-| Gmail | Your address, OAuth tokens (encrypted), and for each synced message: sender, recipients, subject, preview, date, labels, read and archive state, and the message body | Reads messages; marks them read or unread and archives them **at Google** when you do so in Needt. Never sends or deletes mail |
+| Gmail | Your address, OAuth tokens (encrypted), and for each synced message: sender, recipients, subject, preview, date, labels, read and archive state, and the message body | Reads messages. Never sends, changes or deletes anything in your mailbox; read and archived marks are kept in Needt only |
 | Outlook mail | The same fields as Gmail | The same as Gmail |
-| IMAP mail | Server settings, your credentials (encrypted), and the same message fields | Reads messages; sets read or unread |
+| IMAP mail | Server settings, your credentials (encrypted), and the same message fields | Reads messages. Never changes or sends anything; read and archived marks are kept in Needt only |
 | An import from another app, such as Todoist | The items you import, and the import's access token (encrypted) only while the import runs | Reads your projects and tasks once, to copy them into Needt |
 
 **Disconnecting.** You can disconnect each account in Settings, and syncing stops.
 
 - For a **calendar**, Needt deletes the stored tokens or password. The events already copied stay in Needt as a disabled calendar, so your history is not lost, until you delete them or your account.
-- For a **mailbox**, Needt marks it disconnected. The messages already copied and the encrypted tokens or credentials stay stored until you delete your account. To have them removed sooner, write to ${PRIVACY_EMAIL}.
+- For a **mailbox**, Needt marks it disconnected. Needt deletes the stored tokens or password, unless a calendar or task list you still have connected uses the same sign-in. The messages already copied stay stored until you delete your account. To have them removed sooner, write to ${PRIVACY_EMAIL}.
 
 ### 3.4 AI assistant
 
