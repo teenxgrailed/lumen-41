@@ -1,5 +1,7 @@
 import { type Page, expect, test } from "@playwright/test";
 
+import { SETUP_PREF } from "@/components/needt3/connections/setup-keys";
+
 import { createV3User, signInAs } from "./helpers/v3-user";
 
 /*
@@ -23,6 +25,10 @@ test("a webhook address is saved and cleared from the API sheet", async ({
 }) => {
   const user = await createV3User("api-webhook");
   await signInAs(page, user);
+  // Skip Connections' first-visit setup, which covers the cards.
+  await page.request.patch("/api/user-settings", {
+    data: { prefs: { [SETUP_PREF]: "skipped" } },
+  });
   await page.goto("/connections");
   await page.locator('[data-cn-connect="needt-api"]').click();
 

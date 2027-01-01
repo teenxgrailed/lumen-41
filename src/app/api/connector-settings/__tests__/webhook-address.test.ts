@@ -26,12 +26,13 @@ jest.mock("@/lib/logger", () => ({
 }));
 
 const patch = async (webhookUrl: string) => {
-  const res = await PATCH(
+  // The handler always answers; its inferred type also allows undefined.
+  const res = (await PATCH(
     new NextRequest("http://localhost/api/connector-settings", {
       method: "PATCH",
       body: JSON.stringify({ webhookUrl, webhookTaskComplete: true }),
     })
-  );
+  ))!;
   return { status: res.status, body: await res.json() };
 };
 
