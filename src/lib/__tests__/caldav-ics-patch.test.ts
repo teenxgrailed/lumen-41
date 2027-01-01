@@ -275,3 +275,21 @@ describe("a zone only the server knows", () => {
     ).toThrow(IcsRefusal);
   });
 });
+
+it("moves added dates and the rule's end with a series", () => {
+  const dated = FASTMAIL.replace(
+    "RRULE:FREQ=WEEKLY;COUNT=10",
+    "RRULE:FREQ=WEEKLY;UNTIL=20270329T110000Z\r\nRDATE;TZID=Europe/Zurich:20270210T130000\r\nRDATE:20270405T110000Z"
+  );
+  const next = patchEvent(
+    dated,
+    {
+      start: new Date("2027-01-11T13:00:00Z"),
+      end: new Date("2027-01-11T14:00:00Z"),
+    },
+    { now, editedFrom: new Date("2027-01-11T12:00:00Z") }
+  )!;
+  expect(next).toContain("RRULE:FREQ=WEEKLY;UNTIL=20270329T120000Z");
+  expect(next).toContain("RDATE;TZID=Europe/Zurich:20270210T140000");
+  expect(next).toContain("RDATE:20270405T120000Z");
+});

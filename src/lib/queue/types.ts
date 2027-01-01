@@ -30,6 +30,8 @@ export interface CalendarSyncJobData {
   /** One task-list mapping to sync (Google Tasks, Outlook Tasks, CalDAV). */
   taskMappingId?: string;
   kind?: "sweep" | "stale-sweep" | "task-stale-sweep";
+  /** An event delete waiting out its Undo. */
+  remove?: { eventId: string; mode: "single" | "series"; heldAt: string };
 }
 
 export interface RescheduleJobData {

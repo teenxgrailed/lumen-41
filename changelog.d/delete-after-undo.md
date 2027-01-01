@@ -1,0 +1,1 @@
+- Deleting a meeting in a connected calendar now waits a few seconds, so Undo brings back the same meeting with its guests and link.
