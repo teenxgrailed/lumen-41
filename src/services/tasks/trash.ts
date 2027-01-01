@@ -23,9 +23,14 @@ const SELECT = {
 /**
  * The delete itself, shared by Delete forever and the 30-day purge. Parts,
  * waits, reminders, time entries and blocks go with the task (cascade); the
- * calendar block it pushed is removed first, best effort.
+ * calendar block it pushed is removed after it, best effort.
  */
 async function destroyTask(task: TrashedTask) {
+  // Only while it is still in Trash: a task restored since it was read stays,
+  // and keeps its block.
+  await prisma.task.delete({
+    where: { id: task.id, trashedAt: { not: null } },
+  });
   const owner = task.assigneeId ?? task.userId;
   if (owner && task.blockEventId && task.blockFeedId) {
     try {
@@ -38,7 +43,6 @@ async function destroyTask(task: TrashedTask) {
       );
     }
   }
-  await prisma.task.delete({ where: { id: task.id } });
 }
 
 /**

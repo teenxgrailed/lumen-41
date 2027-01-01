@@ -1,0 +1,2 @@
+- Task import: a task moved to another project is not imported a second time, and changes made during an import are kept.
+- Trash: something restored at the moment Trash is emptied stays.

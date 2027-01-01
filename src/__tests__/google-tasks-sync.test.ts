@@ -260,7 +260,11 @@ describe("Google Tasks re-sync (selective field sync)", () => {
         completedAt: new Date("2026-11-02T08:00:00.000Z"),
       })
     );
-    expect(data).toEqual(
+    // Not written at all, so a change made during the import stays too.
+    for (const key of ["startDate", "duration", "priority", "scheduledStart"]) {
+      expect(data).not.toHaveProperty(key);
+    }
+    expect({ ...local, ...data }).toEqual(
       expect.objectContaining({
         startDate: local.startDate,
         duration: 45,
@@ -283,16 +287,18 @@ describe("Google Tasks re-sync (selective field sync)", () => {
     ]);
     await managerWith(client).syncTaskList(mapping());
 
-    expect(update()).toEqual(
-      expect.objectContaining({
-        description: null,
-        dueDate: null,
-        status: "todo",
-        completedAt: null,
-        startDate: local.startDate,
-        priority: "high",
-      })
-    );
+    // Written as null: an undefined would leave the old value in the database.
+    const data = update();
+    expect(data).toMatchObject({
+      description: null,
+      dueDate: null,
+      status: "todo",
+      completedAt: null,
+    });
+    expect({ ...local, ...data }).toMatchObject({
+      startDate: local.startDate,
+      priority: "high",
+    });
   });
 
   it("leaves a task that disappeared from Google alone", async () => {
