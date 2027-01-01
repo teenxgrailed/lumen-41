@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 
 import { getOutlookCredentials } from "@/lib/auth";
 import { authenticateRequest } from "@/lib/auth/api-auth";
+import { connectProviderCalendars } from "@/lib/calendar-connect";
 import {
   calendarOAuthStateCookie,
   calendarSettingsRedirect,
@@ -14,12 +15,27 @@ import {
   MICROSOFT_GRAPH_AUTH_ENDPOINTS,
   resolveOutlookAccountEmail,
 } from "@/lib/outlook";
-import { OutlookCalendarService } from "@/lib/outlook-calendar";
+import {
+  OutlookCalendarService,
+  getOutlookClient,
+  listAllOutlookCalendars,
+} from "@/lib/outlook-calendar";
 import { TokenManager } from "@/lib/token-manager";
 
 const LOG_SOURCE = "OutlookCalendarAPI";
 
 const settingsRedirect = calendarSettingsRedirect;
+
+/**
+ * A work or school tenant that does not let people approve apps themselves:
+ * AADSTS65001 (no consent), 90094 / 90095 (an administrator must approve).
+ */
+function needsAdminApproval(error: string, description: string | null) {
+  return (
+    error === "consent_required" ||
+    /AADSTS(65001|90094|90095)\b/.test(description ?? "")
+  );
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -43,7 +59,11 @@ export async function GET(req: NextRequest) {
     if (error) {
       logger.error("Outlook auth error:", { error }, LOG_SOURCE);
       return settingsRedirect(req, "outlook", {
-        error: error === "access_denied" ? "consent_denied" : "callback_failed",
+        error: needsAdminApproval(error, searchParams.get("error_description"))
+          ? "admin_approval"
+          : error === "access_denied"
+            ? "consent_denied"
+            : "callback_failed",
       });
     }
 
@@ -130,7 +150,7 @@ export async function GET(req: NextRequest) {
 
       // Store tokens
       const tokenManager = TokenManager.getInstance();
-      await tokenManager.storeTokens(
+      const accountId = await tokenManager.storeTokens(
         "OUTLOOK",
         email,
         {
@@ -141,10 +161,19 @@ export async function GET(req: NextRequest) {
         userId ?? "unknown"
       );
 
+      await connectProviderCalendars({
+        userId: auth.userId,
+        accountId,
+        provider: "OUTLOOK",
+        calendars: await listAllOutlookCalendars(
+          await getOutlookClient(accountId, auth.userId)
+        ),
+      });
+
       return settingsRedirect(req, "outlook", { success: "connected" });
     } catch (error) {
       logger.error(
-        "Failed to get user profile",
+        "Failed to connect the Outlook account's calendars",
         { error: error instanceof Error ? error.message : String(error) },
         LOG_SOURCE
       );
