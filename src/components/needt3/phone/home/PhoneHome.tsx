@@ -55,6 +55,7 @@ import strings from "../../../../../docs/port/prototype/port/strings/en.json";
 import { useStartFocus } from "../../focus/useFocusController";
 import { EndDayNudge } from "../../home/EndDayNudge";
 import { FirstReplanCard } from "../../home/FirstReplanCard";
+import { FoundUsRow } from "../../home/FoundUsRow";
 import {
   DayCount,
   MissedLine,
@@ -1106,6 +1107,18 @@ export function PhoneHome({
             </>
           )}
         </div>
+      ) : null}
+      {ready ? (
+        <FoundUsRow
+          blocked={
+            reviewShown ||
+            nudge.show ||
+            haBrief.locked ||
+            finish.open ||
+            ideas.any ||
+            (v2 && missed.length > 0)
+          }
+        />
       ) : null}
       <HaEndDaySheet phone open={finish.open} {...finish.sheet} />
       <PlanCloseSheet {...closeFlow.sheet} />

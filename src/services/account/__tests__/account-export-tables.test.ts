@@ -67,4 +67,16 @@ describe("collectAccountExport", () => {
       expect.objectContaining({ completions: true })
     );
   });
+
+  it("includes the answer to 'Where did you find Needt?'", async () => {
+    calls["user.findUnique"] = jest.fn().mockResolvedValue({ id: "u1" });
+    await collectAccountExport("u1");
+
+    expect(calls["user.findUnique"].mock.calls[0][0].select).toMatchObject({
+      sourceShownAt: true,
+      sourceChoice: true,
+      sourceText: true,
+      sourceAnsweredAt: true,
+    });
+  });
 });

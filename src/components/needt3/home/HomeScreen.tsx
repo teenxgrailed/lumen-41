@@ -78,6 +78,7 @@ import {
 } from "../starter-game/StarterGameSlot";
 import { EndDayNudge } from "./EndDayNudge";
 import { FirstReplanCard } from "./FirstReplanCard";
+import { FoundUsRow } from "./FoundUsRow";
 import {
   Capped,
   EmptyDay,
@@ -1337,6 +1338,16 @@ function DesktopHome({
               </aside>
             ) : null}
           </div>
+          <FoundUsRow
+            blocked={
+              tab !== "day" ||
+              reviewShown ||
+              nudge.show ||
+              haBrief.locked ||
+              finish.open ||
+              missed.length > 0
+            }
+          />
         </div>
       </StScreen>
       <HaEndDaySheet open={finish.open} {...finish.sheet} />

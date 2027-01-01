@@ -84,6 +84,9 @@ jest.mock("@/services/admin/hidden-calendar-events", () => ({
 jest.mock("@/services/admin/delivery", () => ({
   getAdminDelivery: jest.fn().mockResolvedValue({ failedJobs: [] }),
 }));
+jest.mock("@/services/admin/found-us", () => ({
+  getAdminFoundUs: jest.fn().mockResolvedValue({ accounts: 0 }),
+}));
 jest.mock("@/services/admin/unplanned-tasks", () => ({
   getAdminUnplannedTasks: jest.fn().mockResolvedValue({ tasks: { total: 3 } }),
 }));
@@ -245,6 +248,7 @@ const ADMIN_NAMES = [
   "needt_admin_trial_notice",
   "needt_admin_hidden_calendar_events",
   "needt_admin_sign_in_methods",
+  "needt_admin_found_us",
   "needt_admin_unplanned_tasks",
   "needt_admin_delivery",
   "needt_admin_users",
@@ -499,6 +503,7 @@ describe("admin tool output", () => {
     ["needt_admin_hidden_calendar_events", {}],
     ["needt_admin_sign_in_methods", {}],
     ["needt_admin_unplanned_tasks", { from: "2026-12-01" }],
+    ["needt_admin_found_us", { from: "2027-01-01" }],
     ["needt_admin_delivery", {}],
     ["needt_admin_users", {}],
     ["needt_admin_users", { userId: "u1" }],
