@@ -331,7 +331,7 @@ We use only what is needed to run Needt: no advertising or cross-site tracking c
 | \`needt.dl.boost\` | Local storage, needt.app only | Keeps a decorative counter on the download page; it stays on your device | Until you clear site data |
 | \`task-data-storage\`, \`project-store\`, and the service worker's offline cache | Local storage, cache, IndexedDB | Lets Needt open quickly and work offline; holds copies of your tasks, projects and pages | Until you sign out or clear site data |
 
-The sign-in page loads Google's sign-in script from accounts.google.com when it opens, to offer Google's one-tap prompt. Google then receives your IP address and browser details, and reads its own cookies if your browser allows it, also when you sign in another way.
+The sign-in page loads Google's sign-in script from accounts.google.com when it opens, to offer Google's one-tap prompt. Google then receives your IP address and browser details, and may read its own cookies, also when you sign in another way.
 
 ---
 
