@@ -103,6 +103,28 @@ describeIntegration("the hourly replan on Postgres", () => {
     await leftAlone();
   });
 
+  it("says nothing when only the edited task moved", async () => {
+    await expect(runAutoPlan(userId, [taskId])).resolves.toMatchObject({
+      ran: true,
+      moved: 0,
+    });
+    expect(await start()).not.toBeNull();
+    expect((await latest()).message).toBeNull();
+    expect(publishRealtimeEvent).not.toHaveBeenCalledWith(
+      userId,
+      "auto-planned",
+      expect.anything()
+    );
+    // Back to a task without a time, and no run behind it.
+    await prisma.agentAction.deleteMany({ where: { userId } });
+    await prisma.scheduledBlock.deleteMany({ where: { userId } });
+    await prisma.task.update({
+      where: { id: taskId },
+      data: { scheduledStart: null, scheduledEnd: null, lastScheduled: null },
+    });
+    await leftAlone();
+  });
+
   it("plans, says so, is undone, and stays undone", async () => {
     const first = await runAutoPlan(userId);
     expect(first).toMatchObject({ ran: true, moved: 1 });

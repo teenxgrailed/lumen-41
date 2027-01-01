@@ -1,4 +1,8 @@
-import { replanOnReturn, sweepAutoReschedule } from "../auto-reschedule";
+import {
+  replanAfterEdit,
+  replanOnReturn,
+  sweepAutoReschedule,
+} from "../auto-reschedule";
 
 const findFlag = jest.fn();
 const findUsers = jest.fn();
@@ -16,6 +20,7 @@ jest.mock("@/lib/feature-flags", () => ({
 }));
 jest.mock("@/lib/queue/enqueue", () => ({
   enqueueAutoPlan: (id: string) => enqueue(id),
+  enqueueEditReplan: (id: string, ids: string[]) => enqueue(id, ids),
 }));
 jest.mock("@/lib/logger", () => ({ logger: { info: jest.fn() } }));
 
@@ -47,6 +52,17 @@ describe("the scheduled replan", () => {
     const since = findUsers.mock.calls[0][0].where.lastActiveAt.gte as Date;
     expect(before - since.getTime()).toBeLessThanOrEqual(14 * 86_400_000);
     expect(before - since.getTime()).toBeGreaterThan(13.9 * 86_400_000);
+  });
+
+  it("queues nothing after an edit without the flag", async () => {
+    findFlag.mockResolvedValue(null);
+    await replanAfterEdit("a", ["t"]);
+    expect(enqueue).not.toHaveBeenCalled();
+    expect(enabled).not.toHaveBeenCalled();
+    findFlag.mockResolvedValue({ key: "auto_reschedule" });
+    enabled.mockResolvedValue(true);
+    await replanAfterEdit("a", ["t"]);
+    expect(enqueue.mock.calls).toEqual([["a", ["t"]]]);
   });
 
   it("plans a returning person at once, only with the flag", async () => {

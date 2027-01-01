@@ -4,7 +4,7 @@ import { isFeatureEnabled } from "@/lib/feature-flags";
 import { AUTO_RESCHEDULE } from "@/lib/feature-flags-keys";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
-import { enqueueAutoPlan } from "@/lib/queue/enqueue";
+import { enqueueAutoPlan, enqueueEditReplan } from "@/lib/queue/enqueue";
 
 const LOG_SOURCE = "AutoReschedule";
 
@@ -22,6 +22,20 @@ export async function replanOnReturn(userId: string): Promise<void> {
   if (!(await flagHasRow())) return;
   if (await isFeatureEnabled(AUTO_RESCHEDULE, userId)) {
     await enqueueAutoPlan(userId);
+  }
+}
+
+/**
+ * The run after a person's edit, behind the same flag as the others: without
+ * the flag's row one row is read and nothing is queued.
+ */
+export async function replanAfterEdit(
+  userId: string,
+  taskIds: string[]
+): Promise<void> {
+  if (!(await flagHasRow())) return;
+  if (await isFeatureEnabled(AUTO_RESCHEDULE, userId)) {
+    await enqueueEditReplan(userId, taskIds);
   }
 }
 
