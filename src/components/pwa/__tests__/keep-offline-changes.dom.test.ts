@@ -15,6 +15,7 @@ import { PWARegister } from "../PWARegister";
   globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }
 ).IS_REACT_ACT_ENVIRONMENT = true;
 
+jest.mock("lucide-react", () => ({ WifiOff: () => null }));
 jest.mock("@/components/providers/app-session-context", () => ({
   useAppSession: () => ({ data: null, status: "unauthenticated" }),
 }));
