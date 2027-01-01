@@ -158,6 +158,11 @@ export const scheduleAuto = defineOp({
         .boolean()
         .optional()
         .describe("Set only by the scheduled replan, not by a person."),
+      edited: z
+        .array(z.string())
+        .max(500)
+        .optional()
+        .describe("With automatic: the tasks whose edit asked for the run."),
       takeDue: z
         .boolean()
         .optional()

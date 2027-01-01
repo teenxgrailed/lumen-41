@@ -270,9 +270,9 @@ const titles = async (feedId: string) =>
   (await live(feedId)).map((e) => e.title).sort();
 
 const accounts = async () =>
-  (
-    await accountsRoute.GET(new NextRequest("http://localhost/api/accounts"))
-  )!.json();
+  (await accountsRoute.GET(
+    new NextRequest("http://localhost/api/accounts")
+  ))!.json();
 
 const expireAccessToken = (userId: string) =>
   prisma.connectedAccount.updateMany({
