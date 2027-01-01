@@ -345,12 +345,45 @@ export function scheduleAllTasksForUserDetailed(
   );
 }
 
+/** What a run would do to one task it may move: its first start, then and now. */
+export interface PlannedMove {
+  before: Date | null;
+  after: Date | null;
+}
+
+export interface DryRunPlan {
+  timeZone: string;
+  moves: PlannedMove[];
+}
+
+/**
+ * The run `scheduleAllTasksForUser` would make now, from the same reads and the
+ * same engine, returned instead of written. Nothing is written.
+ */
+export async function planScheduleForUser(userId: string): Promise<DryRunPlan> {
+  let plan: DryRunPlan | undefined;
+  await scheduleAllTasksForUserLocked(userId, {
+    dryRun: (made) => {
+      plan = made;
+    },
+  });
+  if (!plan) throw new Error("The scheduler returned no plan");
+  return plan;
+}
+
 async function scheduleAllTasksForUserLocked(
   userId: string,
-  options: { entitlementUserId?: string; workspaceId?: string }
+  options: {
+    entitlementUserId?: string;
+    workspaceId?: string;
+    /** Given: hand the plan here and write nothing. */
+    dryRun?: (plan: DryRunPlan) => void;
+  }
 ): Promise<{ tasks: TaskWithRelations[]; scheduleResult: ScheduleResult }> {
   try {
-    logger.info("Starting task scheduling for user", { userId }, LOG_SOURCE);
+    if (!options.dryRun) {
+      logger.info("Starting task scheduling for user", { userId }, LOG_SOURCE);
+    }
 
     const legacySettings = await prisma.autoScheduleSettings.findUnique({
       where: { userId },
@@ -506,7 +539,7 @@ async function scheduleAllTasksForUserLocked(
             Boolean(task.scheduledBlocks?.length))
       )
       .map((task) => task.id);
-    if (cutIds.length > 0) {
+    if (cutIds.length > 0 && !options.dryRun) {
       await prisma.task.updateMany({
         where: { id: { in: cutIds }, assigneeId: userId },
         data: {
@@ -613,6 +646,27 @@ async function scheduleAllTasksForUserLocked(
     // Reschedule-on-miss never carries a task of an open day plan to a later
     // day (openspec finish-today-daily-planner, D4).
     const result = await guardActiveDayPlans(userId, timeZone, engineResult);
+
+    if (options.dryRun) {
+      const planned = new Map<string, Date>();
+      for (const block of result.blocks) {
+        const first = planned.get(block.taskId);
+        if (!first || block.start < first) {
+          planned.set(block.taskId, block.start);
+        }
+      }
+      options.dryRun({
+        timeZone,
+        moves: allAutoTasks
+          .filter((task) => !task.scheduleLocked && !task.isFrozen)
+          .map((task) => ({
+            before:
+              task.scheduledStart ?? task.scheduledBlocks?.[0]?.start ?? null,
+            after: planned.get(task.id) ?? null,
+          })),
+      });
+      return { tasks: [], scheduleResult: result };
+    }
 
     await prisma.task.updateMany({
       where: {

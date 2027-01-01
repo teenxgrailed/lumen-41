@@ -10,6 +10,7 @@ import {
   getAdminOverview,
   getAdminSignupStats,
 } from "@/services/admin/overview";
+import { getAdminReschedulePreview } from "@/services/admin/reschedule-preview";
 import { getAdminSignInMethods } from "@/services/admin/sign-in-methods";
 import { getAdminUnplannedTasks } from "@/services/admin/unplanned-tasks";
 import { getAdminUserDetail, searchAdminUsers } from "@/services/admin/users";
@@ -311,6 +312,34 @@ export const ADMIN_TOOLS: McpTool[] = [
         "needt_admin_unplanned_tasks",
         { from: args.from, excluded: args.exclude?.length ?? 0 },
         () => getAdminUnplannedTasks(args.from, args.exclude)
+      ),
+  }),
+  defineAdminTool({
+    name: "needt_admin_reschedule_preview",
+    description:
+      "Admin only, read only. What planning everybody's tasks again now would change, before it is scheduled to happen: a dry run of the scheduler for each person with auto-schedule settings (our own accounts left out), as sums only. People, people with a change, tasks moved (within an hour, the same day, another day), tasks that would get a time for the first time and tasks that would lose theirs. No names or titles. Nothing is changed. Needs needt.admin.read.",
+    annotations: {
+      title: "Admin reschedule preview",
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    },
+    scopes: adminScopes,
+    input: z
+      .object({
+        exclude: z
+          .array(z.string().min(1).max(64))
+          .max(20)
+          .optional()
+          .describe("User ids to leave out, such as a tester's account."),
+      })
+      .strict(),
+    invoke: (ctx, args) =>
+      audited(
+        ctx,
+        "needt_admin_reschedule_preview",
+        { excluded: args.exclude?.length ?? 0 },
+        () => getAdminReschedulePreview(args.exclude)
       ),
   }),
   defineAdminTool({
