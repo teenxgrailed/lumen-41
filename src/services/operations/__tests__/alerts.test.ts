@@ -55,6 +55,15 @@ describe("raising an operations alert", () => {
     expect(EmailService.sendEmail).not.toHaveBeenCalled();
   });
 
+  it("stays quiet as long as the caller asks", async () => {
+    await raiseOperationsAlert("cron:a", "warning", "a is late", {
+      repeatAfterSeconds: 86_400,
+    });
+    await raiseOperationsAlert("queue:b", "warning", "b is behind");
+
+    expect(redis.set.mock.calls.map((call) => call[3])).toEqual([86_400, 300]);
+  });
+
   it("sends nothing twice while the dedupe window holds", async () => {
     redis.set.mockResolvedValue(null);
 

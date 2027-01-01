@@ -108,30 +108,13 @@ working on the main client until the person reconnects. A grant from the mail
 client is stored as its own `GOOGLE_MAIL` connection row, so it never
 overwrites the same address's calendar tokens.
 
-### Google One Tap
-
-The sign-in and sign-up page also shows Google One Tap (Google Identity
-Services) whenever Google is configured; no extra setting or env var. The page
-reads the public client id from `GET /api/auth/google-client`, Google returns
-an ID token, and the `google-onetap` NextAuth provider verifies it server-side
-(`src/lib/auth/google-id-token.ts`: signature against Google's keys, issuer,
-audience = our client id, expiry, `email_verified`) before signing in by the
-same rules as the button (`src/lib/auth/google-one-tap.ts`).
-
-The token must carry a nonce the server issued (`/api/auth/google-client` sets
-it in a signed httpOnly cookie; a success clears it), so a captured token
-cannot be replayed. Linking an existing account by email (button and One Tap)
-needs the address to be @gmail.com / @googlemail.com or the token to carry `hd`
-(Workspace), and is refused when the account already has another Google
-identity linked.
-
-In the same OAuth client, under **Authorized JavaScript origins**, add
-`https://use.needt.app` (and `http://localhost:3000` for local work). Without
-it Google shows no prompt; the "Continue with Google" button keeps working.
+Linking an existing account to a Google sign-in by email needs the address to
+be @gmail.com / @googlemail.com or a Workspace one (`hd`), and is refused when
+the account already has another Google identity linked.
 
 ## Email code (passwordless, owner decision 14.11.2026)
 
-The main email path on `/auth/signin`, under Google One Tap and the provider
+The main email path on `/auth/signin`, under the provider
 buttons: the person enters an address, we mail a 6-digit code, they type it. A
 new address makes the account the same way. "Use password" opens the old
 email + password form; `?mode=signup` keeps the sign-up copy and the 16+ box.

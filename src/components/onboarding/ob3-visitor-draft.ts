@@ -1,7 +1,7 @@
 /**
  * The `/start` answers of somebody with no account yet, kept in this browser
- * so that a closed tab is not a lost week. Good for 24 hours, like the
- * account's own copy (ob3-owned-draft.ts); making an account removes it.
+ * so that a closed tab is not a lost week. Good for 24 hours from the first
+ * write, like the account's own copy (ob3-owned-draft.ts); making an account removes it.
  * Nothing of it goes to the server.
  */
 import { newDate } from "@/lib/date-utils";
@@ -9,10 +9,7 @@ import {
   type OnboardingAnswers,
   onboardingAnswersSchema,
 } from "@/lib/onboarding/answers";
-import {
-  SETUP_DRAFT_TTL_MS,
-  VISITOR_DRAFT_KEY,
-} from "@/lib/onboarding/setup-drafts";
+import { VISITOR_DRAFT_KEY, draftExpiry } from "@/lib/onboarding/setup-drafts";
 
 export interface VisitorDraft {
   a: OnboardingAnswers;
@@ -27,7 +24,7 @@ export function writeVisitorDraft(draft: VisitorDraft) {
       VISITOR_DRAFT_KEY,
       JSON.stringify({
         ...draft,
-        expires: newDate().getTime() + SETUP_DRAFT_TTL_MS,
+        expires: draftExpiry(VISITOR_DRAFT_KEY),
       })
     );
   } catch {

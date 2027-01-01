@@ -1,7 +1,10 @@
 import { raiseOperationsAlert } from "@/services/operations/alerts";
+import {
+  overdueJobs,
+  periodicStates,
+} from "@/services/operations/periodic-runs";
 import { Queue } from "bullmq";
 
-import { prisma } from "@/lib/prisma";
 import {
   getBugReportSyncQueue,
   getCalendarSyncQueue,
@@ -11,15 +14,6 @@ import {
   getRescheduleQueue,
   getWebhookRenewQueue,
 } from "@/lib/queue/queues";
-
-const CRON_INTERVALS_MS: Record<string, number> = {
-  reschedule: 30 * 60_000,
-  "calendar-sync": 15 * 60_000,
-  "task-reminder-sweep": 60_000,
-  "proactive-nudge-sweep": 15 * 60_000,
-  "calendar-webhook-renewal": 6 * 60 * 60_000,
-  "bug-report-retry": 30 * 60_000,
-};
 
 export function operationsQueues(): Queue[] {
   return [
@@ -69,37 +63,26 @@ export async function collectOperationsHealth(options?: { alert?: boolean }) {
     })
   );
 
-  const cronStates = await prisma.cronState.findMany({
-    orderBy: { id: "asc" },
-  });
-  const cronHealth = cronStates.map((cron) => {
-    const interval =
-      CRON_INTERVALS_MS[cron.id] ??
-      Object.entries(CRON_INTERVALS_MS).find(([key]) =>
-        cron.id.includes(key)
-      )?.[1] ??
-      30 * 60_000;
-    const ageMs = cron.lastSucceededAt
-      ? Date.now() - cron.lastSucceededAt.getTime()
-      : Number.POSITIVE_INFINITY;
-    return {
-      ...cron,
-      expectedIntervalMs: interval,
-      overdue: ageMs > interval * 1.5,
-    };
-  });
+  const cronStates = await periodicStates();
   if (options?.alert) {
     await Promise.all(
-      cronHealth
+      cronStates
         .filter((cron) => cron.overdue)
         .map((cron) =>
+          // A warning (Sentry and the log; a critical one is also mailed), once
+          // a day for as long as the job stays late.
           raiseOperationsAlert(
             `cron:${cron.id}`,
-            "critical",
-            `${cron.id} cron missed its execution window`
+            "warning",
+            `${cron.id} cron missed its execution window`,
+            { repeatAfterSeconds: 24 * 60 * 60 }
           )
         )
     );
   }
-  return { queues: queueMetrics, cronStates: cronHealth };
+  return {
+    queues: queueMetrics,
+    cronStates,
+    overdue: overdueJobs(cronStates),
+  };
 }

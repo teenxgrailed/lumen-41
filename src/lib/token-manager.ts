@@ -32,6 +32,14 @@ interface TokenInfo {
   expiresAt: Date;
 }
 
+/** A refresh that may work later; the stored grant is not known to be dead. */
+export class MicrosoftSignInUnavailableError extends Error {
+  constructor(status: number) {
+    super(`Microsoft sign-in is unavailable right now (HTTP ${status})`);
+    this.name = "MicrosoftSignInUnavailableError";
+  }
+}
+
 export class TokenManager {
   private static instance: TokenManager;
   private constructor() {}
@@ -257,7 +265,21 @@ export class TokenManager {
       });
 
       if (!response.ok) {
-        throw new Error(`Token refresh failed: ${response.statusText}`);
+        const body = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        /* Only these say the grant is gone. Anything else (an outage, our own
+           client secret) must not ask the person to reconnect. */
+        if (
+          ![
+            "invalid_grant",
+            "interaction_required",
+            "consent_required",
+          ].includes(body?.error ?? "")
+        ) {
+          throw new MicrosoftSignInUnavailableError(response.status);
+        }
+        throw new Error(`Token refresh failed: ${body?.error}`);
       }
 
       const data = await response.json();
@@ -285,6 +307,7 @@ export class TokenManager {
         { error: error instanceof Error ? error.message : String(error) },
         LOG_SOURCE
       );
+      if (error instanceof MicrosoftSignInUnavailableError) throw error;
       return null;
     }
   }

@@ -1,7 +1,7 @@
 /**
  * The `/start` answers, kept where a new tab of this browser can read them:
  * the confirmation mail's link opens one. Tied to the account's email and good
- * for 24 hours; sign-out clears it with the rest of the account's
+ * for 24 hours from the first write; sign-out clears it with the rest of the account's
  * localStorage, and writing the week removes it. Nothing of it goes to the
  * server: an unconfirmed address may not be the person's own.
  */
@@ -10,10 +10,7 @@ import {
   type OnboardingAnswers,
   onboardingAnswersSchema,
 } from "@/lib/onboarding/answers";
-import {
-  OWNED_DRAFT_KEY,
-  SETUP_DRAFT_TTL_MS,
-} from "@/lib/onboarding/setup-drafts";
+import { OWNED_DRAFT_KEY, draftExpiry } from "@/lib/onboarding/setup-drafts";
 
 const same = (a: string, b: string) =>
   a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -28,7 +25,10 @@ export function writeOwnedDraft<T extends { a: OnboardingAnswers }>(
       JSON.stringify({
         ...draft,
         email,
-        expires: newDate().getTime() + SETUP_DRAFT_TTL_MS,
+        expires: draftExpiry(
+          OWNED_DRAFT_KEY,
+          (kept) => typeof kept.email === "string" && same(kept.email, email)
+        ),
       })
     );
   } catch {

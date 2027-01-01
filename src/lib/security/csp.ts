@@ -9,8 +9,6 @@
  * - *.sentry.io: the browser SDK's envelopes (instrumentation-client.ts).
  * - NEXT_PUBLIC_COLLABORATION_URL: the page and moodboard collaboration socket.
  * - Google, Microsoft and Apple sign-in, and Creem checkout, as form targets.
- * - accounts.google.com/gsi/*: Google One Tap's script, prompt frame, calls
- *   and stylesheet (src/components/needt3/auth/use-google-one-tap.ts).
  * - budget.needt.app: Needt Budget in its frame on /budget (BUDGET_ORIGIN).
  * Fonts come from next/font, which serves them from 'self'. Images and media
  * are open to any https source because pages, boards and avatars embed them.
@@ -25,11 +23,6 @@ export const CSP_REPORT_PATH = "/api/csp-report";
 
 export const UMAMI_ORIGIN = "https://stats.needt.app";
 export const SENTRY_ORIGIN = "https://*.sentry.io";
-/* Google One Tap (Google Identity Services): the loader script, its prompt
-   iframe, its token and status calls, and its stylesheet. */
-export const GSI_SCRIPT = "https://accounts.google.com/gsi/client";
-export const GSI_PATH = "https://accounts.google.com/gsi/";
-export const GSI_STYLE = "https://accounts.google.com/gsi/style";
 
 const SIGN_IN_ORIGINS = [
   "https://accounts.google.com",
@@ -79,9 +72,8 @@ export function contentSecurityPolicy(
       // React Refresh evaluates code in development only.
       ...(dev ? ["'unsafe-eval'"] : []),
       UMAMI_ORIGIN,
-      GSI_SCRIPT,
     ],
-    "style-src": ["'self'", "'unsafe-inline'", GSI_STYLE],
+    "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:", "https:"],
     "media-src": ["'self'", "data:", "blob:", "https:"],
     "font-src": ["'self'", "data:"],
@@ -89,14 +81,13 @@ export function contentSecurityPolicy(
       "'self'",
       UMAMI_ORIGIN,
       SENTRY_ORIGIN,
-      GSI_PATH,
       ...(collab ? [collab] : []),
       // The dev server's hot-reload socket.
       ...(dev ? ["ws:"] : []),
     ],
     "worker-src": ["'self'", "blob:"],
     // Needt Budget, shown in a frame on /budget (openspec add-budget-module).
-    "frame-src": ["'self'", GSI_PATH, BUDGET_ORIGIN],
+    "frame-src": ["'self'", BUDGET_ORIGIN],
     "manifest-src": ["'self'"],
     "report-uri": [CSP_REPORT_PATH],
   };
