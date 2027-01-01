@@ -63,7 +63,9 @@ export async function GET(request: NextRequest) {
   if ("response" in auth) return auth.response;
   try {
     const accounts = await listMailAccounts(auth.userId);
-    const settings = await imapSettings(auth.userId);
+    const settings = accounts.some((a) => a.provider === MailProvider.IMAP)
+      ? await imapSettings(auth.userId)
+      : new Map<string, never>();
     return NextResponse.json(
       accounts.map((account) => ({
         ...toPublicMailAccount(account),
