@@ -95,7 +95,9 @@ test("a task with a clock stays where the person put it", async ({ page }) => {
   });
   await page.getByRole("button", { name: "Cancel" }).click();
 
-  await planMyDay(page);
+  // The button is off when nothing is left to place, so run the same thing.
+  const run = await page.request.post("/api/ai/plan-day", { data: {} });
+  expect(run.status()).toBe(200);
 
   expect((await stored(user, "Pay the rent"))!.scheduledStart).toEqual(
     before!.scheduledStart
