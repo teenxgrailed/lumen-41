@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { StGlyph } from "../states/StGlyph";
 import { useOfflineQueue } from "../states/useOfflineQueue";
 import { useSyncSource } from "./sync-source";
+import { useHeldInTab } from "./useMutationHealth";
 import { useOnline } from "./useOnline";
 
 function changes(n: number) {
@@ -28,7 +29,14 @@ export function OfflineIndicator() {
 
 function DeskPill() {
   const { queued } = useOfflineQueue();
-  const n = queued && queued > 0 ? queued : 0;
+  const held = useHeldInTab();
+  const n = (queued && queued > 0 ? queued : 0) + held;
+  // Only the worker's queue outlives the tab, so "kept" is said of it alone.
+  const foot = held
+    ? "Keep this tab open until you're back online, or they are lost."
+    : n
+      ? "Kept on this device. These sync on their own when you're back online."
+      : "Changes sync when you're back online. Keep this tab open until then.";
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLSpanElement>(null);
 
@@ -56,11 +64,7 @@ function DeskPill() {
         data-st-offline=""
         aria-expanded={open}
         aria-haspopup="dialog"
-        title={
-          n
-            ? `${changes(n)} will sync when you're back online`
-            : "You're offline — edits still save"
-        }
+        title={foot}
         onClick={() => setOpen((value) => !value)}
       >
         <StGlyph name="cloud-off" size={14} />
@@ -76,10 +80,7 @@ function DeskPill() {
           <div className="st-pop-title">
             {n ? `${changes(n)} waiting` : "Nothing waiting"}
           </div>
-          <div className="st-pop-foot">
-            You can keep working. {n ? "These sync" : "Edits sync"} on their own
-            when you&apos;re back online.
-          </div>
+          <div className="st-pop-foot">{foot}</div>
         </div>
       ) : null}
     </span>

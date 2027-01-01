@@ -1,6 +1,10 @@
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useContext, useSyncExternalStore } from "react";
 
-import { type Mutation, useQueryClient } from "@tanstack/react-query";
+import {
+  type Mutation,
+  QueryClientContext,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 function failedAfterLastSuccess<
   M extends { state: Pick<Mutation["state"], "status" | "submittedAt"> },
@@ -39,4 +43,21 @@ export function useMutationHealth() {
     }
   }, [cache]);
   return { mutating, failedMutations, retry };
+}
+
+/**
+ * Writes waiting for the network in this tab alone. Nothing stores them, so a
+ * reload or a closed tab loses them; only the offline worker's queue and a
+ * document's own draft outlive the page. Zero where there is no query client.
+ */
+export function useHeldInTab() {
+  const cache = useContext(QueryClientContext)?.getMutationCache();
+  return useSyncExternalStore(
+    useCallback(
+      (l: () => void) => cache?.subscribe(l) ?? (() => undefined),
+      [cache]
+    ),
+    () => cache?.getAll().filter((m) => m.state.isPaused).length ?? 0,
+    () => 0
+  );
 }
