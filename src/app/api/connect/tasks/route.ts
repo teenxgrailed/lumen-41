@@ -408,6 +408,7 @@ export async function POST(request: NextRequest) {
   let unscheduled = false;
   try {
     await scheduleAllTasksForUser(userId, {
+      keepPlaced: true,
       workspaceId:
         workspace.dataScope.mode === "workspace"
           ? workspace.workspaceId

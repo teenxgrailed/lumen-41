@@ -205,6 +205,30 @@ function convertDbTaskToTaskWithRelations(
   };
 }
 
+/** The blocks the row holds; the row's own times when the blocks disagree. */
+function placedSpans(task: DbTaskWithRelations) {
+  const { scheduledStart, scheduledEnd } = task;
+  if (!scheduledStart || !scheduledEnd) return [];
+  const blocks = [...(task.scheduledBlocks ?? [])].sort(
+    (a, b) => a.start.getTime() - b.start.getTime()
+  );
+  return blocks[0]?.start.getTime() === scheduledStart.getTime()
+    ? blocks.map(({ start, end, chunkIndex, chunkCount }) => ({
+        start,
+        end,
+        chunkIndex,
+        chunkCount,
+      }))
+    : [
+        {
+          start: scheduledStart,
+          end: scheduledEnd,
+          chunkIndex: 0,
+          chunkCount: 1,
+        },
+      ];
+}
+
 /** The limit a task has beside the day chosen for it; a repeat and a habit have none. */
 function limitBesideDay(task: DbTaskWithRelations): Date | null {
   if (task.habitId || (task.isRecurring && task.recurrenceRule)) return null;
@@ -358,7 +382,7 @@ function summarizeSchedule(result: ScheduleResult) {
  */
 export function scheduleAllTasksForUserDetailed(
   userId: string,
-  options: { workspaceId?: string } = {}
+  options: { workspaceId?: string; keepPlaced?: boolean } = {}
 ): Promise<{ tasks: TaskWithRelations[]; scheduleResult: ScheduleResult }> {
   return withUserScheduleLock(userId, () =>
     scheduleAllTasksForUserLocked(userId, options)
@@ -373,6 +397,8 @@ export interface SchedulePlan {
   movableIds: string[];
   /** Tasks the plan's limit cuts: they lose the time they have. */
   cutIds: string[];
+  /** With `keepPlaced`: tasks left where they are. */
+  keptIds?: string[];
   result: ScheduleResult;
 }
 
@@ -387,6 +413,12 @@ export interface AssumedRun {
 
 export interface PlanOptions {
   workspaceId?: string;
+  /**
+   * A run the person did not ask for: future places that still hold stay
+   * (engine `keepPlaced`). "Plan my day" and schedule-all pressed by hand do
+   * not set it.
+   */
+  keepPlaced?: boolean;
   /** Plan as of this moment instead of the clock. Previews only. */
   now?: Date;
   /** Plan as if this run had been written. Previews only. */
@@ -671,7 +703,9 @@ async function computePlan(userId: string, options: PlanOptions) {
         timeZone
       ),
       wholeDayScheduleId: wholeDayOf(task),
+      ...(options.keepPlaced ? { placed: placedSpans(task) } : {}),
     })),
+    keepPlaced: options.keepPlaced,
     busyBlocks: [
       ...busyEvents.map(
         (event): CalendarBusyBlock => ({
@@ -740,10 +774,22 @@ async function computePlan(userId: string, options: PlanOptions) {
   // day (openspec finish-today-daily-planner, D4).
   const result = await guardActiveDayPlans(userId, timeZone, engineResult, now);
 
+  // A task left where it is is not the run's to write.
+  const kept = new Set(engineResult.keptIds);
   const movableIds = dbTasks
-    .filter((task) => !task.scheduleLocked && !task.isFrozen)
+    .filter(
+      (task) => !task.scheduleLocked && !task.isFrozen && !kept.has(task.id)
+    )
     .map((task) => task.id);
-  return { now, timeZone, dbTasks, movableIds, cutIds, result };
+  return {
+    now,
+    timeZone,
+    dbTasks,
+    movableIds,
+    cutIds,
+    keptIds: engineResult.keptIds,
+    result,
+  };
 }
 
 /** The run `scheduleAllTasksForUser` would make now, returned not written. */
@@ -751,16 +797,14 @@ export async function planScheduleForUser(
   userId: string,
   options: PlanOptions = {}
 ): Promise<SchedulePlan> {
-  const { now, timeZone, movableIds, cutIds, result } = await computePlan(
-    userId,
-    options
-  );
-  return { now, timeZone, movableIds, cutIds, result };
+  const { now, timeZone, movableIds, cutIds, keptIds, result } =
+    await computePlan(userId, options);
+  return { now, timeZone, movableIds, cutIds, keptIds, result };
 }
 
 async function scheduleAllTasksForUserLocked(
   userId: string,
-  options: { workspaceId?: string }
+  options: { workspaceId?: string; keepPlaced?: boolean }
 ): Promise<{ tasks: TaskWithRelations[]; scheduleResult: ScheduleResult }> {
   try {
     logger.info("Starting task scheduling for user", { userId }, LOG_SOURCE);
@@ -947,7 +991,7 @@ async function scheduleAllTasksForUserLocked(
 
 export async function scheduleAllTasksForUser(
   userId: string,
-  options: { workspaceId?: string } = {}
+  options: { workspaceId?: string; keepPlaced?: boolean } = {}
 ): Promise<TaskWithRelations[]> {
   const { tasks } = await scheduleAllTasksForUserDetailed(userId, options);
   return tasks;

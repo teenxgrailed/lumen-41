@@ -31,7 +31,11 @@ export async function POST(request: NextRequest) {
     const run = await createSchedulingRun({
       userId: auth.userId,
       workspaceId,
-      source: SchedulingRunSource.MANUAL,
+      // The client's own run after an edit is not the person's press.
+      source:
+        request.nextUrl.searchParams.get("auto") === "1"
+          ? SchedulingRunSource.TASK_MUTATION
+          : SchedulingRunSource.MANUAL,
       dedupeKey,
     });
 

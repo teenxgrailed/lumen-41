@@ -532,6 +532,7 @@ describe("take", () => {
     });
     expect(out.result.day).toBe("2026-11-23");
     expect(scheduleAllTasksForUser).toHaveBeenCalledWith(OWNER_ID, {
+      keepPlaced: true,
       workspaceId: "ws-1",
     });
     expect(recordActivation).toHaveBeenCalledWith("idea_taken", OWNER_ID, {

@@ -89,7 +89,11 @@ export async function executeSchedulingRun(runId: string) {
     const before = await scheduleSnapshot(run.userId, run.workspaceId);
     const { tasks, scheduleResult } = await scheduleAllTasksForUserDetailed(
       run.userId,
-      { workspaceId: run.workspaceId ?? undefined }
+      {
+        workspaceId: run.workspaceId ?? undefined,
+        // Only the person's own press lays everything out again.
+        keepPlaced: run.source !== SchedulingRunSource.MANUAL,
+      }
     );
     const after = await scheduleSnapshot(run.userId, run.workspaceId);
     let changedTaskCount = 0;

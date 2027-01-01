@@ -427,6 +427,7 @@ export async function updateTaskFields(input: {
   }
 
   await scheduleAllTasksForUser(userId, {
+    keepPlaced: true,
     workspaceId:
       workspace.dataScope.mode === "workspace"
         ? workspace.workspaceId

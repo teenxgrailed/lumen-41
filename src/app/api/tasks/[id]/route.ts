@@ -665,6 +665,7 @@ export async function PUT(
       });
       if (focus.ended) {
         await scheduleAllTasksForUser(userId, {
+          keepPlaced: true,
           workspaceId:
             auth.workspace?.dataScope.mode === "workspace"
               ? auth.workspace.workspaceId

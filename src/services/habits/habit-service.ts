@@ -86,6 +86,7 @@ export async function materializeHabitWeek(
     skipDuplicates: true,
   });
   const result = await scheduleAllTasksForUserDetailed(userId, {
+    keepPlaced: true,
     workspaceId: workspace.workspaceId,
   });
   return {
