@@ -82,12 +82,14 @@ import {
 } from "@/lib/needt3/hooks/task-extras";
 import {
   useCreateTask,
+  usePersonTasks,
   useTask,
   useTaskParts,
   useTrashTask,
   useUpdateTask,
 } from "@/lib/needt3/hooks/tasks";
 import type { V3Task, V3TaskPatch } from "@/lib/needt3/map";
+import { afterChoices } from "@/lib/needt3/other-hours";
 import { placementOf } from "@/lib/needt3/placement";
 import { projectColor } from "@/lib/needt3/project-color";
 import { qk } from "@/lib/needt3/query-keys";
@@ -108,6 +110,7 @@ import { useIsPro } from "../paywall/Pro";
 import { openPaywall } from "../paywall/store";
 import { TaskStageRow } from "../roadmap/TaskStageRow";
 import { useDesignV3 } from "../root/V3Root";
+import { SSelect } from "../settings/kit";
 import { SortableItem, SortableList } from "../sortable/Sortable";
 import { useSortableList } from "../sortable/useSortableList";
 import { ReminderPicker } from "../task/ReminderPicker";
@@ -260,6 +263,7 @@ export function TaskDialog({
   const allLabels = useLabels().data ?? [];
   const createLabel = useCreateLabel();
   const schedules = useWorkSchedules().data ?? [];
+  const allTasks = usePersonTasks().data ?? [];
   const attach = useTaskAttachments(t.id);
   const startFocus = useStartFocus();
 
@@ -1622,6 +1626,26 @@ export function TaskDialog({
                           : "Deadline"}
                       </span>
                     </button>
+                  </div>
+                  <div className="tdc-srow" data-tdc-after="">
+                    <span className="tdc-srow-label">After</span>
+                    <span>
+                      <SSelect
+                        label="Plan after"
+                        width={240}
+                        align="start"
+                        value={t.blockedBy ?? "none"}
+                        options={[
+                          ["none", "Nothing"],
+                          ...afterChoices(allTasks, t.id).map(
+                            (x) => [x.id, x.title] as const
+                          ),
+                        ]}
+                        onChange={(v) =>
+                          emit({ blockedBy: v === "none" ? null : v })
+                        }
+                      />
+                    </span>
                   </div>
                   {schedules.length > 1 ? (
                     <div className="tdc-srow">

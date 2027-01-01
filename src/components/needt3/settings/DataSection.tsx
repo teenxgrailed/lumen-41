@@ -10,6 +10,7 @@ import { useClearSample, useSampleStatus } from "@/lib/needt3/hooks/sample";
 import { useSetPref, useSettings } from "@/lib/needt3/hooks/settings";
 import { notify } from "@/lib/notifications";
 
+import { ArchivedProjectsGroup } from "./ArchivedProjectsGroup";
 import { ImportGroup } from "./ImportGroup";
 import { MemoriesGroup } from "./MemoriesGroup";
 import { useMark } from "./SettingsContext";
@@ -106,6 +107,7 @@ export function DataSection() {
           </SRow>
         </SGroup>
       ) : null}
+      <ArchivedProjectsGroup />
       <ImportGroup />
       <MemoriesGroup />
       <SGroup title="Privacy">

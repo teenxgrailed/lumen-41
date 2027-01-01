@@ -15,6 +15,7 @@ import { useSettings, useUpdateSettings } from "@/lib/needt3/hooks/settings";
 import { type WeekHours, legacyColumns, weekIsValid } from "@/lib/work-week";
 
 import { EnergyCurveRow } from "./EnergyCurveRow";
+import { OtherHoursGroup } from "./OtherHoursGroup";
 import { PersonalDefaults } from "./PersonalDefaults";
 import { useMark } from "./SettingsContext";
 import { WeekHoursRows } from "./WeekHoursRows";
@@ -123,6 +124,7 @@ export function DaySection() {
           />
         </SRow>
       </SGroup>
+      <OtherHoursGroup />
       <PersonalDefaults />
       <SGroup title="Calendar">
         <SRow title="Time format" desc="How times read on the calendar.">

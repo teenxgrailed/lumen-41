@@ -23,6 +23,7 @@ import { useMark } from "../../settings/SettingsContext";
 import { minutes, planningSummary, plansWeekends } from "../../settings/derive";
 import { pkCx } from "../kit";
 import { PhoneEnergyCurveRow } from "./EnergyCurveRow";
+import { PhoneOtherHours } from "./LostGroups";
 import { PhonePersonalDefaults } from "./PersonalDefaults";
 import { WeekRows } from "./WeekRows";
 import { CLOCK_OPTIONS, VIEW_OPTIONS, WEEK_OPTIONS } from "./model";
@@ -111,6 +112,7 @@ export function DayPage() {
           onChange={(v) => save({ timeZone: v })}
         />
       </PsGroup>
+      <PhoneOtherHours />
       <PhonePersonalDefaults />
       <PsGroup
         title="Calendar"

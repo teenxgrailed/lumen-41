@@ -49,12 +49,14 @@ import {
   useWorkSchedules,
 } from "@/lib/needt3/hooks/task-extras";
 import {
+  usePersonTasks,
   useTask,
   useTaskParts,
   useTrashTask,
   useUpdateTask,
 } from "@/lib/needt3/hooks/tasks";
 import type { V3Task, V3TaskPatch } from "@/lib/needt3/map";
+import { afterChoices } from "@/lib/needt3/other-hours";
 import { PLACEMENT_WORD, placementOf } from "@/lib/needt3/placement";
 import { projectColor } from "@/lib/needt3/project-color";
 import { REPEAT_CHOICES, repeatKey, repeatLabel } from "@/lib/needt3/repeat";
@@ -102,7 +104,13 @@ import {
 import { usePkToday } from "./today";
 import { useAutosave } from "./useAutosave";
 
-type SchedPick = "placement" | "chunk" | "fullTime" | "deadline" | "hours";
+type SchedPick =
+  | "placement"
+  | "chunk"
+  | "fullTime"
+  | "deadline"
+  | "hours"
+  | "after";
 
 /** Not in the prototype's extracted strings (its phone sheet has no Repeat). */
 const REPEAT = "Repeat";
@@ -243,6 +251,7 @@ function TaskSheetBody({
     : null;
   const labels = t.labels;
   const defaultHours = schedules.find((s) => s.isDefault) ?? schedules[0];
+  const allTasks = usePersonTasks().data ?? [];
   const hoursName = t.scheduleId
     ? (schedules.find((s) => s.id === t.scheduleId)?.name ?? null)
     : null;
@@ -378,6 +387,29 @@ function TaskSheetBody({
           >
             {FULL_TIME_LABEL}
           </PovPickRow>
+        </>
+      ),
+    },
+    after: {
+      title: "Plan after",
+      body: (
+        <>
+          <PovPickRow
+            on={!t.blockedBy}
+            onClick={() => choose({ blockedBy: null })}
+          >
+            Nothing
+          </PovPickRow>
+          {afterChoices(allTasks, t.id).map((x) => (
+            <PovPickRow
+              key={x.id}
+              on={t.blockedBy === x.id}
+              onClick={() => choose({ blockedBy: x.id })}
+              data={{ "data-pov-pick-opt": x.id }}
+            >
+              {x.title}
+            </PovPickRow>
+          ))}
         </>
       ),
     },
@@ -858,6 +890,12 @@ function TaskSheetBody({
                   ? `${t.hardDeadline ? `${copy.hard} ` : ""}${dueWords(t.deadline, today)}`
                   : copy.none,
                 !t.deadline
+              )}
+              {schedRow(
+                "after",
+                "After",
+                allTasks.find((x) => x.id === t.blockedBy)?.title ?? "Nothing",
+                !t.blockedBy
               )}
               {schedules.length > 1
                 ? schedRow(
