@@ -14,6 +14,14 @@ const imports = (f: string) =>
 const whole = imports("v3-entry.css").flatMap((f) =>
   f === "v3/index.css" ? imports(f).map((x) => `v3/${x}`) : [f]
 );
+/** Every class a set of sheets names. */
+const named = (files: string[]) =>
+  new Set(
+    files.flatMap((f) =>
+      [...read(f).matchAll(/\.([a-zA-Z][\w-]*)/g)].map((m) => m[1])
+    )
+  );
+
 const ENTRIES: [string, string[]][] = [
   [
     "onboarding-entry.css",
@@ -55,8 +63,8 @@ describe.each(ENTRIES)("%s", (entry, files) => {
   });
 
   it("holds every sheet that styles a class of its pages", () => {
-    const css = part.map(read).join("\n");
-    const everywhere = whole.map(read).join("\n");
+    const everywhere = named(whole);
+    const here = named(part);
     const classes = new Set(
       files.flatMap((f) =>
         [
@@ -66,11 +74,9 @@ describe.each(ENTRIES)("%s", (entry, files) => {
         ].flatMap((m) => (m[1] ?? m[2]).trim().split(/\s+/))
       )
     );
-    const named = (c: string, sheet: string) =>
-      new RegExp(`\\.${c}(?![\\w-])`).test(sheet);
     expect(classes.size).toBeGreaterThan(10);
     expect(
-      [...classes].filter((c) => named(c, everywhere) && !named(c, css))
+      [...classes].filter((c) => everywhere.has(c) && !here.has(c))
     ).toEqual([]);
   });
 });
