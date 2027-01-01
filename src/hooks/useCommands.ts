@@ -2,8 +2,6 @@ import { useEffect, useMemo } from "react";
 
 import { usePathname, useRouter } from "next/navigation";
 
-import { newDate } from "@/lib/date-utils";
-import { logger } from "@/lib/logger";
 import { useCalendarCommands } from "@/lib/commands/groups/calendar";
 import { useFocusCommands } from "@/lib/commands/groups/focus";
 import { useNavigationCommands } from "@/lib/commands/groups/navigation";
@@ -12,6 +10,8 @@ import { useSystemCommands } from "@/lib/commands/groups/system";
 import { useTaskCommands } from "@/lib/commands/groups/tasks";
 import { commandRegistry } from "@/lib/commands/registry";
 import { Command } from "@/lib/commands/types";
+import { newDate } from "@/lib/date-utils";
+import { logger } from "@/lib/logger";
 
 const LOG_SOURCE = "useCommands";
 
