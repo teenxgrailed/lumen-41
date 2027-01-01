@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://needt.app/blog/ai-assistant-calendar-mcp/</loc><lastmod>2027-01-01T01:28:55+01:00</lastmod></url>
+  <url><loc>https://needt.app/blog/ai-assistant-calendar-mcp/</loc><lastmod>2027-01-01T01:49:49+01:00</lastmod></url>
   <url><loc>https://needt.app/blog/five-tabs-one-plan/</loc><lastmod>2026-10-13T02:15:34+02:00</lastmod></url>
   <url><loc>https://needt.app/blog/</loc><lastmod>2026-10-13T02:15:34+02:00</lastmod></url>
   <url><loc>https://needt.app/blog/plan-your-day-in-five-minutes/</loc><lastmod>2026-12-31T22:46:43+01:00</lastmod></url>
@@ -38,23 +38,23 @@
   <url><loc>https://needt.app/glossary/pomodoro-technique/</loc><lastmod>2026-10-13T02:15:34+02:00</lastmod></url>
   <url><loc>https://needt.app/glossary/task-batching/</loc><lastmod>2026-10-13T02:15:34+02:00</lastmod></url>
   <url><loc>https://needt.app/glossary/timeboxing/</loc><lastmod>2026-12-31T22:46:43+01:00</lastmod></url>
-  <url><loc>https://needt.app/help/</loc><lastmod>2027-01-01T01:28:55+01:00</lastmod></url>
-  <url><loc>https://needt.app/</loc><lastmod>2026-12-30T18:20:02+01:00</lastmod></url>
-  <url><loc>https://needt.app/integrations/chatgpt/</loc><lastmod>2027-01-01T01:28:55+01:00</lastmod></url>
-  <url><loc>https://needt.app/integrations/claude/</loc><lastmod>2027-01-01T01:28:55+01:00</lastmod></url>
+  <url><loc>https://needt.app/help/</loc><lastmod>2027-01-01T01:49:49+01:00</lastmod></url>
+  <url><loc>https://needt.app/</loc><lastmod>2027-01-01T04:18:54+01:00</lastmod></url>
+  <url><loc>https://needt.app/integrations/chatgpt/</loc><lastmod>2027-01-01T01:49:49+01:00</lastmod></url>
+  <url><loc>https://needt.app/integrations/claude/</loc><lastmod>2027-01-01T01:49:49+01:00</lastmod></url>
   <url><loc>https://needt.app/integrations/gmail/</loc><lastmod>2026-10-28T13:55:50+01:00</lastmod></url>
   <url><loc>https://needt.app/integrations/google-calendar/</loc><lastmod>2026-12-31T22:46:43+01:00</lastmod></url>
   <url><loc>https://needt.app/integrations/icloud-calendar/</loc><lastmod>2026-12-31T22:46:43+01:00</lastmod></url>
-  <url><loc>https://needt.app/integrations/</loc><lastmod>2027-01-01T01:28:55+01:00</lastmod></url>
+  <url><loc>https://needt.app/integrations/</loc><lastmod>2027-01-01T01:49:49+01:00</lastmod></url>
   <url><loc>https://needt.app/integrations/notion/</loc><lastmod>2026-11-19T13:34:51+01:00</lastmod></url>
   <url><loc>https://needt.app/integrations/outlook-calendar/</loc><lastmod>2026-12-31T22:46:43+01:00</lastmod></url>
   <url><loc>https://needt.app/integrations/todoist/</loc><lastmod>2026-10-18T16:45:26+02:00</lastmod></url>
   <url><loc>https://needt.app/learn/auto-scheduling/</loc><lastmod>2026-12-31T22:46:43+01:00</lastmod></url>
-  <url><loc>https://needt.app/learn/claude-morning-plan-prompt/</loc><lastmod>2027-01-01T01:26:50+01:00</lastmod></url>
-  <url><loc>https://needt.app/learn/claude-scheduled-task-not-working/</loc><lastmod>2027-01-01T01:26:50+01:00</lastmod></url>
-  <url><loc>https://needt.app/learn/connect-claude-to-your-calendar/</loc><lastmod>2027-01-01T01:28:55+01:00</lastmod></url>
+  <url><loc>https://needt.app/learn/claude-morning-plan-prompt/</loc><lastmod>2027-01-01T01:49:49+01:00</lastmod></url>
+  <url><loc>https://needt.app/learn/claude-scheduled-task-not-working/</loc><lastmod>2027-01-01T01:49:49+01:00</lastmod></url>
+  <url><loc>https://needt.app/learn/connect-claude-to-your-calendar/</loc><lastmod>2027-01-01T01:49:49+01:00</lastmod></url>
   <url><loc>https://needt.app/learn/content-calendar-workflow/</loc><lastmod>2026-12-31T22:46:43+01:00</lastmod></url>
-  <url><loc>https://needt.app/learn/getting-started/</loc><lastmod>2027-01-01T01:28:55+01:00</lastmod></url>
+  <url><loc>https://needt.app/learn/getting-started/</loc><lastmod>2027-01-01T01:49:49+01:00</lastmod></url>
   <url><loc>https://needt.app/learn/</loc><lastmod>2026-12-31T21:48:11+01:00</lastmod></url>
   <url><loc>https://needt.app/learn/make-a-moodboard/</loc><lastmod>2026-10-13T02:15:34+02:00</lastmod></url>
   <url><loc>https://needt.app/learn/plan-your-week/</loc><lastmod>2026-12-31T22:46:43+01:00</lastmod></url>
@@ -64,14 +64,14 @@
   <url><loc>https://needt.app/learn/weekly-review/</loc><lastmod>2026-10-13T02:15:34+02:00</lastmod></url>
   <url><loc>https://needt.app/pricing/</loc><lastmod>2026-12-31T21:19:52+01:00</lastmod></url>
   <url><loc>https://needt.app/resources/api/</loc><lastmod>2026-12-31T21:19:52+01:00</lastmod></url>
-  <url><loc>https://needt.app/resources/</loc><lastmod>2027-01-01T01:28:55+01:00</lastmod></url>
-  <url><loc>https://needt.app/resources/mcp/chatgpt/</loc><lastmod>2027-01-01T01:28:55+01:00</lastmod></url>
-  <url><loc>https://needt.app/resources/mcp/claude-code/</loc><lastmod>2027-01-01T01:26:50+01:00</lastmod></url>
-  <url><loc>https://needt.app/resources/mcp/claude/</loc><lastmod>2027-01-01T01:26:50+01:00</lastmod></url>
+  <url><loc>https://needt.app/resources/</loc><lastmod>2027-01-01T01:49:49+01:00</lastmod></url>
+  <url><loc>https://needt.app/resources/mcp/chatgpt/</loc><lastmod>2027-01-01T01:49:49+01:00</lastmod></url>
+  <url><loc>https://needt.app/resources/mcp/claude-code/</loc><lastmod>2027-01-01T01:49:49+01:00</lastmod></url>
+  <url><loc>https://needt.app/resources/mcp/claude/</loc><lastmod>2027-01-01T01:49:49+01:00</lastmod></url>
   <url><loc>https://needt.app/resources/mcp/codex/</loc><lastmod>2026-12-31T21:19:52+01:00</lastmod></url>
   <url><loc>https://needt.app/resources/mcp/cursor/</loc><lastmod>2026-12-31T21:19:52+01:00</lastmod></url>
   <url><loc>https://needt.app/resources/mcp/gemini/</loc><lastmod>2026-12-31T21:19:52+01:00</lastmod></url>
-  <url><loc>https://needt.app/resources/mcp/</loc><lastmod>2027-01-01T01:26:50+01:00</lastmod></url>
+  <url><loc>https://needt.app/resources/mcp/</loc><lastmod>2027-01-01T01:49:49+01:00</lastmod></url>
   <url><loc>https://needt.app/resources/mcp/other/</loc><lastmod>2026-12-31T21:19:52+01:00</lastmod></url>
   <url><loc>https://needt.app/resources/mcp/raycast/</loc><lastmod>2026-12-31T21:19:52+01:00</lastmod></url>
   <url><loc>https://needt.app/resources/mcp/vscode/</loc><lastmod>2026-12-31T21:19:52+01:00</lastmod></url>
@@ -94,7 +94,7 @@
   <url><loc>https://needt.app/templates/weekly-planner/</loc><lastmod>2026-12-31T22:46:43+01:00</lastmod></url>
   <url><loc>https://needt.app/templates/weekly-review/</loc><lastmod>2026-10-13T02:15:34+02:00</lastmod></url>
   <url><loc>https://needt.app/best/</loc><lastmod>2026-12-31T22:32:23+01:00</lastmod></url>
-  <url><loc>https://needt.app/best/ai-planner-apps/</loc><lastmod>2027-01-01T01:28:55+01:00</lastmod></url>
+  <url><loc>https://needt.app/best/ai-planner-apps/</loc><lastmod>2027-01-01T01:49:49+01:00</lastmod></url>
   <url><loc>https://needt.app/best/time-blocking-apps/</loc><lastmod>2026-12-31T22:32:23+01:00</lastmod></url>
   <url><loc>https://needt.app/best/motion-alternatives/</loc><lastmod>2026-12-31T22:32:23+01:00</lastmod></url>
   <url><loc>https://needt.app/best/adhd-planner-apps/</loc><lastmod>2026-12-31T22:32:23+01:00</lastmod></url>
@@ -103,5 +103,5 @@
   <url><loc>https://needt.app/agents/</loc><lastmod>2026-12-31T23:56:24+01:00</lastmod></url>
   <url><loc>https://needt.app/budget/</loc><lastmod>2026-10-28T13:55:50+01:00</lastmod></url>
   <url><loc>https://needt.app/students/</loc><lastmod>2026-11-19T13:34:51+01:00</lastmod></url>
-  <url><loc>https://needt.app/features/</loc><lastmod>2027-01-01T04:30:00+01:00</lastmod></url>
+  <url><loc>https://needt.app/features/</loc><lastmod>2027-01-01T04:18:54+01:00</lastmod></url>
 </urlset>
