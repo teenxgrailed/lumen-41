@@ -98,6 +98,35 @@ it("reaches the worker and stays on screen", async () => {
   expect(notify.error).not.toHaveBeenCalled();
 });
 
+it("says what was on screen before the change, and before its Undo", async () => {
+  mount(true, { repeat: null, trashedAt: null });
+  let undo!: () => Promise<void>;
+  await act(async () => {
+    ({ undo } = await update.mutateAsync({ id: "t1", patch: { done: true } }));
+  });
+  await act(undo);
+  const seen = jest
+    .mocked(global.fetch)
+    .mock.calls.map(([, init]) => JSON.parse(String(init?.body)).seen.fields);
+  expect(seen).toEqual([{ done: false }, { done: true }]);
+});
+
+it("says what the row read last showed", async () => {
+  mount(true, { estimatedMinutes: 60 });
+  client.setQueryData(qk.task("t1"), {
+    ...row(),
+    estimatedMinutes: 30,
+    updatedAt: "2026-12-31T10:00:00.000Z",
+  });
+  await act(async () => {
+    await update.mutateAsync({ id: "t1", patch: { estimatedMinutes: 45 } });
+  });
+  const [, init] = jest.mocked(global.fetch).mock.calls[0];
+  expect(JSON.parse(String(init?.body)).seen.fields).toEqual({
+    estimatedMinutes: 60,
+  });
+});
+
 it("a refusal still puts the row back and says so", async () => {
   answer.mockReturnValue({
     status: 503,

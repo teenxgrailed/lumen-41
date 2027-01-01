@@ -479,15 +479,13 @@ async function queueWhenOffline(request) {
       headers.set("x-workspace-id", scope.workspaceId);
     }
   }
-  if (isTask && scope) {
-    // What was kept for this task goes first, so this one follows it.
-    if (await isWaiting(scope, request.url).catch(() => false))
-      await flushQueue().catch(() => undefined);
-    const revision = ownRevisions.get(
-      `${request.url} ${headers.get("if-match")}`
-    );
-    if (revision) headers.set("if-match", revision);
-  }
+  // What was kept for this task goes first, so this one follows it.
+  if (
+    isTask &&
+    scope &&
+    (await isWaiting(scope, request.url).catch(() => false))
+  )
+    await flushQueue().catch(() => undefined);
   const scopedRequest = new Request(request, { headers });
   try {
     return await fetch(scopedRequest.clone());
@@ -587,9 +585,8 @@ async function sendQueue(signal) {
         signal,
       });
       if (response.status >= 200 && response.status < 300) {
-        const saved = parseJson(await response.text());
         if (signal.aborted) return;
-        await settleItem(db, item, saved?.updatedAt);
+        await deleteItem(db, STORE_QUEUE, item.id);
         continue;
       }
       const responseBody =
@@ -635,7 +632,6 @@ async function updateQueueItem(db, item, patch) {
 
 async function clearOfflineData() {
   activeScope = null;
-  ownRevisions.clear();
   sendingStop?.abort();
   await sending?.catch(() => undefined);
   const keys = await caches.keys();
@@ -677,10 +673,10 @@ function decodeTitle(title) {
 async function dropRefused() {
   await restoreActiveScope();
   if (!activeScope) return;
-  const { key } = activeScope;
+  const { userId } = activeScope;
   const db = await openDb();
   for (const item of await getAll(db, STORE_QUEUE))
-    if (item.scopeKey === key && isRefusedEdit(item))
+    if (item.userId === userId && isRefusedEdit(item))
       await deleteItem(db, STORE_QUEUE, item.id);
   await broadcastQueueState();
 }
@@ -696,9 +692,8 @@ async function waitingCount() {
 async function broadcastQueueState() {
   if (!activeScope) return;
   const db = await openDb();
-  const items = (await getAll(db, STORE_QUEUE)).filter(
-    (item) => item.scopeKey === activeScope.key
-  );
+  const all = await getAll(db, STORE_QUEUE);
+  const items = all.filter((item) => item.scopeKey === activeScope.key);
   const priority = [
     "conflict",
     "sign_in_required",
@@ -719,7 +714,11 @@ async function broadcastQueueState() {
     scopeKey: activeScope.key,
     state: state || "idle",
     count: items.length,
-    refused: items.filter(isRefusedEdit).map((item) => decodeTitle(item.title)),
+    // Told whichever workspace is open: the person may not go back to that one.
+    refused: all
+      .filter((item) => item.userId === activeScope.userId)
+      .filter(isRefusedEdit)
+      .map((item) => decodeTitle(item.title)),
   });
 }
 
@@ -779,42 +778,6 @@ function claimNextItem(db, userId, aside) {
       if (!next) return done(null);
       const claimed = { ...next, status: "syncing", updatedAt: Date.now() };
       store.put(claimed).onsuccess = () => done(claimed);
-    };
-  });
-}
-
-/**
- * Revisions this device's own writes have moved on, "<address> <before>" to
- * after. A change made from the one before follows the write, it does not
- * clash with it. Somebody else's write is not here, so it still does.
- */
-const ownRevisions = new Map();
-
-/** The item is saved: it goes, and what was made on top of it follows on. */
-function settleItem(db, item, updatedAt) {
-  const from = item.baseRevision;
-  const to = TASK_PATH.test(new URL(item.url).pathname) ? updatedAt : null;
-  if (from && to) ownRevisions.set(`${item.url} ${from}`, to);
-  return inQueue(db, (store, done) => {
-    const all = store.getAll();
-    all.onsuccess = () => {
-      if (from && to)
-        for (const next of all.result)
-          if (
-            next.id !== item.id &&
-            next.scopeKey === item.scopeKey &&
-            next.url === item.url &&
-            next.baseRevision === from
-          )
-            store.put({
-              ...next,
-              baseRevision: to,
-              headers: next.headers.map(([name, value]) => [
-                name,
-                name === "if-match" ? to : value,
-              ]),
-            });
-      store.delete(item.id).onsuccess = () => done();
     };
   });
 }

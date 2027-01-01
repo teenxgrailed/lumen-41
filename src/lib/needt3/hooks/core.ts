@@ -130,6 +130,8 @@ export interface UndoableMutationOptions<V, R> {
   scope: QueryKey | readonly QueryKey[];
   /** What the change is called in an error message: "move the task". */
   label: string;
+  /** Adds to the variables what only the cache before the change knows. */
+  prepare?: (qc: QueryClient, vars: V) => V;
   /** Writes the expected result into the cache before the request. */
   optimistic?: (qc: QueryClient, vars: V) => void;
   request: (vars: V) => Promise<R>;
@@ -221,6 +223,7 @@ export function useUndoableMutation<V, R>(opts: UndoableMutationOptions<V, R>) {
   const {
     scope,
     label,
+    prepare,
     optimistic,
     request,
     inverse,
@@ -232,10 +235,11 @@ export function useUndoableMutation<V, R>(opts: UndoableMutationOptions<V, R>) {
   } = opts;
 
   const run = useCallback(
-    async (vars: V): Promise<Undoable<R>> => {
+    async (given: V): Promise<Undoable<R>> => {
       const keys = scopes(scope);
       await Promise.all(keys.map((k) => qc.cancelQueries({ queryKey: k })));
       const snapshot = keys.flatMap((k) => qc.getQueriesData({ queryKey: k }));
+      const vars = prepare ? prepare(qc, given) : given;
       let back = inverse && !inverseFromResult ? inverse(qc, vars) : null;
       optimistic?.(qc, vars);
       try {
@@ -278,6 +282,7 @@ export function useUndoableMutation<V, R>(opts: UndoableMutationOptions<V, R>) {
       qc,
       scope,
       label,
+      prepare,
       optimistic,
       request,
       inverse,

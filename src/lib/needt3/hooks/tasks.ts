@@ -30,6 +30,7 @@ import {
   withoutPlacement,
 } from "@/lib/needt3/placement";
 import { type TaskFilter, qk } from "@/lib/needt3/query-keys";
+import { type SeenBefore, seenBefore } from "@/lib/needt3/seen-before";
 import { serialByKey } from "@/lib/needt3/serial";
 import { tickClosesTask } from "@/lib/needt3/steps";
 import {
@@ -111,6 +112,8 @@ export function useTask(id: string | null | undefined) {
 interface UpdateVars {
   id: string;
   patch: V3TaskPatch;
+  /** Filled in by the hook: the fields of `patch` as they were on screen. */
+  seen?: SeenBefore;
 }
 
 /**
@@ -191,6 +194,16 @@ export function useUpdateTask() {
       keeps: keepsOffline,
       result: (qc, { id }) => cachedTask(qc, id)!,
     },
+    prepare: (qc, vars) => {
+      // The row read last: the other may be left from an earlier visit.
+      const [task] = [
+        findListItem<V3Task>(qc, TASKS, vars.id),
+        qc.getQueryData<V3Task>(qk.task(vars.id)),
+      ]
+        .filter((row) => row !== undefined)
+        .sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
+      return task ? { ...vars, seen: seenBefore(task, vars.patch, tz) } : vars;
+    },
     inverse: (qc, { id, patch }) => {
       const cur = findListItem<V3Task>(qc, TASKS, id);
       return cur ? { id, patch: previousFields(cur, patch) } : null;
@@ -204,7 +217,7 @@ export function useUpdateTask() {
     /* Writes to one task go one at a time, and each reads the revision
        only after the previous PUT has stored its own — two in flight would
        send the same If-Match and the second would 409. */
-    request: ({ id, patch }) =>
+    request: ({ id, patch, seen }) =>
       serialByKey(`task:${id}`, async () => {
         const held =
           findListItem<V3Task>(qc, TASKS, id) ??
@@ -212,7 +225,11 @@ export function useUpdateTask() {
         const raw = await sendJson<ApiTask & RecurringAlreadyDoneBody>(
           `/api/tasks/${id}`,
           "PUT",
-          taskPatchToApi(patch, tz),
+          {
+            ...taskPatchToApi(patch, tz),
+            // Read only for writes the offline worker stamps.
+            ...(offlineWorkerRuns() && seen ? { seen } : {}),
+          },
           {
             ...revisionHeader(held?.updatedAt),
             ...(offlineWorkerRuns() && keepsOffline(qc, { id, patch })

@@ -2,18 +2,19 @@ import { ORIGIN, bootWorker } from "./sw-sandbox";
 
 /*
  * What the worker does with changes made without a network. The fake server
- * keeps one revision per task, refuses a write that starts from an older one
- * and answers a repeated key without writing again, as the task route does.
+ * refuses a change to a field that somebody else has changed since the person
+ * saw it, and answers a repeated key without writing again, as the task route
+ * does. The fake page sends what it shows, and is never refreshed.
  */
 type Row = Record<string, unknown>;
 
 function setup() {
   const net = { online: false, losesAnswers: false };
-  const revisions: Record<string, string> = {};
+  const page: Record<string, Row> = {};
   const tasks: Record<string, Row> = {};
   const answers: string[] = [];
   const broken: Record<string, number> = {};
-  const done = new Map<string, string>();
+  const done = new Set<string>();
   let duringSend: (() => Promise<unknown>) | null = null;
   const network = async (request: Request) => {
     if (!net.online) throw new TypeError("Failed to fetch");
@@ -29,15 +30,13 @@ function setup() {
       return new Response(JSON.stringify(value), { status });
     };
     if (broken[id]) return json(broken[id], {});
-    if (done.has(key)) return json(202, { updatedAt: done.get(key) });
-    const revision = (revisions[id] ??= "r1");
-    const from = request.headers.get("if-match");
-    const stamped = request.headers.has("x-needt-offline-scope");
-    if (stamped && from !== revision) return json(409, {});
-    tasks[id] = { ...tasks[id], ...body };
-    revisions[id] = `${revision}+`;
-    done.set(key, revisions[id]);
-    return json(200, { updatedAt: revisions[id] });
+    if (done.has(key)) return json(202, {});
+    const { seen, ...patch } = body as { seen: Row } & Row;
+    if (Object.keys(patch).some((k) => tasks[id]?.[k] !== seen[k]))
+      return json(409, {});
+    tasks[id] = { ...tasks[id], ...patch };
+    done.add(key);
+    return json(200, {});
   };
   const sw = bootWorker(network);
   return {
@@ -45,13 +44,18 @@ function setup() {
     network,
     net,
     tasks,
-    revisions,
     answers,
     broken,
     whileSending: (run: () => Promise<unknown>) => (duringSend = run),
-    change: async (id: string, patch: Row, revision?: string) =>
-      (await sw.request(sw.edit(`/api/tasks/${id}`, patch, revision, id)))
-        ?.status,
+    change: async (id: string, patch: Row) => {
+      const shown = page[id] ?? {};
+      const seen = Object.fromEntries(
+        Object.keys(patch).map((key) => [key, shown[key]])
+      );
+      page[id] = { ...shown, ...patch };
+      const edit = sw.edit(`/api/tasks/${id}`, { ...patch, seen }, "r1", id);
+      return (await sw.request(edit))?.status;
+    },
     states: () => sw.queue().map((item) => item.status),
   };
 }
@@ -111,14 +115,42 @@ it("sends what was kept before a change made online", async () => {
   expect(sw.queue()).toEqual([]);
 });
 
+it("sends a third change made before the page was refreshed", async () => {
+  const sw = setup();
+  await sw.signIn();
+  await sw.change("t1", { status: "completed" });
+  await sw.change("t1", { status: "todo" });
+  sw.net.online = true;
+  await sw.sync();
+  sw.net.online = false;
+  await sw.change("t1", { estimatedMinutes: 45 });
+  sw.net.online = true;
+  await sw.sync();
+  expect(sw.queue()).toEqual([]);
+  expect(sw.tasks.t1).toEqual({ status: "todo", estimatedMinutes: 45 });
+});
+
+it("names a refused change whichever workspace is open", async () => {
+  const sw = setup();
+  await sw.signIn("u1", "w1");
+  await sw.change("t1", { status: "completed" });
+  await sw.signIn("u1", "w2");
+  sw.broken.t1 = 404;
+  sw.net.online = true;
+  await sw.sync();
+  expect(sw.told.at(-1)).toMatchObject({ count: 0, refused: ["t1"] });
+  await sw.dropRefused();
+  expect(sw.queue()).toEqual([]);
+});
+
 it("does not follow somebody else's write", async () => {
   const sw = setup();
   await sw.signIn();
   await sw.change("t1", { status: "completed" });
-  sw.revisions.t1 = "theirs";
+  sw.tasks.t1 = { status: "in_progress" };
   sw.net.online = true;
   await sw.sync();
-  expect(sw.tasks.t1).toBeUndefined();
+  expect(sw.tasks.t1).toEqual({ status: "in_progress" });
   expect(sw.states()).toEqual(["conflict"]);
 });
 
@@ -136,7 +168,6 @@ it("keeps a change made after the browser restarted the worker", async () => {
 it("leaves a box ticked in a document to the server", async () => {
   const sw = setup();
   await sw.signIn();
-  sw.revisions.t1 = "r7";
   const box = new Request(`${ORIGIN}/api/tasks/t1`, {
     method: "PUT",
     body: JSON.stringify({ status: "completed" }),
