@@ -1,0 +1,1 @@
+- Adding, changing and deleting events in an iCloud calendar no longer fails because iCloud keeps calendars on a different address from sign-in.

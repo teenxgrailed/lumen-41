@@ -7,8 +7,16 @@ Configure HTTP callers with a timeout above the endpoint's internal budget:
 ```text
 */15 * * * * curl --fail --max-time 60 -H "x-cron-secret: $CRON_SECRET" https://needt.example/api/cron/sync-calendars
 */30 * * * * curl --fail --max-time 60 -H "x-cron-secret: $CRON_SECRET" https://needt.example/api/cron/reschedule
-17 3 * * * curl --fail --max-time 60 -H "x-cron-secret: $CRON_SECRET" -X POST https://needt.example/api/logs/cleanup
 ```
+
+Expired rows need no schedule: the worker removes them daily at 02:30 UTC
+(logs past their retention, expired idempotency records, scheduling runs older
+than 30 days). `POST /api/logs/cleanup` runs the same cleanup by hand. A log
+row's retention is set when it is written: error 30 days, warn 14, info 7,
+debug 3, unless the log settings say otherwise. Before a log row goes it is
+counted in `LogSummary` (day, level, source, kind of message; nothing about a
+person), readable with `needt_admin_logs` kind `summary`. The kinds come from
+`node scripts/generate-log-kinds.mjs`; run it after adding log messages.
 
 The reschedule endpoint has a 45-second application budget, persists its
 pending batch before enqueueing work, processes at most 50 users, and resumes

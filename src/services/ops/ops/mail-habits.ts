@@ -2,6 +2,10 @@ import {
   habitTodayKey,
   setHabitCompletion,
 } from "@/services/habits/habit-service";
+import {
+  occurrenceFollowsHabit,
+  syncHabitSlots,
+} from "@/services/habits/slots";
 import { z } from "zod";
 
 import { recordActivation } from "@/lib/activation-events";
@@ -113,6 +117,17 @@ async function setHabitDay(
       : null,
     // HabitCompletion has no updatedAt, so there is no row version to check.
     touched: [],
+    afterCommit: changed
+      ? [
+          () =>
+            occurrenceFollowsHabit(
+              ctx.userId,
+              outcome.habitId,
+              dateKey,
+              completed
+            ),
+        ]
+      : [],
   };
 }
 
@@ -176,7 +191,10 @@ export const habitArchive = defineOp({
         input: { habitId: habit.id, isActive: habit.isActive },
       },
       touched: [touched("habit", updated, habit)],
-      afterCommit: [publishTasksUpdated(ctx.userId)],
+      afterCommit: [
+        () => syncHabitSlots(ctx.userId, habit.id),
+        publishTasksUpdated(ctx.userId),
+      ],
     };
   },
 });
@@ -205,7 +223,10 @@ export const habitRestore = defineOp({
       before: { archived: true },
       inverse: { op: "habit.archive", input: { habitId: habit.id } },
       touched: [touched("habit", updated, habit)],
-      afterCommit: [publishTasksUpdated(ctx.userId)],
+      afterCommit: [
+        () => syncHabitSlots(ctx.userId, habit.id),
+        publishTasksUpdated(ctx.userId),
+      ],
     };
   },
 });

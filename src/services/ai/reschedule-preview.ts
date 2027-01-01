@@ -335,9 +335,21 @@ export async function restoreSnapshot(
       ...openTaskWhere(),
       id: { in: snapshot.tasks.map((task) => task.id) },
     },
-    select: { id: true },
+    select: {
+      id: true,
+      estLikely: true,
+      estimatedMinutes: true,
+      duration: true,
+    },
   });
   const ownedIds = new Set(ownedTasks.map((task) => task.id));
+  // The scheduler's record of what each place was given for (`keepPlaced`).
+  const estimates = new Map(
+    ownedTasks.map((task) => [
+      task.id,
+      task.estLikely ?? task.estimatedMinutes ?? task.duration ?? 30,
+    ])
+  );
   const tasks = snapshot.tasks.filter((task) => ownedIds.has(task.id));
   const blocks = snapshot.blocks.filter((block) => ownedIds.has(block.taskId));
 
@@ -355,6 +367,7 @@ export async function restoreSnapshot(
               : null,
             scheduledEnd: task.scheduledEnd ? newDate(task.scheduledEnd) : null,
             scheduleScore: task.scheduleScore,
+            placedEstimate: task.scheduledStart ? estimates.get(task.id) : null,
             lastScheduled: task.lastScheduled
               ? newDate(task.lastScheduled)
               : null,

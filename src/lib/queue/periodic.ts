@@ -108,6 +108,15 @@ export const PERIODIC_JOBS: readonly PeriodicJob[] = [
     "sweep-habit-evening",
     { kind: "habit-evening" }
   ),
+  // Habits get the days they miss of the next seven, and a day that is over
+  // leaves the lists. One flag row read while `habit_slots` was never on.
+  job(
+    "habit-slots-sweep",
+    "reminders",
+    every(30 * MINUTE),
+    "sweep-habit-slots",
+    { kind: "habit-slots" }
+  ),
   // The morning and evening touches are due in a 5-minute window of each
   // person's own clock; the sweep decides who is inside it.
   job(
@@ -177,6 +186,14 @@ export const PERIODIC_JOBS: readonly PeriodicJob[] = [
   job("oauth-cleanup-sweep", "oauthCleanup", every(HOUR), "sweep-oauth", {
     kind: "sweep",
   }),
+  // 02:30 UTC: expired logs, idempotency records and old scheduling runs.
+  job(
+    "daily-cleanup",
+    "accountLifecycle",
+    daily("30 2 * * *"),
+    "cleanup-expired-rows",
+    { kind: "cleanup" }
+  ),
   job(
     "account-lifecycle-sweep",
     "accountLifecycle",

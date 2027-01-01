@@ -231,7 +231,10 @@ describe("commitOnboarding", () => {
         where: {
           userId: "user-1",
           isSample: false,
-          OR: [{ source: null }, { source: { not: "onboarding" } }],
+          OR: [
+            { source: null },
+            { source: { notIn: ["onboarding", "habit"] } },
+          ],
         },
       })
     );

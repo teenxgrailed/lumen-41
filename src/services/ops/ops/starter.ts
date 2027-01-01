@@ -1,3 +1,4 @@
+import { syncHabitSlots } from "@/services/habits/slots";
 import { SubscriptionPlan } from "@prisma/client";
 import { z } from "zod";
 
@@ -163,7 +164,13 @@ export const starterCreate = defineOp({
       before: null,
       inverse: { op: "starter.undo", input: created },
       touched: rows,
-      afterCommit: [publishTasksUpdated(ctx.userId), ...effects],
+      afterCommit: [
+        ...created.habitIds.map(
+          (habitId) => () => syncHabitSlots(ctx.userId, habitId)
+        ),
+        publishTasksUpdated(ctx.userId),
+        ...effects,
+      ],
     };
   },
 });
@@ -213,7 +220,13 @@ export const starterUndo = defineOp({
         habits: input.habitIds.length,
       },
       touched: rows,
-      afterCommit: [publishTasksUpdated(ctx.userId), ...effects],
+      afterCommit: [
+        ...input.habitIds.map(
+          (habitId) => () => syncHabitSlots(ctx.userId, habitId)
+        ),
+        publishTasksUpdated(ctx.userId),
+        ...effects,
+      ],
     };
   },
 });

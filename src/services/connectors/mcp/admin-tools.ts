@@ -4,12 +4,13 @@ import { getAdminDelivery } from "@/services/admin/delivery";
 import { listAdminFeatureFlags } from "@/services/admin/feature-flags";
 import { getAdminGrowth } from "@/services/admin/growth";
 import { getAdminHiddenCalendarEvents } from "@/services/admin/hidden-calendar-events";
-import { queryAdminLogs } from "@/services/admin/logs";
+import { queryAdminLogs, queryLogSummary } from "@/services/admin/logs";
 import { getAdminOperations } from "@/services/admin/operations";
 import {
   getAdminOverview,
   getAdminSignupStats,
 } from "@/services/admin/overview";
+import { getAdminReschedulePreview } from "@/services/admin/reschedule-preview";
 import { getAdminSignInMethods } from "@/services/admin/sign-in-methods";
 import { getAdminUnplannedTasks } from "@/services/admin/unplanned-tasks";
 import { getAdminUserDetail, searchAdminUsers } from "@/services/admin/users";
@@ -306,7 +307,7 @@ export const ADMIN_TOOLS: McpTool[] = [
   defineAdminTool({
     name: "needt_admin_unplanned_tasks",
     description:
-      "Admin only, read only. Of the tasks people wrote (or asked an assistant for) since `from`, a UTC day, how many the scheduler looks after (`auto`), have a time set by hand, or have neither and so are never placed (`neverPlaced`), and how many people that touches. `planned` counts the open tasks the scheduler takes now, by how their day is stored. `accounts` counts people with Outlook connected and no calendar from it, with a gap setting that is not read, and with task blocks pushed to their calendar. Sums only: no titles, names, emails or ids. Our own accounts, setup tasks, samples, repeats and synced-in tasks are left out. Needs needt.admin.read.",
+      "Admin only, read only. Of the tasks people wrote (or asked an assistant for) since `from`, a UTC day, how many the scheduler looks after (`auto`), have a time set by hand, or have neither and so are never placed (`neverPlaced`), and how many people that touches. `planned` counts the open tasks the scheduler takes now, by how their day is stored. `accounts` counts people with Outlook connected and no calendar from it, with a gap setting that is not read, and with task blocks pushed to their calendar, and open tasks that wait on each other round a circle. Sums only: no titles, names, emails or ids. Our own accounts, setup tasks, samples, repeats and synced-in tasks are left out. Needs needt.admin.read.",
     annotations: {
       title: "Admin unplanned tasks",
       readOnlyHint: true,
@@ -330,6 +331,47 @@ export const ADMIN_TOOLS: McpTool[] = [
         "needt_admin_unplanned_tasks",
         { from: args.from, excluded: args.exclude?.length ?? 0 },
         () => getAdminUnplannedTasks(args.from, args.exclude)
+      ),
+  }),
+  defineAdminTool({
+    name: "needt_admin_reschedule_preview",
+    description:
+      "Admin only, read only. What planning everybody's tasks again now would change, before it is scheduled to happen: a dry run of the scheduler for each person with auto-schedule settings (our own accounts left out), as sums only. People, people with a change, tasks moved (within an hour, the same day, another day), tasks that would get a time for the first time and tasks that would lose theirs. Also split by people seen in the last 14 days or not and by whether the present start has passed; for tasks still ahead, how many go earlier, later and past their Deadline; why tasks lose their time; and, for active people, how many would move again if the plan were run a second time (same moment and an hour later), by the button and by a run nobody asked for. No names or titles. Nothing is changed. A call plans for at most about 40 seconds: when nextCursor is not null, call again with it and add the sums. Needs needt.admin.read.",
+    annotations: {
+      title: "Admin reschedule preview",
+      readOnlyHint: true,
+      destructiveHint: false,
+      openWorldHint: false,
+    },
+    scopes: adminScopes,
+    input: z
+      .object({
+        exclude: z
+          .array(z.string().min(1).max(64))
+          .max(20)
+          .optional()
+          .describe("User ids to leave out, such as a tester's account."),
+        cursor: z
+          .string()
+          .min(1)
+          .max(64)
+          .optional()
+          .describe("nextCursor of the call before."),
+      })
+      .strict(),
+    invoke: (ctx, args) =>
+      audited(
+        ctx,
+        "needt_admin_reschedule_preview",
+        {
+          excluded: args.exclude?.length ?? 0,
+          continued: Boolean(args.cursor),
+        },
+        () =>
+          getAdminReschedulePreview({
+            exclude: args.exclude,
+            cursor: args.cursor,
+          })
       ),
   }),
   defineAdminTool({
@@ -473,7 +515,7 @@ export const ADMIN_TOOLS: McpTool[] = [
   defineAdminTool({
     name: "needt_admin_logs",
     description:
-      "Admin only, read only. kind app (default): the application log the admin log viewer shows, newest first, filter by level (ERROR, WARN, INFO, DEBUG), source, text and from/to (ISO time); secret-looking metadata keys are dropped. kind audit: the admin audit log (who changed which account, and MCP admin reads). kind jobs: what Operations shows — queue depth, cron state, last good run per source, recent failed scheduling runs, which services are configured. Paged, at most 50 rows. Needs needt.admin.read.",
+      "Admin only, read only. kind app (default): the application log the admin log viewer shows, newest first, filter by level (ERROR, WARN, INFO, DEBUG), source, text and from/to (ISO time); secret-looking metadata keys are dropped. kind audit: the admin audit log (who changed which account, and MCP admin reads). kind jobs: what Operations shows — queue depth, cron state, last good run per source, recent failed scheduling runs, which services are configured. kind summary: what the daily cleanup has removed from the application log, as counts by day, level, source and kind of message (no text about anyone), filter by level, source, from/to. Paged, at most 50 rows. Needs needt.admin.read.",
     annotations: {
       title: "Admin logs",
       readOnlyHint: true,
@@ -483,7 +525,7 @@ export const ADMIN_TOOLS: McpTool[] = [
     scopes: adminScopes,
     input: z
       .object({
-        kind: z.enum(["app", "audit", "jobs"]).optional(),
+        kind: z.enum(["app", "audit", "jobs", "summary"]).optional(),
         level: z.enum(["ERROR", "WARN", "INFO", "DEBUG"]).optional(),
         source: z.string().max(120).optional(),
         search: z.string().max(200).optional(),
@@ -501,6 +543,19 @@ export const ADMIN_TOOLS: McpTool[] = [
         "needt_admin_logs",
         { kind, level: args.level ?? null, page },
         async () => {
+          if (kind === "summary") {
+            return {
+              kind,
+              ...(await queryLogSummary({
+                level: args.level,
+                source: args.source,
+                from: args.from ? newDate(args.from) : undefined,
+                to: args.to ? newDate(args.to) : undefined,
+                page,
+                limit,
+              })),
+            };
+          }
           if (kind === "jobs") {
             const ops = await getAdminOperations();
             return {

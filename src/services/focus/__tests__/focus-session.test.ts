@@ -71,6 +71,7 @@ const row = (over: Record<string, unknown> = {}) => ({
 beforeEach(() => {
   jest.useFakeTimers({ now: NOW });
   jest.clearAllMocks();
+  taskUpdate.mockResolvedValue({ id: "t1", status: "completed" });
   update.mockImplementation(async ({ data }) => ({ ...row(), ...data }));
   create.mockImplementation(async ({ data }) => ({ id: "s9", ...data }));
   // The task is in the caller's workspace unless a test says otherwise.

@@ -10,6 +10,7 @@ import {
   createGoogleOAuthClient,
 } from "@/lib/google";
 import { logger } from "@/lib/logger";
+import { MicrosoftSignInUnavailableError } from "@/lib/microsoft-unavailable";
 import { prisma } from "@/lib/prisma";
 
 import { newDate } from "./date-utils";
@@ -32,11 +33,29 @@ interface TokenInfo {
   expiresAt: Date;
 }
 
-/** A refresh that may work later; the stored grant is not known to be dead. */
-export class MicrosoftSignInUnavailableError extends Error {
-  constructor(status: number) {
-    super(`Microsoft sign-in is unavailable right now (HTTP ${status})`);
-    this.name = "MicrosoftSignInUnavailableError";
+/** Waits before the second and third try of a refresh that may work now. */
+const REFRESH_RETRY_MS = [250, 1_000];
+
+/** Posts the refresh, again after a network failure, throttling or an outage. */
+async function postMicrosoftRefresh(params: URLSearchParams) {
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await fetch(MICROSOFT_GRAPH_AUTH_ENDPOINTS.token, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: params.toString(),
+    }).catch(() => null);
+    const passing =
+      !response || response.status === 429 || response.status >= 500;
+    if (passing && attempt < REFRESH_RETRY_MS.length) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, REFRESH_RETRY_MS[attempt])
+      );
+      continue;
+    }
+    if (!response) throw new MicrosoftSignInUnavailableError();
+    return response;
   }
 }
 
@@ -256,13 +275,7 @@ export class TokenManager {
     });
 
     try {
-      const response = await fetch(MICROSOFT_GRAPH_AUTH_ENDPOINTS.token, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: params.toString(),
-      });
+      const response = await postMicrosoftRefresh(params);
 
       if (!response.ok) {
         const body = (await response.json().catch(() => null)) as {

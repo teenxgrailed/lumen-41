@@ -110,6 +110,7 @@ describe("getAdminUnplannedTasks", () => {
       shortGapIgnored: 2,
       blocksPushed: 2,
       repeatRules: [{ calendar: "LOCAL", events: 3, people: 2 }],
+      dependencyCycles: { tasks: 0, people: 0 },
     });
     expect(prisma.user.count).toHaveBeenCalledWith({
       where: {
