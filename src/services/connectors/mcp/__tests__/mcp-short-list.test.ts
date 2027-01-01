@@ -35,6 +35,10 @@ jest.mock("@/lib/feature-flags", () => ({
   isFeatureEnabled: async () => true,
 }));
 jest.mock("@/services/agent-hub/register", () => ({}));
+// The real one opens a Redis connection and keeps the test run alive.
+jest.mock("@/lib/realtime/publish", () => ({
+  publishRealtimeEventSafe: jest.fn(),
+}));
 jest.mock("@/services/connectors/bearer", () => ({
   ...jest.requireActual("@/services/connectors/bearer"),
   authenticateBearer: jest.fn(),
