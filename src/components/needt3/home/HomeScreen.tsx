@@ -78,6 +78,7 @@ import {
 } from "../starter-game/StarterGameSlot";
 import { EndDayNudge } from "./EndDayNudge";
 import { FirstReplanCard } from "./FirstReplanCard";
+import { FoundUsRow } from "./FoundUsRow";
 import {
   Capped,
   EmptyDay,
@@ -1279,6 +1280,10 @@ function DesktopHome({
                           Add a task
                         </button>
                       ) : null}
+
+                      <FoundUsRow
+                        blocked={reviewShown || nudge.show || finish.open}
+                      />
 
                       {doneToday.length ? (
                         <Fold

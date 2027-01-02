@@ -114,6 +114,15 @@ model User {
   // Overview also treats admins, sandbox accounts and a fixed set of address
   // patterns as internal without this flag (src/services/admin/internal-accounts.ts).
   internal                     Boolean                    @default(false)
+  // "Where did you find Needt?" (src/services/account/found-us.ts). `sourceAsk`
+  // is false for every account made before the question shipped. The row is
+  // shown once (`sourceShownAt`); an answer or Skip sets `sourceAnsweredAt`,
+  // and a skipped one has no choice.
+  sourceAsk                    Boolean                    @default(true)
+  sourceShownAt                DateTime?
+  sourceChoice                 String?
+  sourceText                   String?
+  sourceAnsweredAt             DateTime?
   // When the person confirmed at sign-up that they are 16 or older and accept
   // the Terms and Privacy Policy (audit record). Null for accounts made before
   // the confirmation existed, and for app-provisioned sandbox accounts.

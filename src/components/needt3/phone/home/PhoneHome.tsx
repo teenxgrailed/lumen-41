@@ -55,6 +55,7 @@ import strings from "../../../../../docs/port/prototype/port/strings/en.json";
 import { useStartFocus } from "../../focus/useFocusController";
 import { EndDayNudge } from "../../home/EndDayNudge";
 import { FirstReplanCard } from "../../home/FirstReplanCard";
+import { FoundUsRow } from "../../home/FoundUsRow";
 import {
   DayCount,
   MissedLine,
@@ -1055,6 +1056,7 @@ export function PhoneHome({
               />
             </OverdueRow>
           ) : null}
+          <FoundUsRow blocked={reviewShown || nudge.show || finish.open} />
           {!folded && inboxRows.length ? (
             <PkSection title={copy.V2pHome.inbox}>
               <CappedRows list={inboxRows} render={(t) => row(t)} />

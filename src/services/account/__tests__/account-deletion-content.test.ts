@@ -162,4 +162,12 @@ describe("account deletion of file and waitlist rows", () => {
       where: { email: { equals: "person@example.com", mode: "insensitive" } },
     });
   });
+
+  it("deletes the user row, which is where the found-us answer is stored", async () => {
+    await finalizeAccountDeletion("request-1");
+
+    expect(
+      calls.find((c) => c.model === "user" && c.method === "delete")?.arg
+    ).toEqual({ where: { id: "user-1" } });
+  });
 });

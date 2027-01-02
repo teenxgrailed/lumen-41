@@ -56,6 +56,7 @@ Needt is run by an individual entrepreneur (FOP) registered in Ukraine, not a co
 - If you sign in with Google or Microsoft: your account identifier there and the sign-in tokens it issues, encrypted.
 - When you confirmed your email, when you last signed in, and short-lived records used to re-check your identity before sensitive actions such as deleting your account.
 - Your plan (Free, Pro trial, Pro or Lifetime), its status and dates.
+- If you answer or skip the optional question "Where did you find Needt?", we store your answer (with the short text, if you write one) or the skip, and when it was shown and answered, to learn where people hear about Needt; it is deleted with your account.
 
 ### 3.2 What you create in Needt
 

@@ -330,3 +330,57 @@
 
 /* Weekly review: the three focus fields fill the row. */
 
+/* "Where did you find Needt?": the question and Skip on the first line, the
+   choices on one line under them (they wrap only in a narrow column). */
+.needt-v3 .hd-found {
+  gap: 0 8px;
+  margin: 0;
+  padding: 4px 8px 8px 12px;
+}
+.needt-v3 .hd-found-title {
+  flex: none;
+}
+.needt-v3 .hd-found-skip {
+  margin-left: auto;
+}
+.needt-v3 .hd-found-choices,
+.needt-v3 .hd-found-other {
+  display: flex;
+  order: 1;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+.needt-v3 .hd-found .hd-found-choices > button {
+  padding: 0 6px;
+  font: var(--type-meta);
+}
+.needt-v3 .hd-found-other {
+  gap: 8px;
+  padding-top: 8px;
+}
+.needt-v3 .hd-found-input {
+  flex: 1 1 200px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-ring);
+  color: var(--text-primary);
+  font: var(--type-ui);
+}
+@media (max-width: 700px) {
+  .needt-v3 .hd-found {
+    padding: 8px 10px 10px;
+  }
+  .needt-v3 .hd-found-choices {
+    gap: 8px;
+  }
+  .needt-v3 .hd-found-input {
+    height: 36px;
+    /* iOS zooms into a field under 16px */
+    font-size: 16px;
+  }
+}

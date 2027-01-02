@@ -24,6 +24,11 @@ export function OnboardingResumeProvider({
   );
 }
 
+/** Where the unfinished setup resumes, null when there is none to show. */
+export function useOnboardingResumeHref() {
+  return React.useContext(ResumeContext);
+}
+
 const DISMISS_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 
 /**

@@ -101,6 +101,10 @@ export async function collectAccountExport(userId: string) {
       image: true,
       role: true,
       isActive: true,
+      sourceShownAt: true,
+      sourceChoice: true,
+      sourceText: true,
+      sourceAnsweredAt: true,
       accounts: { select: accountMetadataSelect() },
       workspaceMemberships: {
         select: {

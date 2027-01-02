@@ -1,0 +1,1 @@
+- New accounts are asked once on Home, after setup, "Where did you find Needt?". It can be skipped.
