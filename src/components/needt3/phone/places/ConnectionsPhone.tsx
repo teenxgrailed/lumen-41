@@ -14,6 +14,7 @@ import {
   useInertOutside,
 } from "../../connections/ConnectionsSetup";
 import { GoogleTasksLists } from "../../connections/GoogleTasksLists";
+import { ImapForm } from "../../connections/ImapForm";
 import { refocus } from "../../connections/MoreMenu";
 import {
   CATEGORY_LABEL,
@@ -701,6 +702,25 @@ export function ConnectionsPhone({ c }: { c: ConnectionsController }) {
           <CalDavForm
             onSuccess={c.caldavDone}
             onCancel={() => c.setCaldav(false)}
+          />
+        ) : null}
+      </PkSheet>
+
+      {/* a mailbox of one's own, the same form as on the desktop */}
+      <PkSheet
+        open={!!c.imap}
+        onClose={() => c.setImap(null)}
+        detents={[0.92]}
+        title={c.imap?.account ? strings.imapFixTitle : strings.imapTitle}
+        label={c.imap?.account ? strings.imapFixTitle : strings.imapTitle}
+        className="ppl-acct"
+      >
+        {c.imap ? (
+          <ImapForm
+            address={c.imap.account}
+            settings={c.imap.imap}
+            onSuccess={c.imapDone}
+            onCancel={() => c.setImap(null)}
           />
         ) : null}
       </PkSheet>

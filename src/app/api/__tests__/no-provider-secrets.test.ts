@@ -80,7 +80,7 @@ jest.mock("@/lib/logger", () => ({
 jest.mock("@/lib/prisma", () => ({
   prisma: {
     $transaction: jest.fn(),
-    mailAccount: { upsert: jest.fn() },
+    mailAccount: { upsert: jest.fn(), findMany: jest.fn() },
     systemSettings: { findFirst: jest.fn(), upsert: jest.fn() },
     taskProvider: {
       findMany: jest.fn(),
@@ -125,7 +125,7 @@ const mockLoadMailMessage = jest.mocked(loadMailMessage);
 const mockListMailAccounts = jest.mocked(listMailAccounts);
 const db = prisma as unknown as {
   $transaction: jest.Mock;
-  mailAccount: { upsert: jest.Mock };
+  mailAccount: { upsert: jest.Mock; findMany: jest.Mock };
   systemSettings: { findFirst: jest.Mock; upsert: jest.Mock };
   taskProvider: {
     findMany: jest.Mock;
@@ -329,6 +329,8 @@ describe("API responses never carry provider secrets", () => {
     mockListMailAccounts.mockResolvedValue([
       { ...mailAccount, _count: { messages: 3 } },
     ] as never);
+    // The settings read behind the repair form; these do not decrypt.
+    db.mailAccount.findMany.mockResolvedValue([mailAccount]);
 
     const { status, text, json } = await bodyOf(
       await getMailAccounts(

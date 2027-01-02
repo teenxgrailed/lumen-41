@@ -62,7 +62,8 @@ describe("brand ids", () => {
     expect(catalog.length).toBeGreaterThan(10);
     const missing = [...catalog, ...MAIL_ENTRIES]
       .map((e) => e.slug)
-      .filter((slug) => brandIdFor(slug) === null);
+      // A mailbox over IMAP is no one's product, so it takes the generic tile.
+      .filter((slug) => slug !== "imap-mail" && brandIdFor(slug) === null);
     expect(missing).toEqual([]);
   });
 

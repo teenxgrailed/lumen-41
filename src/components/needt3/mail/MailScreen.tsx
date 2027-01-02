@@ -324,7 +324,8 @@ export function MailScreen({ box }: { box: Mailbox }) {
             const since = acctSince.get(c.key) ?? null;
             const body = (
               <>
-                {mark ? (
+                {mark || c.missing ? (
+                  // No one's mark for "Other mail": the generic tile.
                   <BrandIcon id={mark} size={16} />
                 ) : (
                   <span

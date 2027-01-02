@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import { encryptSecret } from "@/services/ai/encryption";
+import { decryptSecret, encryptSecret } from "@/services/ai/encryption";
 import { assertPublicHost } from "@/services/oauth/safe-fetch";
 import { MailProvider } from "@prisma/client";
 import { ImapFlow } from "imapflow";
@@ -18,6 +18,7 @@ import {
   imapTlsProblem,
   isImapTlsFailure,
 } from "@/lib/mail/imap-tls";
+import type { ImapCredentials } from "@/lib/mail/types";
 import { prisma } from "@/lib/prisma";
 import { enqueueMailSync, ensureMailSyncSchedule } from "@/lib/queue/enqueue";
 
@@ -32,12 +33,45 @@ const imapAccountSchema = z.object({
   password: z.string().min(1),
 });
 
+/**
+ * Server settings of the person's IMAP mailboxes, so repairing a password does
+ * not mean typing them again. The password is left out.
+ */
+async function imapSettings(userId: string) {
+  const rows = await prisma.mailAccount.findMany({
+    where: { userId, provider: MailProvider.IMAP },
+    select: { id: true, encryptedCredentials: true },
+  });
+  const settings = new Map<string, Omit<ImapCredentials, "password">>();
+  for (const row of rows) {
+    try {
+      const stored = decryptSecret(row.encryptedCredentials);
+      if (!stored) continue;
+      const { host, port, secure, username } = JSON.parse(
+        stored
+      ) as ImapCredentials;
+      settings.set(row.id, { host, port, secure, username });
+    } catch {
+      // Unreadable settings: the form starts empty and overwrites them.
+    }
+  }
+  return settings;
+}
+
 export async function GET(request: NextRequest) {
   const auth = await authenticateRequest(request, LOG_SOURCE);
   if ("response" in auth) return auth.response;
   try {
     const accounts = await listMailAccounts(auth.userId);
-    return NextResponse.json(accounts.map(toPublicMailAccount));
+    const settings = accounts.some((a) => a.provider === MailProvider.IMAP)
+      ? await imapSettings(auth.userId)
+      : new Map<string, never>();
+    return NextResponse.json(
+      accounts.map((account) => ({
+        ...toPublicMailAccount(account),
+        ...(settings.has(account.id) && { imap: settings.get(account.id) }),
+      }))
+    );
   } catch (error) {
     return routeErrorResponse(
       error,

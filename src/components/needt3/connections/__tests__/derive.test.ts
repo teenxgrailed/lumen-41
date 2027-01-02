@@ -215,7 +215,7 @@ describe("filterItems / counts", () => {
       filterItems(items, { q: "mail & chat", chip: "all", show: "all" }).map(
         (i) => i.slug
       )
-    ).toEqual(["gmail", "outlook-mail"]);
+    ).toEqual(["gmail", "outlook-mail", "imap-mail"]);
     expect(filterItems(items, { q: "zzz", chip: "all", show: "all" })).toEqual(
       []
     );
@@ -407,6 +407,8 @@ describe("what the server cannot start", () => {
       "outlook-calendar",
       "icloud-calendar",
       "outlook-mail",
+      // IMAP needs nothing set up on the server.
+      "imap-mail",
     ]);
     expect(slugs(true)).toContain("notion");
     expect(slugs(true)).toContain("gmail");

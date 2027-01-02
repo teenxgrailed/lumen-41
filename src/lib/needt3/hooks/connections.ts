@@ -2,6 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 
+import type { ImapSettings } from "@/components/needt3/connections/imap";
+
 import { qk } from "@/lib/needt3/query-keys";
 
 import { fetchJson } from "./core";
@@ -19,6 +21,8 @@ export interface V3Connection {
   accountId: string | null;
   /** When Needt last read this account (ISO), or null: never, or not tracked. */
   lastSync: string | null;
+  /** IMAP mailboxes only: server settings, never the password. */
+  imap?: ImapSettings | null;
 }
 
 interface ApiCalendarAccount {
@@ -37,6 +41,7 @@ interface ApiMailAccount {
   address?: string | null;
   status?: string | null;
   lastSyncAt?: string | null;
+  imap?: ImapSettings | null;
 }
 interface ApiIntegration {
   id: string;
@@ -106,6 +111,7 @@ export function useConnections() {
             detail: failed ? "Needs reconnecting" : null,
             accountId: a.id,
             lastSync: a.lastSyncAt ?? null,
+            imap: a.imap ?? null,
           });
         }
       }

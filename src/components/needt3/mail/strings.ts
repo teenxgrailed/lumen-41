@@ -64,7 +64,8 @@ export const headerCopy = {
   // From line); the line is the phone Mailbox's, so both faces say the same
   noAccountTitle:
     strings["MailScreen.jsx"].MlComposer.no_mail_account_connected,
-  noAccountLine: "Connect Gmail or Outlook and your mail shows up here.",
+  noAccountLine:
+    "Connect Gmail, Outlook or Other mail and your mail shows up here.",
   openConnections: "Open Connections",
   down: (since: string | null) =>
     since

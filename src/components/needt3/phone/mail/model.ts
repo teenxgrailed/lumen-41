@@ -150,7 +150,7 @@ export function emptyFor(opts: {
     return {
       kind: "no-account",
       title: "No mail account connected",
-      line: "Connect Gmail or Outlook and your mail shows up here.",
+      line: "Connect Gmail, Outlook or Other mail and your mail shows up here.",
       cta: "Open Connections",
     };
   return TAB_EMPTY[opts.tab];
