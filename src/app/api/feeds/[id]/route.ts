@@ -6,8 +6,36 @@ import { disableOutlookSubscription } from "@/lib/calendar-webhooks/outlook";
 import { registerCalendarWebhookBestEffort } from "@/lib/calendar-webhooks/register";
 import { logger } from "@/lib/logger";
 import { prisma } from "@/lib/prisma";
+import { enqueueCalendarSync, enqueueReschedule } from "@/lib/queue/enqueue";
 
 const LOG_SOURCE = "calendar-feed-route";
+
+/**
+ * A calendar switched off is not synced, so one switched back on is behind:
+ * read it again (the sync re-plans). Switching it off frees time, so re-plan.
+ * Best effort: the switch is saved either way.
+ */
+async function replanAfterSwitch(
+  userId: string,
+  feed: { id: string; type: string; enabled: boolean }
+) {
+  try {
+    if (feed.enabled && feed.type !== "LOCAL") {
+      await enqueueCalendarSync(feed.id);
+    } else {
+      await enqueueReschedule(userId);
+    }
+  } catch (error) {
+    logger.warn(
+      "Could not queue work after a calendar switch",
+      {
+        feedId: feed.id,
+        error: error instanceof Error ? error.message : String(error),
+      },
+      LOG_SOURCE
+    );
+  }
+}
 
 // Get a specific feed
 export async function GET(
@@ -86,6 +114,9 @@ export async function PATCH(
       await registerCalendarWebhookBestEffort(updated.id, "OUTLOOK");
     } else if (updated.type === "OUTLOOK" && updates.enabled === false) {
       await disableOutlookSubscription(updated.id);
+    }
+    if (updates.enabled !== undefined) {
+      await replanAfterSwitch(userId, updated);
     }
     return NextResponse.json(updated);
   } catch (error) {

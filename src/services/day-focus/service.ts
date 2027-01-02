@@ -216,7 +216,7 @@ async function dayCounts(userId: string, dates: string[], timeZone: string) {
     prisma.calendarEvent.findMany({
       where: {
         start: { gte: first, lt: last },
-        feed: { userId },
+        feed: { userId, enabled: true },
       },
       select: { start: true },
       take: 5000,

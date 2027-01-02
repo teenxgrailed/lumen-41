@@ -401,6 +401,15 @@ export function canChooseLists(
   );
 }
 
+/** A connected calendar account has its calendars to switch on and off. */
+export function canChooseCalendars(
+  item: Pick<CnItem, "kind" | "state" | "accountId">
+) {
+  return (
+    item.kind === "calendar" && item.state === "connected" && !!item.accountId
+  );
+}
+
 /** How a native card disconnects. */
 export function disconnectKind(item: Pick<CnItem, "kind"> & { slug?: string }) {
   return item.kind === "calendar"

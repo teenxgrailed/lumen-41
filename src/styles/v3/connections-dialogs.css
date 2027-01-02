@@ -100,3 +100,37 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* The calendars of one account: a dot, the name, a switch. */
+.needt-v3 .cn-cal-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.needt-v3 .cn-cal-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  min-width: 0;
+}
+.needt-v3 .cn-cal-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--fill-5);
+}
+.needt-v3 .cn-cal-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: var(--type-ui);
+  color: var(--text-primary);
+}
+/* In the phone's account sheet it sits on the inset of the text above it. */
+.needt-v3 .ppl-acct-body > .cn-cals {
+  padding: 0 4px;
+}

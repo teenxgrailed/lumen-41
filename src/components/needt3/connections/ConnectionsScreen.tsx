@@ -29,6 +29,7 @@ import { AiSetup } from "./AiSetup";
 import { AiToolsPanel } from "./AiToolsPanel";
 import { ApiAccess } from "./ApiAccess";
 import { CalDavForm } from "./CalDavForm";
+import { CalendarSources } from "./CalendarSources";
 import { ConnectionsSetup } from "./ConnectionsSetup";
 import { GoogleTasksLists } from "./GoogleTasksLists";
 import { MoreMenu, type MoreMenuItem, refocus } from "./MoreMenu";
@@ -37,6 +38,7 @@ import {
   CATEGORY_LABEL,
   CHIP_LABEL,
   type CnItem,
+  canChooseCalendars,
   canChooseLists,
   canSyncNow,
   chipsOf,
@@ -138,6 +140,7 @@ function Card({
   onDisconnect,
   onSync,
   onLists,
+  onCalendars,
 }: {
   item: CnItem;
   i: number;
@@ -147,6 +150,7 @@ function Card({
   onDisconnect: () => void;
   onSync: () => void;
   onLists: () => void;
+  onCalendars: () => void;
 }) {
   const on = item.state === "connected";
   const down = item.state === "disconnected";
@@ -254,6 +258,16 @@ function Card({
             <FiList size={13} aria-hidden />
             Choose lists
           </button>
+        ) : canChooseCalendars(item) && !busy ? (
+          <button
+            type="button"
+            className="nx-btn nx-btn-secondary nx-btn-sm cn-card-btn-2"
+            data-cn-cals={item.slug}
+            onClick={onCalendars}
+          >
+            <FiList size={13} aria-hidden />
+            {strings.calendarsButton}
+          </button>
         ) : null}
       </div>
     </GlassCard>
@@ -356,6 +370,9 @@ export function ConnectionsScreen({ c: ctl }: { c: ConnectionsController }) {
     openTasksLists,
     closeTasksLists,
     caldavDone,
+    calendars,
+    openCalendars,
+    closeCalendars,
   } = ctl;
 
   const apps = tab === "apps";
@@ -668,6 +685,7 @@ export function ConnectionsScreen({ c: ctl }: { c: ConnectionsController }) {
                             onDisconnect={() => setConfirm(item)}
                             onSync={() => void syncNow(item)}
                             onLists={() => openTasksLists(item)}
+                            onCalendars={() => openCalendars(item)}
                           />
                         ))}
                         {tgShown && tg ? (
@@ -843,6 +861,34 @@ export function ConnectionsScreen({ c: ctl }: { c: ConnectionsController }) {
                 onClick={closeTasksLists}
               >
                 {strings.tasksDone}
+              </button>
+            </div>
+          </>
+        ) : null}
+      </Sheet>
+      <Sheet
+        open={!!calendars}
+        onClose={closeCalendars}
+        title={strings.calendarsButton}
+        scrimClassName="nx-scrim cn-sheet-grid"
+        className="nx-sheet cn-sheet-col"
+        style={{ width: 400 }}
+      >
+        {calendars?.accountId ? (
+          <>
+            <span className="cn-sheet-title">{strings.calendarsButton}</span>
+            <span className="cn-meta">{calendars.account}</span>
+            <CalendarSources accountId={calendars.accountId} />
+            <div className="cn-setup-row-2">
+              <span className="cn-setup-el-2" />
+              <button
+                type="button"
+                className="nx-btn nx-btn-primary"
+                data-cn-cals-done=""
+                autoFocus
+                onClick={closeCalendars}
+              >
+                Done
               </button>
             </div>
           </>

@@ -154,4 +154,30 @@ describe("Google Calendar OAuth callback first sync", () => {
     );
     jest.mocked(prisma.calendarFeed.findFirst).mockResolvedValue(null as never);
   });
+
+  it("signing in again leaves a switched-off calendar off", async () => {
+    process.env.NEXTAUTH_URL = "https://use.needt.app";
+    // The same account keeps its id, so its calendar rows are found again.
+    jest
+      .mocked(prisma.calendarFeed.findFirst)
+      .mockResolvedValue({ id: "feed-off", enabled: false } as never);
+    jest.mocked(prisma.calendarFeed.create).mockClear();
+    const cookie = calendarOAuthStateCookieValue("state-1", "user-1");
+    await GET(
+      new NextRequest(
+        "http://0.0.0.0:3000/api/calendar/google?code=c&state=state-1",
+        {
+          headers: {
+            cookie: `${calendarOAuthStateCookie("google")}=${cookie}`,
+          },
+        }
+      )
+    );
+    // Nothing is created, and the mock has no update: the row stays as it was.
+    expect(prisma.calendarFeed.create).not.toHaveBeenCalled();
+    expect(prisma.calendarFeed.findFirst).toHaveBeenCalledWith({
+      where: expect.objectContaining({ accountId: "acct-1" }),
+    });
+    jest.mocked(prisma.calendarFeed.findFirst).mockResolvedValue(null as never);
+  });
 });
