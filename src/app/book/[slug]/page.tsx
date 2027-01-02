@@ -23,7 +23,7 @@ export default async function PublicBookingPage({
       title: true,
       description: true,
       durationMinutes: true,
-      timeZone: true,
+      bookingHorizonDays: true,
     },
   });
   if (!page) notFound();
@@ -47,7 +47,7 @@ export default async function PublicBookingPage({
             <Clock3 className="h-4 w-4" /> {page.durationMinutes} minutes
           </div>
         </header>
-        <BookingForm slug={page.slug} timeZone={page.timeZone} />
+        <BookingForm slug={page.slug} horizonDays={page.bookingHorizonDays} />
       </div>
     </main>
   );

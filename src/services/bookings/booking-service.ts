@@ -383,6 +383,7 @@ export async function createBooking(input: {
       ...getBookingConfirmationTemplate({
         title: page.title,
         startIso: booking.start.toISOString(),
+        timeZone: input.timeZone,
         cancelUrl: `${process.env.NEXTAUTH_URL ?? ""}/book/cancel/${cancelToken}`,
       }),
     }).catch((error) =>
