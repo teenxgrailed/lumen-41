@@ -40,7 +40,7 @@ jest.mock("@/lib/logger", () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
 
-const GIFT = "/start?step=gift&from=confirm";
+const GIFT = "/start?step=opening&from=confirm";
 
 /** The one user row, as each read of it selects. */
 function account(

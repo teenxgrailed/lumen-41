@@ -141,9 +141,7 @@ test.describe("clean-database first run", () => {
       await page.getByRole("button", { name: "Use password" }).click();
       await page.getByRole("textbox", { name: "Email" }).fill(email);
       /* The card asks for the address first; the password arrives under it. */
-      await page
-        .getByRole("button", { name: "Continue", exact: true })
-        .click();
+      await page.getByRole("button", { name: "Continue", exact: true }).click();
       await page
         .getByRole("textbox", { name: "Password", exact: true })
         .fill(password);
@@ -152,7 +150,7 @@ test.describe("clean-database first run", () => {
         .click();
       await expect(page).toHaveURL(/\/start$/, { timeout: 30_000 });
       await expect(
-        page.getByRole("button", { name: "Get started" })
+        page.getByLabel("One thing you have to do this week")
       ).toBeVisible({ timeout: 30_000 });
 
       const user = await prisma.user.findUniqueOrThrow({

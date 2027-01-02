@@ -5,7 +5,6 @@ import { CONNECT_AI_OFFER } from "@/lib/feature-flags-keys";
 import { logger } from "@/lib/logger";
 import { mcpResourceAliases } from "@/lib/mcp-config";
 import {
-  CONNECT_AI_AFTER_CALENDAR,
   CONNECT_AI_NEXT_OPEN,
   CONNECT_AI_PREF,
   CONNECT_AI_SHOWN,
@@ -55,39 +54,6 @@ async function due(userId: string) {
   const prefs = row?.prefs as Record<string, unknown> | null | undefined;
   if (prefs?.[CONNECT_AI_PREF] === CONNECT_AI_SHOWN) return false;
   return !(await hasConnectedAi(userId));
-}
-
-/**
- * Onboarding has just been written. True: offer now. With a calendar picked
- * the offer waits for Connections, which shows it after that step. `early`:
- * the week was written before the last screens, which may never be reached.
- * Either way the offer is noted, so that closing the page does not lose it.
- * Never fails the end of onboarding.
- */
-export async function planConnectAiOffer(
-  userId: string,
-  {
-    calendarChosen,
-    firstWeek,
-    early = false,
-  }: { calendarChosen: boolean; firstWeek: boolean; early?: boolean }
-): Promise<boolean> {
-  try {
-    if (!firstWeek || !(await due(userId))) return false;
-    const later = calendarChosen && !early;
-    await writeState(
-      userId,
-      later ? CONNECT_AI_AFTER_CALENDAR : CONNECT_AI_NEXT_OPEN
-    );
-    return !calendarChosen;
-  } catch (error) {
-    logger.error(
-      "Could not plan the Connect your AI offer",
-      { error: error instanceof Error ? error.message : String(error) },
-      LOG_SOURCE
-    );
-    return false;
-  }
 }
 
 /**

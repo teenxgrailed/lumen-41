@@ -11,6 +11,7 @@ import {
   addCalendarDays,
   formatInTimeZone,
   fromZonedTime,
+  newDate,
   startOfDayInTimeZone,
 } from "@/lib/date-utils";
 
@@ -116,10 +117,28 @@ export interface PlannedTask {
   /** For each of `targets`: days after `weekStart`, and the part of the day
       that occurrence can have. */
   slots: { offset: number; part: DayPart }[];
+  /** A day or a time the person wrote: kept as it is, outside the engine's
+      say when there is a time. */
+  said?: { day: string; time: string | null } | null;
+}
+
+/** Where a task the person typed stands. */
+export interface OwnPlace {
+  id: string;
+  title: string;
+  minutes: number;
+  /** yyyy-MM-dd in the person's zone. */
+  date: string;
+  /** HH:mm, or null when it did not fit into the week. */
+  time: string | null;
+  /** The person wrote the time themselves. */
+  said: boolean;
 }
 
 export interface WeekPlan {
   tasks: PlannedTask[];
+  /** The tasks the person typed, in the order they were typed. */
+  own: OwnPlace[];
   /** First day of the seven planned, yyyy-MM-dd in the person's zone: next
       Monday, or for a first week the first day with working time left. */
   weekStart: string;
@@ -463,7 +482,48 @@ export function planWeek(input: PlanInput): WeekPlan {
   const freeBefore = days.reduce((sum, d) => sum + freeOf(d), 0);
 
   /* Instances: every repeat is its own task, with a start day that spreads them. */
-  const tasks = planTasks(a);
+  const dateAt = (offset: number) =>
+    formatInTimeZone(
+      addCalendarDays(weekStart, offset, timeZone),
+      timeZone,
+      "yyyy-MM-dd"
+    );
+  /* A time the person wrote is theirs: the block stands there, and the engine
+     plans the rest around it. With no day it is the next such hour. */
+  const said = new Map<string, { day: string; time: string | null }>();
+  for (const t of planTasks(a)) {
+    if (!t.day && !t.time) continue;
+    const at = (day: string) =>
+      fromZonedTime(`${day}T${t.time ?? "00:00"}:00`, timeZone);
+    const todayKey = formatInTimeZone(now, timeZone, "yyyy-MM-dd");
+    const day =
+      t.day ??
+      (at(todayKey) > now
+        ? todayKey
+        : formatInTimeZone(
+            addCalendarDays(now, 1, timeZone),
+            timeZone,
+            "yyyy-MM-dd"
+          ));
+    said.set(t.id, { day, time: t.time ?? null });
+    if (t.time)
+      busy.push({
+        id: `own-${t.id}`,
+        title: t.title,
+        start: at(day),
+        end: newDate(at(day).getTime() + t.minutes * 60_000),
+        source: "calendar",
+      });
+  }
+  const daysAhead = (day: string) =>
+    Math.round(
+      (Date.parse(`${day}T12:00:00Z`) - Date.parse(`${dateAt(0)}T12:00:00Z`)) /
+        (24 * 60 * 60 * 1000)
+    );
+  const tasks = planTasks(a).filter((t) => {
+    const own = said.get(t.id);
+    return !own || (!own.time && daysAhead(own.day) < 7);
+  });
   const ranked = rankedAreas(a);
   const instances: Instance[] = [];
   for (const t of tasks) {
@@ -495,7 +555,9 @@ export function planWeek(input: PlanInput): WeekPlan {
         n,
         k,
         target,
-        offset: offsetOf(target),
+        offset: said.has(t.id)
+          ? Math.max(0, daysAhead(said.get(t.id)!.day))
+          : offsetOf(target),
         pref: t.when || (focusy ? a.focus : ""),
         focusy,
         habit,
@@ -898,8 +960,53 @@ export function planWeek(input: PlanInput): WeekPlan {
     got.slots.push({ offset: i.offset, part });
   }
 
+  for (const t of planTasks(a)) {
+    const own = said.get(t.id);
+    if (!own) continue;
+    const known = taskOut.get(t.id);
+    if (known) known.said = own;
+    else
+      taskOut.set(t.id, {
+        id: t.id,
+        title: t.title,
+        area: t.area,
+        minutes: t.minutes,
+        n: 1,
+        habit: false,
+        kind: areaById(t.area)?.kind ?? "life",
+        part: "",
+        focusy: false,
+        priority: priorityFor(0),
+        targets: [],
+        slots: [{ offset: daysAhead(own.day), part: "" }],
+        said: own,
+      });
+  }
+  const own = a.own.flatMap((o): OwnPlace[] => {
+    const t = taskOut.get(o.id);
+    if (!t) return [];
+    const block = settled.get(`${o.id}~0`)?.[0];
+    return [
+      {
+        id: o.id,
+        title: o.title,
+        minutes: o.minutes,
+        date: t.said?.time
+          ? t.said.day
+          : block
+            ? formatInTimeZone(block.start, timeZone, "yyyy-MM-dd")
+            : (t.said?.day ?? dateAt(t.slots[0]?.offset ?? 0)),
+        time:
+          t.said?.time ??
+          (block ? formatInTimeZone(block.start, timeZone, "HH:mm") : null),
+        said: Boolean(t.said?.time),
+      },
+    ];
+  });
+
   return {
     tasks: [...taskOut.values()],
+    own,
     weekStart: formatInTimeZone(weekStart, timeZone, "yyyy-MM-dd"),
     days: planDays,
     events: eventsInPlay,

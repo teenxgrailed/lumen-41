@@ -1,15 +1,21 @@
-import {
-  claimConnectAiOffer,
-  planConnectAiOffer,
-} from "@/services/onboarding/connect-ai-offer";
 import { WorkspaceKind, WorkspaceRole } from "@prisma/client";
 
 import type { WorkspaceAccess } from "@/lib/auth/workspace-auth";
-import { newDate } from "@/lib/date-utils";
+import {
+  addCalendarDays,
+  formatInTimeZone,
+  fromZonedTime,
+  newDate,
+} from "@/lib/date-utils";
 import { prisma } from "@/lib/prisma";
 
-import { type OnboardingAnswers, startingAnswers } from "../answers";
-import { commitOnboarding } from "../server";
+import {
+  EXAMPLE_PICKS,
+  type OnboardingAnswers,
+  openingAnswers,
+  startingAnswers,
+} from "../answers";
+import { commitOnboarding, previewWeek } from "../server";
 
 /**
  * Real Postgres (the migrations applied): the commit's lock, its one-statement
@@ -165,33 +171,6 @@ describeIntegration("the onboarding commit on Postgres", () => {
     expect(await habitIds(a.userId)).toEqual(habits);
   }, 120_000);
 
-  it("offers the AI screen at the end though the week was written on the gift", async () => {
-    /* What the commit route does with every write. */
-    const write = async (a: Account, value: OnboardingAnswers) => {
-      const result = await commit(a, value);
-      await prisma.user.updateMany({
-        where: { id: a.userId, onboardingCompletedAt: null },
-        data: { onboardingCompletedAt: now },
-      });
-      return planConnectAiOffer(a.userId, {
-        calendarChosen: value.calendars.length > 0,
-        firstWeek: result.firstWeek,
-      });
-    };
-    for (const [label, last] of [
-      ["offer-same", answers],
-      ["offer-changed", other],
-    ] as const) {
-      const a = await account(label);
-      await expect(write(a, answers)).resolves.toBe(true);
-      await expect(write(a, last)).resolves.toBe(true);
-      await expect(claimConnectAiOffer(a.userId)).resolves.toBe(true);
-      // Shown once: writing again never brings it back.
-      await expect(write(a, last)).resolves.toBe(false);
-      await expect(claimConnectAiOffer(a.userId)).resolves.toBe(false);
-    }
-  }, 120_000);
-
   it("writes one week for two commits at the same moment", async () => {
     const a = await account("together");
 
@@ -203,5 +182,98 @@ describeIntegration("the onboarding commit on Postgres", () => {
     expect(two).toEqual(one);
     expect(await taskIds(a.userId)).toHaveLength(one.tasks);
     expect(await habitIds(a.userId)).toHaveLength(one.habits);
+  }, 120_000);
+
+  const TZ = "Europe/Berlin";
+  const inTwoDays = formatInTimeZone(
+    addCalendarDays(now, 2, TZ),
+    TZ,
+    "yyyy-MM-dd"
+  );
+  type Own = OnboardingAnswers["own"][number];
+  const typed = (more: Partial<Own> = {}): OnboardingAnswers => ({
+    ...openingAnswers(),
+    reminders: "5",
+    own: [
+      {
+        id: "own1",
+        area: "home",
+        title: "Call the landlord",
+        minutes: 30,
+        rep: 1,
+        ...more,
+      },
+    ],
+  });
+  const rowsOf = (userId: string) =>
+    prisma.task.findMany({
+      where: { userId, source: "onboarding" },
+      select: {
+        title: true,
+        isSample: true,
+        isAutoScheduled: true,
+        scheduleLocked: true,
+        scheduledStart: true,
+        dueDate: true,
+        availableFrom: true,
+      },
+    });
+  const remindersOf = (userId: string) =>
+    prisma.taskReminder.count({ where: { userId } });
+
+  it("shows a person with no calendar no meetings", async () => {
+    const a = await account("no-calendar");
+    const plan = await previewWeek({
+      answers: typed(),
+      userId: a.userId,
+      timeZone: TZ,
+      now,
+    });
+    expect(plan.events).toEqual([]);
+    expect(plan.calendarName).toBeNull();
+  }, 120_000);
+
+  it("Just the day: a day, no hour, and the next tasks the same way", async () => {
+    const a = await account("day");
+    await commit(a, { ...typed(), timing: "day" });
+    const [task, ...rest] = await rowsOf(a.userId);
+    expect(rest).toEqual([]);
+    expect(task).toMatchObject({
+      isAutoScheduled: false,
+      scheduledStart: null,
+    });
+    expect(task.dueDate).not.toBeNull();
+    expect(task.dueDate).toEqual(task.availableFrom);
+    expect(await remindersOf(a.userId)).toBe(0);
+    expect(await prefsOf(a.userId)).toMatchObject({
+      newTasks: "day",
+      keptPreference: "yes",
+    });
+  }, 120_000);
+
+  it("pins a time the person wrote", async () => {
+    const a = await account("typed-time");
+    await commit(a, typed({ day: inTwoDays, time: "17:00" }));
+    const [task] = await rowsOf(a.userId);
+    expect(task).toMatchObject({
+      isAutoScheduled: false,
+      scheduleLocked: true,
+      scheduledStart: fromZonedTime(`${inTwoDays}T17:00:00`, TZ),
+    });
+    expect(await remindersOf(a.userId)).toBe(1);
+    expect(await prefsOf(a.userId)).not.toHaveProperty("newTasks");
+  }, 120_000);
+
+  it("marks the examples nobody made theirs", async () => {
+    const a = await account("examples");
+    await commit(a, {
+      ...openingAnswers(),
+      areas: ["work", "home", "people"],
+      picks: [...EXAMPLE_PICKS],
+      examples: EXAMPLE_PICKS.slice(0, 2),
+    });
+    const rows = await rowsOf(a.userId);
+    expect(rows).toHaveLength(3);
+    expect(rows.filter((t) => t.isSample)).toHaveLength(2);
   }, 120_000);
 });

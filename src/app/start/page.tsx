@@ -6,11 +6,12 @@ import {
   KeepProPreview,
   OnboardingMap,
 } from "@/components/onboarding/StartPreviews";
-import { EARLY_TAP_SCRIPT } from "@/components/onboarding/ob3-early-tap";
+import { EARLY_LINE_SCRIPT } from "@/components/onboarding/ob3-early-tap";
 import {
   ACCOUNT_STEP_INDEX,
   STEPS3,
   isStep,
+  stepFromAddress,
 } from "@/components/onboarding/ob3-steps";
 import { WhenReady } from "@/components/providers/WorkspaceProvider";
 
@@ -27,7 +28,7 @@ export const metadata = {
 };
 
 /**
- * The 19-screen onboarding. Public: the first half runs before there is an
+ * The six-screen onboarding. Public: the first half runs before there is an
  * account. A signed-in visitor (back from Apple/Google, or someone who already
  * has an account) is carried past the account screens.
  */
@@ -41,7 +42,8 @@ export default async function StartPage({
     state?: string;
   }>;
 }) {
-  const { step, preview, plan, state } = await searchParams;
+  const { step: asked, preview, plan, state } = await searchParams;
+  const step = stepFromAddress(asked);
   // TEMPORARY review page (auth redo, 2026-11-20): the proposed five-step map.
   if (preview === "map") return <OnboardingMap step={step} plan={plan} />;
   // TEMPORARY review page: the Keep Pro card with fixed facts.
@@ -81,9 +83,9 @@ export default async function StartPage({
     return <WhenReady>{flow}</WhenReady>;
   return (
     <>
-      {/* The page is readable before its script runs: a tap on the button in
+      {/* The page is readable before its script runs: what is typed in
           between is kept, and the flow goes on from it. */}
-      <script dangerouslySetInnerHTML={{ __html: EARLY_TAP_SCRIPT }} />
+      <script dangerouslySetInnerHTML={{ __html: EARLY_LINE_SCRIPT }} />
       {flow}
     </>
   );

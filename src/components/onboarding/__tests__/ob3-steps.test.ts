@@ -4,6 +4,7 @@ import {
   PHASES,
   STEPS3,
   clampStepForSession,
+  stepFromAddress,
 } from "../ob3-steps";
 
 describe("clampStepForSession", () => {
@@ -11,22 +12,14 @@ describe("clampStepForSession", () => {
 
   it("stops a visitor without a session on the account screen", () => {
     expect(ACCOUNT_STEP_INDEX).toBe(at("account"));
-    for (const s of [
-      "verify",
-      "gift",
-      "plans",
-      "card",
-      "bar",
-      "opening",
-    ] as const) {
+    for (const s of ["verify", "opening"] as const) {
       expect(clampStepForSession(at(s), false)).toBe(at("account"));
     }
   });
 
   it("leaves the screens before the account alone", () => {
-    expect(clampStepForSession(at("welcome"), false)).toBe(at("welcome"));
-    expect(clampStepForSession(at("notify"), false)).toBe(at("notify"));
-    expect(clampStepForSession(at("account"), false)).toBe(at("account"));
+    for (const s of ["tasks", "days", "account"] as const)
+      expect(clampStepForSession(at(s), false)).toBe(at(s));
   });
 
   it("lets a signed-in person go anywhere", () => {
@@ -34,24 +27,41 @@ describe("clampStepForSession", () => {
   });
 });
 
-describe("the bottom-bar step", () => {
-  const at = (s: (typeof STEPS3)[number]) => STEPS3.indexOf(s);
-
-  it("comes after the account and right before the opening", () => {
-    expect(at("bar")).toBeGreaterThan(ACCOUNT_STEP_INDEX);
-    expect(at("bar")).toBe(at("opening") - 1);
-    expect(STEPS3).toHaveLength(19);
+describe("the six screens", () => {
+  it("are the task, the week, areas, days, the account and its address", () => {
+    expect(STEPS3).toEqual([
+      "tasks",
+      "week",
+      "cats",
+      "days",
+      "account",
+      "verify",
+      "opening",
+    ]);
+    expect(COUNTED3).toEqual(STEPS3.slice(0, 6));
+    expect(PHASES.flatMap(([, steps]) => steps)).toEqual(COUNTED3);
   });
 
-  it("counts towards the progress, which still leaves out card and the ends", () => {
-    expect(COUNTED3).toContain("bar");
-    expect(COUNTED3).not.toContain("welcome");
-    expect(COUNTED3).not.toContain("card");
-    expect(COUNTED3).not.toContain("opening");
-    expect(COUNTED3).toHaveLength(16);
+  it.each([
+    ["welcome", "tasks"],
+    ["name", "tasks"],
+    ["repeats", "cats"],
+    ["priority", "cats"],
+    ["rhythm", "days"],
+    ["calendar", "days"],
+    ["thinking", "week"],
+    ["notify", "days"],
+    ["gift", "opening"],
+    ["plans", "opening"],
+    ["card", "opening"],
+    ["bar", "opening"],
+    ["tasks", "tasks"],
+    ["account", "account"],
+  ])("the address of %s leads to %s", (from, to) => {
+    expect(stepFromAddress(from)).toBe(to);
   });
 
-  it("sits in the last phase", () => {
-    expect(PHASES[PHASES.length - 1][1]).toContain("bar");
+  it("no address is no step", () => {
+    expect(stepFromAddress(undefined)).toBeUndefined();
   });
 });

@@ -1,0 +1,3 @@
+- Setting up Needt is six screens instead of sixteen, and the first one asks for one thing you have to do. You see at once where it fits, before you make an account.
+- You can say that you think in days, not hours: your tasks then get a day and no time.
+- What you typed is still there when you close the tab and come back the same day.

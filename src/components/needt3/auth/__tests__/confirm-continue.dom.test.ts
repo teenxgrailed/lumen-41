@@ -36,7 +36,7 @@ beforeEach(() => {
     status: 200,
     json: async () => ({
       status: "verified",
-      next: "/start?step=gift&from=confirm",
+      next: "/start?step=opening&from=confirm",
     }),
   }));
 });
@@ -61,6 +61,6 @@ it("passes the named screen on", async () => {
   await press("[data-auth-continue]");
   expect(confirmedNext).toHaveBeenCalledWith(
     null,
-    "/start?step=gift&from=confirm"
+    "/start?step=opening&from=confirm"
   );
 });
