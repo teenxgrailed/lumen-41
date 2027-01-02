@@ -37,16 +37,21 @@ export async function GET(request: NextRequest) {
     const userId = auth.userId;
 
     // Get the user settings or create default ones if they don't exist
-    const settings = await prisma.userSettings.upsert({
+    const { user, ...settings } = await prisma.userSettings.upsert({
       where: { userId },
       update: {},
       create: {
         userId,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       },
+      include: { user: { select: { onboardingCompletedAt: true } } },
     });
 
-    return NextResponse.json(settings);
+    return NextResponse.json({
+      ...settings,
+      // Read-only, from the account: Home's setup card waits for it.
+      onboardingCompletedAt: user?.onboardingCompletedAt ?? null,
+    });
   } catch (error) {
     logger.error(
       "Failed to fetch user settings",

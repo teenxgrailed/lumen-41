@@ -1,6 +1,6 @@
 import { NextRequest } from "next/server";
 
-import { PATCH } from "@/app/api/user-settings/route";
+import { GET, PATCH } from "@/app/api/user-settings/route";
 
 import { authenticateRequest } from "@/lib/auth/api-auth";
 import { PREFS_MAX_BYTES, PREFS_MAX_KEYS } from "@/lib/needt3/prefs-limits";
@@ -290,5 +290,32 @@ describe("PATCH /api/user-settings prefs.lastScreen", () => {
 
   it("lets the key be removed", async () => {
     expect((await patch({ prefs: { lastScreen: null } })).status).toBe(200);
+  });
+});
+
+describe("GET /api/user-settings", () => {
+  const get = async () =>
+    (await GET(new NextRequest("http://localhost/api/user-settings")))!;
+
+  it("says when onboarding finished, without the account itself", async () => {
+    upsert.mockResolvedValueOnce({
+      userId: "u1",
+      user: { onboardingCompletedAt: new Date("2027-01-01T10:00:00Z") },
+    });
+    expect(await (await get()).json()).toEqual({
+      userId: "u1",
+      onboardingCompletedAt: "2027-01-01T10:00:00.000Z",
+    });
+    expect(upsert.mock.calls[0][0].include).toEqual({
+      user: { select: { onboardingCompletedAt: true } },
+    });
+  });
+
+  it("says null while onboarding is not finished", async () => {
+    upsert.mockResolvedValueOnce({
+      userId: "u1",
+      user: { onboardingCompletedAt: null },
+    });
+    expect((await (await get()).json()).onboardingCompletedAt).toBeNull();
   });
 });

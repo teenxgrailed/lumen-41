@@ -55,6 +55,7 @@ import strings from "../../../../../docs/port/prototype/port/strings/en.json";
 import { useStartFocus } from "../../focus/useFocusController";
 import { EndDayNudge } from "../../home/EndDayNudge";
 import { FirstReplanCard } from "../../home/FirstReplanCard";
+import { HomeSetupCard } from "../../home/HomeSetupCard";
 import {
   DayCount,
   MissedLine,
@@ -971,6 +972,7 @@ export function PhoneHome({
               spreadBusy={spreader.busy}
             />
           ) : null}
+          <HomeSetupCard />
           <HaStreak streak={streak.data} />
         </div>
       ) : null}
