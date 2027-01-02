@@ -77,6 +77,22 @@ function cssFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+/**
+ * raised-members.css is a membership list: it names classes that exist so they
+ * wear the raised material. A name another stylesheet already has is not a new
+ * component; one that exists nowhere else still fails.
+ */
+const MEMBERS = "src/styles/v3-overrides/raised-members.css";
+
+function classesOutsideMembers(): Set<string> {
+  return new Set(
+    ALL.filter((file) => file !== MEMBERS).flatMap(
+      (file) =>
+        scanCss(readFileSync(path.join(ROOT, file), "utf8"), file).classes
+    )
+  );
+}
+
 const isOwn = (file: string) => OWN.some((dir) => file.startsWith(dir));
 const isExempt = (file: string) => EXEMPT.some((e) => e.pattern.test(file));
 
@@ -224,9 +240,13 @@ describe("the design-system guard", () => {
       for (const [file, n] of Object.entries(actual[kind]))
         if (n > (a[kind][file] ?? 0))
           fresh.push(`${file}: ${n - (a[kind][file] ?? 0)} new ${kind}`);
+    const existing = classesOutsideMembers();
     for (const [file, names] of Object.entries(actual.classes))
       for (const name of names)
-        if (!(a.classes[file] ?? []).includes(name))
+        if (
+          !(a.classes[file] ?? []).includes(name) &&
+          !(file === MEMBERS && existing.has(name))
+        )
           fresh.push(`${file}: new .${name}`);
     // The fix is never "add it to the allowlist": use a ds component, a ds
     // token, a ladder grey. See docs/handoff/design-system.md.
