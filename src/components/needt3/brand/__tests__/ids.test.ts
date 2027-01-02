@@ -70,7 +70,8 @@ describe("brand ids", () => {
     const ids = CALS.map((c) =>
       brandIdForConnection({ kind: "calendar", provider: c.provider })
     );
-    expect(ids).toEqual(["gcal", "ical", "ocal"]);
+    // Outlook Calendar is not offered in setup until its import works.
+    expect(ids).toEqual(["gcal", "ical"]);
   });
 
   it("has real marks for Grok and the Model Context Protocol", () => {

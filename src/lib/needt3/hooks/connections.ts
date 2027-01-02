@@ -85,7 +85,11 @@ export function useConnections() {
               ? "Needs reconnecting"
               : a.syncFailing
                 ? "Calendar sync failing"
-                : null,
+                : // Signing in to Outlook makes no calendar: say so instead
+                  // of a plain "Connected" (`COMING_SOON` in derive.ts).
+                  a.provider === "OUTLOOK" && a.calendars.length === 0
+                  ? "Its calendars do not arrive yet"
+                  : null,
             accountId: a.id,
             lastSync: a.lastSync ?? null,
           });

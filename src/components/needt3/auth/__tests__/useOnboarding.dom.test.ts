@@ -173,11 +173,8 @@ describe("the steps", () => {
     expect(ob.calendars.map((c) => c.id)).toEqual(["google", "apple"]);
     providers = { google: { configured: true }, outlook: { configured: true } };
     await mount();
-    expect(ob.calendars.map((c) => c.id)).toEqual([
-      "google",
-      "apple",
-      "outlook",
-    ]);
+    // Outlook signs in but brings no calendar yet: not offered, keys or not.
+    expect(ob.calendars.map((c) => c.id)).toEqual(["google", "apple"]);
     providers = undefined;
     await mount();
     expect(ob.calendars.map((c) => c.id)).toEqual(["apple"]);

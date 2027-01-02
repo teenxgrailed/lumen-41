@@ -70,7 +70,6 @@ const STORE_KEY = "needt-onboarding-map-step";
     the Composio toolkits. */
 const WORK_TOOLS: ReadonlyArray<readonly [string, string, string]> = [
   ["gcal", "Google Calendar", "Your events, live"],
-  ["ocal", "Outlook", "Work or school calendar"],
   ["ical", "Apple Calendar", "iCloud, through CalDAV"],
   ["gtasks", "Google Tasks", "Import your task lists"],
   ["todoist", "Todoist", "Tasks and projects"],

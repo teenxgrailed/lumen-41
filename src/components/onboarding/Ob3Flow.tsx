@@ -1468,7 +1468,7 @@ export function Ob3Flow({
     const rows = [
       ["google", "Google Calendar", "gcal", "Reads and writes events"],
       ["icloud", "iCloud Calendar", "ical", "With an app-specific password"],
-      ["outlook", "Outlook", "ocal", "Microsoft 365 or Outlook.com"],
+      //todo: Outlook, once connecting it imports its calendars
     ] as const;
     cta =
       a.calendars.length || connected ? "Continue" : "Use a sample calendar";

@@ -10,6 +10,7 @@ import {
   categoriesOf,
   chipOf,
   chipsOf,
+  comingSoon,
   connectPlan,
   counts,
   disconnectKind,
@@ -512,6 +513,42 @@ describe("Google Tasks", () => {
     expect(disconnectKind(item)).toBe("tasks");
     const [off] = buildItems([tasks], [], []);
     expect(canChooseLists(off)).toBe(false);
+  });
+});
+
+describe("Outlook, until signing in brings its calendars", () => {
+  const outlook = {
+    slug: "outlook-calendar",
+    configured: true,
+    native: true,
+  };
+  it("is coming soon for whoever has not connected it", () => {
+    expect(comingSoon({ ...outlook, state: "none" })).toBe(true);
+    expect(connectPlan({ ...outlook, state: "none" })).toEqual({
+      kind: "unavailable",
+      reason: "Coming soon.",
+    });
+  });
+  it("keeps Reconnect for whoever has", () => {
+    expect(comingSoon({ ...outlook, state: "disconnected" })).toBe(false);
+    expect(connectPlan({ ...outlook, state: "disconnected" })).toEqual({
+      kind: "navigate",
+      href: "/api/calendar/outlook/auth",
+    });
+  });
+  it("says so on a connected account with no calendar", () => {
+    const item = {
+      kind: "calendar" as const,
+      state: "connected" as const,
+      accountId: "a1",
+      lastSync: null,
+    };
+    expect(
+      syncLine({ ...item, detail: "Its calendars do not arrive yet" }, false)
+    ).toBe("Its calendars do not arrive yet");
+    expect(syncLine({ ...item, detail: null }, false)).toBe(
+      "Waiting for the first sync"
+    );
   });
 });
 

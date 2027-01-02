@@ -40,6 +40,7 @@ import {
   canChooseLists,
   canSyncNow,
   chipsOf,
+  comingSoon,
   disconnectTitle,
   heroStatus,
   pillOf,
@@ -176,7 +177,9 @@ function Card({
               <Pill state={item.state} busy={busy} />
             ) : (
               <span className="cn-c-kind">
-                {CATEGORY_LABEL[item.category] ?? item.category}
+                {comingSoon(item)
+                  ? "Coming soon"
+                  : (CATEGORY_LABEL[item.category] ?? item.category)}
               </span>
             )}
           </span>
@@ -233,7 +236,7 @@ function Card({
             {busy ? <Spinner /> : <FiRefreshCw size={13} aria-hidden />}
             {busy ? "Reconnecting" : "Reconnect"}
           </button>
-        ) : !on ? (
+        ) : comingSoon(item) ? null : !on ? (
           <button
             type="button"
             className="nx-btn nx-btn-secondary nx-btn-sm cn-card-btn-2"

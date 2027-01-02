@@ -308,3 +308,21 @@ describe("trash", () => {
     expect(trashHits(s, "")).toEqual([]);
   });
 });
+
+it("a connected Outlook without a calendar says so in the list", () => {
+  const outlook = {
+    state: "connected" as const,
+    account: "anna@example.test",
+    name: "Outlook Calendar",
+    category: "calendar" as const,
+  };
+  expect(
+    connectionMeta(
+      { ...outlook, detail: "Its calendars do not arrive yet" },
+      false
+    ).text
+  ).toBe("Its calendars do not arrive yet");
+  expect(connectionMeta({ ...outlook, detail: null }, false).text).toBe(
+    "anna@example.test"
+  );
+});

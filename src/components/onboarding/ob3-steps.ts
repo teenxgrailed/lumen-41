@@ -70,7 +70,7 @@ export const PRO_ADDS = [
     "Rebuilds when plans move",
     "A meeting moves, the rest of the day shifts",
   ],
-  ["calendar", "All your calendars", "Google, Outlook and iCloud on one grid"],
+  ["calendar", "All your calendars", "Google and iCloud on one grid"],
   [
     "tasks",
     "Unlimited auto-scheduling",

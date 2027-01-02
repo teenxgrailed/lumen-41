@@ -60,7 +60,6 @@ const PREFERRED = [
   "spotify",
   "dropbox",
   "zoom",
-  "outlook-calendar",
   "outlook-mail",
   "google-tasks",
   "slack",
@@ -73,8 +72,8 @@ const ONBOARDING_SLUG = {
   icloud: "icloud-calendar",
   outlook: "outlook-calendar",
 } as const;
-/** Not a source a person connects on the first day. */
-const NOT_A_SOURCE = new Set(["needt-api"]);
+/** Not a source a person connects on the first day; Outlook is coming soon. */
+const NOT_A_SOURCE = new Set(["needt-api", "outlook-calendar"]);
 export const MAX_TILES = 12;
 
 /** One tile per source (several accounts of one provider are one tile). */

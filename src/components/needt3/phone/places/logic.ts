@@ -75,7 +75,10 @@ export function connectionMeta(
       tone: "late",
     };
   if (item.state === "connected")
-    return { text: item.account || item.name, tone: "on" };
+    // A detail on a connected account is something it does not do yet.
+    return item.detail
+      ? { text: item.detail, tone: null }
+      : { text: item.account || item.name, tone: "on" };
   return { text: CATEGORY_LABEL[item.category] ?? item.category, tone: null };
 }
 
