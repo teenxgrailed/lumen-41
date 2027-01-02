@@ -455,13 +455,21 @@ export function getWorkWindows(
     normalizeWindows(scheduleHours[dayKey(date, prefs.timeZone)]),
     overrides
   );
+  // The end of the working day caps the working hours, not hours a task was
+  // given on purpose: an "Evenings" schedule starts where the day ends.
+  const ownHours =
+    resolvedScheduleId !== (prefs.defaultScheduleId ?? null) &&
+    scheduleHours !== prefs.workHours;
   const hardStop = setTime(date, prefs.hardStopTime, prefs.timeZone);
 
   return windows
     .map((window) => {
       const start = setTime(date, window.start, prefs.timeZone);
       const windowEnd = setTime(date, window.end, prefs.timeZone);
-      return { start, end: windowEnd < hardStop ? windowEnd : hardStop };
+      return {
+        start,
+        end: ownHours || windowEnd < hardStop ? windowEnd : hardStop,
+      };
     })
     .filter((window) => window.start < window.end);
 }
